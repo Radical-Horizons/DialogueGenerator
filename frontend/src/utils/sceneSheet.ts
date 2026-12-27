@@ -5,7 +5,7 @@
  * locuteurs et contexte envoyé à une génération.
  */
 import type { ContextSelection } from '../types/api'
-import type { ElementsByType, SceneGddSearch, SelectedElement } from '../types/sceneSearch'
+import type { ElementsByType, SceneGddSearch, ChosenElement } from '../types/sceneSearch'
 import { resolveGddCanonicalName, type GddCatalogEntry } from './gddEntityNames'
 import {
   DEFAULT_PLAYER_CHARACTER,
@@ -73,8 +73,8 @@ export interface SceneSheet {
   /** Recherche dans le GDD gardée par la scène (story 15.4) ; lue par `sceneGddSearch`. */
   gddSearch?: SceneGddSearch
   /** Fiches gardées et écartées par l'auteur, fiches en COMPLET par id (story 15.5) : `sceneFicheChoices`. */
-  gddKept?: ElementsByType<SelectedElement>
-  gddDropped?: ElementsByType<SelectedElement>
+  gddKept?: ElementsByType<ChosenElement>
+  gddDropped?: ElementsByType<ChosenElement>
   gddFull?: string[]
   /** Champs sans interface ici : conservés. */
   [key: string]: unknown

@@ -303,20 +303,12 @@ class TestBuildPromptIntegration:
         root = ET.fromstring(xml_content)
         assert root.tag == "prompt"
 
-    def test_invalid_xml_is_refused_with_its_position(self, prompt_engine, monkeypatch):
-        """Un prompt mal formé n'est jamais rendu ; l'aperçu et l'estimation montrent où il casse."""
+    def test_invalid_xml_is_refused_with_its_position(self, prompt_engine, monkeypatch, caplog):
+        """Un prompt mal formé n'est jamais rendu ; le journal dit où il casse."""
         broken = "<?xml version='1.0' encoding='UTF-8'?>\n<prompt>\n  <a>texte coupé</b>\n</prompt>"
         monkeypatch.setattr("core.prompt.prompt_engine.create_xml_document", lambda root: broken)
 
-        with pytest.raises(ValueError, match="XML invalide") as raised:
+        with pytest.raises(ValueError, match="XML invalide"):
             prompt_engine.build_prompt(PromptInput(user_instructions="Suite.", npc_speaker_id="PNJ_1"))
 
-        assert raised.value.raw_xml == broken
-        assert raised.value.xml_error_details == {
-            "line": 2,
-            "column": 18,
-            "error_line": "  <a>texte coupé</b>",
-            "problematic_char": "te coupé</b>",
-            "raw_xml_preview": broken,
-            "raw_xml_length": len(broken),
-        }
+        assert "ligne 2, colonne 18 : 'te coupé</b>'" in caplog.text

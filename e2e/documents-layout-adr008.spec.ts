@@ -121,7 +121,7 @@ test.describe('ADR-008 E2E (Story 16.6)', () => {
   })
 
   // ── Test 0 : validation API uniquement (pas de browser) ─────────────────
-  test('API: fixture seedée et loadGraph retourne des nœuds', async ({ request }, testInfo) => {
+  test('API: fixture seedée, listée et relue avec ses nœuds', async ({ request }, testInfo) => {
     const fixtureId = uniqueE2EDocumentId(FIXTURE_PREFIX, testInfo)
     const fixtureFilename = `${fixtureId}.json`
     await seedFixture(request, fixtureId)
@@ -131,16 +131,10 @@ test.describe('ADR-008 E2E (Story 16.6)', () => {
     const list = (await listRes.json()) as { dialogues?: Array<{ filename: string }> }
     expect(list.dialogues?.some((d) => d.filename === fixtureFilename)).toBe(true)
 
-    const readRes = await request.get(`${API_BASE}/api/v1/unity-dialogues/${fixtureFilename}`)
+    const readRes = await request.get(`${API_BASE}/api/v1/documents/${fixtureId}`)
     expect(readRes.ok()).toBe(true)
-    const { json_content } = (await readRes.json()) as { json_content: string }
-
-    const loadRes = await request.post(`${API_BASE}/api/v1/unity-dialogues/graph/load`, {
-      data: { json_content },
-    })
-    expect(loadRes.ok()).toBe(true)
-    const graph = (await loadRes.json()) as { nodes?: unknown[] }
-    expect((graph.nodes ?? []).length).toBeGreaterThanOrEqual(1)
+    const { document } = (await readRes.json()) as { document: { nodes: unknown[] } }
+    expect(document.nodes.length).toBeGreaterThanOrEqual(1)
   })
 
   // ── Task 2.1 : mécaniques d'une réponse, dans la scène ──────────────────

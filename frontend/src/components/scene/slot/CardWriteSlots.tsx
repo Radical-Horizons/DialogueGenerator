@@ -10,14 +10,9 @@
 import type { KeyboardEvent } from 'react'
 import { useGraphStore } from '../../../store/graphStore'
 import { openDialogueId } from '../../../store/utils/dialogueOrigin'
-import {
-  isGroupTarget,
-  slotChildPosition,
-  toWriteTarget,
-  useWriteSlotStore,
-  writeSlotKey,
-  type WriteSlotTarget,
-} from '../../../store/writeSlotStore'
+import { useWriteSlotStore } from '../../../store/writeSlotStore'
+import { writeSlotKey, type WriteSlotTarget } from '../../../store/writeSlot/model'
+import { isGroupTarget, slotChildPosition, toWriteTarget } from '../../../store/writeSlot/targets'
 import { redesignText } from '../../../theme/redesignTokens'
 import { enterTextCard } from '../../graph/enterTextCard'
 import { writeContinuation } from '../../../store/writeSlot/documentWrites'
@@ -107,7 +102,7 @@ export function CardWriteSlots({
       }}
     >
       {targets.map(({ key, target }) => {
-        const group = isGroupTarget(target)
+        const group = isGroupTarget(useGraphStore.getState().nodes, target)
         return (
         <WriteSlot
           key={key}
@@ -126,7 +121,7 @@ export function CardWriteSlots({
           }}
           onWrite={() => {
             if (group) return
-            const id = writeContinuation(toWriteTarget(target), { position: slotChildPosition(target) })
+            const id = writeContinuation(toWriteTarget(target), { position: slotChildPosition(useGraphStore.getState(), target) })
             if (!id) return
             useWriteSlotStore.getState().closeGraphSlot()
             enterTextCard(id, true)

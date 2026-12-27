@@ -1,5 +1,4 @@
 """Service pour générer des dialogues au format Unity JSON."""
-import asyncio
 import inspect
 import logging
 import uuid
@@ -7,39 +6,39 @@ from contextlib import aclosing
 from typing import Any, Callable, Collection, Dict, List, Optional
 
 from models.dialogue_structure.unity_dialogue_node import (
+    UnityDialogueChoiceContent,
     UnityDialogueGenerationResponse,
-    UnityDialogueChoiceContent
+    UnityDialogueNodeContent,
 )
+from core.llm.answers import UnusableAnswer
 from core.llm.llm_client import ILLMClient
 from core.llm.openai.stream_parser import StreamChunk
 from services.generation_intention import generation_response_model, record_node_intention
 from services.generation_stream import (
+    UNUSABLE_ANSWER_MESSAGE,
     GenerationStreamSink,
     current_generation_sink,
     describe_generation_error,
-    is_simulated_client,
+    unusable_answer_message,
 )
 from services.graph_choice_slots import TEST_OUTCOMES
 from services.dialogue_path_context import DialoguePathStep, format_path_history_lines
 from services.llm_call_provenance import capture_llm_calls, link_nodes_to_calls
 from services.document_choice_id_service import stable_choice_id
 from services.generated_markup_cleanup import tidy_choice_action_markup
+from services.unity_document_format import UNITY_SCHEMA_VERSION
+from services.sibling_tasks import sibling_tasks
 from services.unity_export_normalizer import normalize_unity_export_document
 from services.unity_node_validation_service import validate_enriched_node
 
 logger = logging.getLogger(__name__)
-
-TRUNCATED_ANSWER_MESSAGE = (
-    "La réponse du modèle a été coupée : augmentez la longueur maximale dans les Réglages."
-)
-UNUSABLE_ANSWER_MESSAGE = "La réponse du modèle est inutilisable. Réessayez."
 
 
 def native_streaming_method(llm_client: Any) -> Optional[Callable[..., Any]]:
     """``generate_variants_streaming`` du client s'il diffuse vraiment, sinon ``None``.
 
     ``hasattr`` ne suffit pas : un ``MagicMock`` a tous les attributs. Seule une méthode
-    asynchrone (générateur ou coroutine) compte, comme dans ``UnityDialogueOrchestrator``.
+    asynchrone (générateur ou coroutine) compte.
     """
     streaming = getattr(llm_client, "generate_variants_streaming", None)
     if streaming is None or not callable(streaming):
@@ -82,16 +81,6 @@ def resolve_generated_display_name(
     return start_id
 
 
-def unusable_answer_message(answer: str) -> str:
-    """Phrase pour l'auteur quand le modèle a répondu sans rendre de nœud.
-
-    Args:
-        answer: Texte rendu par le client (``Erreur: …`` ou texte libre), pour le journal seulement.
-    """
-    # Raison d'une réponse ``incomplete`` (``OpenAIResponseParser.truncation_message``).
-    return TRUNCATED_ANSWER_MESSAGE if "max_output_tokens" in answer else UNUSABLE_ANSWER_MESSAGE
-
-
 def unwritten_outcomes_message(failed_outcomes: List[Dict[str, str]]) -> str:
     """Phrase pour l'auteur : les issues non écrites et la raison de la première.
 
@@ -101,6 +90,78 @@ def unwritten_outcomes_message(failed_outcomes: List[Dict[str, str]]) -> str:
     subject = "Issue non écrite" if len(failed_outcomes) == 1 else "Issues non écrites"
     labels = ", ".join(failed["label"] for failed in failed_outcomes)
     return f"{subject} : {labels}. {failed_outcomes[0]['error']}"
+
+
+def _test_difficulty(test: str) -> int:
+    """DD d'un test ``Attribut+Compétence:DD`` ; 8 s'il est illisible."""
+    _attribute, _separator, difficulty = test.partition(":")
+    try:
+        return int(difficulty)
+    except ValueError:
+        logger.warning("DD illisible dans le test %s : 8 par défaut", test)
+        return 8
+
+
+def _outcome_contexts(dd: int) -> List[Dict[str, str]]:
+    """Ce que le prompt dit de chaque issue d'un test, dans l'ordre où elles s'écrivent."""
+    return [
+        {
+            "name": "critical-failure",
+            "label": "Échec critique",
+            "description": f"Le joueur a échoué de manière critique (score < {dd} - 5). La réponse doit être très négative avec des conséquences graves.",
+        },
+        {
+            "name": "failure",
+            "label": "Échec",
+            "description": f"Le joueur a échoué (score >= {dd} - 5 et < {dd}). La réponse doit être négative avec des conséquences modérées.",
+        },
+        {
+            "name": "success",
+            "label": "Réussite",
+            "description": f"Le joueur a réussi (score >= {dd} et < {dd} + 5). La réponse doit être positive avec des conséquences favorables.",
+        },
+        {
+            "name": "critical-success",
+            "label": "Réussite critique",
+            "description": f"Le joueur a réussi de manière exceptionnelle (score >= {dd} + 5). La réponse doit être très positive avec des conséquences exceptionnelles.",
+        },
+    ]
+
+
+def _node_fields(node: UnityDialogueNodeContent) -> Dict[str, Any]:
+    """Champs écrits par le modèle, sans ceux qu'il a laissés vides."""
+    # Seul le libellé de l'IA titre la réplique : un repli (titre du dialogue, première phrase,
+    # issue du test) répéterait dans la scène ce qui s'y lit déjà.
+    written = {
+        "title": " ".join((node.displayName or "").split()),
+        "speaker": node.speaker,
+        "line": node.line,
+        "test": node.test,
+    }
+    fields: Dict[str, Any] = {name: value for name, value in written.items() if value}
+    if node.consequences:
+        fields["consequences"] = {"flag": node.consequences.flag}
+        if node.consequences.description:
+            fields["consequences"]["description"] = node.consequences.description
+    fields.update(node.model_dump(include={"isLongRest", "startState"}, exclude_none=True))
+    return fields
+
+
+def _choice_fields(choice: UnityDialogueChoiceContent) -> Dict[str, Any]:
+    fields: Dict[str, Any] = {"text": tidy_choice_action_markup(choice.text), "targetNode": "END"}
+    if choice.test:
+        fields["test"] = choice.test
+    if choice.traitRequirements:
+        fields["traitRequirements"] = [
+            requirement.model_dump(mode="json") for requirement in choice.traitRequirements
+        ]
+    fields.update(
+        choice.model_dump(
+            include={"allowInfluenceForcing", "influenceThreshold", "influenceDelta", "respectDelta"},
+            exclude_none=True,
+        )
+    )
+    return fields
 
 
 class UnityDialogueGenerationService:
@@ -125,8 +186,8 @@ class UnityDialogueGenerationService:
 
         Sous un puits de diffusion actif (:func:`services.generation_stream.stream_generation_to`)
         et avec un client qui diffuse, l'appel est diffusé : chaque morceau passe au puits
-        (brouillon, trace, coût engagé). Sinon, appel d'un bloc. Même validation dans les
-        deux cas.
+        (brouillon, trace, coût engagé). Sinon, appel d'un bloc, dont le puits n'apprend que le
+        départ. Même validation dans les deux cas.
 
         Args:
             llm_client: Client LLM pour la génération.
@@ -138,7 +199,6 @@ class UnityDialogueGenerationService:
             Réponse contenant les nœuds générés par l'IA (sans IDs techniques).
         """
         logger.info("Génération d'un nœud de dialogue Unity via Structured Output")
-        model_name = getattr(llm_client, 'model_name', 'unknown')
         sink = current_generation_sink()
         streaming = native_streaming_method(llm_client) if sink is not None else None
         # Schéma d'aujourd'hui, sauf si la requête a ouvert les notes d'intention (20.23).
@@ -149,12 +209,19 @@ class UnityDialogueGenerationService:
                 llm_client, streaming, sink, prompt, system_prompt_override, response_model
             )
         else:
-            variants = await llm_client.generate_variants(
-                prompt=prompt,
-                k=1,
-                response_model=response_model,
-                user_system_prompt_override=system_prompt_override
-            )
+            if sink is not None:
+                self._announce_call(sink, llm_client, prompt, system_prompt_override)
+            try:
+                variants = await llm_client.generate_variants(
+                    prompt=prompt,
+                    k=1,
+                    response_model=response_model,
+                    user_system_prompt_override=system_prompt_override
+                )
+            finally:
+                if sink is not None:
+                    # Un client qui ne diffuse pas inscrit lui-même chacun de ses appels, coupés compris.
+                    sink.end_call(True)
             if not variants or len(variants) == 0:
                 raise ValueError("Aucune variante générée par le LLM")
             result = variants[0]
@@ -162,11 +229,25 @@ class UnityDialogueGenerationService:
         result = self.normalize_generation_response(
             result,
             max_choices=max_choices,
-            model_name=str(model_name),
+            model_name=llm_client.model_name,
             response_model=response_model,
         )
         logger.info("Nœud généré avec succès")
         return result
+
+    @staticmethod
+    def _announce_call(
+        sink: GenerationStreamSink,
+        llm_client: ILLMClient,
+        prompt: str,
+        system_prompt_override: Optional[str],
+    ) -> None:
+        """Dit au puits que le prompt part, avec les instructions système réellement envoyées."""
+        sink.begin_call(
+            prompt,
+            system_prompt_override or llm_client.system_prompt_template,
+            simulated=llm_client.simulated,
+        )
 
     async def _generate_streamed(
         self,
@@ -183,12 +264,7 @@ class UnityDialogueGenerationService:
             LLMProviderError: Le fournisseur n'a pas répondu, ou échoue en cours de flux.
             ValueError: Le flux finit sans résultat.
         """
-        system_prompt = system_prompt_override or getattr(llm_client, "system_prompt_template", None)
-        sink.begin_call(
-            prompt,
-            system_prompt if isinstance(system_prompt, str) else None,
-            simulated=is_simulated_client(llm_client),
-        )
+        self._announce_call(sink, llm_client, prompt, system_prompt_override)
         result: Any = None
         try:
             # Refermé dans cette tâche à toute sortie : le suivi d'usage du client y court.
@@ -210,7 +286,7 @@ class UnityDialogueGenerationService:
             raise
         finally:
             sink.flush()
-        sink.end_call(result is not None and not isinstance(result, str))
+        sink.end_call(result is not None)
         if result is None:
             raise ValueError("Aucune variante générée par le LLM")
         return result
@@ -224,7 +300,7 @@ class UnityDialogueGenerationService:
     ) -> UnityDialogueGenerationResponse:
         """Valide et normalise une réponse de génération déjà produite.
 
-        Partagée par l'appel d'un bloc et l'appel diffusé (graphe et page Générer) :
+        Partagée par l'appel d'un bloc et l'appel diffusé :
         mêmes invariants de type et de cardinalité des choix.
 
         Args:
@@ -239,8 +315,8 @@ class UnityDialogueGenerationService:
         Raises:
             ValueError: Si la réponse n'est pas un structured output valide (phrase pour l'auteur).
         """
-        if isinstance(result, str):
-            logger.error("Réponse inutilisable du modèle %s : %s", model_name, result[:500])
+        if isinstance(result, UnusableAnswer):
+            logger.error("Réponse inutilisable du modèle %s, %s", model_name, result)
             raise ValueError(unusable_answer_message(result))
 
         if isinstance(result, dict):
@@ -254,7 +330,7 @@ class UnityDialogueGenerationService:
                 raise ValueError(UNUSABLE_ANSWER_MESSAGE) from exc
 
         if not isinstance(result, UnityDialogueGenerationResponse):
-            logger.error("Type de réponse inattendu du modèle %s : %s", model_name, type(result))
+            logger.error("Réponse inattendue du modèle %s (%s) : %.500s", model_name, type(result).__name__, result)
             raise ValueError(UNUSABLE_ANSWER_MESSAGE)
 
         node = result.node
@@ -317,6 +393,7 @@ class UnityDialogueGenerationService:
         render_prompt: Optional[Callable[[str, Optional[int]], str]] = None,
         outcomes: Optional[Collection[str]] = None,
         max_choices: Optional[int] = None,
+        allow_partial: bool = True,
     ) -> Dict[str, Any]:
         """Génère les nœuds d'issues d'un choix avec attribut test (4 par défaut).
 
@@ -337,6 +414,7 @@ class UnityDialogueGenerationService:
             outcomes: Issues à écrire (``critical-failure``, ``failure``, ``success``,
                 ``critical-success``) ; ``None`` = les quatre.
             max_choices: Plafond des réponses de chaque issue (Réglages) ; ``None`` = libre.
+            allow_partial: Si False, la première issue en échec arrête les autres.
 
         Returns:
             Dictionnaire contenant:
@@ -346,53 +424,18 @@ class UnityDialogueGenerationService:
             - "failed_outcomes": Issues en échec (``outcome``, ``label``, ``error`` lisible)
 
         Raises:
-            Exception: Aucune issue n'a pu être écrite (erreur de la première).
+            Exception: Aucune issue n'a pu être écrite (erreur de la première), ou une issue a
+                échoué sans ``allow_partial``.
         """
         if not choice_content.test:
             raise ValueError("Le choix doit avoir un attribut test pour générer 4 nœuds")
         
         logger.info(f"Génération des issues pour choix avec test: {choice_content.test}")
         
-        # Extraire DD du test (format: Attribut+Compétence:DD)
-        try:
-            test_parts = choice_content.test.split(":")
-            if len(test_parts) != 2:
-                raise ValueError(f"Format de test invalide: {choice_content.test}")
-            dd = int(test_parts[1])
-        except (ValueError, IndexError):
-            logger.warning(f"Impossible d'extraire DD du test {choice_content.test}, utilisation de DD=8 par défaut")
-            dd = 8
-        
-        # Prompts pour chaque résultat
+        dd = _test_difficulty(choice_content.test)
         result_contexts = [
-            {
-                "name": "critical-failure",
-                "label": "Échec critique",
-                "description": f"Le joueur a échoué de manière critique (score < {dd} - 5). La réponse doit être très négative avec des conséquences graves.",
-                "node_id_suffix": "CRITICAL_FAILURE"
-            },
-            {
-                "name": "failure",
-                "label": "Échec",
-                "description": f"Le joueur a échoué (score >= {dd} - 5 et < {dd}). La réponse doit être négative avec des conséquences modérées.",
-                "node_id_suffix": "FAILURE"
-            },
-            {
-                "name": "success",
-                "label": "Réussite",
-                "description": f"Le joueur a réussi (score >= {dd} et < {dd} + 5). La réponse doit être positive avec des conséquences favorables.",
-                "node_id_suffix": "SUCCESS"
-            },
-            {
-                "name": "critical-success",
-                "label": "Réussite critique",
-                "description": f"Le joueur a réussi de manière exceptionnelle (score >= {dd} + 5). La réponse doit être très positive avec des conséquences exceptionnelles.",
-                "node_id_suffix": "CRITICAL_SUCCESS"
-            }
+            context for context in _outcome_contexts(dd) if outcomes is None or context["name"] in outcomes
         ]
-        
-        if outcomes is not None:
-            result_contexts = [rc for rc in result_contexts if rc["name"] in outcomes]
 
         if path_steps:
             history_block = "\n".join(format_path_history_lines(path_steps, player_choice_label))
@@ -421,7 +464,7 @@ Instructions pour la suite:
             prompt = (
                 render_prompt(enriched_prompt, max_choices) if render_prompt else enriched_prompt
             )
-            # Capture posée dans la tâche de gather : chaque issue retrouve son propre appel.
+            # Capture posée dans la tâche de l'issue : chacune retrouve son propre appel.
             with capture_llm_calls() as llm_calls:
                 response = await self.generate_dialogue_node(
                     llm_client=llm_client,
@@ -446,97 +489,66 @@ Instructions pour la suite:
             record_node_intention(produced_ids, response)
             return node_id, enriched
 
-        # Une issue en échec ne perd pas les autres : elles sont déjà payées.
-        results = await asyncio.gather(
-            *[generate_one(rc) for rc in result_contexts],
-            return_exceptions=True,
-        )
-        generated_nodes: List[Dict[str, Any]] = []
-        node_ids: Dict[str, str] = {}
-        errors: List[Exception] = []
-        failed_outcomes: List[Dict[str, str]] = []
-        for result_context, result in zip(result_contexts, results):
-            if isinstance(result, Exception):
-                logger.error("Issue %s en échec: %s", result_context["name"], result, exc_info=result)
-                errors.append(result)
-                failed_outcomes.append(
-                    {
-                        "outcome": result_context["name"],
-                        "label": result_context["label"],
-                        "error": describe_generation_error(result)[0],
-                    }
-                )
-            elif isinstance(result, BaseException):
-                # Annulation : ``gather`` la rend comme un résultat.
-                raise result
-            else:
-                node_id, enriched = result
-                node_ids[result_context["name"]] = node_id
-                generated_nodes.extend(enriched)
-        if errors and not generated_nodes:
-            raise errors[0]
+        async def write_or_fail(result_context: Dict[str, str]) -> tuple[str, List[Dict[str, Any]]] | Exception:
+            """Issue écrite, ou son erreur : elle ne perd pas les autres, déjà payées."""
+            try:
+                return await generate_one(result_context)
+            except Exception as exc:
+                if not allow_partial:
+                    raise
+                return exc
 
-        # Créer la connexion avec les seules issues écrites
-        connection = {"from": parent_node_id, "choice_index": choice_index}
-        for field_name, outcome in TEST_OUTCOMES:
-            if outcome in node_ids:
-                connection[field_name] = node_ids[outcome]
+        async with sibling_tasks() as group:
+            tasks = [group.create_task(write_or_fail(rc)) for rc in result_contexts]
+        results = [(context, task.result()) for context, task in zip(result_contexts, tasks)]
+        failures = [(context, result) for context, result in results if isinstance(result, Exception)]
+        written = [(context, result) for context, result in results if not isinstance(result, Exception)]
+        for context, error in failures:
+            logger.error("Issue %s en échec: %s", context["name"], error, exc_info=error)
+        if failures and not written:
+            raise failures[0][1]
+
+        generated_nodes = [node for _context, (_node_id, nodes) in written for node in nodes]
+        node_ids = {context["name"]: node_id for context, (node_id, _nodes) in written}
+        connection = {
+            "from": parent_node_id,
+            "choice_index": choice_index,
+            **{field: node_ids[outcome] for field, outcome in TEST_OUTCOMES if outcome in node_ids},
+        }
 
         logger.info(f"Génération terminée: {len(generated_nodes)} nœud(s) pour choix avec test")
         return {
             "nodes": generated_nodes,
             "connections": [connection],
-            "failed_outcomes": failed_outcomes,
+            "failed_outcomes": [
+                {
+                    "outcome": context["name"],
+                    "label": context["label"],
+                    "error": describe_generation_error(error)[0],
+                }
+                for context, error in failures
+            ],
         }
     
     def enrich_with_ids(
         self,
         content: UnityDialogueGenerationResponse,
         start_id: str = "START",
-        test_result_node_ids: Optional[Dict[str, str]] = None,
         display_name_override: Optional[str] = None,
     ) -> List[Dict[str, Any]]:
-        """Ajoute les IDs techniques et gère la navigation.
-        
-        Pour le nœud unique :
-        1. Génère un ID unique (START par défaut)
-        2. Ajoute targetNode: "END" pour chaque choix (champ technique géré par l'application)
-        3. Garantit un ``displayName`` (LLM, override, title, line, ou id)
-        4. Écrit le libellé de l'IA dans ``title``, sans aucun repli (story 18.7)
-        5. Convertit en dict pour UnityJsonRenderer
-        
-        Note: Les champs techniques (targetNode, nextNode, successNode, etc.) ne sont jamais
-        générés par l'IA. Ils sont gérés uniquement par l'application.
-        
-        IMPORTANT - "END" comme marqueur de fin (pas un vrai nœud) :
-        Le nœud "END" est utilisé par défaut comme placeholder temporaire car on génère
-        un fragment de dialogue sans savoir ce qui suivra. C'est un artifice temporaire
-        pour que le JSON soit valide. Si on génère la suite du dialogue plus tard,
-        les targetNode seront mis à jour pour pointer vers les vrais nœuds suivants.
-        
-        Le nœud "END" peut aussi être la fin définitive si c'est vraiment une scène d'au revoir,
-        mais ce n'est pas le problème du logiciel - c'est l'auteur qui décide.
-        
-        Le nœud "END" est reconnu par Unity comme marqueur de fin spécial. Il n'est PAS créé
-        comme nœud explicite dans le JSON car Unity le gère implicitement. Le validateur
-        accepte "END" comme référence valide même sans nœud explicite, et l'interface
-        d'édition filtre "END" de l'affichage car ce n'est pas un vrai nœud éditable.
-        
+        """Réplique du modèle au format Unity, avec ce que l'application gère seule : ids et navigation.
+
+        Chaque réponse part vers ``END``, une cible provisoire que la suite remplacera. Unity traite
+        ``END`` comme la fin de la scène : ce n'est jamais un nœud du document.
+
         Args:
             content: Réponse de génération contenant un nœud sans ID.
             start_id: ID à utiliser pour le nœud (par défaut "START").
-            test_result_node_ids: Mapping optionnel des 4 résultats de test.
             display_name_override: Libellé forcé (ex. label d'un résultat de test).
-            
+
         Returns:
-            Liste avec un seul dictionnaire représentant le nœud Unity avec ID :
-            - [START] (END n'est pas créé car Unity le gère implicitement)
+            Liste d'un seul nœud.
         """
-        logger.info("Enrichissement du nœud avec ID technique")
-        
-        node_content = content.node
-        
-        # Convertir le nœud en dict
         node_dict: Dict[str, Any] = {
             "id": start_id,
             "displayName": resolve_generated_display_name(
@@ -544,77 +556,17 @@ Instructions pour la suite:
                 start_id,
                 fallback_title=display_name_override,
             ),
+            **_node_fields(content.node),
         }
-        # Seul le libellé de l'IA titre la réplique : un repli (titre du dialogue, première phrase,
-        # issue du test) répéterait dans la scène ce qui s'y lit déjà.
-        ai_title = " ".join((node_content.displayName or "").split())
-        if ai_title:
-            node_dict["title"] = ai_title
-        
-        # Ajouter les champs du contenu
-        if node_content.speaker:
-            node_dict["speaker"] = node_content.speaker
-        if node_content.line:
-            node_dict["line"] = node_content.line
-        if node_content.test:
-            node_dict["test"] = node_content.test
-        if node_content.consequences:
-            node_dict["consequences"] = {
-                "flag": node_content.consequences.flag
-            }
-            if node_content.consequences.description:
-                node_dict["consequences"]["description"] = node_content.consequences.description
-        if node_content.isLongRest is not None:
-            node_dict["isLongRest"] = node_content.isLongRest
-        if node_content.startState is not None:
-            node_dict["startState"] = node_content.startState
-        
-        # Gérer les choix
-        if node_content.choices:
-            choices_list = []
-            for choice_index, choice_content in enumerate(node_content.choices):
-                choice_dict: Dict[str, Any] = {
-                    "choiceId": stable_choice_id(start_id, choice_index),
-                    "text": tidy_choice_action_markup(choice_content.text),
-                    "targetNode": "END"  # Placeholder temporaire : sera mis à jour si on génère la suite
-                }
-                
-                # Ajouter les champs optionnels du choix (champs créatifs que l'IA peut générer)
-                if choice_content.test:
-                    choice_dict["test"] = choice_content.test
-                    # Si test_result_node_ids est fourni, établir les 4 connexions
-                    if test_result_node_ids:
-                        choice_dict["testCriticalFailureNode"] = test_result_node_ids.get("critical-failure")
-                        choice_dict["testFailureNode"] = test_result_node_ids.get("failure")
-                        choice_dict["testSuccessNode"] = test_result_node_ids.get("success")
-                        choice_dict["testCriticalSuccessNode"] = test_result_node_ids.get("critical-success")
-                if choice_content.traitRequirements:
-                    choice_dict["traitRequirements"] = [
-                        tr.model_dump(mode="json") for tr in choice_content.traitRequirements
-                    ]
-                if choice_content.allowInfluenceForcing is not None:
-                    choice_dict["allowInfluenceForcing"] = choice_content.allowInfluenceForcing
-                if choice_content.influenceThreshold is not None:
-                    choice_dict["influenceThreshold"] = choice_content.influenceThreshold
-                if choice_content.influenceDelta is not None:
-                    choice_dict["influenceDelta"] = choice_content.influenceDelta
-                if choice_content.respectDelta is not None:
-                    choice_dict["respectDelta"] = choice_content.respectDelta
-                
-                choices_list.append(choice_dict)
-            
-            node_dict["choices"] = choices_list
-        
-        # Note: nextNode, successNode, failureNode, testSuccessNode, testFailureNode
-        # sont des champs techniques qui ne doivent pas être générés par l'IA
-        # Ils seront gérés par l'application si nécessaire
-        
-        # Ne pas créer de nœud "END" explicite : Unity gère "END" implicitement comme marqueur de fin.
-        # Le validateur accepte "END" comme référence valide même sans nœud explicite.
-        # Cela évite d'afficher un nœud "END" éditable dans l'interface, car ce n'est pas un vrai nœud.
-        logger.info("Enrichissement terminé: nœud avec ID")
+        if content.node.choices:
+            node_dict["choices"] = [
+                {"choiceId": stable_choice_id(start_id, index), **_choice_fields(choice)}
+                for index, choice in enumerate(content.node.choices)
+            ]
+        # Cette réplique va à l'auteur, pas au jeu : une réponse rendue sans texte lui revient à écrire.
         normalized = normalize_unity_export_document(
-            {"schemaVersion": "1.2.0", "nodes": [node_dict]},
+            {"schemaVersion": UNITY_SCHEMA_VERSION, "nodes": [node_dict]},
+            keep_author_input=True,
         )
         return normalized["nodes"]
 

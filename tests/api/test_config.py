@@ -13,7 +13,6 @@ def mock_config_service():
     
     mock_service = MagicMock(spec=ConfigurationService)
     mock_service.get_unity_dialogues_path = MagicMock(return_value=Path("F:/Unity/Test/Assets/Dialogue/generated"))
-    mock_service.set_unity_dialogues_path = MagicMock(return_value=True)
     mock_service.get_llm_config = MagicMock(return_value={
         "api_key_env_var": "OPENAI_API_KEY",
         "default_model": "gpt-4o-mini"
@@ -43,7 +42,7 @@ def mock_context_builder():
     from core.context.context_builder import ContextBuilder
     mock_builder = MagicMock(spec=ContextBuilder)
     mock_builder.characters = [{"Nom": "Test Character"}]
-    mock_builder._count_tokens = MagicMock(return_value=100)
+    mock_builder.count_tokens = MagicMock(return_value=100)
     mock_builder.count_tokens = MagicMock(return_value=100)
     return mock_builder
 
@@ -57,43 +56,6 @@ def client(mock_config_service, mock_context_builder):
     yield TestClient(app)
     
     app.dependency_overrides.clear()
-
-
-def test_get_unity_dialogues_path(client, mock_config_service):
-    """Test de récupération du chemin Unity."""
-    response = client.get("/api/v1/config/unity-dialogues-path")
-    assert response.status_code == 200
-    data = response.json()
-    assert "path" in data
-    assert isinstance(data["path"], str)
-
-
-def test_set_unity_dialogues_path(client, mock_config_service):
-    """Test de configuration du chemin Unity."""
-    new_path = "F:/Unity/New/Assets/Dialogue/generated"
-    response = client.put(
-        "/api/v1/config/unity-dialogues-path",
-        json={"path": new_path}
-    )
-    assert response.status_code == 200
-    data = response.json()
-    assert "path" in data
-    # Le mock peut ne pas être appelé si le vrai service est utilisé
-    # Vérifions juste que la réponse est correcte
-    assert isinstance(data["path"], str)
-
-
-def test_set_unity_dialogues_path_invalid(client, mock_config_service):
-    """Test de configuration du chemin Unity avec chemin invalide."""
-    mock_config_service.set_unity_dialogues_path.return_value = False
-    new_path = "/invalid/path"
-    response = client.put(
-        "/api/v1/config/unity-dialogues-path",
-        json={"path": new_path}
-    )
-    # Le service peut accepter n'importe quel chemin et retourner False
-    # ou lever une exception. Vérifions que la réponse est cohérente
-    assert response.status_code in [200, 422, 500]
 
 
 class TestLLMConfig:
@@ -190,7 +152,7 @@ class TestContextFields:
             ]
         })
         mock_context_builder.serialize_context_to_text = MagicMock(return_value="Test Character\nTest content for preview")
-        mock_context_builder._count_tokens = MagicMock(return_value=10)
+        mock_context_builder.count_tokens = MagicMock(return_value=10)
         mock_context_builder.count_tokens = MagicMock(return_value=10)
         
         request_data = {
@@ -206,13 +168,9 @@ class TestContextFields:
         }
         response = client.post("/api/v1/config/context-fields/preview", json=request_data)
         
-        # L'endpoint peut ne pas exister (405) ou exister (200)
-        assert response.status_code in [200, 405, 500]
-        if response.status_code == 200:
-            data = response.json()
-            assert "preview" in data
-            assert "tokens" in data
-            assert isinstance(data["tokens"], int)
+        assert response.status_code == 200
+        assert response.json()["preview"] == "Test Character\nTest content for preview"
+        assert response.json()["tokens"] == 10
     
     def test_get_context_fields_for_element_type(self, client, mock_config_service, mock_context_builder):
         """Test de récupération des champs pour un type d'élément."""
@@ -227,10 +185,6 @@ class TestContextFields:
 
 class TestTemplates:
     """Tests pour les endpoints de templates."""
-    
-
-
-
 
     def test_get_template_file_paths(self, client, mock_config_service):
         """Test de récupération des chemins des fichiers de templates."""
@@ -243,13 +197,11 @@ class TestTemplates:
         
         response = client.get("/api/v1/config/template-file-paths")
         
-        # L'endpoint peut ne pas exister (405), exister (200), ou avoir une erreur (500)
-        assert response.status_code in [200, 405, 500]
-        if response.status_code == 200:
-            data = response.json()
-            # L'API retourne scene_instructions_dir et author_profiles_dir, pas _path
-            assert "scene_instructions_dir" in data or "scene_instruction_templates_path" in data
-            assert "author_profiles_dir" in data or "author_profile_templates_path" in data
+        assert response.status_code == 200
+        data = response.json()
+        assert set(data) == {"system_prompt_path", "config_dir"}
+        assert Path(data["system_prompt_path"]).is_file()
+        assert Path(data["config_dir"]).is_dir()
 
 
 class TestDefaultSystemPrompt:
@@ -257,11 +209,9 @@ class TestDefaultSystemPrompt:
     
     def test_get_default_system_prompt(self, client, mock_config_service):
         """Test de récupération du system prompt par défaut."""
-        response = client.get("/api/v1/config/default-system-prompt")
-        
-        # L'endpoint peut retourner 200 ou 500 selon l'implémentation
-        assert response.status_code in [200, 500]
-        if response.status_code == 200:
-            data = response.json()
-            assert "system_prompt" in data or "prompt" in data
+        mock_config_service.get_default_system_prompt.return_value = "Tu écris des dialogues."
 
+        response = client.get("/api/v1/config/default-system-prompt")
+
+        assert response.status_code == 200
+        assert response.json() == {"prompt": "Tu écris des dialogues."}

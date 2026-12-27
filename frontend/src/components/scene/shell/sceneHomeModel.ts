@@ -26,8 +26,8 @@ function parts(entries: Array<[string | null, SceneMetaTone]>): SceneMetaPart[] 
 
 /**
  * Carte de la vue Couvertures (story 20.20 lot C, board `Ambiance`) : répliques et « À VALIDER » à
- * côté des portraits (`counts`), puis suites et réponses vides (`tallies`) et la date (`modified`),
- * dans l'ordre de la ligne.
+ * côté des portraits (`counts`), puis l'ouverture aux invités pour qui peut la changer, les suites et
+ * réponses vides (`tallies`) et la date (`modified`), dans l'ordre de la ligne.
  */
 export function sceneCardMeta(
   scene: UnityDialogueMetadata,
@@ -39,6 +39,7 @@ export function sceneCardMeta(
       [counted(scene.pending_count, 'À VALIDER', 'À VALIDER'), 'pending'],
     ]),
     tallies: parts([
+      [scene.guest_visible && scene.capabilities?.can_delete ? 'OUVERTE AUX INVITÉS' : null, 'muted'],
       [counted(scene.open_slot_count, 'SUITE À ÉCRIRE', 'SUITES À ÉCRIRE'), 'muted'],
       [counted(scene.empty_choice_count, 'RÉPONSE VIDE', 'RÉPONSES VIDES'), 'muted'],
     ]),

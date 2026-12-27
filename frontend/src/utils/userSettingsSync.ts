@@ -14,7 +14,6 @@ import {
   attachContextSettingsAdapter,
   forgetPendingContextHydration,
   USER_SETTINGS_REGISTRY,
-  waitForContextRehydrate,
   type ContextSettingsAdapter,
   type UserSettingKey,
 } from './userSettingsRegistry'
@@ -34,6 +33,13 @@ const debounceTimers: Partial<
 let activeAccountId: string | null = null
 let hydrationInProgress = false
 let syncGeneration = 0
+/** Réglages envoyés pendant la lecture du compte : ce qu'elle rend pour eux date d'avant. */
+let savedDuringRead: Array<[UserSettingsNamespace, UserSettingKey]> = []
+
+/** À appeler par un store qui envoie lui-même son réglage, une fois la copie locale écrite. */
+export function noteUserSettingSaved(namespace: UserSettingsNamespace, key: UserSettingKey): void {
+  savedDuringRead.push([namespace, key])
+}
 
 export function isUserSettingsSyncEligible(user: UserResponse | null): user is UserResponse {
   return Boolean(user && user.role !== 'guest')
@@ -119,11 +125,11 @@ export async function synchronizeUserSettings(user: UserResponse): Promise<void>
   activeAccountId = user.id
   hydrationInProgress = true
   try {
-    await waitForContextRehydrate()
-    if (generation !== syncGeneration || activeAccountId !== user.id) return
     clearForeignAccountLocalCaches(user.id)
+    savedDuringRead = []
     const server = await getAllUserSettings()
     if (generation !== syncGeneration || activeAccountId !== user.id) return
+    for (const [namespace, key] of savedDuringRead) delete server[namespace]?.[key]
     cacheServerSettings(server)
     for (const listener of listeners) listener(server)
     await migrateMissingSettings(user.id, server)

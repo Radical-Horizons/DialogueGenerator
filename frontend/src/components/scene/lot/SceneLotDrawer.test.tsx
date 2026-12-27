@@ -63,6 +63,7 @@ function lot(overrides: Partial<SceneLotJob> = {}): SceneLotJob {
     prompt_tokens: 24000,
     completion_tokens: 1000,
     estimated_cost_eur: 0.46,
+    spent_tokens: 11_830,
     spent_cost_eur: 0.0184,
     ...overrides,
   }
@@ -179,7 +180,7 @@ describe('SceneLotDrawer — lot', () => {
     expect(screen.getByTestId('lot-drawer-title')).toHaveTextContent('1 / 2 suites générées')
     expect(screen.getByTestId('lot-drawer-sub')).toHaveTextContent('En cours : RÉUSSITE › RÉPONSE 02 · RÉUSSITE.')
     expect(screen.getByTestId('lot-cost')).toHaveTextContent('0,02 € SUR ≈ 0,46 €')
-    expect(screen.getByTestId('lot-tokens')).toHaveTextContent('≈ 12 500 SUR ≈ 25 000')
+    expect(screen.getByTestId('lot-tokens')).toHaveTextContent('11 830 SUR ≈ 25 000')
     expect(screen.getByTestId('lot-rest')).toHaveTextContent('1 SUITE')
     expect(within(screen.getByTestId('lot-parents')).getByText('Ouverture')).toBeInTheDocument()
     expect(within(screen.getByTestId('lot-parents')).getByLabelText(LOT_LABELS.stateNow)).toBeInTheDocument()

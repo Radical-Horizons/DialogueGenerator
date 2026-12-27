@@ -2,7 +2,9 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { JournalRecoveryBanner } from './JournalRecoveryBanner'
+import { useAuthStore } from '../../store/authStore'
 import { useGraphStore } from '../../store/graphStore'
+import type { RecoveredOver } from '../../store/types/graphState'
 import type { JournalEntry } from '../../utils/graphJournal'
 
 const { resumeJournal: realResume, discardJournalRecovery: realDiscard } = useGraphStore.getState()
@@ -10,6 +12,7 @@ const { resumeJournal: realResume, discardJournalRecovery: realDiscard } = useGr
 const savedAt = new Date(2026, 11, 3, 11, 24).getTime()
 
 const entry: JournalEntry = {
+  userId: 'ana',
   documentId: 'scene-a',
   seq: 4,
   baseRevision: 3,
@@ -18,15 +21,18 @@ const entry: JournalEntry = {
   scene: null,
   layout: {},
   flagBindings: [],
-  dirty: { scene: false, title: false, flags: false },
 }
 
-function propose(conflict: boolean, documentId = 'scene-a') {
+const signIn = (id: string) =>
+  useAuthStore.setState({ user: { id, username: id, role: 'writer', is_active: true } })
+
+function propose(conflict: boolean, documentId = 'scene-a', recovered: RecoveredOver | null = null) {
+  signIn('ana')
   const resumeJournal = vi.fn()
   const discardJournalRecovery = vi.fn()
   useGraphStore.setState({
     documentId: 'scene-a',
-    journalRecovery: { documentId, entry, conflict },
+    journalRecovery: { documentId, entry, conflict, recovered, base: null },
     resumeJournal,
     discardJournalRecovery,
   })
@@ -46,6 +52,13 @@ describe('JournalRecoveryBanner', () => {
     expect(screen.queryByTestId('journal-recovery-banner')).toBeNull()
   })
 
+  it('autre compte connecté sans recharger la page : la saisie du précédent ne lui est pas proposée', () => {
+    propose(false)
+    signIn('marc')
+    render(<JournalRecoveryBanner />)
+    expect(screen.queryByTestId('journal-recovery-banner')).toBeNull()
+  })
+
   it('annonce la saisie retrouvée avec son heure, Reprendre seul bouton plein', async () => {
     const { resumeJournal } = propose(false)
     render(<JournalRecoveryBanner />)
@@ -58,8 +71,8 @@ describe('JournalRecoveryBanner', () => {
     expect(status.querySelector('button')).toBeNull()
     expect(screen.queryByTestId('journal-recovery-conflict')).toBeNull()
     const resume = screen.getByRole('button', { name: 'Reprendre' })
-    expect(resume.style.background).not.toBe('transparent')
-    expect(screen.getByRole('button', { name: 'Écarter' }).style.background).toBe('transparent')
+    expect(resume).toHaveClass('dg-btn-primary')
+    expect(screen.getByRole('button', { name: 'Écarter' })).not.toHaveClass('dg-btn-primary')
 
     await userEvent.click(resume)
     expect(resumeJournal).toHaveBeenCalledTimes(1)
@@ -85,8 +98,17 @@ describe('JournalRecoveryBanner', () => {
     propose(true)
     render(<JournalRecoveryBanner />)
     expect(screen.getByTestId('journal-recovery-conflict')).toHaveTextContent(
-      'MODIFIÉ AILLEURS DEPUIS · REPRENDRE REMPLACE CETTE VERSION',
+      'MODIFIÉ AILLEURS DEPUIS · REPRENDRE RÉUNIT LES DEUX',
     )
+  })
+
+  it.each([
+    [false, 'SCÈNE RÉCUPÉRÉE D’UNE SAUVEGARDE DEPUIS · REPRENDRE REMET LA VÔTRE'],
+    [true, 'SCÈNE RÉCUPÉRÉE D’UNE SAUVEGARDE DEPUIS, PUIS MODIFIÉE · REPRENDRE REMET LA VÔTRE'],
+  ])('scène récupérée d’une sauvegarde depuis (modifiée ensuite : %s) : Reprendre remet celle de l’auteur', (isWorkedOn, text) => {
+    propose(true, 'scene-a', { from: 3, isWorkedOn })
+    render(<JournalRecoveryBanner />)
+    expect(screen.getByTestId('journal-recovery-conflict').textContent).toContain(text)
   })
 
   it('Écarter délègue au store', async () => {

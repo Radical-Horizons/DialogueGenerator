@@ -8,10 +8,10 @@ import type { Node } from 'reactflow'
 import * as graphAPI from '../api/graph'
 import { estimateTextCardHeight, TEXT_CARD_WIDTH } from '../utils/textCardLayout'
 import * as graphDevLog from '../utils/graphDevLog'
+import { loadScene } from '../testFixtures/loadScene'
 
 // Mock graphAPI
 vi.mock('../api/graph', () => ({
-  saveGraphAndWrite: vi.fn(),
   generateNode: vi.fn(),
   detectContextDropping: vi.fn(),
   validateGraph: vi.fn(),
@@ -400,22 +400,20 @@ describe('useGraphStore - Pending save state', () => {
 
   describe('Story 2.2 (AC #4): graph unload on dialogue change', () => {
     it('after loading B, state nodes/edges match B only; no leak of previous graph', async () => {
-      const documentOf = (name: string) =>
-        JSON.stringify({
-          schemaVersion: '1.2.0',
-          nodes: [
-            { id: `n${name}1`, speaker: name, line: `${name}1`, nextNode: `n${name}2` },
-            { id: `n${name}2`, speaker: name, line: `${name}2` },
-          ],
-        })
+      const documentOf = (name: string) => ({
+        schemaVersion: '1.2.0',
+        nodes: [
+          { id: `n${name}1`, speaker: name, line: `${name}1`, nextNode: `n${name}2` },
+          { id: `n${name}2`, speaker: name, line: `${name}2` },
+        ],
+      })
       const linksOf = () => useGraphStore.getState().edges.map((e) => `${e.source}->${e.target}`)
-      const { loadDialogueFromRawJson } = useGraphStore.getState()
 
-      await loadDialogueFromRawJson(documentOf('A'), 'a')
+      await loadScene(documentOf('A'), 'a')
       expect(useGraphStore.getState().nodes.map((n) => n.id)).toEqual(['nA1', 'nA2'])
       expect(linksOf()).toEqual(['nA1->nA2'])
 
-      await loadDialogueFromRawJson(documentOf('B'), 'b')
+      await loadScene(documentOf('B'), 'b')
       expect(useGraphStore.getState().nodes.map((n) => n.id)).toEqual(['nB1', 'nB2'])
       expect(linksOf()).toEqual(['nB1->nB2'])
     })

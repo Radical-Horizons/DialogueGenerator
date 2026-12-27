@@ -1,5 +1,5 @@
 /** Réglages › Sauvegardes (story 10.3, R4) : ce que l'auteur voit et déclenche. */
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { QueryClient, QueryClientProvider, useQuery } from '@tanstack/react-query'
@@ -25,6 +25,7 @@ import {
   type SceneArchive,
   type SceneBackups,
 } from '../../api/sceneBackups'
+import { useAuthStore } from '../../store/authStore'
 import { triggerBlobDownload } from '../../utils/downloadBlob'
 import { SCENE_BINDER_QUERY_KEY } from '../../utils/sceneBinderQuery'
 import { BackupsSettings } from './BackupsSettings'
@@ -36,6 +37,7 @@ const archive = (id: string, over: Partial<SceneArchive> = {}): SceneArchive => 
   readable: true,
   scene_count: 35,
   unreadable_scene_count: 0,
+  has_author_data: true,
   kept_as: 'daily',
   ...over,
 })
@@ -79,8 +81,14 @@ function renderSection(stacked = false) {
 const refusal = (message: string) =>
   Object.assign(new Error(message), { response: { data: { error: { code: 'X', message } } } })
 
+const signIn = (role: 'admin' | 'writer') =>
+  useAuthStore.setState({ user: { id: 'u', username: 'marc', role, is_active: true } as never, isAuthenticated: true })
+
+afterEach(() => useAuthStore.setState({ user: null, isAuthenticated: false }))
+
 beforeEach(() => {
   vi.clearAllMocks()
+  signIn('admin')
   vi.mocked(getSceneBackups).mockResolvedValue(backups())
   vi.mocked(getArchivedScenes).mockResolvedValue(SCENES)
 })
@@ -185,20 +193,34 @@ describe('BackupsSettings', () => {
     expect(screen.getByText('Aucune scène à ce titre dans cette archive.')).toBeInTheDocument()
   })
 
-  it('archive illisible : signalée, seulement téléchargeable', async () => {
+  it('archive illisible : signalée, elle reste sur le serveur', async () => {
     vi.mocked(getSceneBackups).mockResolvedValue(
       backups({ archives: [archive('ok'), archive('abimee', { readable: false, scene_count: null, kept_as: null })] }),
     )
-    vi.mocked(downloadSceneArchive).mockResolvedValue(new Blob(['PK']))
     renderSection()
     const row = await screen.findByTestId('backup-archive-abimee')
     expect(row).toHaveTextContent('ARCHIVE ILLISIBLE')
-    expect(within(row).queryByRole('button', { name: /Récupérer/ })).toBeNull()
+    // Le serveur ne peut pas en retirer les comptes : il ne la donne pas.
+    expect(within(row).queryAllByRole('button')).toEqual([])
     expect(within(screen.getByTestId('backup-archive-ok')).getByRole('button', { name: /Récupérer/ })).toBeEnabled()
-    await userEvent.click(within(row).getByRole('button', { name: /Télécharger/ }))
+  })
+
+  it('archive lisible : se télécharge sous son nom', async () => {
+    vi.mocked(downloadSceneArchive).mockResolvedValue(new Blob(['PK']))
+    renderSection()
+    await userEvent.click(await screen.findByRole('button', { name: /Télécharger/ }))
     await waitFor(() =>
-      expect(triggerBlobDownload).toHaveBeenCalledWith(expect.objectContaining({ filename: 'abimee.zip' })),
+      expect(triggerBlobDownload).toHaveBeenCalledWith(expect.objectContaining({ filename: 'a1.zip' })),
     )
+  })
+
+  it('auteur sans administration : récupère une scène, sans télécharger celles des autres', async () => {
+    signIn('writer')
+    renderSection()
+    const row = await screen.findByTestId('backup-archive-a1')
+    expect(within(row).getAllByRole('button').map((button) => button.textContent)).toEqual([
+      expect.stringContaining('Récupérer une scène'),
+    ])
   })
 
   it('au téléphone, chaque cible fait 44 px', async () => {

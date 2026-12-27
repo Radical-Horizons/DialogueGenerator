@@ -75,16 +75,19 @@ class DialoguesSearchRepository:
                 (document_id,),
             )
 
-    def search(self, match_query: str, *, limit: int = 200) -> list[str]:
-        """Retourne les ``document_id`` matchant la requête FTS."""
+    def search(self, match_query: str) -> list[str]:
+        """Retourne tous les ``document_id`` trouvés.
+
+        Sans limite : les droits se vérifient après, et une borne ici cacherait à un auteur ses
+        propres scènes derrière celles des autres.
+        """
         rows = self._database.execute_fetchall(
             """
             SELECT document_id
             FROM dialogues_search_fts
             WHERE dialogues_search_fts MATCH ?
-            LIMIT ?
             """,
-            (match_query, limit),
+            (match_query,),
         )
         return [str(row[0]) for row in rows]
 

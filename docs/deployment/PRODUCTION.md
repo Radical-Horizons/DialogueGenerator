@@ -22,9 +22,12 @@ ssh ubuntu@137.74.115.203
 ### Déploiement : Git sur le VPS
 
 - `npm run deploy` part d'un dépôt local propre et identique à `origin/<branche>`, sinon il refuse (`-SkipPreflight` pour passer outre). `npm run deploy -- -DryRun` affiche les commandes distantes sans rien lancer.
-- Déroulé : build local → envoi dans `frontend/dist.next` → sauvegarde → **`git reset --hard origin/main`** → **`pip install`** → redémarrage → attente de `/health` à la version de `package.json` (90 s) → bascule de `frontend/dist`. Au premier échec le script s'arrête en code 1, et l'ancien frontend reste en ligne tant que la nouvelle API n'a pas répondu.
+- Déroulé : build local → envoi dans `frontend/dist.next` → fin des générations en cours → sauvegarde → réglages du serveur gardés en surcharge → **`git reset --hard origin/main`** → **`pip install`** → fin des générations lancées entre-temps → redémarrage → attente de `/health` à la version de `package.json` (90 s) → bascule de `frontend/dist`. Au premier échec le script s'arrête en code 1, et l'ancien frontend reste en ligne tant que la nouvelle API n'a pas répondu.
 - Les modifications faites sur le serveur dans des fichiers suivis (ex. `data/GDD_categories`) sont **écrasées** par GitHub — comportement voulu — mais copiées d'abord dans la sauvegarde.
+- Les modèles, tarifs et réglages de synchro changés depuis l'application vivent dans `config/llm_config.local.json`, `config/llm_pricing.local.json` et `data/gdd_notion_sync/settings.local.json` : git les ignore, un déploiement ne les touche pas. Les supprimer, c'est revenir aux valeurs livrées (puis redémarrer).
 - Ancien mode merge : lancer le script PowerShell avec **`-GitUseAutostash`** si tu dois absolument tenter un `git pull --autostash`.
+- **Générations en cours** : le script lit `active_operations` dans `/health` et attend zéro avant de toucher au code, puis de nouveau avant de redémarrer. Au bout de 10 minutes d'attente en tout, il continue en l'annonçant (`-GenerationWaitSeconds 60` pour attendre moins, `0` pour ne pas attendre, par exemple quand l'API en place est bloquée). Une API qui tarde à répondre est attendue ; arrêtée, ou trop ancienne pour donner ce compte, elle ne l'est pas.
+- **Version de Python** : `.python-version` est la référence, celle que la CI teste. Si le venv du serveur en a une autre, le script s'arrête avant de rien changer : écrire la version du serveur dans `.python-version` (la CI la testera), ou refaire le venv du serveur. `-SkipPreflight` réduit l'arrêt à un avertissement.
 - Branche suivie : **`main`**. Un correctif : `npm run deploy -- -GitRemoteBranch hotfix/1.14.7`, depuis cette branche.
 
 ### Sauvegardes et retour arrière
@@ -45,8 +48,9 @@ SAUVEGARDE=$(ls -d ../DialogueGeneratorV2-backups/2* | tail -n 1)
 # Récupérer un fichier écrasé par le déploiement
 cp -a "$SAUVEGARDE/fichiers/data/presets/<fichier>.json" data/presets/
 
-# Revenir au code d'avant
+# Revenir au code d'avant, avec les réglages d'alors
 git reset --hard "$(cat "$SAUVEGARDE/commit.txt")"
+[ -d "$SAUVEGARDE/fichiers" ] && cp -a "$SAUVEGARDE/fichiers/." .
 .venv/bin/pip install -r requirements.lock
 sudo systemctl restart dialogue-generator
 
@@ -57,6 +61,10 @@ cp "$SAUVEGARDE/app.db" data/app.db
 sudo systemctl start dialogue-generator
 ```
 
+La copie de `fichiers/` compte : une version d'avant décembre 2026 lit les modèles, tarifs et
+réglages dans les fichiers versionnés que `git reset` vient de remettre à leur état livré, et ignore
+les `config/*.local.json` où la version suivante les a rangés. Une version plus récente les y relira.
+
 Le frontend d'avant se remet en redéployant la version précédente.
 
 ## 🌐 URLs d'Accès
@@ -66,10 +74,10 @@ Le frontend d'avant se remet en redéployant la version précédente.
 - **`demo.auto-diffusion.net`** pointe vers la même machine (**`137.74.115.203`**). C’est l’URL à utiliser pour **`PUBLIC_ORIGIN`** / CORS en HTTPS en prod.
 - Les URLs ci‑dessous en **`http://IP`** restent valides pour des tests directs ou l’accès par IP.
 
-### Validation `context_config` / GDD (dev vs prod)
+### Champs de `context_config` absents du GDD
 
 - Les chemins de `context_config.json` absents du schéma GDD détecté sont des **avertissements** : à l’exécution, l’organizer les **filtre** (comme en dev — panneau contexte / UI inchangés).
-- En **`ENVIRONMENT=production`**, le démarrage **ne bloque plus** sur ces écarts (aligné sur le comportement runtime). Les logs restent en **WARNING** ; rapport détaillé : **`STARTUP_REPORT=full`** ou **`npm run diagnose:prod-context`**.
+- Ils n’arrêtent jamais le démarrage, en production comme en dev. Rapport détaillé : **`STARTUP_REPORT=full`** ou **`npm run diagnose:context-fields`**.
 
 ### Frontend (Interface Web)
 - **URL principale** : http://137.74.115.203
@@ -79,8 +87,7 @@ Le frontend d'avant se remet en redéployant la version précédente.
 
 - **Base URL** : http://137.74.115.203/api
 - **API v1** : http://137.74.115.203/api/v1
-- **Documentation Swagger** : http://137.74.115.203/api/docs
-- **Documentation ReDoc** : http://137.74.115.203/api/redoc
+- **Documentation interactive** : coupée en production ; elle se lit sur un poste, `http://localhost:4243/api/docs`
 
 ### Health Checks
 
@@ -113,64 +120,33 @@ curl http://localhost:4242/api/v1/healthcheck
 ```json
 {
   "status": "healthy",
+  "reasons": [],
+  "active_operations": 0,
   "service": "DialogueGenerator API",
   "timestamp": "2026-01-24T18:30:00Z",
   "app_version": "1.14.7"
 }
 ```
 
-Cette réponse publique ne donne que l'état global : les vérifications (chemins, environnement, erreurs) sont dans `/health/detailed`.
+`status` autre que `healthy` : `reasons` dit pourquoi en une phrase par problème (« GDD incomplet : fichiers illisibles ou absents », « Démarrage incomplet : voir le journal du serveur »…). Les chemins, noms de fichiers et textes d'erreur sont dans `/health/detailed`. `active_operations` : générations et écritures en cours, que le déploiement laisse finir.
 
 ### Health Check Détaillé
 
-Vérifie tous les composants (GDD, Vision.json, etc.) ; réservé à l'administrateur (jeton requis) :
+Même état, vérification par vérification ; réservé à l'administrateur (jeton requis) :
 
-```bash
-curl http://137.74.115.203/health/detailed | jq
+```powershell
+$env:API_PASSWORD = Read-Host "Mot de passe admin de la production"
+npm run api:invoke -- -Method GET -Path /health/detailed -BaseUrl https://demo.auto-diffusion.net
 ```
 
-**Réponse attendue** :
-```json
-{
-  "status": "healthy",
-  "service": "DialogueGenerator API",
-  "timestamp": "2026-01-24T18:30:00Z",
-  "checks": [
-    {
-      "name": "config",
-      "status": "healthy"
-    },
-    {
-      "name": "storage",
-      "status": "healthy"
-    },
-    {
-      "name": "gdd_files",
-      "status": "healthy",
-      "details": {
-        "count": 144,
-        "path": "/opt/DialogueGeneratorV2/data/GDD_categories"
-      }
-    },
-    {
-      "name": "vision_file",
-      "status": "healthy",
-      "details": {
-        "path": "/opt/DialogueGeneratorV2/data/Vision.json"
-      }
-    },
-    {
-      "name": "llm_connectivity",
-      "status": "healthy"
-    }
-  ]
-}
-```
+Sans `-BaseUrl`, la commande interroge l'API de développement du poste.
+
+`checks` porte `config`, `storage`, `database`, `gdd_files` (fichiers illisibles dans `details.issues`), `startup` (étapes en échec dans `details.failed_steps`) et `llm_connectivity`.
 
 **Statuts possibles** :
 - `healthy` : Tout fonctionne correctement
-- `degraded` : L'application fonctionne mais avec des limitations (ex: certains fichiers GDD manquants)
-- `unhealthy` : Problème critique, l'application ne peut pas fonctionner correctement
+- `degraded` (HTTP 200) : l'application sert, mais il lui manque quelque chose (fiches illisibles, étape du démarrage en échec)
+- `unhealthy` (HTTP 503) : base, dossier des scènes ou configuration de sécurité hors service
 
 ### Test des Endpoints API
 
@@ -183,23 +159,9 @@ curl -X POST http://137.74.115.203/api/v1/auth/login \
   -d '{"username":"test","password":"test"}'
 ```
 
-#### Test de génération de dialogue
+#### Test de génération
 
-```bash
-# Nécessite un token JWT valide
-curl -X POST http://137.74.115.203/api/v1/dialogues/generate \
-  -H "Content-Type: application/json" \
-  -H "Authorization: Bearer YOUR_TOKEN" \
-  -d '{...}'
-```
-
-### Script de Vérification Automatique
-
-Depuis Windows, utilisez le script de vérification :
-
-```powershell
-.\scripts\verify_deployment.ps1 -BaseUrl "http://137.74.115.203"
-```
+Une réplique générée depuis l'interface : c'est le seul essai qui passe par toute la chaîne.
 
 ## 🛠️ Commandes Utiles
 
@@ -217,9 +179,6 @@ sudo systemctl stop dialogue-generator
 
 # Redémarrer le service
 sudo systemctl restart dialogue-generator
-
-# Recharger la configuration (sans interruption)
-sudo systemctl reload dialogue-generator
 
 # Activer le démarrage automatique
 sudo systemctl enable dialogue-generator
@@ -285,34 +244,10 @@ python --version
 pip list
 ```
 
-### Mise à Jour du Code
-
-```bash
-# Se connecter au serveur
-ssh ubuntu@137.74.115.203
-cd /opt/DialogueGeneratorV2
-
-# Récupérer les dernières modifications
-git pull origin main
-
-# Mettre à jour les dépendances Python (si nécessaire)
-source .venv/bin/activate
-pip install -r requirements.lock
-
-# Rebuild le frontend (si nécessaire)
-cd frontend
-npm install
-npm run build
-cd ..
-
-# Redémarrer le service
-sudo systemctl restart dialogue-generator
-
-# Vérifier que tout fonctionne
-curl http://localhost:4242/health
-```
-
 ### Gestion des Fichiers GDD
+
+Les fiches sont dans git : chaque déploiement les remet à la version commitée
+(`docs/deployment/DATA_MAINTENANCE.md`). Seules les images se copient à la main.
 
 ```bash
 # Vérifier les fichiers GDD
@@ -320,10 +255,6 @@ ls -la /opt/DialogueGeneratorV2/data/GDD_categories/
 
 # Vérifier Vision.json
 ls -la /opt/DialogueGeneratorV2/data/Vision.json
-
-# Uploader des fichiers depuis Windows (PowerShell)
-scp data/GDD_categories/*.json ubuntu@137.74.115.203:/opt/DialogueGeneratorV2/data/GDD_categories/
-scp data/Vision.json ubuntu@137.74.115.203:/opt/DialogueGeneratorV2/data/
 ```
 
 ### Configuration
@@ -437,24 +368,34 @@ Le chemin normal est `npm run deploy` (sauvegarde et contrôles compris, voir pl
 ```bash
 # Sur le serveur
 cd /opt/DialogueGeneratorV2
-git pull origin main
+git fetch origin main
 
-# Si dépendances Python changées
-source .venv/bin/activate
-pip install -r requirements.lock
+# Réglages faits sur le serveur, à ranger avant que git ne remette les fichiers versionnés
+OUTIL="$(mktemp -d)"
+git archive origin/main scripts services | tar -x -C "$OUTIL"
+.venv/bin/python "$OUTIL/scripts/keep_server_config.py" "$PWD"
 
-# Si frontend changé
-cd frontend
-npm install
-npm run build
-cd ..
+# Un « git pull » serait refusé si le serveur a modifié un fichier versionné
+git reset --hard origin/main
+.venv/bin/pip install -r requirements.lock
 
-# Redémarrer
+# Interface
+npm --prefix frontend ci
+npm --prefix frontend run build
+
+# Redémarrer (coupe les générations en cours : active_operations de /health)
 sudo systemctl restart dialogue-generator
 
 # Vérifier
 curl http://localhost:4242/health
 ```
+
+### Au déploiement qui ferme les scènes aux invités (migration 018)
+
+Toutes les scènes existantes deviennent fermées aux visiteurs sans compte. **Après ce déploiement, ouvrir
+les scènes à montrer, sinon l'invité ne voit rien** : connecté en propriétaire ou en administrateur, ouvrir
+la scène, « fiche de scène ▾ » › Partager, cocher « Visible par les invités ». Vérifier ensuite dans une
+fenêtre de navigation privée : l'Accueil doit lister ces scènes, et elles seules.
 
 ## 🐛 Troubleshooting
 
@@ -493,8 +434,8 @@ sudo systemctl status nginx
 ### Les fichiers GDD ne sont pas trouvés
 
 ```bash
-# Vérifier les chemins
-curl http://localhost:4242/health/detailed | jq
+# Ce qui manque, en une phrase (`reasons`) ; les noms de fichiers sont dans le contrôle détaillé
+curl http://localhost:4242/health
 
 # Vérifier les permissions
 ls -la /opt/DialogueGeneratorV2/data/GDD_categories/
@@ -522,13 +463,8 @@ ls -la /opt/DialogueGeneratorV2/frontend/dist/index.html
 
 ### Health Checks Réguliers
 
-Mettre en place un monitoring qui vérifie régulièrement :
-
-```bash
-# Health check basique (toutes les 5 minutes)
-# Note: Nécessite que mailx ou un service de notification soit configuré
-*/5 * * * * curl -f http://localhost:4242/health > /dev/null 2>&1 || echo "API down" | mail -s "Alert" admin@example.com
-```
+- **Le serveur est-il vivant ?** Un surveillant extérieur : `SCENE_BACKUP_HEARTBEAT_URL`, appelé après chaque sauvegarde, prévient par son silence (`docs/deployment/SAUVEGARDES.md`, « Être prévenu d'une panne »).
+- **Plus vite qu'une fois par jour** : une sonde HTTP externe toutes les 5 minutes sur `https://demo.auto-diffusion.net/health`, qui alerte si le code n'est pas 200 ou si la réponse contient `"degraded"`.
 
 ### Métriques à Surveiller
 
@@ -566,7 +502,7 @@ Le firewall (UFW) est configuré pour autoriser uniquement :
 - ✅ Mettre à jour régulièrement le système (`sudo apt update && sudo apt upgrade`)
 - ✅ Surveiller les logs pour détecter les intrusions
 - ✅ Ne jamais commiter le fichier `.env`
-- ✅ Sauvegardes des scènes : automatiques chaque nuit, hors du dossier de l'application ; régler la copie dans un dépôt privé (`docs/deployment/SAUVEGARDES.md`)
+- ✅ Sauvegardes (scènes et données d’auteur) : automatiques chaque nuit, hors du dossier de l'application ; régler la copie dans un dépôt privé (`docs/deployment/SAUVEGARDES.md`)
 - ✅ GDD et Vision.json : Notion en est la source, une synchronisation les refait
 
 ## 📚 Documentation Complémentaire
@@ -574,19 +510,18 @@ Le firewall (UFW) est configuré pour autoriser uniquement :
 - **Guide de déploiement complet** : `docs/guides/DEPLOYMENT.md`
 - **Script de déploiement** : `scripts/deploy-production.sh`
 - **Configuration Nginx** : `docs/deployment/nginx.conf.example`
-- **Configuration Gunicorn** : `docs/deployment/gunicorn.conf.example` ; fichier **versionné** à la racine `gunicorn.conf.py` qui fait foi (**`workers = 1`** : jobs de génération + SSE en mémoire — plusieurs workers sans sticky sessions → 404 sur le stream ; **`max_requests = 0`** : recycler ce worker couperait les générations en cours)
-- **Sauvegardes des scènes** : `docs/deployment/SAUVEGARDES.md` (archives de la nuit, dépôt privé, récupération, perte du serveur)
+- **Configuration Gunicorn** : `gunicorn.conf.py`, versionné à la racine, le même sur le serveur et dans les tests (**`workers = 1`** : jobs de génération + SSE en mémoire — plusieurs workers sans sticky sessions → 404 sur le stream ; **`max_requests = 0`** : recycler ce worker couperait les générations en cours)
+- **Sauvegardes** : `docs/deployment/SAUVEGARDES.md` (archives de la nuit, dépôt privé, récupération, restauration des comptes, perte du serveur)
 - **Maintenance des données GDD** : `docs/deployment/DATA_MAINTENANCE.md`
 
 ## 📝 Notes Importantes
 
 - ⚠️ Le port 4242 n'est **pas exposé publiquement**, seul Nginx y accède
 - ⚠️ Le fichier `.env` contient des secrets, **ne jamais le commiter**
-- ⚠️ Les fichiers GDD doivent être uploadés manuellement après le déploiement
 - ⚠️ Le service systemd s'appelle `dialogue-generator` (pas `dialogue-generator.service` dans les commandes)
 - ⚠️ Après modification de `.env`, redémarrer le service : `sudo systemctl restart dialogue-generator`
 
 ---
 
-**Dernière mise à jour** : 2026-12-24  
+**Dernière mise à jour** : 2026-12-26  
 **Maintenu par** : Équipe DialogueGenerator

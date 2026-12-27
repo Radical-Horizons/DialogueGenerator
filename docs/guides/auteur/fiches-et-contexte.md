@@ -14,13 +14,13 @@ Texte des fiches modifiable dans Notion seulement.
 
 ## Synchroniser une fiche
 
-Sur la fiche ouverte, cliquer sur **Synchroniser** (compte requis).
+Sur la fiche ouverte, cliquer sur **Synchroniser**.
 
 GDD↑ sur une carte ([lentille Technique](scene-et-vues.md#la-vue-graphe)) : GDD modifié depuis la génération de la réplique.
 
 ## Images des fiches
 
-- Ajouter : **Image…**, sur la fiche ouverte, ou à côté du PNJ, du PJ ou du lieu dans la fiche de scène dépliée (PNG, JPEG, WebP ou GIF, 10 Mo au maximum, compte requis).
+- Ajouter : **Image…**, sur la fiche ouverte, ou à côté du PNJ, du PJ ou du lieu dans la fiche de scène dépliée (PNG, JPEG, WebP ou GIF, 10 Mo au maximum).
 - Retirer : **Retirer l'image**, écran Fiches, images ajoutées à la main seulement.
 - Sans image ajoutée : première image de la page Notion, à la synchronisation.
 
@@ -32,7 +32,7 @@ Palette (CTRL+K), 2 caractères au minimum : groupe FICHES DU GDD (nom, épithè
 
 ## Ce que le modèle saura : le tiroir Contexte
 
-Ouvrir : **CONTEXTE** dans la barre d'état, ou palette (compte requis, hors téléphone).
+Ouvrir : **CONTEXTE** dans la barre d'état, ou palette (hors téléphone).
 
 - **Voir le prompt complet ›** : prompt de la prochaine suite.
 - **BUDGET** : taille maximale du contexte, en tokens.
@@ -68,7 +68,7 @@ Taper @ dans le brief, puis le début du nom. La fiche est ajoutée aux fiches l
 
 ## Règles de contexte
 
-Suggestions de types de fiches selon le type de dialogue (Salutation, Confrontation, Révélation). Ouvrir : tiroir Contexte ou **Actions ▾**, puis **Règles de contexte**. Aucune fiche ajoutée automatiquement.
+Suggestions de types de fiches selon le type de dialogue (Salutation, Confrontation, Révélation). Ouvrir : tiroir Contexte ou **Actions ▾**, puis **Règles de contexte**. Aucune fiche ajoutée automatiquement. Modification : administrateur.
 
 Champs des fiches envoyés à l'IA : [Notion et GDD](reglages-et-profils.md#notion-et-gdd).
 

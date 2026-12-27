@@ -6,7 +6,7 @@
  * blob par `apiClient` (le cache HTTP privé de l'URL versionnée la garde), gardée en cache de
  * module par `clé|variante|version`, et son URL d'objet révoquée quand la version change.
  */
-import { useEffect, useState } from 'react'
+import { useEffect, useReducer } from 'react'
 import { create } from 'zustand'
 import {
   deleteGddImage,
@@ -30,7 +30,7 @@ interface GddImageState {
   /** Dépose l'image d'une fiche ; l'index la connaît aussitôt, puis se relit en Pleine. */
   upload: (entryId: string, file: Blob, filename?: string) => Promise<GddImageEntry>
   remove: (entryId: string) => Promise<void>
-  /** Tests. */
+  /** Oublie index et images : un autre lecteur n'a pas droit aux mêmes. */
   reset: () => void
 }
 
@@ -166,20 +166,19 @@ export function useGddImage(entryId: string | null | undefined, variant: GddImag
   const entry = useGddImageEntry(entryId)
   const key = gddImageKey(entryId)
   const cacheKey = key && entry ? `${key}|${variant}|${entry.version}` : null
-  const [loaded, setLoaded] = useState<{ cacheKey: string; url: string | null } | null>(null)
+  const [, showLoaded] = useReducer((count: number) => count + 1, 0)
 
   useEffect(() => {
     if (!cacheKey || !key || !entry) return
     if (objectUrls.has(cacheKey)) return
     let alive = true
-    void loadObjectUrl(key, variant, entry.version).then((url) => {
-      if (alive) setLoaded({ cacheKey, url })
+    void loadObjectUrl(key, variant, entry.version).then(() => {
+      if (alive) showLoaded()
     })
     return () => {
       alive = false
     }
   }, [cacheKey, key, variant, entry])
 
-  if (!cacheKey) return null
-  return objectUrls.get(cacheKey) ?? (loaded?.cacheKey === cacheKey ? loaded.url : null)
+  return (cacheKey && objectUrls.get(cacheKey)) || null
 }

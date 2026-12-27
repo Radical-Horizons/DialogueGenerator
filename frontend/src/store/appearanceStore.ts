@@ -7,7 +7,7 @@
  */
 import { create } from 'zustand'
 import { putUserSettingsNamespace } from '../api/userSettings'
-import { isUserSettingsSyncEligible, subscribeUserSettingsHydration } from '../utils/userSettingsSync'
+import { isUserSettingsSyncEligible, noteUserSettingSaved, subscribeUserSettingsHydration } from '../utils/userSettingsSync'
 import type { SettingsSaveState } from '../utils/settingsModel'
 import { useAuthStore } from './authStore'
 import {
@@ -83,6 +83,7 @@ async function flushToAccount(): Promise<void> {
 
 function sendToAccount(appearance: Appearance): void {
   if (!isUserSettingsSyncEligible(useAuthStore.getState().user)) return
+  noteUserSettingSaved('interface', APPEARANCE_SETTING_KEY)
   queued = appearance
   void flushToAccount()
 }
@@ -142,8 +143,9 @@ watchSystem('(prefers-reduced-motion: reduce)', (reduce) => {
 subscribeUserSettingsHydration((server) => {
   const value = server.interface?.[APPEARANCE_SETTING_KEY]
   if (value === undefined) {
-    // Compte sans préférence : la copie locale (que la synchronisation lui envoie), vidée si elle
-    // appartenait à un autre compte — jamais l'apparence de l'autre compte restée en mémoire.
+    // Compte sans préférence, ou réglage changé pendant la lecture : la copie locale (que la
+    // synchronisation lui envoie), vidée si elle appartenait à un autre compte — jamais
+    // l'apparence de l'autre compte restée en mémoire.
     const appearance = loadLocalAppearance()
     useAppearanceStore.setState({ appearance })
     applyCurrent()

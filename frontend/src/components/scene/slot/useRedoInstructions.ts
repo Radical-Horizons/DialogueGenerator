@@ -2,7 +2,8 @@
 import { useRef, type RefObject } from 'react'
 import { useGraphStore } from '../../../store/graphStore'
 import { openDialogueId } from '../../../store/utils/dialogueOrigin'
-import { useWriteSlotStore, variantKey, type ReplySource } from '../../../store/writeSlotStore'
+import { useWriteSlotStore } from '../../../store/writeSlotStore'
+import { variantKey, type ReplySource } from '../../../store/writeSlot/model'
 import { choiceKeyOf } from '../../../utils/stableChoiceId'
 import { useOpeningEstimate, useWriteSlotEstimate } from './useWriteSlotEstimate'
 

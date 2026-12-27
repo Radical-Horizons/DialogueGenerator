@@ -1,12 +1,13 @@
 /**
  * Story 20.28 : enregistrement perdu (onglet fermé ou planté avant l'acquittement) retrouvé dans
- * le journal local. Carte `raised` (board `Etats` 04) au-dessus des trois vues (story 11.2) ;
- * l'auteur choisit, rien ne change avant.
+ * le journal local. Carte `raised` ancrée en bas de la vue ouverte (board `Etats` 04) ; l'auteur
+ * choisit, rien ne change avant.
  */
+import { useAuthStore } from '../../store/authStore'
 import { useGraphStore } from '../../store/graphStore'
 import { useViewportMode } from '../../hooks/useViewportMode'
 import { SCENE_TOUCH_TARGET_PX } from '../scene/shell/binderStyles'
-import { theme } from '../../theme'
+import { layer } from '../../theme/layers'
 import {
   redesignAccent,
   redesignControl,
@@ -42,11 +43,14 @@ const buttonBase = {
 export function JournalRecoveryBanner() {
   const recovery = useGraphStore((s) => s.journalRecovery)
   const documentId = useGraphStore((s) => s.documentId)
+  const userId = useAuthStore((s) => s.user?.id)
   const resumeJournal = useGraphStore((s) => s.resumeJournal)
   const discardJournalRecovery = useGraphStore((s) => s.discardJournalRecovery)
   const buttonHeight =
     useViewportMode() === 'desktop' ? DESKTOP_BUTTON_HEIGHT_PX : SCENE_TOUCH_TARGET_PX
   if (!recovery || recovery.documentId !== documentId) return null
+  // Déconnexion puis autre compte sans recharger : la scène restée ouverte tient encore l'entrée du précédent.
+  if (recovery.entry.userId !== userId) return null
 
   const clock = formatSaveClock(recovery.entry.savedAt)
   return (
@@ -55,8 +59,11 @@ export function JournalRecoveryBanner() {
       aria-label="Modifications retrouvées"
       data-testid="journal-recovery-banner"
       style={{
-        flex: 'none',
-        margin: '9px 12px',
+        position: 'absolute',
+        left: 12,
+        right: 12,
+        bottom: 14,
+        zIndex: layer.sceneNotice,
         display: 'flex',
         alignItems: 'center',
         flexWrap: 'wrap',
@@ -82,11 +89,13 @@ export function JournalRecoveryBanner() {
         style={{ ...monoStyle, flex: '1 1 220px', minWidth: 0, color: redesignText.strong }}
       >
         MODIFICATIONS NON ENREGISTRÉES RETROUVÉES{clock ? ` · ${clock}` : ''}
-        {recovery.conflict ? (
+        {recovery.recovered || recovery.conflict ? (
           <>
             <br />
             <span data-testid="journal-recovery-conflict" style={{ color: redesignText.secondary }}>
-              MODIFIÉ AILLEURS DEPUIS · REPRENDRE REMPLACE CETTE VERSION
+              {recovery.recovered
+                ? `SCÈNE RÉCUPÉRÉE D’UNE SAUVEGARDE DEPUIS${recovery.recovered.isWorkedOn ? ', PUIS MODIFIÉE' : ''} · REPRENDRE REMET LA VÔTRE`
+                : 'MODIFIÉ AILLEURS DEPUIS · REPRENDRE RÉUNIT LES DEUX'}
             </span>
           </>
         ) : null}
@@ -108,13 +117,9 @@ export function JournalRecoveryBanner() {
         <button
           type="button"
           onClick={resumeJournal}
-          style={{
-            ...buttonBase,
-            height: buttonHeight,
-            border: 'none',
-            background: redesignAccent.fill,
-            color: theme.button.primary.color,
-          }}
+          className="dg-btn-primary"
+          // Le mono de l'app s'arrête à 500 : au-delà, le navigateur épaissit les lettres lui-même.
+          style={{ ...buttonBase, height: buttonHeight, fontWeight: 500 }}
         >
           Reprendre
         </button>

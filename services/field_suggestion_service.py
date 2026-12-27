@@ -1,6 +1,6 @@
 """Service pour suggérer les champs pertinents selon le contexte de génération."""
 import logging
-from typing import List, Set, Optional
+from typing import Any, Dict, List, Optional, Set
 
 logger = logging.getLogger(__name__)
 
@@ -9,7 +9,7 @@ class FieldSuggestionService:
     """Suggère les champs pertinents selon le type de génération et le contexte."""
     
     # Règles heuristiques pour les suggestions
-    SUGGESTION_RULES = {
+    SUGGESTION_RULES: Dict[str, Dict[str, Any]] = {
         "dialogue": {
             "always": [
                 "Nom",

@@ -6,7 +6,7 @@
 
 - [ ] **Pas de double edge dialogue→test** : un seul edge par (dialogue, choice) vers le TestNode ; ID canonique `e:{nodeId}:choice:{choiceId}:test` (voir `graphEdgeBuilders.ts`, `testNodeSync.ts`, `documentToGraph.ts`).
 - [ ] **IDs legacy + stable** : les deux formats d’ID TestNode sont gérés (`test:choiceId` et `test-node-{nodeId}-choice-{index}`) ; le layout peut stocker la position sous l’un ou l’autre.
-- [ ] **Drag + autosave** : déplacer un nœud dialogue ou test ne déclenche pas de boucle d’erreurs 4xx ; le circuit breaker (backoff 10 s sur 4xx) reste en place dans `GraphEditor.tsx`.
+- [ ] **Drag + autosave** : déplacer un nœud dialogue ou test ne déclenche pas de boucle d’erreurs : après un refus 4xx, l’enregistrement attend la prochaine modification (`isTransientSaveError`, `useDialogueLoader.ts`).
 
 ## Tests
 
@@ -15,6 +15,6 @@
 - [ ] E2E smoke : `e2e/graph-load-display-nodes.spec.ts` (chargement + drag, pas d’erreurs console en boucle).
 - [ ] E2E liens (si le PR touche une connexion ou l'autosave au chargement) : `e2e/graph-suite-link.spec.ts`, `e2e/scene-links.spec.ts`.
 
-## Migration choiceId
+## Format du document
 
-- [ ] Si le PR modifie le schéma ou l’API documents : `npm run check:migration` (ou GET `/api/v1/documents/check-migration`) ne doit pas lister de documents à migrer, ou la migration est prévue.
+- [ ] Si le PR modifie le schéma ou l’API documents : la version et la forme canonique ne changent que dans `services/unity_document_format.py` et `frontend/src/utils/unitySchemaVersion.ts` (`tests/services/test_unity_document_format.py`).

@@ -7,7 +7,9 @@ from typing import Literal, Optional
 from pydantic import BaseModel, Field
 
 MechanicKindSchema = Literal["trait", "skill", "flag"]
-OccurrenceFieldSchema = Literal["trait", "test", "condition", "effect", "pose", "declaration"]
+OccurrenceFieldSchema = Literal[
+    "trait", "test", "condition", "legacy_condition", "effect", "pose", "declaration"
+]
 
 
 class MechanicRenameRequest(BaseModel):

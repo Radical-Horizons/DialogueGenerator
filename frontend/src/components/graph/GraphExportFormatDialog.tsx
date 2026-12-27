@@ -4,6 +4,7 @@
  */
 import { theme } from '../../theme'
 import { redesignBackdrop, redesignShadow } from '../../theme/redesignTokens'
+import { layer } from '../../theme/layers'
 
 interface GraphExportFormatDialogProps {
   onExportPNG: () => Promise<void>
@@ -28,7 +29,7 @@ export function GraphExportFormatDialog({
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'center',
-        zIndex: 10001,
+        zIndex: layer.dialog,
       }}
       onClick={onClose}
     >

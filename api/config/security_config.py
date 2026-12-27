@@ -43,7 +43,7 @@ class SecurityConfig(BaseSettings):
     @classmethod
     def settings_customise_sources(
         cls,
-        _settings_cls: type["SecurityConfig"],
+        settings_cls: type[BaseSettings],
         init_settings: PydanticBaseSettingsSource,
         env_settings: PydanticBaseSettingsSource,
         dotenv_settings: PydanticBaseSettingsSource,

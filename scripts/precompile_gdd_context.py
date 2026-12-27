@@ -40,14 +40,9 @@ def main(argv: list[str] | None = None) -> int:
     clear_precompile_context_builder()
     context_builder = ContextBuilder()
     context_builder.load_gdd_files()
-    gdd_data = context_builder._gdd_data
-    if gdd_data is None:
-        logger.error("GDD non chargé — abandon.")
-        return 1
-
     count = precompile_all_entities(
         context_builder,
-        gdd_data,
+        context_builder.element_repository.gdd_data,
         category_filter=args.category,
         dry_run=args.dry_run,
         force=args.force,

@@ -10,7 +10,8 @@ import { InSituTextField } from './InSituTextField'
 import { commitNodeText, readNodeText } from '../../store/utils/nodeTextField'
 import { useRewriteAvailable } from './rewrite/useRewriteAvailable'
 import { useReviewHighlights } from '../../store/sceneReviewStore'
-import { beginLineEdit, endLineEdit } from '../../store/editJournalStore'
+import { beginLineEdit } from '../../store/editJournal/lineFields'
+import { endLineEdit } from '../../store/editJournal/lineVersions'
 
 export const DIALOGUE_LINE_FIELD_PLACEHOLDER =
   'Ce que dit le personnage. *Une didascalie entre astérisques.*'

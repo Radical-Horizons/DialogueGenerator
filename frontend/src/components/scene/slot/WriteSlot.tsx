@@ -12,8 +12,8 @@
  * « 4 ISSUES » (`group`, lot D) : consigne commune et estimation des issues vides ensemble ; pas
  * de frappe directe, CTRL+↵ lance un job par issue.
  *
- * Scène vide (`opening`, lot C) : même corps, « Générer la première réplique » passe par le job de
- * l'ouverture (`/dialogues/generate/jobs`), nourri par la fiche ; le résultat crée `START` avec ses options.
+ * Scène vide (`opening`, lot C) : même corps, « Générer la première réplique » est nourrie par la
+ * fiche ; le résultat crée `START` avec ses options.
  *
  * Au téléphone (story 20.18 lot A, board `Mobile`), Script seulement : au repos, ni en-tête de
  * locuteur ni « ou taper directement » ; consigne de 44 px, « Générer la suite » pleine largeur de
@@ -21,17 +21,16 @@
  */
 import { useEffect, useMemo, useState, type CSSProperties, type KeyboardEvent, type Ref } from 'react'
 import { BudgetReachedNotice } from '../../graph/BudgetReachedNotice'
+import { useWriteSlotGeneration, useWriteSlotStore } from '../../../store/writeSlotStore'
 import {
   ACTIVE_STATUSES,
-  freeOutcomesOf,
   generatedCostLabel,
   openingSlotKey,
-  useWriteSlotGeneration,
-  useWriteSlotStore,
   writeSlotKey,
   type WriteSlotGeneration,
   type WriteSlotTarget,
-} from '../../../store/writeSlotStore'
+} from '../../../store/writeSlot/model'
+import { freeOutcomesOf } from '../../../store/writeSlot/targets'
 import { useAuthStore } from '../../../store/authStore'
 import { useGraphStore } from '../../../store/graphStore'
 import { openDialogueId } from '../../../store/utils/dialogueOrigin'
@@ -52,12 +51,12 @@ import { ScriptLinkLine, ScriptSpeakerHeader } from '../script/ScriptBlock'
 import { LockIcon } from '../script/LockIcon'
 import { TabBanner, type ScriptSlotHighlight } from '../script/ScriptSlot'
 import { monoText, writeLabel } from '../script/scriptModel'
+import { closedPrimaryStyle } from '../sceneStyles'
 import { keyHint, secondaryButtonFor } from './slotStyles'
 import { useScenePhone } from '../../../hooks/useSceneBinderLayout'
 import { SCENE_TOUCH_TARGET_PX } from '../shell/binderStyles'
 import { useOpeningEstimate, useSessionModelLabel, useWriteSlotEstimate } from './useWriteSlotEstimate'
 import { CARD_SLOT_WIDTH_PX, errorReason } from './slotModel'
-import { theme } from '../../../theme'
 
 export type WriteSlotVariant = 'script' | 'card'
 
@@ -244,7 +243,7 @@ export function WriteSlot({
   const estimate = opening ? openingEstimate : graphEstimate
   const modelLabel = useSessionModelLabel()
   const groupSize = useGraphStore((state) =>
-    group && target.choiceIndex !== null && state.nodes ? freeOutcomesOf(target.parentNodeId, target.choiceIndex).length : 0,
+    group && target.choiceIndex !== null ? freeOutcomesOf(state.nodes, target.parentNodeId, target.choiceIndex).length : 0,
   )
 
   useEffect(() => {
@@ -327,11 +326,9 @@ export function WriteSlot({
         display: 'flex',
         flexDirection: 'column',
         gap: 9,
-        outline: 'none',
         cursor: 'default',
       }
     : {
-        outline: 'none',
         boxShadow: highlight ? `0 0 0 3px ${redesignAccent.ring}` : 'none',
         border: `1px ${atRest ? 'dashed' : 'solid'} ${atRest ? redesignNodeBorder.strong : redesignHairline.strong}`,
         borderRadius: 8,
@@ -350,7 +347,7 @@ export function WriteSlot({
       data-testid={card ? 'card-write-slot' : 'script-slot'}
       data-slot-status={status ?? 'rest'}
       data-tab-target={highlight ? true : undefined}
-      className={card ? 'nodrag nowheel nopan' : undefined}
+      className={card ? 'dg-focus-panel nodrag nowheel nopan' : 'dg-focus-panel'}
       onKeyDown={onKeyDown}
       style={sectionStyle}
     >
@@ -414,11 +411,7 @@ export function WriteSlot({
               phone={phone}
               estimateLine={
                 estimate.result
-                  ? `≈ ${formatNumber(estimate.result.prompt_tokens + estimate.result.completion_tokens)} TOKENS · ${
-                      estimate.result.estimated_cost_eur !== null
-                        ? formatCost(estimate.result.estimated_cost_eur, 'EUR', { approx: true })
-                        : '—'
-                    }${group ? ` · ${groupSize} ISSUES` : card || phone ? '' : ` · ${modelLabel} · 1 OPTION`}`
+                  ? `≈ ${formatNumber(estimate.result.prompt_tokens + estimate.result.completion_tokens)} TOKENS · ${formatCost(estimate.result.estimated_cost_eur, 'EUR', { approx: true })}${group ? ` · ${groupSize} ISSUES` : card || phone ? '' : ` · ${modelLabel} · 1 OPTION`}`
                   : null
               }
               reason={
@@ -543,6 +536,7 @@ function RestBody({
           aria-disabled={generateDisabled}
           aria-keyshortcuts="Control+Enter"
           onClick={onGenerate}
+          className={card ? undefined : 'dg-btn-primary'}
           style={
             phone
               ? {
@@ -554,14 +548,9 @@ function RestBody({
                   flexWrap: 'wrap',
                   gap: '0 9px',
                   padding: '0 14px',
-                  border: 'none',
                   borderRadius: 6,
-                  background: generateDisabled ? redesignSurface.nodeHeader : redesignAccent.fill,
-                  color: generateDisabled ? redesignText.muted : theme.button.primary.color,
-                  fontFamily: 'inherit',
                   fontSize: '14px',
-                  fontWeight: 600,
-                  cursor: generateDisabled ? 'not-allowed' : 'pointer',
+                  ...(generateDisabled ? closedPrimaryStyle : null),
                 }
               : card
               ? {
@@ -585,14 +574,9 @@ function RestBody({
                   alignItems: 'center',
                   gap: 9,
                   padding: '0 14px',
-                  border: 'none',
                   borderRadius: 6,
-                  background: generateDisabled ? redesignSurface.nodeHeader : redesignAccent.fill,
-                  color: generateDisabled ? redesignText.muted : theme.button.primary.color,
-                  fontFamily: 'inherit',
                   fontSize: opening ? '13.5px' : '13px',
-                  fontWeight: 600,
-                  cursor: generateDisabled ? 'not-allowed' : 'pointer',
+                  ...(generateDisabled ? closedPrimaryStyle : null),
                 }
           }
         >

@@ -7,6 +7,7 @@ from typing import Any, Dict, List, Literal, Optional
 from pydantic import BaseModel, Field
 
 from api.schemas.dialogue_access import DialogueCapabilitiesResponse
+from services.scene_version_service import RequestedOrigin, VersionOrigin
 
 ValidationMode = Literal["draft", "export"]
 
@@ -28,6 +29,28 @@ class DocumentGetResponse(BaseModel):
     capabilities: Optional[DialogueCapabilitiesResponse] = Field(
         default=None,
         description="Capacités CRUD de l'utilisateur courant.",
+    )
+    saveId: Optional[str] = Field(
+        default=None,
+        description=(
+            "``saveId`` de l'enregistrement qui a écrit cette révision, s'il s'est nommé : un client "
+            "dont la réponse s'est perdue y reconnaît son propre envoi."
+        ),
+    )
+    recoveredRevision: Optional[int] = Field(
+        default=None,
+        description=(
+            "Révision posée quand la scène est revenue d'une sauvegarde. Un client parti d'une "
+            "révision plus basse, mais au-dessus de ``recoveredFromRevision``, tient une scène plus "
+            "avancée : il la garde entière, sans fusion."
+        ),
+    )
+    recoveredFromRevision: Optional[int] = Field(
+        default=None,
+        description=(
+            "Dernière révision d'avant la récupération dont la scène descend : celle de l'archive, "
+            "puis celle de l'onglet le plus avancé qui a remis la sienne."
+        ),
     )
 
 
@@ -51,11 +74,31 @@ class PutDocumentRequest(BaseModel):
             "Un document supprimé entre-temps donne 404 au lieu d'être recréé."
         ),
     )
-    versionOrigin: Optional[Literal["lot", "rename", "restore"]] = Field(
+    versionOrigin: Optional[RequestedOrigin] = Field(
         default=None,
         description=(
-            "Ce qui remplace l'état présent (première pose d'un lot, renommage, restauration) : "
-            "le serveur garde cet état comme version de la scène, sous ce libellé."
+            "Ce qui remplace l'état présent (première pose d'un lot, renommage, restauration, "
+            "fusion après un 409, conflit de texte après un 409, scène ouverte avant une "
+            "récupération) : le serveur garde cet état comme version de la scène, sous ce libellé."
+        ),
+    )
+    saveId: Optional[str] = Field(
+        default=None, max_length=64, description="Nom de cet enregistrement, choisi par le client."
+    )
+    afterSaveId: Optional[str] = Field(
+        default=None,
+        max_length=64,
+        description=(
+            "Enregistrement encore sans réponse dont ``revision`` devine le résultat (page quittée "
+            "pendant l'envoi). 409 si la révision présente vient d'un autre."
+        ),
+    )
+    recoveredFromRevision: Optional[int] = Field(
+        default=None,
+        ge=1,
+        description=(
+            "Scène remise entière à la place d'une sauvegarde : révision, d'avant la récupération, "
+            "d'où elle part."
         ),
     )
 
@@ -111,9 +154,7 @@ class SceneVersionItem(SceneVersionStamp):
     """Une version de la liste ; ``at`` et ``by`` sont ceux de l'état gardé."""
 
     id: str = Field(..., description="Identifiant horodaté de la version")
-    origin: Literal["writing", "deletion", "lot", "rename", "restore", "backup"] = Field(
-        ..., description="Ce qui a remplacé cet état"
-    )
+    origin: VersionOrigin = Field(..., description="Ce qui a remplacé cet état")
     name: Optional[str] = Field(default=None, description="Nom donné par un auteur")
     replyCount: int = Field(..., ge=0, description="Nombre de répliques écrites")
 
@@ -166,6 +207,9 @@ class EditJournalGetResponse(BaseModel):
 
     journal: Dict[str, Any] = Field(..., description="Journal d'édition ({entries: {...}})")
     revision: int = Field(..., ge=1, description="Révision du journal (indépendante du document)")
+    recoveredRevision: Optional[int] = Field(
+        default=None, description="Comme celle du document, à la révision du journal."
+    )
 
 
 class PutEditJournalRequest(BaseModel):
@@ -179,25 +223,3 @@ class PutEditJournalResponse(BaseModel):
     """Réponse PUT /documents/{id}/journal en succès."""
 
     revision: int = Field(..., ge=1, description="Révision du journal après écriture")
-
-
-# --- Validation références flags (Story 9.5 / FR93) ---
-
-
-# --- Migration choiceId (Story 16.5, CI / pre-commit) ---
-
-
-class DocumentMigrationItem(BaseModel):
-    """Un document v1.1.0 dont au moins un choice n'a pas de choiceId."""
-
-    documentId: str = Field(..., description="Identifiant du document (ex. filename)")
-    path: str = Field(..., description="Chemin du premier choice sans choiceId (ex. nodes.0.choices.1)")
-
-
-class CheckMigrationResponse(BaseModel):
-    """Réponse GET /documents/check-migration : liste des documents à migrer."""
-
-    needsMigration: List[DocumentMigrationItem] = Field(
-        default_factory=list,
-        description="Documents avec schemaVersion >= 1.1.0 et au moins un choice sans choiceId",
-    )

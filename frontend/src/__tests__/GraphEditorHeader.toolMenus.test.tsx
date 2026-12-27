@@ -13,7 +13,6 @@ import { useGraphViewStore } from '../store/graphViewStore'
 import { makeMockToolbar, renderGraphEditorHeader } from './graphEditorHeaderTestUtils'
 
 vi.mock('../api/graph', () => ({
-  saveGraphAndWrite: vi.fn(),
   generateNode: vi.fn(),
   validateGraph: vi.fn(),
 }))
@@ -115,7 +114,7 @@ describe('GraphEditorHeader — menus', () => {
     },
   )
 
-  it('invité : « Règles de contexte » reste grisé (l’éditeur écrit les règles)', () => {
+  it('sans écriture : « Règles de contexte » reste grisé (l’éditeur écrit les règles)', () => {
     const setShowContextRulesModal = vi.fn()
     renderGraphEditorHeader({
       canEditGraph: false,

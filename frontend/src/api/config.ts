@@ -7,7 +7,7 @@ import type {
   ContextFieldsResponse,
   ContextFieldSuggestionsResponse,
   ContextPreviewResponse,
-} from '../store/contextConfigStore'
+} from '../types/contextFields'
 
 export interface DefaultSystemPromptResponse {
   prompt: string
@@ -117,8 +117,6 @@ export async function invalidateContextFieldsCache(elementType?: string): Promis
  */
 export interface TemplateFilePathsResponse {
   system_prompt_path: string
-  scene_instructions_dir: string
-  author_profiles_dir: string
   config_dir: string
 }
 

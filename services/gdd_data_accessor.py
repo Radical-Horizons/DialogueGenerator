@@ -103,20 +103,6 @@ class GDDDataAccessor:
         return self._gdd_data.scenes
     
     @property
-    def macro_structure(self) -> Optional[Dict[str, Any]]:
-        """Structure macro."""
-        if self._gdd_data is None:
-            return None
-        return self._gdd_data.macro_structure
-    
-    @property
-    def micro_structure(self) -> Optional[Dict[str, Any]]:
-        """Structure micro."""
-        if self._gdd_data is None:
-            return None
-        return self._gdd_data.micro_structure
-    
-    @property
     def dialogues_examples(self) -> List[Dict[str, Any]]:
         """Liste des exemples de dialogues."""
         if self._gdd_data is None:

@@ -5,7 +5,7 @@ import logging
 import threading
 from pathlib import Path
 from datetime import date, datetime, timezone
-from typing import Any, Dict, Optional
+from typing import Any, BinaryIO, Dict, Optional
 from logging.handlers import BaseRotatingHandler
 
 from api.utils.log_cleanup import cleanup_old_logs
@@ -60,7 +60,7 @@ class DateRotatingFileHandler(BaseRotatingHandler):
         self.encoding = encoding
         self.current_date: Optional[date] = None
         self.current_file_path: Optional[Path] = None
-        self._file_handle = None
+        self._file_handle: Optional[BinaryIO] = None
         # Le handler signale ses propres incidents via `logging`, donc vers lui-même.
         self._emitting = threading.local()
         # Fichier dont l'ouverture a échoué : pas de nouvel essai avant la rotation.

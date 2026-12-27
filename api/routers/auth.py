@@ -1,7 +1,7 @@
 """Router pour l'authentification."""
 import logging
 from collections.abc import Mapping
-from typing import Annotated, Optional
+from typing import Annotated, Literal, Optional
 from fastapi import APIRouter, Depends, Request, Response, status
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 from api.schemas.auth import (
@@ -28,7 +28,7 @@ security = HTTPBearer(auto_error=False)
 _is_production = security_config.is_production
 _cookie_domain = None  # Peut être étendu via config si nécessaire
 _cookie_secure = _is_production  # Secure=True en production uniquement
-_cookie_same_site = "none" if _is_production and _cookie_domain else "lax"  # none nécessite Secure=True
+_cookie_same_site: Literal["none", "lax"] = "none" if _is_production and _cookie_domain else "lax"  # none nécessite Secure=True
 
 
 def apply_rate_limit(func):
@@ -128,8 +128,8 @@ async def get_current_user(
     """Dépendance pour obtenir l'utilisateur courant depuis le token JWT.
 
     Si ``DISABLE_AUTH=true`` et environnement non-production : sans Bearer valide,
-    utilisateur mock admin (pytest / seeds). Un Bearer JWT valide (guest ou compte)
-    est honoré pour permettre le chemin guest-first et le login E2E.
+    compte ``admin`` de la base, ou un admin factice s'il n'est pas semé. Un Bearer JWT
+    valide (guest ou compte) est honoré pour permettre le chemin guest-first et le login E2E.
     Sinon (auth stricte) : Bearer JWT obligatoire (y compris guest).
 
     Args:
@@ -162,7 +162,8 @@ async def get_current_user(
         logger.debug(
             "DISABLE_AUTH=true: JWT absent ou non résolu, utilisateur mock (développement uniquement)"
         )
-        return {
+        # Le vrai compte quand il est semé : collections, conversations et réglages le référencent.
+        return auth_service.get_user_by_username("admin") or {
             "id": "1",
             "username": "admin",
             "email": "admin@example.com",
@@ -214,7 +215,7 @@ async def get_current_user_or_none(
         AuthService,
         Depends(get_auth_service),
     ],
-    credentials: Annotated[Optional[HTTPAuthorizationCredentials], Depends(security)] = None,
+    credentials: Annotated[Optional[HTTPAuthorizationCredentials], Depends(security)],
 ) -> Optional[dict[str, object]]:
     """Résout l'utilisateur courant sans interrompre la vérification d'admin.
 
@@ -277,7 +278,7 @@ def login(
 
 @router.post("/guest", response_model=TokenResponse, status_code=status.HTTP_200_OK)
 @apply_rate_limit
-async def guest_login(
+def guest_login(
     request: Request,
     auth_service: Annotated[
         AuthService,
@@ -305,7 +306,7 @@ async def guest_login(
 
 @router.post("/refresh", response_model=TokenResponse, status_code=status.HTTP_200_OK)
 @apply_rate_limit
-async def refresh_token(
+def refresh_token(
     request: Request,
     response: Response,
     auth_service: Annotated[
@@ -386,7 +387,7 @@ async def refresh_token(
 
 
 @router.get("/me", response_model=UserResponse, status_code=status.HTTP_200_OK)
-async def get_current_user_info(
+def get_current_user_info(
     current_user: Annotated[dict, Depends(get_current_user)]
 ) -> UserResponse:
     """Endpoint pour obtenir les informations de l'utilisateur courant.
@@ -468,7 +469,7 @@ def change_own_password(
 
 
 @router.post("/logout-everywhere", status_code=status.HTTP_204_NO_CONTENT)
-async def logout_everywhere(
+def logout_everywhere(
     request: Request,
     response: Response,
     current_user: Annotated[dict, Depends(get_current_user)],
@@ -494,7 +495,7 @@ async def logout_everywhere(
 
 
 @router.post("/logout", status_code=status.HTTP_204_NO_CONTENT)
-async def logout(
+def logout(
     response: Response,
     auth_service: Annotated[
         AuthService,

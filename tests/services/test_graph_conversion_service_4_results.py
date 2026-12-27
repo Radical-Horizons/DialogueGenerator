@@ -1,4 +1,8 @@
-"""Tests pour GraphConversionService avec 4 résultats de test."""
+"""Issues d'une réponse testée dans ``graph_to_unity_json`` : elles se lisent dans la réponse.
+
+Les liens d'une barre de test ne comptent pas : l'éditeur les envoie sans ``sourceHandle``
+(``toGraphEdgePayloads``), rien n'y dit donc de quelle issue ils partent.
+"""
 import json
 from services.graph_conversion_service import GraphConversionService
 
@@ -6,7 +10,7 @@ from services.graph_conversion_service import GraphConversionService
 def test_graph_to_unity_json_exports_4_test_results():
     """Test que graph_to_unity_json exporte les 4 résultats de test dans les choix.
     
-    AC: #4 - Export des 4 champs test*Node dans le JSON Unity.
+    Une réponse testée ne reçoit pas de cible de sa barre de test.
     """
     # GIVEN: Un graphe ReactFlow avec un DialogueNode, un TestNode, et 4 nœuds de résultat
     nodes = [
@@ -21,6 +25,10 @@ def test_graph_to_unity_json_exports_4_test_results():
                     {
                         "text": "Tenter de convaincre",
                         "test": "Raison+Diplomatie:8",
+                        "testCriticalFailureNode": "NODE_CRITICAL_FAILURE",
+                        "testFailureNode": "NODE_FAILURE",
+                        "testSuccessNode": "NODE_SUCCESS",
+                        "testCriticalSuccessNode": "NODE_CRITICAL_SUCCESS",
                     }
                 ]
             }
@@ -153,6 +161,7 @@ def test_graph_to_unity_json_exports_4_test_results():
     assert choice["testFailureNode"] == "NODE_FAILURE"
     assert choice["testSuccessNode"] == "NODE_SUCCESS"
     assert choice["testCriticalSuccessNode"] == "NODE_CRITICAL_SUCCESS"
+    assert choice["targetNode"] == "END"
     
     # Vérifier que le TestNode n'est PAS dans le JSON Unity
     test_nodes = [n for n in unity_nodes if n["id"].startswith("test-node-")]
@@ -160,7 +169,7 @@ def test_graph_to_unity_json_exports_4_test_results():
 
 
 def test_graph_to_unity_json_4_results_without_choice_index_on_choice_to_test_edge():
-    """Sans data.choiceIndex sur l'arête Dialogue→TestNode, l'export reste correct (E2E / sérialisation)."""
+    """Sans data.choiceIndex sur le lien réponse → barre de test, les issues restent."""
     nodes = [
         {
             "id": "START",
@@ -174,6 +183,10 @@ def test_graph_to_unity_json_4_results_without_choice_index_on_choice_to_test_ed
                         "text": "Tenter",
                         "choiceId": "c0",
                         "test": "Raison+Diplomatie:8",
+                        "testCriticalFailureNode": "NODE_CF",
+                        "testFailureNode": "NODE_F",
+                        "testSuccessNode": "NODE_S",
+                        "testCriticalSuccessNode": "NODE_CS",
                     }
                 ],
             },
@@ -243,7 +256,7 @@ def test_graph_to_unity_json_4_results_without_choice_index_on_choice_to_test_ed
 
 def test_graph_to_unity_json_exports_2_test_results_retrocompatibilite():
     """Test rétrocompatibilité : graph_to_unity_json avec seulement 2 résultats (success/failure)."""
-    # GIVEN: Un graphe avec seulement successNode et failureNode
+    # GIVEN: Une réponse testée reliée par deux de ses issues
     nodes = [
         {
             "id": "START",
@@ -256,6 +269,8 @@ def test_graph_to_unity_json_exports_2_test_results_retrocompatibilite():
                     {
                         "text": "Tenter de convaincre",
                         "test": "Raison+Diplomatie:8",
+                        "testFailureNode": "NODE_FAILURE",
+                        "testSuccessNode": "NODE_SUCCESS",
                     }
                 ]
             }
@@ -322,8 +337,8 @@ def test_graph_to_unity_json_exports_2_test_results_retrocompatibilite():
 def test_graph_to_unity_json_keeps_end_outcome_without_edge() -> None:
     """Une issue de test à ``END`` n'a pas d'arête : la réponse la garde (story 20.8 lot B).
 
-    Les arêtes remplacent les issues qu'elles portent ; une issue sans arête reste celle de
-    la réponse, comme ``graphToDocument`` côté front.
+    Les issues sont celles de la réponse, comme dans ``graphToDocument`` côté front ; un lien
+    de la barre qui dirait autre chose ne les remplace pas.
     """
     nodes = [
         {
@@ -340,7 +355,7 @@ def test_graph_to_unity_json_keeps_end_outcome_without_edge() -> None:
                         "test": "Raison+Diplomatie:8",
                         "targetNode": "END",
                         "testCriticalFailureNode": "END",
-                        "testSuccessNode": "NODE_OLD",
+                        "testSuccessNode": "NODE_S",
                         "testCriticalSuccessNode": "NODE_GONE",
                     },
                     {"choiceId": "c2", "text": "Partir", "targetNode": "END", "testFailureNode": "NODE_S"},
@@ -368,6 +383,13 @@ def test_graph_to_unity_json_keeps_end_outcome_without_edge() -> None:
             "target": "NODE_S",
             "sourceHandle": "success",
             "data": {"edgeType": "test-result", "resultType": "success"},
+        },
+        {
+            "id": "test-critical-failure",
+            "source": "test-node-START-choice-0",
+            "target": "NODE_S",
+            "sourceHandle": "critical-failure",
+            "data": {"edgeType": "test-result", "resultType": "critical-failure"},
         },
     ]
 

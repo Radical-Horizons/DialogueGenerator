@@ -9,18 +9,11 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Any, Dict, List
 
+from core.llm.answers import CallUsage
+
 
 class ToolCallingUnsupportedError(NotImplementedError):
     """Le client ne sait pas faire appeler des outils (client factice, autre fournisseur)."""
-
-
-@dataclass(frozen=True)
-class ToolTurnUsage:
-    """Tokens d'un tour, tels que facturés (``total_tokens`` = entrée + sortie)."""
-
-    prompt_tokens: int = 0
-    completion_tokens: int = 0
-    total_tokens: int = 0
 
 
 class ToolTurnError(RuntimeError):
@@ -31,7 +24,7 @@ class ToolTurnError(RuntimeError):
         output_limit_reached: La réponse a été coupée par ``max_output_tokens``.
     """
 
-    def __init__(self, message: str, usage: ToolTurnUsage, *, output_limit_reached: bool = False) -> None:
+    def __init__(self, message: str, usage: CallUsage, *, output_limit_reached: bool = False) -> None:
         """Garde l'usage de la réponse pour le compteur de l'appelant."""
         super().__init__(message)
         self.usage = usage
@@ -61,4 +54,4 @@ class ToolTurn:
     output_items: List[Dict[str, Any]] = field(default_factory=list)
     tool_calls: List[ToolCall] = field(default_factory=list)
     text: str = ""
-    usage: ToolTurnUsage = field(default_factory=ToolTurnUsage)
+    usage: CallUsage = field(default_factory=CallUsage)

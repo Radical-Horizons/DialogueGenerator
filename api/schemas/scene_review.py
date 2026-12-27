@@ -8,14 +8,12 @@ touche jamais au document et ne garde pas les notes.
 
 from __future__ import annotations
 
-from typing import Any, Dict, List, Literal, Optional
+from typing import Any, Dict, List, Optional
 
 from pydantic import BaseModel, Field
 
 from api.schemas.graph_generation_settings import GraphGenerationSettings
-
-ReviewField = Literal["line", "choice"]
-ReviewKind = Literal["quality", "language", "slop"]
+from models.scene_review import SceneReviewNote
 
 
 class SceneReviewRequest(GraphGenerationSettings):
@@ -43,27 +41,6 @@ class SceneReviewEstimate(BaseModel):
     estimated_cost_usd: float
     estimated_cost_eur: float = Field(..., description="Converti par le serveur : aucun taux dans le front")
     model_id: str
-
-
-class SceneReviewPassage(BaseModel):
-    """Passage du texte brut d'un champ, positions UTF-16 (`end` exclu)."""
-
-    node_id: str
-    field: ReviewField
-    choice_id: Optional[str] = Field(None, description="Clé de la réponse (`choiceId`, sinon `__idx_<i>`)")
-    start: int = Field(..., ge=0)
-    end: int = Field(..., ge=0)
-    excerpt: str = Field(..., description="Texte exact du passage : `text.slice(start, end)`")
-
-
-class SceneReviewNote(SceneReviewPassage):
-    """Note de relecture ancrée sur un passage."""
-
-    id: str = Field(..., description="Stable : nœud, champ, plage et sorte")
-    kind: ReviewKind
-    title: str
-    comment: str
-    related: List[SceneReviewPassage] = Field(default_factory=list, description="Autres passages concernés")
 
 
 class SceneReviewResponse(BaseModel):

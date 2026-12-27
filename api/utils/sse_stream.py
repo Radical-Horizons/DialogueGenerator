@@ -1,8 +1,4 @@
-"""Pièces communes aux flux SSE des jobs de génération : accès, battement, reprise, format.
-
-Servent aux deux générations diffusées, l'ouverture d'une scène (``streaming.py``) et un nœud du
-graphe (``graph_generation_stream.py``).
-"""
+"""Pièces du flux SSE d'un job de génération : accès, battement, reprise, format."""
 
 from __future__ import annotations
 

@@ -65,6 +65,7 @@
           },
           {
             "text": "Plus tard.",
+            "condition": "NOT dette_reglee",
             "traitRequirements": [
               {
                 "trait": "empatique ",
@@ -101,6 +102,7 @@
           {
             "choiceId": "choice_node-2_0",
             "text": "Soit.",
+            "condition": "startState == 1",
             "test": "Raison+Rhétorique:6",
             "targetNode": "END"
           }
@@ -199,6 +201,7 @@
               },
               {
                 "text": "Plus tard.",
+                "condition": "NOT dette_reglee",
                 "traitRequirements": [
                   {
                     "trait": "Empathique",
@@ -235,6 +238,7 @@
               {
                 "choiceId": "choice_node-2_0",
                 "text": "Soit.",
+                "condition": "startState == 1",
                 "test": "Raison+Rhétorique:6",
                 "targetNode": "END"
               }
@@ -333,6 +337,7 @@
               },
               {
                 "text": "Plus tard.",
+                "condition": "NOT dette_reglee",
                 "traitRequirements": [
                   {
                     "trait": "empatique ",
@@ -369,6 +374,7 @@
               {
                 "choiceId": "choice_node-2_0",
                 "text": "Soit.",
+                "condition": "startState == 1",
                 "test": "Raison+Rhétorique:6",
                 "targetNode": "END"
               }
@@ -381,7 +387,7 @@
       "kind": "flag",
       "from": "DETTE_REGLEE",
       "to": "CADRAN_EMPORTE",
-      "count": 5,
+      "count": 6,
       "occurrences": [
         {
           "node_id": "START",
@@ -409,6 +415,15 @@
           "field": "effect",
           "path": "nodes.0.choices.0.choiceEffects.0.flagId",
           "value": "Dette_Réglée"
+        },
+        {
+          "node_id": "START",
+          "excerpt": "*Le forgeron essuie ses mains sur son tablier.* Tu reviens pour la dette, ou po…",
+          "choice_index": 1,
+          "choice_key": "__idx_1",
+          "field": "legacy_condition",
+          "path": "nodes.0.choices.1.condition",
+          "value": "dette_reglee"
         },
         {
           "node_id": "START",
@@ -489,6 +504,7 @@
               },
               {
                 "text": "Plus tard.",
+                "condition": "NOT CADRAN_EMPORTE",
                 "traitRequirements": [
                   {
                     "trait": "empatique ",
@@ -525,6 +541,7 @@
               {
                 "choiceId": "choice_node-2_0",
                 "text": "Soit.",
+                "condition": "startState == 1",
                 "test": "Raison+Rhétorique:6",
                 "targetNode": "END"
               }
@@ -537,7 +554,7 @@
       "kind": "flag",
       "from": "dette_reglee",
       "to": "DETTE_REGLEE_V2",
-      "count": 5,
+      "count": 6,
       "occurrences": [
         {
           "node_id": "START",
@@ -565,6 +582,15 @@
           "field": "effect",
           "path": "nodes.0.choices.0.choiceEffects.0.flagId",
           "value": "Dette_Réglée"
+        },
+        {
+          "node_id": "START",
+          "excerpt": "*Le forgeron essuie ses mains sur son tablier.* Tu reviens pour la dette, ou po…",
+          "choice_index": 1,
+          "choice_key": "__idx_1",
+          "field": "legacy_condition",
+          "path": "nodes.0.choices.1.condition",
+          "value": "dette_reglee"
         },
         {
           "node_id": "START",
@@ -650,6 +676,7 @@
               },
               {
                 "text": "Plus tard.",
+                "condition": "NOT DETTE_REGLEE_V2",
                 "traitRequirements": [
                   {
                     "trait": "empatique ",
@@ -686,6 +713,7 @@
               {
                 "choiceId": "choice_node-2_0",
                 "text": "Soit.",
+                "condition": "startState == 1",
                 "test": "Raison+Rhétorique:6",
                 "targetNode": "END"
               }

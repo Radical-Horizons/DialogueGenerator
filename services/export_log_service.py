@@ -12,12 +12,11 @@ import uuid
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
 from pathlib import Path
-from typing import Any, Dict, List, Literal, Optional
+from typing import Any, Callable, Dict, List, Literal, Optional
 
 from constants import resolve_logs_dir
 from services.atomic_io import write_text_atomic
 from services.llm_usage_service import LLMUsageService
-from services.unity_export_validation_service import validate_unity_export_document
 
 logger = logging.getLogger(__name__)
 
@@ -25,8 +24,6 @@ logger = logging.getLogger(__name__)
 _WRITE_LOCK = threading.Lock()
 
 ExportStatus = Literal["success", "failure"]
-ValidationStatus = Literal["valid", "invalid", "skipped"]
-ExportSource = Literal["graph", "library", "batch"]
 
 
 @dataclass
@@ -65,26 +62,18 @@ def _read_daily_entries(log_file: Path) -> List[Dict[str, Any]]:
 def build_export_log_metadata(
     *,
     dialogue_id: str,
-    filename: str,
-    export_status: ExportStatus,
-    validation_status: ValidationStatus,
     file_size_bytes: Optional[int],
     errors: List[str],
     warnings_gdd: List[Dict[str, Any]],
-    source: ExportSource,
     llm_usage_service: Optional[LLMUsageService] = None,
 ) -> Dict[str, Any]:
-    """Construit le payload métadonnées d'une entrée log export (centralisé Task 1 refactor).
+    """Construit une entrée du journal : un export sans erreur est parti, les autres non.
 
     Args:
         dialogue_id: Identifiant dialogue (stem sans ``.json``).
-        filename: Nom de fichier exporté ou visé.
-        export_status: ``success`` ou ``failure``.
-        validation_status: ``valid``, ``invalid`` ou ``skipped``.
-        file_size_bytes: Taille octets du JSON écrit, ou ``None`` si échec.
-        errors: Messages d'erreur structurés.
+        file_size_bytes: Taille du fichier livré, ou ``None`` si refusé.
+        errors: Ce qui a empêché l'export ; vide s'il est parti.
         warnings_gdd: Avertissements validateur export non bloquants.
-        source: Origine de l'export (graphe, bibliothèque, batch).
         llm_usage_service: Service coûts LLM pour snapshot ``cost_eur``.
 
     Returns:
@@ -100,72 +89,15 @@ def build_export_log_metadata(
         "id": str(uuid.uuid4()),
         "timestamp": datetime.now().astimezone().isoformat(),
         "dialogue_id": dialogue_id,
-        "filename": filename if filename.endswith(".json") else f"{filename}.json",
-        "export_status": export_status,
-        "validation_status": validation_status,
+        "filename": f"{dialogue_id}.json",
+        "export_status": "failure" if errors else "success",
+        "validation_status": "invalid" if errors else "valid",
         "cost_eur": cost_eur,
         "file_size_bytes": file_size_bytes,
         "errors": errors,
         "warnings_gdd": warnings_gdd,
-        "source": source,
+        "source": "batch",
     }
-
-
-def metadata_from_document(
-    document: Dict[str, Any],
-    *,
-    dialogue_id: str,
-    filename: str,
-    export_status: ExportStatus,
-    skip_validation: bool,
-    formatted_json: Optional[str] = None,
-    errors: Optional[List[str]] = None,
-    source: ExportSource,
-    llm_usage_service: Optional[LLMUsageService] = None,
-) -> Dict[str, Any]:
-    """Dérive métadonnées export depuis un document Unity et son état validation.
-
-    Args:
-        document: Document Unity canonique.
-        dialogue_id: Identifiant dialogue.
-        filename: Nom fichier cible.
-        export_status: Succès ou échec de l'export.
-        skip_validation: Si True, ``validation_status=skipped``.
-        formatted_json: JSON sérialisé pour calcul taille (succès).
-        errors: Erreurs explicites (échec).
-        source: Origine export.
-        llm_usage_service: Service coûts LLM injecté.
-
-    Returns:
-        Payload métadonnées prêt pour ``log_export``.
-    """
-    if skip_validation:
-        validation_status: ValidationStatus = "skipped"
-        warnings_gdd: List[Dict[str, Any]] = []
-    else:
-        result = validate_unity_export_document(document)
-        validation_status = "valid" if export_status == "success" else "invalid"
-        warnings_gdd = list(result.warnings)
-
-    file_size: Optional[int] = None
-    if formatted_json is not None:
-        file_size = len(formatted_json.encode("utf-8"))
-    elif export_status == "success":
-        file_size = len(
-            json.dumps(document, indent=2, ensure_ascii=False).encode("utf-8")
-        )
-
-    return build_export_log_metadata(
-        dialogue_id=dialogue_id,
-        filename=filename,
-        export_status=export_status,
-        validation_status=validation_status,
-        file_size_bytes=file_size,
-        errors=list(errors or []),
-        warnings_gdd=warnings_gdd,
-        source=source,
-        llm_usage_service=llm_usage_service,
-    )
 
 
 class ExportLogService:
@@ -206,11 +138,27 @@ class ExportLogService:
             entry.get("filename"),
         )
 
+    def rename_dialogue(self, dialogue_id: str, new_name: str) -> int:
+        """Range les exports d'une scène sous un autre nom ; rend le nombre d'entrées renommées."""
+        renamed = 0
+        with _WRITE_LOCK:
+            for log_file in sorted(self._logs_dir.glob("*.json")):
+                entries = _read_daily_entries(log_file)
+                targets = [e for e in entries if e.get("dialogue_id") == dialogue_id]
+                if not targets:
+                    continue
+                for entry in targets:
+                    entry["dialogue_id"] = new_name
+                write_text_atomic(log_file, json.dumps(entries, ensure_ascii=False, indent=2))
+                renamed += len(targets)
+        return renamed
+
     def list_exports(
         self,
         start_date: Optional[date] = None,
         end_date: Optional[date] = None,
         status: Optional[ExportStatus] = None,
+        is_shown: Optional[Callable[[str], bool]] = None,
     ) -> ExportLogListResult:
         """Liste les entrées export sur une plage de dates, tri récent → ancien.
 
@@ -218,6 +166,8 @@ class ExportLogService:
             start_date: Date début inclusive (défaut : 30 jours).
             end_date: Date fin inclusive (défaut : aujourd'hui).
             status: Filtre ``success`` ou ``failure`` (omit = tous).
+            is_shown: Dit si le lecteur voit les exports d'une scène ; interrogé une fois par scène
+                (omis = toutes).
 
         Returns:
             Entrées filtrées et compteurs agrégés.
@@ -239,6 +189,10 @@ class ExportLogService:
 
         if status is not None:
             collected = [e for e in collected if e.get("export_status") == status]
+
+        if is_shown is not None:
+            shown = {name for name in {str(e.get("dialogue_id")) for e in collected} if is_shown(name)}
+            collected = [e for e in collected if str(e.get("dialogue_id")) in shown]
 
         collected.sort(key=lambda e: str(e.get("timestamp", "")), reverse=True)
 

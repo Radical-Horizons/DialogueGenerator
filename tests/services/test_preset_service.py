@@ -9,7 +9,7 @@ from core.context.context_builder import ContextBuilder
 from services.gdd_loader import GDDData
 from services.gdd_name_resolver import GddNameResolver
 from services.preset_service import PresetService
-from api.schemas.preset import Preset, PresetMetadata, PresetConfiguration
+from models.preset import Preset, PresetMetadata, PresetConfiguration
 
 
 @pytest.fixture
@@ -225,6 +225,41 @@ class TestPresetValidation:
         assert "Inconnu-999" in result.obsoleteRefs
         assert "Inconnu-888" in result.obsoleteRefs
         assert "Lieu-Inconnu-999" in result.obsoleteRefs
+
+    def test_validate_reads_every_field_that_names_a_fiche(
+        self, preset_service: PresetService, sample_preset_data: dict
+    ) -> None:
+        """Chaque champ du preset qui nomme une fiche est vérifié ; personnages d'abord, puis lieux, triés."""
+        preset = _preset(
+            sample_preset_data,
+            characters=["Perso B"],
+            locations=["Lieu F"],
+            region="Lieu E",
+            subLocation="Lieu D",
+            selectedRegion="Lieu C",
+            selectedSubLocations=["", "Lieu B"],
+            contextSelections={
+                "characters_full": ["Perso C", "Akthar"],
+                "characters_excerpt": ["Perso A", "Perso B"],
+                "locations_full": ["Lieu A", None],
+                "locations_excerpt": ["temple"],
+                "items_full": ["Objet hors contrôle"],
+                "scene_location": {"lieu": "Lieu hors contrôle"},
+            },
+        )
+
+        result = preset_service.validate_preset_references(preset)
+
+        characters = ["Perso A", "Perso B", "Perso C"]
+        locations = ["Lieu A", "Lieu B", "Lieu C", "Lieu D", "Lieu E", "Lieu F"]
+        assert result.valid is False
+        assert result.obsoleteRefs == characters + locations
+        assert result.resolvedRefs == {"temple": "Temple"}
+        assert result.warnings == [
+            *(f"Character '{name}' not found in GDD" for name in characters),
+            *(f"Location '{name}' not found in GDD" for name in locations),
+            "Location 'temple' resolved to 'Temple'",
+        ]
 
 
 class TestPresetReferenceResolution:

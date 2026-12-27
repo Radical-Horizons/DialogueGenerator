@@ -3,7 +3,7 @@
  * Aucun bouton Enregistrer : nom et texte partent 800 ms après la dernière frappe et au blur
  * (modèle `BudgetSettings`), le statut au changement. Un nom vide est dit en place, sans envoi ;
  * un échec garde la saisie et repart au blur. Les droits sont ceux du serveur : qui voit une voix
- * la modifie. Invité : lecture seule, aucun champ.
+ * la modifie.
  */
 import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react'
 import {
@@ -39,7 +39,6 @@ interface Draft {
 
 export interface VoiceEditorProps {
   profile: AuthorProfile
-  readOnly: boolean
   /** Cibles de 44 px (sous 1024 px). */
   touch?: boolean
   /** Écriture acquittée : la liste reprend la voix renvoyée par le serveur. */
@@ -67,7 +66,6 @@ function refreshSceneVoices() {
 
 export function VoiceEditor({
   profile,
-  readOnly,
   touch = false,
   onChanged,
   onDeleted,
@@ -105,7 +103,7 @@ export function VoiceEditor({
 
   const save = useCallback(async (): Promise<void> => {
     clearTimer()
-    if (readOnly || deletingRef.current) return
+    if (deletingRef.current) return
     const draft = draftRef.current
     if (!draft.name.trim()) {
       setNameError(true)
@@ -152,7 +150,7 @@ export function VoiceEditor({
     inFlightPromiseRef.current = send
     await send
     if (inFlightPromiseRef.current === send) inFlightPromiseRef.current = null
-  }, [profileId, readOnly])
+  }, [profileId])
 
   const saveRef = useRef(save)
   saveRef.current = save
@@ -167,12 +165,12 @@ export function VoiceEditor({
 
   const nameInputRef = useRef<HTMLInputElement>(null)
   useEffect(() => {
-    if (autoFocusName && !readOnly) {
+    if (autoFocusName) {
       nameInputRef.current?.focus()
       nameInputRef.current?.select()
       onNameAutoFocused?.()
     }
-  }, [autoFocusName, readOnly, onNameAutoFocused])
+  }, [autoFocusName, onNameAutoFocused])
 
   const scheduleText = (patch: Partial<Draft>) => {
     draftRef.current = { ...draftRef.current, ...patch }
@@ -239,23 +237,6 @@ export function VoiceEditor({
   const buttonStyle: CSSProperties = {
     ...settingsOutlineButton,
     minHeight: touch ? TOUCH_TARGET_MIN_PX : settingsOutlineButton.minHeight,
-  }
-
-  if (readOnly) {
-    return (
-      <section data-testid="voice-editor" data-readonly="true" aria-label={`Voix ${profile.name}`}>
-        <h2 style={{ margin: '0 0 9px', fontSize: '17px', fontWeight: 500, color: redesignText.strong }}>
-          {profile.name}
-        </h2>
-        <span style={settingsMonoLabel}>{profile.visibility === 'private' ? 'PRIVÉE' : 'PARTAGÉE'}</span>
-        <p
-          data-testid="voice-editor-content"
-          style={{ margin: '14px 0 0', whiteSpace: 'pre-wrap', fontSize: '14px', lineHeight: 1.55, color: redesignText.body }}
-        >
-          {profile.content || 'Cette voix n’a pas encore de texte.'}
-        </p>
-      </section>
-    )
   }
 
   return (

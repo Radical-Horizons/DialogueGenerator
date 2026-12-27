@@ -4,7 +4,7 @@ Construction d'un dialogue en huit étapes, avec sauvegarde automatique.
 
 ## Créer la scène
 
-1. Sur l'Accueil, cliquer sur **Nouvelle scène** (ALT+N, compte requis).
+1. Sur l'Accueil, cliquer sur **Nouvelle scène** (ALT+N).
 
 ## Remplir la fiche (optionnel)
 
@@ -14,7 +14,7 @@ Construction d'un dialogue en huit étapes, avec sauvegarde automatique.
 
 ## Écrire la première réplique
 
-- Sans IA : cliquer sur **Écrire la première réplique…** et taper le texte.
+- Sans IA : cliquer sur **Écrire la première réplique de** (PNJ) et taper le texte.
 - Avec l'IA : remplir **CONSIGNE** (optionnel), cliquer sur **Générer la première réplique** (CTRL+↵), puis sur **Garder**.
 - Didascalies entre astérisques : *Il retient la barque.*
 

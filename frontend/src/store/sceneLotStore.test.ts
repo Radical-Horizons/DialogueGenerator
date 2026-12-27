@@ -10,7 +10,8 @@ import { useGraphStore } from './graphStore'
 import { useDrawerStore } from './drawerStore'
 import { useSceneLotStore } from './sceneLotStore'
 import { useEditJournalStore } from './editJournalStore'
-import { generatedKey, useWriteSlotStore } from './writeSlotStore'
+import { useWriteSlotStore } from './writeSlotStore'
+import { generatedKey } from './writeSlot/model'
 import {
   acknowledgeSceneLotResults,
   getSceneLot,
@@ -18,11 +19,12 @@ import {
   previewSceneLot,
   startSceneLot,
   type SceneLotJob,
-  type SceneLotPreviewResponse,
 } from '../api/sceneLots'
 import { createGenerateNodeJob } from '../api/graphGenerationJobs'
 import { getBudget } from '../api/costs'
-import { rejectNode as rejectNodeApi } from '../api/graph'
+import { putDocument } from '../api/documents'
+import { DOC, job, PREVIEW, SCENE, SLOTS } from '../testFixtures/sceneLot'
+import { loadScene } from '../testFixtures/loadScene'
 
 vi.mock('../api/sceneLots', () => ({
   previewSceneLot: vi.fn(),
@@ -41,8 +43,7 @@ vi.mock('../api/graphGenerationJobs', async (importOriginal) => ({
 
 vi.mock('../api/graph', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../api/graph')>()),
-  acceptNode: vi.fn().mockResolvedValue({}),
-  rejectNode: vi.fn().mockResolvedValue({}),
+  validateGraph: vi.fn().mockResolvedValue({ valid: true, errors: [], warnings: [] }),
 }))
 
 vi.mock('../api/llmUsage', async (importOriginal) => ({
@@ -68,9 +69,9 @@ vi.mock('./sceneProfileStore', async (importOriginal) => ({
 
 vi.mock('../api/documents', () => ({
   getDocument: vi.fn(),
-  getLayout: vi.fn().mockRejectedValue(new Error('pas de layout')),
-  putDocument: vi.fn(),
-  putLayout: vi.fn(),
+  getLayout: vi.fn(),
+  putDocument: vi.fn().mockResolvedValue({ revision: 2 }),
+  putLayout: vi.fn().mockResolvedValue({ revision: 2 }),
   putDocumentKeepalive: vi.fn(),
   putLayoutKeepalive: vi.fn(),
 }))
@@ -83,83 +84,7 @@ vi.mock('../utils/graphJournal', async (importOriginal) => ({
   discardJournal: vi.fn().mockResolvedValue(undefined),
 }))
 
-const SCENE = 'forge'
-const DOC = {
-  schemaVersion: '1.1.0',
-  nodes: [
-    {
-      id: 'START',
-      speaker: 'Grish',
-      line: 'Bonjour.',
-      choices: [
-        { choiceId: 'c-a', text: 'Réparez.', targetNode: 'END' },
-        { choiceId: 'c-b', text: 'Partez.', targetNode: 'END' },
-      ],
-    },
-  ],
-}
-
-const SLOTS = [
-  { key: 'START|0|-', parent_node_id: 'START', choice_index: 0, outcome: null, outcome_rank: null, level: 0, choice_key: 'c-a' },
-  { key: 'START|1|-', parent_node_id: 'START', choice_index: 1, outcome: null, outcome_rank: null, level: 0, choice_key: 'c-b' },
-]
-
-const counts = (scope: 'choice' | 'node' | 'level' | 'scene', slot_count: number) => ({
-  scope,
-  slot_count,
-  raw_count: slot_count,
-  removed_empty: 0,
-  removed_unreached: 0,
-  removed_both: 0,
-  removed_depth: 0,
-})
-
-const PREVIEW: SceneLotPreviewResponse = {
-  counts: counts('scene', 2),
-  scopes: [counts('level', 0), counts('scene', 2)],
-  slots: SLOTS,
-  parents: [{ parent_node_id: 'START', slot_count: 2, prompt_tokens_per_slot: 1000, completion_tokens_per_slot: 200 }],
-  prompt_tokens: 2000,
-  completion_tokens: 400,
-  estimated_cost_usd: 0.05,
-  estimated_cost_eur: 0.046,
-  model_id: 'gpt-test',
-}
-
-const response = (id: string, choiceIndex: number) => ({
-  node: { id, speaker: 'Grish', line: `Réplique ${id}.`, choices: [{ choiceId: 'g0', text: 'Et ensuite ?' }] },
-  suggested_connections: [{ from: 'START', to: id, via_choice_index: choiceIndex, connection_type: 'choice' }],
-  parent_node_id: 'START',
-})
-
-function job(overrides: Partial<SceneLotJob> = {}): SceneLotJob {
-  return {
-    job_id: 'lot-1',
-    dialogue_id: SCENE,
-    status: 'completed',
-    current: 2,
-    total: 2,
-    detail: '',
-    cancelled: false,
-    created_at: '2026-12-16T10:00:00',
-    slots: SLOTS,
-    results: {
-      'START|0|-': { key: 'START|0|-', status: 'ok', response: response('lot-a', 0), call_id: 'call-a', cost_usd: 0.01 },
-      'START|1|-': { key: 'START|1|-', status: 'ok', response: response('lot-b', 1), call_id: 'call-b', cost_usd: 0.01 },
-    },
-    prompt_tokens: 2000,
-    completion_tokens: 400,
-    estimated_cost_eur: 0.046,
-    spent_cost_eur: 0.0184,
-    ...overrides,
-  }
-}
-
-async function load(id = SCENE) {
-  await act(async () => {
-    await useGraphStore.getState().loadDialogueFromRawJson(JSON.stringify(DOC), id)
-  })
-}
+const load = (id = SCENE) => loadScene(DOC, id)
 
 const node = (id: string) => useGraphStore.getState().nodes.find((n) => n.id === id)
 const startChoices = () => node('START')?.data?.choices as Array<{ choiceId: string; targetNode?: string }>
@@ -325,13 +250,6 @@ describe('sceneLotStore — réglage et lancement', () => {
     } finally {
       useGraphStore.setState({ saveDialogue, pendingVersionOrigins: {} })
     }
-  })
-
-  it('invité : aucun lot demandé au serveur, qui les réserve aux comptes', async () => {
-    vi.mocked(getSceneLotForDialogue).mockClear()
-    await useSceneLotStore.getState().resumeForDialogue(SCENE, { readOnly: true, guest: true })
-    expect(getSceneLotForDialogue).not.toHaveBeenCalled()
-    expect(useSceneLotStore.getState()).toMatchObject({ dialogueId: SCENE, readOnly: true, job: null })
   })
 
   it('un résultat relu ne se repose pas', async () => {
@@ -616,25 +534,24 @@ describe('sceneLotStore — revue en série (lot C)', () => {
   it('rejectReply : la réplique part avec ses options, la réponse redevient à écrire', async () => {
     await poseLot()
     expect(useWriteSlotStore.getState().replies[generatedKey(SCENE, 'lot-a')]).toBeDefined()
-    let removed = false
     await act(async () => {
-      removed = await useWriteSlotStore.getState().rejectReply('lot-a')
+      await useWriteSlotStore.getState().rejectReply('lot-a')
     })
-    expect(removed).toBe(true)
     expect(node('lot-a')).toBeUndefined()
     expect(startChoices()[0].targetNode).toBeUndefined()
     expect(useWriteSlotStore.getState().replies[generatedKey(SCENE, 'lot-a')]).toBeUndefined()
   })
 
-  it('rejectReply refusé par le serveur : rien ne part', async () => {
+  it('rejectReply sans pouvoir enregistrer : la réplique part quand même, le rejet reste à enregistrer', async () => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {})
     await poseLot()
-    vi.mocked(rejectNodeApi).mockRejectedValueOnce(new Error('500'))
-    let removed = true
+    vi.mocked(putDocument).mockRejectedValueOnce(new Error('panne'))
     await act(async () => {
-      removed = await useWriteSlotStore.getState().rejectReply('lot-a')
+      await useWriteSlotStore.getState().rejectReply('lot-a')
     })
-    expect(removed).toBe(false)
-    expect(node('lot-a')?.data?.status).toBe('pending')
-    expect(useWriteSlotStore.getState().replies[generatedKey(SCENE, 'lot-a')]).toBeDefined()
+    expect(node('lot-a')).toBeUndefined()
+    expect(useWriteSlotStore.getState().replies[generatedKey(SCENE, 'lot-a')]).toBeUndefined()
+    expect(useGraphStore.getState().hasUnsavedChanges).toBe(true)
+    error.mockRestore()
   })
 })

@@ -2,8 +2,8 @@
  * « Comparer deux répliques » (story 12.2, board `Comparer`) : première et seconde réplique de la
  * fenêtre, ouverte par la barre de sélection du Graphe (les deux d'un coup), le menu d'une carte, un
  * bloc du Script ou la palette (la seconde se choisit dans la liste). Rien n'est gardé ni écrit : la
- * fenêtre lit la scène ouverte. Invité et lecteur comparent ; jamais au téléphone ni sans scène
- * chargée (`allowed`, posé par `SceneShell`).
+ * fenêtre lit la scène ouverte. Un lecteur compare aussi ; jamais au téléphone, pour l'invité
+ * ni sans scène chargée (`allowed`, posé par `SceneShell`).
  */
 import { create } from 'zustand'
 import { useGraphStore } from './graphStore'

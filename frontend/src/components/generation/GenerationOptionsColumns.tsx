@@ -46,26 +46,21 @@ const rowLabelStyle: CSSProperties = {
   color: redesignText.label,
 }
 
-const ghostButtonStyle: CSSProperties = {
+const buttonBox: CSSProperties = {
   height: 30,
   padding: '0 12px',
   borderRadius: redesignRadius.control,
-  border: `1px solid ${redesignControl.border}`,
-  background: 'transparent',
-  color: redesignText.body,
-  cursor: 'pointer',
   fontSize: '12.5px',
   whiteSpace: 'nowrap',
   flexShrink: 0,
 }
 
-const keepButtonStyle: CSSProperties = {
-  ...ghostButtonStyle,
-  border: 'none',
-  background: redesignAccent.fill,
-  color: theme.button.primary.color,
-  fontWeight: 600,
-  padding: '0 14px',
+const ghostButtonStyle: CSSProperties = {
+  ...buttonBox,
+  border: `1px solid ${redesignControl.border}`,
+  background: 'transparent',
+  color: redesignText.body,
+  cursor: 'pointer',
 }
 
 export function GenerationOptionsColumns({
@@ -307,7 +302,8 @@ export function GenerationOptionsColumns({
                 type="button"
                 data-testid={`option-keep-${index}`}
                 onClick={() => onKeep(index)}
-                style={keepButtonStyle}
+                className="dg-btn-primary"
+                style={{ ...buttonBox, padding: '0 14px' }}
               >
                 Garder
               </button>

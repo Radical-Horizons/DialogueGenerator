@@ -9,6 +9,7 @@ import fixture from '../../../e2e/fixtures/perf-graph-500.json'
 import * as documentsAPI from '../api/documents'
 import * as graphAPI from '../api/graph'
 import { useReactFlowHandlers } from '../hooks/useReactFlowHandlers'
+import { useAuthStore } from '../store/authStore'
 import { useGraphStore } from '../store/graphStore'
 import { useGraphViewStore } from '../store/graphViewStore'
 import { cloneJson } from '../utils/cloneJson'
@@ -73,6 +74,7 @@ beforeEach(() => {
   vi.mocked(graphAPI.validateGraph).mockReset().mockResolvedValue({ errors: [], warnings: [] } as never)
   vi.mocked(journal.writeJournalEntry).mockReset().mockResolvedValue(undefined)
   vi.mocked(journal.acknowledgeJournal).mockReset().mockResolvedValue(undefined)
+  useAuthStore.setState({ user: { id: 'ana', username: 'ana', role: 'writer', is_active: true } })
   useGraphStore.getState().resetGraph()
   useGraphViewStore.setState({ dragPositions: null })
 })

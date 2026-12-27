@@ -3,6 +3,7 @@ import logging
 from typing import Annotated
 from fastapi import APIRouter, Depends, status
 
+from api.authz import require_admin_user
 from api.routers.auth import get_current_user
 from datetime import datetime
 
@@ -11,14 +12,15 @@ from api.dependencies import (
     get_notion_import_service,
     get_request_id
 )
-from api.exceptions import InternalServerException, public_error_message
+from api.exceptions import InternalServerException
+from core.errors import public_error_message
 from api.schemas.vocabulary import (
     VocabularySyncResponse,
     VocabularyStatsResponse,
 )
 from services.vocabulary_service import VocabularyService
 from services.notion_import_service import NotionImportService
-from api.utils.notion_cache import get_notion_cache
+from services.notion_cache import get_notion_cache
 
 logger = logging.getLogger(__name__)
 
@@ -32,11 +34,12 @@ router = APIRouter(
 @router.post(
     "/sync",
     response_model=VocabularySyncResponse,
-    status_code=status.HTTP_200_OK
+    status_code=status.HTTP_200_OK,
+    dependencies=[Depends(require_admin_user)],
 )
 async def sync_vocabulary(
-    notion_service: Annotated[NotionImportService, Depends(get_notion_import_service)] = None,
-    request_id: Annotated[str, Depends(get_request_id)] = None
+    notion_service: Annotated[NotionImportService, Depends(get_notion_import_service)],
+    request_id: Annotated[str, Depends(get_request_id)]
 ) -> VocabularySyncResponse:
     """Synchronise le vocabulaire depuis Notion.
     
@@ -95,9 +98,9 @@ async def sync_vocabulary(
     response_model=VocabularyStatsResponse,
     status_code=status.HTTP_200_OK
 )
-async def get_vocabulary_stats(
-    vocabulary_service: Annotated[VocabularyService, Depends(get_vocabulary_service)] = None,
-    request_id: Annotated[str, Depends(get_request_id)] = None
+def get_vocabulary_stats(
+    vocabulary_service: Annotated[VocabularyService, Depends(get_vocabulary_service)],
+    request_id: Annotated[str, Depends(get_request_id)]
 ) -> VocabularyStatsResponse:
     """Compte les termes du vocabulaire, au total et par niveau de popularité.
     

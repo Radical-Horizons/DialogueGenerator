@@ -4,37 +4,41 @@ from __future__ import annotations
 
 import asyncio
 import json
+import re
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from types import SimpleNamespace
 from pathlib import Path
 from typing import Any, Dict, List, Mapping, Optional, Set, Tuple
-from unittest.mock import MagicMock
+from unittest.mock import AsyncMock, MagicMock
 
+from mistralai.models import ChatCompletionResponse
 import pytest
 
-from api.exceptions import AllLLMProvidersUnavailableError
-from core.llm.errors import LLMProviderError
-from core.llm.llm_client import DummyLLMClient
+from core.errors import INTERNAL_ERROR_MESSAGE
+from core.llm.answers import UnusableAnswer, UnusableReason
+from core.llm.errors import AllLLMProvidersUnavailableError, LLMProviderError, TIMED_OUT_MESSAGE
+from core.llm.llm_client import DummyLLMClient, ILLMClient
+from core.llm.mistral_client import MistralClient
 from core.llm.openai.client import STRUCTURED_OUTPUT_INSTRUCTION_SUFFIX
 from models.llm_usage import LLMUsageRecord
+from services.ai_conversation_contract import InvalidSubjectError, SubjectAccessDeniedError
+from services.ai_conversation_node_subject import (
+    DialogueNodeSubjectResolver,
+    dialogue_node_subject_key,
+)
 from services.ai_conversation_service import (
     AIConversationNotFoundError,
     AIConversationService,
     ConversationBudgetExceededError,
     ConversationFullError,
     ConversationLLMError,
-    DialogueNodeSubjectResolver,
-    InvalidSubjectError,
-    SubjectAccessDeniedError,
     UnknownModelError,
-    dialogue_node_subject_key,
 )
 from services.configuration_service import ConfigurationService
-from services.document_persistence_service import (
-    DialogueAccessDeniedError,
-    DialogueNotFoundError,
-)
+from services.dialogue_access import DialogueAccessDeniedError
+from services.scene_files import DialogueNotFoundError
+from services.generation_stream import TRUNCATED_FIXED_LENGTH_MESSAGE
 from services.generation_trace import GenerationTraceUnavailableError
 from services.llm_pricing_service import LLMPricingService
 from services.llm_usage_service import LLMUsageService
@@ -52,22 +56,23 @@ NODE_OUTPUT = json.dumps(
 )
 
 
-class FakeDialogueAccess:
-    """Autorité d'accès minimale : lecteurs autorisés et documents enregistrés."""
+class FakePersistence:
+    """Persistance minimale, qui est sa propre autorité d'accès : lecteurs et documents."""
 
     def __init__(self) -> None:
         self.readers: Set[Tuple[str, str]] = set()
         self.read_only: Set[Tuple[str, str]] = set()
         self.documents: Dict[str, Dict[str, Any]] = {}
         self.read_dirs: List[Path] = []
+        self.access = self
 
     def require_access(self, document_id: str, current_user: Mapping[str, object]) -> None:
-        """Lève comme ``DocumentPersistenceService.require_access``."""
+        """Lève comme ``DialogueAccess.require_access``."""
         if (str(current_user.get("id")), document_id) not in self.readers:
             raise DialogueAccessDeniedError(f"Accès refusé au dialogue {document_id}")
 
     def require_edit(self, document_id: str, current_user: Mapping[str, object]) -> None:
-        """Lève comme ``DocumentPersistenceService.require_edit`` : lecteur sans droit d'écriture."""
+        """Lève comme ``DialogueAccess.require_edit`` : lecteur sans droit d'écriture."""
         self.require_access(document_id, current_user)
         if (str(current_user.get("id")), document_id) in self.read_only:
             raise DialogueAccessDeniedError(f"Écriture refusée pour le dialogue {document_id}")
@@ -97,7 +102,7 @@ class FakeBudget:
 
 
 @dataclass
-class FakeConversationClient:
+class FakeConversationClient(ILLMClient):
     """Faux client LLM : répond en texte et, s'il a un suivi d'usage, trace l'appel."""
 
     usage: Optional[LLMUsageService]
@@ -131,7 +136,7 @@ class FakeConversationClient:
         if self.raise_error is not None:
             raise self.raise_error
         answer = self.answers.pop(0) if self.answers else f"Réponse {len(self.calls)}"
-        if self.usage is not None and isinstance(answer, str) and not answer.startswith("Erreur"):
+        if self.usage is not None and isinstance(answer, str):
             output: List[Dict[str, Any]] = []
             if self.reasoning_summary:
                 output.append(
@@ -155,10 +160,6 @@ class FakeConversationClient:
             self.last_call_cost = 0.0042
         return [answer]
 
-    def get_max_tokens(self) -> int:
-        """Plafond factice."""
-        return 1000
-
 
 @dataclass
 class Harness:
@@ -166,7 +167,7 @@ class Harness:
 
     service: AIConversationService
     usage: LLMUsageService
-    access: FakeDialogueAccess
+    access: FakePersistence
     budget: FakeBudget
     clients: List[FakeConversationClient]
     client_template: Dict[str, Any]
@@ -194,7 +195,7 @@ def _build(
         repository=FileLLMUsageRepository(storage_dir=str(tmp_path / "usage")),
         pricing_service=LLMPricingService(),
     )
-    access = FakeDialogueAccess()
+    access = FakePersistence()
     budget = FakeBudget()
     config = MagicMock(spec=ConfigurationService)
     config.get_available_llm_models.return_value = [
@@ -453,25 +454,41 @@ async def test_untracked_client_answer_is_kept_without_call(harness: Harness) ->
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize(
-    "template",
+    ("template", "message"),
     [
-        {"answers": ["Erreur: quota fournisseur"]},
-        {"raise_error": LLMProviderError(500, provider_detail="req_123")},
-        {"answers": ["   "]},
-        {"raise_error": RuntimeError("réseau coupé")},
+        (
+            {"answers": [UnusableAnswer(UnusableReason.OUTPUT_LIMIT, "Réponse coupée")]},
+            TRUNCATED_FIXED_LENGTH_MESSAGE,
+        ),
+        ({"raise_error": LLMProviderError(500, provider_detail="req_123")}, "indisponible pour le moment"),
+        ({"raise_error": RuntimeError("req_123")}, INTERNAL_ERROR_MESSAGE),
     ],
-    ids=["reponse_inutilisable", "fournisseur", "vide", "exception"],
+    ids=["reponse_inutilisable", "fournisseur", "exception"],
 )
-async def test_llm_error_persists_nothing(harness: Harness, template: Dict[str, Any]) -> None:
-    """Réponse en erreur ou exception ⇒ ConversationLLMError, aucun message."""
+async def test_llm_error_persists_nothing(harness: Harness, template: Dict[str, Any], message: str) -> None:
+    """Réponse en erreur ou exception ⇒ ConversationLLMError qui en nomme la cause, aucun message."""
     harness.client_template.update(template)
     conversation = harness.service.create(WRITER_A, _subject())
 
-    with pytest.raises(ConversationLLMError):
+    with pytest.raises(ConversationLLMError, match=re.escape(message)):
         await harness.service.post_message(
             conversation.id, WRITER_A, "Pourquoi ?", billable_user_id="writer-a", request_id="req-1"
         )
     assert harness.service.get(conversation.id, WRITER_A).messages == []
+
+
+@pytest.mark.asyncio
+async def test_answer_later_than_the_browser_waits_is_cut_and_said(
+    harness: Harness, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Passé l'échéance de la requête, l'appel est coupé et l'auteur sait qu'il a pu être facturé."""
+    monkeypatch.setattr("services.ai_conversation_service.REQUEST_DEADLINE_SECONDS", 0.01)
+    harness.client_template["delay"] = 30
+    conversation = harness.service.create(WRITER_A, _subject())
+    with pytest.raises(ConversationLLMError, match=TIMED_OUT_MESSAGE):
+        await harness.service.post_message(
+            conversation.id, WRITER_A, "Pourquoi ?", billable_user_id="writer-a", request_id="req-1"
+        )
 
 
 @pytest.mark.asyncio
@@ -599,43 +616,53 @@ def test_list_filters_by_subject(harness: Harness) -> None:
     assert harness.service.list_for_user(WRITER_A, subject_kind="gdd_query") == []
 
 
-@dataclass
-class SilentTrackedClient:
-    """Client qui déclare un suivi d'usage mais n'a enregistré aucun appel réussi."""
+@pytest.mark.asyncio
+async def test_paid_answer_is_kept_when_its_call_could_not_be_recorded(
+    harness: Harness, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Suivi d'usage en panne : la réponse, payée, est gardée sans appel lié au lieu d'être jetée."""
+    conversation = harness.service.create(WRITER_A, _subject())
+    usage = MagicMock()
+    usage.track_usage.side_effect = OSError("disque plein")
+    client = MistralClient(api_key="test", usage_service=usage)
+    monkeypatch.setattr(
+        client,
+        "_complete",
+        AsyncMock(
+            return_value=ChatCompletionResponse.model_validate(
+                {
+                    "id": "cmpl",
+                    "object": "chat.completion",
+                    "created": 0,
+                    "model": "m",
+                    "usage": {"prompt_tokens": 1, "completion_tokens": 1, "total_tokens": 2},
+                    "choices": [
+                        {
+                            "index": 0,
+                            "message": {"role": "assistant", "content": "Parce que."},
+                            "finish_reason": "stop",
+                        }
+                    ],
+                }
+            )
+        ),
+    )
+    harness.service._llm_client_factory = lambda model_id, request_id: client
 
-    usage_service: object
-    answer: str = "Texte qui ressemble à une réponse"
-    last_call_cost: float = 0.0
+    exchange = await harness.service.post_message(
+        conversation.id, WRITER_A, "?", billable_user_id="writer-a", request_id="req-1"
+    )
 
-    async def generate_variants(self, prompt: str, k: int = 1, **_: Any) -> List[str]:
-        """Rend une chaîne sans tracer d'appel réussi."""
-        return [self.answer]
-
-    def get_max_tokens(self) -> int:
-        """Plafond factice."""
-        return 1000
+    assert exchange.assistant_message.content == "Parce que."
+    assert exchange.assistant_message.llm_call_id is None
 
 
 @pytest.mark.asyncio
-async def test_tracked_client_without_successful_call_is_an_error(
-    tmp_path: Path, isolated_app_database: DatabaseConnection
-) -> None:
-    """Client qui trace son usage sans appel réussi capturé ⇒ ConversationLLMError ; Dummy accepté."""
-    built = _build(tmp_path, isolated_app_database)
-    built.access.readers.add(("writer-a", "D"))
-    _seed_generation(built.usage, "D", "N")
-    conversation = built.service.create(WRITER_A, _subject())
-
-    built.service._llm_client_factory = lambda model_id, request_id: SilentTrackedClient(  # type: ignore[assignment]
-        usage_service=built.usage
-    )
-    with pytest.raises(ConversationLLMError):
-        await built.service.post_message(
-            conversation.id, WRITER_A, "?", billable_user_id="writer-a", request_id="req-1"
-        )
-
-    built.service._llm_client_factory = lambda model_id, request_id: DummyLLMClient(delay_seconds=0)  # type: ignore[assignment]
-    exchange = await built.service.post_message(
+async def test_simulated_client_answers_without_recorded_call(harness: Harness) -> None:
+    """Sans clé API, la discussion répond avec le client factice, sans appel lié."""
+    conversation = harness.service.create(WRITER_A, _subject())
+    harness.service._llm_client_factory = lambda model_id, request_id: DummyLLMClient(delay_seconds=0)
+    exchange = await harness.service.post_message(
         conversation.id, WRITER_A, "?", billable_user_id="writer-a", request_id="req-2"
     )
     assert "DummyLLMClient" in exchange.assistant_message.content

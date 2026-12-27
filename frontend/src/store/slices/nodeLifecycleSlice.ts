@@ -5,6 +5,7 @@ import type { GraphState } from '../types/graphState'
 import { appendEdgesOfNewDialogueNode, cloneNodeData } from '../../utils/graphNodeCreation'
 import { withoutDialogueNode, withoutTestNode } from '../../utils/graphNodeDeletion'
 import { normalizeTestBars } from '../../utils/graphNormalizers'
+import { randomUuid } from '../../utils/randomId'
 import { runGraphTransaction } from '../utils/runGraphTransaction'
 
 export type NodeLifecycleSlice = Pick<
@@ -46,7 +47,7 @@ export const createNodeLifecycleSlice: StateCreator<GraphState, [], [], NodeLife
   },
 
   createEmptyNode: (position?: { x: number; y: number }) => {
-    const id = `manual-${crypto.randomUUID()}`
+    const id = `manual-${randomUuid()}`
     const pos = position ?? { x: 0, y: 0 }
     const node: Node = {
       id,
@@ -100,7 +101,7 @@ export const createNodeLifecycleSlice: StateCreator<GraphState, [], [], NodeLife
     const originalNode = state.nodes.find((n) => n.id === nodeId)
     if (!originalNode || originalNode.type !== 'dialogueNode') return null
 
-    const id = `manual-${crypto.randomUUID()}`
+    const id = `manual-${randomUuid()}`
     const position = {
       x: originalNode.position.x + DUPLICATE_OFFSET_X,
       y: originalNode.position.y + DUPLICATE_OFFSET_Y,

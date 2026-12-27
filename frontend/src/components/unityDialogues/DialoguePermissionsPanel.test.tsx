@@ -28,6 +28,7 @@ const permissions = {
     },
   ],
   can_manage: true,
+  guest_visible: false,
 }
 
 describe('DialoguePermissionsPanel', () => {

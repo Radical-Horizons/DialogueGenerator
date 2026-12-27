@@ -8,7 +8,6 @@ import { JumpToNodeModal } from '../components/graph/JumpToNodeModal'
 import { useGraphStore } from '../store/graphStore'
 
 vi.mock('../api/graph', () => ({
-  saveGraphAndWrite: vi.fn(),
   generateNode: vi.fn(),
   validateGraph: vi.fn(),
 }))

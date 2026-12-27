@@ -6,10 +6,14 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import type { Node } from 'reactflow'
 import { useGraphStore } from '../../../store/graphStore'
+import { useGraphViewStore } from '../../../store/graphViewStore'
+import { openScene } from '../../../testFixtures/openScene'
 import { useRewriteStore } from '../../../store/rewriteStore'
 import { DialogueLineField } from '../DialogueLineField'
 import { DialogueChoiceField } from '../DialogueChoiceField'
+import { FieldChainContext, enterChainStop } from '../fieldChain'
 import { REWRITE_LABELS } from './rewriteLabels'
+import { rewriteFieldFor } from './rewriteRegistry'
 
 const media = vi.hoisted(() => ({ tablet: true }))
 vi.mock('../../../hooks/useMediaQuery', () => ({ useMediaQuery: () => media.tablet }))
@@ -73,7 +77,7 @@ describe('Réécrire une sélection — champ (story 20.13)', () => {
     media.tablet = true
     rewriteSpan.mockReset()
     useGraphStore.getState().resetGraph()
-    useGraphStore.setState({
+    openScene({
       nodes: [dialogueNode()],
       edges: [],
       undoStack: [],
@@ -180,12 +184,82 @@ describe('Réécrire une sélection — champ (story 20.13)', () => {
     expect(screen.getByTestId('rewrite-actions')).toBeInTheDocument()
   })
 
-  it('pendant la proposition, un clic dans le texte n’ouvre pas le champ', async () => {
-    render(<DialogueLineField nodeId="N1" readOnly={false} />)
+  /** La réplique dans la chaîne d'une carte : tous les gestes qui ouvrent un champ y mènent. */
+  function renderInCard() {
+    const onEditingChange = vi.fn()
+    render(
+      <FieldChainContext.Provider value={{ chain: true, tabbable: false }}>
+        <DialogueLineField nodeId="N1" readOnly={false} acceptEditRequest onEditingChange={onEditingChange} />
+      </FieldChainContext.Provider>
+    )
+    return onEditingChange
+  }
+
+  const OPENINGS: Array<[string, () => void]> = [
+    ['un clic dans le texte', () => fireEvent.click(screen.getByTestId('dialogue-line-read'))],
+    ['ENTRÉE sur le texte', () => fireEvent.keyDown(screen.getByTestId('dialogue-line-read'), { key: 'Enter' })],
+    ['TAB depuis l’arrêt voisin', () => act(() => enterChainStop(screen.getByTestId('dialogue-line-field')))],
+    ['ENTRÉE sur la carte', () => act(() => useGraphViewStore.getState().requestNodeEdit('N1'))],
+    ['« Corriger » d’une note', () => act(() => void rewriteFieldFor('N1', 'line', null)!.editRange!(START, LINE.length))],
+  ]
+
+  // `data-editing` et l'hôte, pas seulement le `<textarea>` : la réécriture le remplace à l'écran.
+  it('CTRL+K referme le champ pour de bon : ÉCHAP sur la consigne ne le rouvre pas', async () => {
+    const onEditingChange = renderInCard()
+    await openOnSelection()
+    expect(screen.getByTestId('dialogue-line-field')).not.toHaveAttribute('data-editing')
+    expect(onEditingChange.mock.calls).toEqual([[true], [false]])
+    fireEvent.keyDown(window, { key: 'Escape' })
+    expect(useRewriteStore.getState().active).toBeNull()
+    expect(screen.queryByRole('textbox')).toBeNull()
+  })
+
+  it.each(OPENINGS)('pendant la proposition, %s n’ouvre pas le champ, ni alors ni une fois refusée', async (_name, openAgain) => {
+    const onEditingChange = renderInCard()
     await openOnSelection()
     await launch()
-    fireEvent.click(screen.getByTestId('dialogue-line-read'))
-    expect(screen.queryByRole('textbox', { name: 'Texte de la réplique' })).toBeNull()
+    onEditingChange.mockClear()
+    openAgain()
+    expect(screen.getByTestId('dialogue-line-field')).not.toHaveAttribute('data-editing')
+    expect(onEditingChange).not.toHaveBeenCalled()
+    expect(useRewriteStore.getState().active?.status).toBe('proposal')
+    act(() => useRewriteStore.getState().close())
+    expect(screen.queryByRole('textbox')).toBeNull()
+  })
+
+  it.each(OPENINGS)('proposition acceptée, %s : le pied s’en va, le champ s’ouvre sur le texte écrit et prend le focus', async (_name, openAgain) => {
+    renderInCard()
+    await openOnSelection()
+    await launch()
+    fireEvent.keyDown(window, { key: 'Tab' })
+    expect(screen.getByTestId('rewrite-done')).toBeInTheDocument()
+    openAgain()
+    expect(screen.queryByTestId('rewrite-done')).toBeNull()
+    expect(useRewriteStore.getState().active).toBeNull()
+    const field = screen.getByRole('textbox', { name: 'Texte de la réplique' })
+    expect(field).toHaveValue(LINE.replace(SPAN, 'rien'))
+    expect(field).toHaveFocus()
+  })
+
+  it('le champ disparaît pendant une réécriture : elle se ferme sans rien écrire', async () => {
+    const { unmount } = render(<DialogueLineField nodeId="N1" readOnly={false} />)
+    await openOnSelection()
+    unmount()
+    expect(useRewriteStore.getState().active).toBeNull()
+    expect(lineInStore()).toBe(LINE)
+  })
+
+  it('« Corriger » d’une note : le champ s’ouvre, la plage choisie, bornée au texte ; refusé par l’hôte, non', () => {
+    let allowed = false
+    render(<DialogueLineField nodeId="N1" readOnly={false} canStartEditing={() => allowed} />)
+    const entry = rewriteFieldFor('N1', 'line', null)!
+    expect(entry.editRange!(START, START + SPAN.length)).toBe(false)
+    expect(screen.queryByRole('textbox')).toBeNull()
+    allowed = true
+    act(() => void entry.editRange!(START, LINE.length + 50))
+    const field = screen.getByRole('textbox', { name: 'Texte de la réplique' }) as HTMLTextAreaElement
+    expect(field).toHaveFocus()
+    expect([field.selectionStart, field.selectionEnd]).toEqual([START, LINE.length])
   })
 
   it('réponse : CTRL+K sur la sélection vise la réponse', async () => {

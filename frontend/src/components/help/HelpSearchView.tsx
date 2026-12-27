@@ -2,7 +2,6 @@
 import type { FormEvent } from 'react'
 import { Link } from 'react-router-dom'
 import { TOUCH_TARGET_MIN_PX } from '../../constants'
-import { theme } from '../../theme'
 import {
   redesignAccent,
   redesignControl,
@@ -199,7 +198,7 @@ export function HelpResults({
   )
 }
 
-/** `onAsk` absent : invité ou téléphone, la question à l'IA n'est pas proposée. */
+/** `onAsk` absent : au téléphone, la question à l'IA n'est pas proposée. */
 export function HelpNoResult({ query, stacked, onAsk }: { query: string; stacked: boolean; onAsk?: () => void }) {
   return (
     <div data-testid="help-no-result" style={{ padding: stacked ? '20px 16px' : '34px 40px 0' }}>
@@ -210,19 +209,13 @@ export function HelpNoResult({ query, stacked, onAsk }: { query: string; stacked
         <button
           type="button"
           data-testid="help-ask"
+          className="dg-btn-primary"
           onClick={onAsk}
           style={{
             marginTop: 23,
             minHeight: stacked ? TOUCH_TARGET_MIN_PX : 34,
             padding: '0 14px',
-            border: 'none',
-            borderRadius: redesignRadius.control,
-            background: redesignAccent.fill,
-            color: theme.button.primary.color,
-            fontFamily: 'inherit',
             fontSize: '13.5px',
-            fontWeight: 600,
-            cursor: 'pointer',
           }}
         >
           Demander à l'IA (coût estimé avant l'envoi)

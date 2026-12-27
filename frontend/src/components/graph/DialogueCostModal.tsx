@@ -7,8 +7,8 @@ import { usageDialogueId } from '../../utils/usageDialogueId'
 import { theme } from '../../theme'
 import { useNarrowInlineSize } from '../../hooks/useNarrowInlineSize'
 import { modalTypography } from '../../theme/responsiveChrome'
-import { GRAPH_TOOL_FLOATING_PANEL_Z_INDEX } from './graphToolbarConstants'
 import { redesignShadow } from '../../theme/redesignTokens'
+import { layer } from '../../theme/layers'
 
 interface DialogueCostModalProps {
   filename: string
@@ -32,7 +32,7 @@ export function DialogueCostModal({ filename, onClose }: DialogueCostModalProps)
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'center',
-        zIndex: GRAPH_TOOL_FLOATING_PANEL_Z_INDEX + 500,
+        zIndex: layer.toolDialog,
         padding: '1rem',
       }}
       onClick={(e) => {

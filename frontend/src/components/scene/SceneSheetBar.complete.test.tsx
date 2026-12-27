@@ -8,7 +8,8 @@ import { SceneSheetBar } from './SceneSheetBar'
 import { SceneFirstSlot } from './SceneFirstSlot'
 import { useGraphStore } from '../../store/graphStore'
 import { useGraphViewStore } from '../../store/graphViewStore'
-import { generatedKey, useWriteSlotStore } from '../../store/writeSlotStore'
+import { useWriteSlotStore } from '../../store/writeSlotStore'
+import { generatedKey } from '../../store/writeSlot/model'
 import { useAuthStore } from '../../store/authStore'
 import { useGddRevisionStore } from '../../store/gddRevisionStore'
 import { useSceneCatalogStore } from '../../store/sceneCatalogStore'
@@ -16,6 +17,8 @@ import { useSceneProfileStore } from '../../store/sceneProfileStore'
 import * as authorProfilesAPI from '../../api/authorProfiles'
 import * as contextAPI from '../../api/context'
 import { mockViewportWidth } from '../../test/mockViewportWidth'
+import { graphUndoRedoShortcuts } from '../../hooks/useGraphToolbar'
+import { useKeyboardShortcuts } from '../../hooks/useKeyboardShortcuts'
 
 vi.mock('../../api/authorProfiles', () => ({
   listAuthorProfilesApi: vi.fn(),
@@ -36,7 +39,6 @@ vi.mock('../../utils/graphJournal', async (importOriginal) => ({
 // L'historique d'une fiche n'est pas demandé ici, mais le composant l'importe.
 vi.mock('../context/GddEntityHistoryViewer', () => ({ GddEntityHistoryViewer: () => null }))
 
-const INITIAL_AUTH = useAuthStore.getState()
 const GRISH = 'Grish T’vok'
 
 function node(id: string, speaker: string) {
@@ -55,6 +57,11 @@ function type(value: string) {
   const field = brief()
   fireEvent.focus(field)
   fireEvent.change(field, { target: { value, selectionStart: value.length } })
+}
+
+function Shortcuts() {
+  useKeyboardShortcuts(graphUndoRedoShortcuts(false))
+  return null
 }
 
 function openScene(patch: Record<string, unknown> = {}, nodes = [node('START', GRISH)]) {
@@ -81,7 +88,7 @@ function renderExpanded() {
 
 beforeEach(() => {
   vi.clearAllMocks()
-  useAuthStore.setState(INITIAL_AUTH, true)
+  useAuthStore.setState({ isAuthenticated: true, user: { id: 'w', username: 'marc', role: 'writer', is_active: true } })
   useGraphStore.getState().resetGraph()
   useSceneProfileStore.setState({ voices: [], status: 'idle' })
   useSceneCatalogStore.setState({
@@ -240,6 +247,37 @@ describe('brief et mentions', () => {
     expect(read).toHaveTextContent('@kor')
     fireEvent.keyDown(read, { key: 'Enter' })
     expect(brief()).toHaveFocus()
+  })
+
+  it('CTRL+Z dans le brief défait la rafale dans la fiche, pas dans le seul champ', () => {
+    openScene()
+    render(<Shortcuts />)
+    renderExpanded()
+    type('Un marché')
+
+    // `false` : l'undo natif du champ est empêché.
+    expect(fireEvent.keyDown(brief(), { key: 'z', ctrlKey: true })).toBe(false)
+    expect([scene()?.brief, brief().value]).toEqual(['', ''])
+    fireEvent.keyDown(brief(), { key: 'y', ctrlKey: true })
+    expect(brief()).toHaveValue('Un marché')
+  })
+
+  it('CTRL+Z dans le lieu défait la rafale, sans chasser de la pile les étapes d’avant', () => {
+    openScene()
+    render(<Shortcuts />)
+    renderExpanded()
+    fireEvent.click(within(screen.getByRole('group', { name: 'Ton' })).getByRole('button', { name: 'menace' }))
+    const place = screen.getByTestId('scene-sheet-place')
+    const name = 'Caravane du cimetière de Kheiron, sous la grande arche brisée'
+    for (let length = 1; length <= name.length; length += 1) {
+      fireEvent.change(place, { target: { value: name.slice(0, length) } })
+    }
+    expect(scene()?.place?.name).toBe(name)
+
+    expect(fireEvent.keyDown(place, { key: 'z', ctrlKey: true })).toBe(false)
+    expect([scene()?.place, (place as HTMLInputElement).value]).toEqual([null, ''])
+    fireEvent.keyDown(place, { key: 'z', ctrlKey: true })
+    expect(scene()?.tones ?? []).toEqual([])
   })
 
   it('flèche bas puis Entrée choisit la deuxième fiche proposée', () => {

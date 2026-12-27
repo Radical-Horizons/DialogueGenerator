@@ -8,7 +8,7 @@ FlagValue = Union[bool, int, float, str]
 
 
 class FlagDefinition(BaseModel):
-    """Définition d'un flag in-game (provenant du catalogue CSV).
+    """Définition d'un flag in-game (fiche du GDD ou ligne de ``FlagCatalog.csv``).
     
     Attributes:
         id: Identifiant unique du flag (ex: "PLAYER_KILLED_BOSS").
@@ -25,6 +25,7 @@ class FlagDefinition(BaseModel):
         minValue: Borne basse catalogue pour compteur (optionnel).
         maxValue: Borne haute catalogue pour compteur (optionnel).
         enumValues: Valeurs enum ordonnées si applicable.
+        inUnity: Présent dans ``FlagCatalog.csv`` ; sinon le jeu ne connaît pas encore ce flag.
     """
     id: str = Field(..., description="Identifiant unique du flag")
     type: Literal["bool", "int", "float", "string"] = Field(..., description="Type de valeur du flag")
@@ -40,6 +41,7 @@ class FlagDefinition(BaseModel):
     minValue: Optional[FlagValue] = Field(None, description="Min compteur catalogue")
     maxValue: Optional[FlagValue] = Field(None, description="Max compteur catalogue")
     enumValues: List[str] = Field(default_factory=list, description="Valeurs enum ordonnées")
+    inUnity: bool = Field(default=True, description="Présent dans FlagCatalog.csv, donc connu du jeu")
 
 
 class FlagsCatalogResponse(BaseModel):

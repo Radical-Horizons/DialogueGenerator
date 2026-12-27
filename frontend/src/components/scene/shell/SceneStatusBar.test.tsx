@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import type { Node } from 'reactflow'
+import { validateDocumentSchema } from '../../../api/dialogues'
 import * as graphAPI from '../../../api/graph'
 import { useAuthStore } from '../../../store/authStore'
 import { useDrawerStore } from '../../../store/drawerStore'
@@ -18,14 +19,16 @@ import { useSceneFicheStatusStore } from '../../../store/sceneFicheStatusStore'
 import { useSceneSearchStore } from '../../../store/sceneSearchStore'
 import { SCENE_ESTIMATE_DEBOUNCE_MS, countContextFiches } from '../../../hooks/useSceneReplyEstimate'
 import { emptySelection } from '../../../utils/sceneSheet'
-import { GRAPH_GESTURE_HINT, SceneStatusBar } from './SceneStatusBar'
+import { SceneStatusBar } from './SceneStatusBar'
 import { formatTokensPerReply } from './statusBarStyles'
 import { flushSceneDiagnostics } from '../../../store/sceneDiagnosticsStore'
 import { toTextCardsWorkingLayout } from '../../../utils/syncDocLayout'
 import { useAppearanceStore } from '../../../store/appearanceStore'
 import { DEFAULT_APPEARANCE } from '../../../utils/appearance'
+import { mockViewportWidth, type ViewportMock } from '../../../test/mockViewportWidth'
 
 vi.mock('../../../api/graph', () => ({ estimateCost: vi.fn() }))
+vi.mock('../../../api/dialogues', () => ({ previewUnityDialogueExport: vi.fn(), validateDocumentSchema: vi.fn() }))
 vi.mock('../../../api/config', () => ({ listLLMModels: vi.fn().mockResolvedValue({ models: [] }) }))
 vi.mock('../../../api/sceneReview', () => ({
   estimateSceneReview: vi.fn().mockResolvedValue({
@@ -147,6 +150,7 @@ describe('SceneStatusBar (story 20.5, lot B)', () => {
     useGraphStore.getState().resetGraph()
     useLLMStore.setState({ model: 'gpt-6.2-sol', availableModels: MODELS })
     vi.mocked(graphAPI.estimateCost).mockResolvedValue({
+      estimated_cost_usd: 0.01,
       estimated_cost_eur: 0.01,
       prompt_tokens: 12_000,
       completion_tokens: 480,
@@ -315,10 +319,10 @@ describe('SceneStatusBar (story 20.5, lot B)', () => {
     }
   })
 
-  it('Vérifier l’export Unity : validate-schema, état « VALIDE · hh:mm », erreurs listées, erreur réseau', async () => {
+  it('Vérifier l’export Unity : verdict du dialogue enregistré, état « VALIDE · hh:mm », erreurs listées, erreur réseau', async () => {
     setScene()
-    const validateSchema = vi.fn()
-    ;(graphAPI as unknown as { validateSchema: typeof validateSchema }).validateSchema = validateSchema
+    useGraphStore.setState({ documentId: 'scene_a' })
+    const validateSchema = vi.mocked(validateDocumentSchema)
     validateSchema.mockResolvedValueOnce({ is_valid: true, errors: [], error_count: 0 })
     render(<SceneStatusBar hasScene />, { wrapper: MemoryRouter })
     fireEvent.click(screen.getByTestId('scene-health-button'))
@@ -327,7 +331,7 @@ describe('SceneStatusBar (story 20.5, lot B)', () => {
     await waitFor(() =>
       expect(screen.getByTestId('scene-health-export-state')).toHaveTextContent(/^EXPORT : VALIDATION STRICTE · VALIDE · \d\d:\d\d$/),
     )
-    expect(validateSchema).toHaveBeenCalledTimes(1)
+    expect(validateSchema).toHaveBeenCalledExactlyOnceWith('scene_a')
 
     validateSchema.mockResolvedValueOnce({ is_valid: false, errors: ['choices[0]: champ manquant'], error_count: 1 })
     fireEvent.click(screen.getByTestId('scene-health-export-check'))
@@ -561,15 +565,19 @@ describe('SceneStatusBar (story 20.5, lot B)', () => {
     expect(footer()).not.toHaveTextContent('TOKENS')
   })
 
-  it('vue Graphe (20.7 lot B) : aide de gestes entre l’espace flexible et MOTS · LECTURE ; jamais en Script', () => {
+  it('vue Graphe (20.7 lot B) : aide de gestes avant MOTS · LECTURE, un geste par morceau ; jamais en Script', () => {
     setScene()
     const { rerender } = render(<SceneStatusBar hasScene view="graphe" />, { wrapper: MemoryRouter })
     const hint = screen.getByTestId('scene-gesture-hint')
     expect(hint).toHaveTextContent('CLIC DANS LE TEXTE : ÉCRIRE · EN-TÊTE : DÉPLACER · L : TECHNIQUE')
-    expect(hint.textContent).toBe(GRAPH_GESTURE_HINT)
+    // Barre pleine : un geste se montre entier ou pas du tout, jamais « L : TEC… ».
+    expect([...hint.children].map((gesture) => gesture.textContent?.trim())).toEqual([
+      'CLIC DANS LE TEXTE : ÉCRIRE',
+      '· EN-TÊTE : DÉPLACER',
+      '· L : TECHNIQUE',
+    ])
     const words = screen.getByTestId('scene-word-count')
     expect(hint.compareDocumentPosition(words) & window.Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
-    expect((hint.previousElementSibling as HTMLElement | null)?.style.flex).toMatch(/^1/)
 
     rerender(<SceneStatusBar hasScene view="script" />)
     expect(screen.queryByTestId('scene-gesture-hint')).toBeNull()
@@ -625,7 +633,7 @@ describe('SceneStatusBar (story 20.5, lot B)', () => {
     usePlayStore.getState().reset()
   })
 
-  it('invité : LECTURE SEULE · CONTEXTE ··· MOTS, aucun appel d’estimation', () => {
+  it('invité : LECTURE SEULE ··· MOTS, sans CONTEXTE ni appel d’estimation', () => {
     vi.useFakeTimers()
     useAuthStore.setState({ user: null, isAuthenticated: false })
     setScene()
@@ -633,7 +641,7 @@ describe('SceneStatusBar (story 20.5, lot B)', () => {
     const bar = footer()
     expect(within(bar).getByTestId('scene-read-only')).toHaveTextContent('LECTURE SEULE')
     expect(bar).not.toHaveTextContent('ENREGISTRÉ')
-    expect(within(bar).getByTestId('scene-context-count')).toHaveTextContent('CONTEXTE · 2 FICHES')
+    expect(within(bar).queryByTestId('scene-context-count')).toBeNull()
     expect(within(bar).getByTestId('scene-word-count')).toBeInTheDocument()
     // Seule l'aide des raccourcis se clique : elle se lit en invité (story 20.14).
     expect(within(bar).getAllByRole('button').map((b) => b.dataset.testid)).toEqual(['scene-shortcuts-button'])
@@ -657,6 +665,7 @@ describe('SceneStatusBar — ambiance (story 20.20 lot A, board `Ambiance`)', ()
     useGraphStore.getState().resetGraph()
     useLLMStore.setState({ model: 'gpt-6.2-sol', availableModels: MODELS })
     vi.mocked(graphAPI.estimateCost).mockResolvedValue({
+      estimated_cost_usd: 0.01,
       estimated_cost_eur: 0.01,
       prompt_tokens: 12_000,
       completion_tokens: 480,
@@ -726,8 +735,60 @@ describe('formatTokensPerReply', () => {
     expect(formatTokensPerReply(12_480).replace(/\s/g, ' ')).toBe('≈ 12 500 TOKENS / RÉPLIQUE')
     expect(formatTokensPerReply(640)).toBe('≈ 640 TOKENS / RÉPLIQUE')
   })
+})
+
+describe('SceneStatusBar — largeur et pointeur (README § 11 et 12)', () => {
+  let viewport: ViewportMock | null = null
+  beforeEach(() => {
+    vi.mocked(graphAPI.estimateCost).mockReset().mockResolvedValue({
+      estimated_cost_usd: 0.01,
+      estimated_cost_eur: 0.01,
+      prompt_tokens: 12_000,
+      completion_tokens: 480,
+      model_id: 'gpt-6.2-sol',
+      provider: 'openai',
+    })
+  })
+  afterEach(() => {
+    viewport?.restore()
+    viewport = null
+  })
+
+  it.each([
+    ['tablette à la souris', 820, false],
+    ['grande tablette au doigt', 1366, true],
+  ])('%s (%i px) : barre et boutons de 44 px, sans chevauchement, « ? » seul', (_case, width, coarsePointer) => {
+    viewport = mockViewportWidth(width, { coarsePointer })
+    useGraphStore.getState().resetGraph()
+    useLLMStore.setState({ model: 'gpt-6.2-sol', availableModels: MODELS })
+    setWriter()
+    setScene()
+    render(<SceneStatusBar hasScene view="script" contextDrawerAllowed />)
+    const bar = footer()
+    expect(bar).toHaveStyle({ height: '44px' })
+    for (const id of ['scene-health-button', 'scene-context-count', 'scene-model-button', 'scene-shortcuts-button']) {
+      expect(within(bar).getByTestId(id)).toHaveStyle({ height: '44px', margin: '0px' })
+    }
+    expect(within(bar).getByRole('button', { name: '? RACCOURCIS' })).toHaveTextContent(/^\?$/)
+    // Le popover reste ancré à son bouton : seul le téléphone le fixe aux bords.
+    fireEvent.click(within(bar).getByTestId('scene-model-button'))
+    expect(document.getElementById('scene-model-popover')).toHaveStyle({ position: 'absolute' })
+  })
+
+  it('sous 1280 px : TOKENS / RÉPLIQUE laisse sa place aux commandes', async () => {
+    viewport = mockViewportWidth(1440)
+    useGraphStore.getState().resetGraph()
+    useLLMStore.setState({ model: 'gpt-6.2-sol', availableModels: MODELS })
+    setWriter()
+    setScene()
+    render(<SceneStatusBar hasScene view="script" />)
+    await waitFor(() => expect(screen.getByTestId('scene-tokens-per-reply')).toBeInTheDocument())
+    act(() => viewport?.setWidth(1100))
+    expect(screen.queryByTestId('scene-tokens-per-reply')).toBeNull()
+  })
 
   it('réduite (< 768 px, lot D) : ENREGISTRÉ · PROBLÈMES · MODÈLE · ?, et aucune estimation demandée', async () => {
+    viewport = mockViewportWidth(375)
     useGraphStore.getState().resetGraph()
     useLLMStore.setState({ model: 'gpt-6.2-sol', availableModels: MODELS })
     setWriter()
@@ -778,6 +839,7 @@ describe('formatTokensPerReply', () => {
     expect(graphAPI.estimateCost).not.toHaveBeenCalled()
   })
   it('téléphone, vue Graphe (story 20.18 lot A) : ENREGISTRÉ · « GRAPHE · LECTURE AU TÉLÉPHONE » ··· ?', () => {
+    viewport = mockViewportWidth(375)
     useGraphStore.getState().resetGraph()
     setWriter()
     setScene()
@@ -792,7 +854,8 @@ describe('formatTokensPerReply', () => {
     expect(within(bar).queryByTestId('scene-gesture-hint')).toBeNull()
   })
 
-  it('bureau : barre de 28 px, boutons de 20 (inchangé)', () => {
+  it('bureau : barre de 28 px, boutons de 20', () => {
+    viewport = mockViewportWidth(1440)
     useGraphStore.getState().resetGraph()
     setWriter()
     setScene()
@@ -836,6 +899,7 @@ describe('SceneStatusBar — segment LOT (story 20.12 lot B)', () => {
     prompt_tokens: 0,
     completion_tokens: 0,
     estimated_cost_eur: 0,
+    spent_tokens: 0,
     spent_cost_eur: 0,
   }
 
@@ -843,6 +907,7 @@ describe('SceneStatusBar — segment LOT (story 20.12 lot B)', () => {
     useGraphStore.getState().resetGraph()
     useLLMStore.setState({ model: 'gpt-6.2-sol', availableModels: MODELS })
     vi.mocked(graphAPI.estimateCost).mockResolvedValue({
+      estimated_cost_usd: 0.01,
       estimated_cost_eur: 0.01,
       prompt_tokens: 12_000,
       completion_tokens: 480,

@@ -1,99 +1,106 @@
 /**
- * Story 5.1 FR49 — export Unity bloquant sur validation schéma + écriture serveur.
+ * Barre d'outils du graphe : « Valider le schéma » rend le verdict du fichier enregistré, et une
+ * erreur du panneau mène à son nœud. L'export lui-même : `useUnityExport.test.ts`.
  */
-import { describe, it, expect, beforeEach, vi } from 'vitest'
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { renderHook, act } from '@testing-library/react'
 import type { Node } from 'reactflow'
-import { useGraphToolbar } from '../hooks/useGraphToolbar'
-import { useGraphStore } from '../store/graphStore'
-import * as graphAPI from '../api/graph'
-import { EXPORT_VALIDATION_BLOCKED_MESSAGE } from '../utils/graphApiErrors'
-import { useGraphViewStore } from '../store/graphViewStore'
 
-vi.mock('../api/graph', () => ({
-  saveGraphAndWrite: vi.fn(),
-  previewGraphExport: vi.fn(),
-  validateSchema: vi.fn(),
-  generateNode: vi.fn(),
-  validateGraph: vi.fn(),
+vi.mock('../api/dialogues', () => ({
+  previewUnityDialogueExport: vi.fn(),
+  validateDocumentSchema: vi.fn(),
 }))
 
-const toastMock = vi.fn()
+import { validateDocumentSchema } from '../api/dialogues'
+import { useGraphToolbar } from '../hooks/useGraphToolbar'
+import { useGraphStore } from '../store/graphStore'
+import { useGraphViewStore } from '../store/graphViewStore'
+import { CONFORMING, refusal } from '../testFixtures/unityExport'
 
+const toastMock = vi.fn()
+const saveDialogue = vi.fn()
+const initialGraphState = useGraphStore.getState()
 const VALID_NODE_ID = 'node-a1b2c3d4e5f6789012345678abcdef01'
 
-function seedValidGraph(): void {
-  const node: Node = {
-    id: VALID_NODE_ID,
-    type: 'dialogueNode',
-    position: { x: 0, y: 0 },
-    data: {
-      stableId: VALID_NODE_ID,
-      displayName: 'Ouverture',
-      line: 'Bonjour',
-      speaker: 'PNJ',
-      choices: [{ choiceId: 'choice_reply', text: 'Répondre' }],
-    },
-  }
-  const endNode: Node = {
-    id: 'END',
-    type: 'endNode',
-    position: { x: 0, y: 200 },
-    data: { line: '' },
-  }
-  useGraphStore.getState().resetGraph()
-  useGraphStore.getState().addNode(node)
-  useGraphStore.getState().addNode(endNode)
+function openDialogue(): void {
   useGraphStore.setState({
-    dialogueMetadata: {
-      title: 'Test Export',
-      filename: 'test_export.json',
-      node_count: 2,
-      edge_count: 1,
-    },
+    nodes: [
+      {
+        id: VALID_NODE_ID,
+        type: 'dialogueNode',
+        position: { x: 0, y: 0 },
+        data: { stableId: VALID_NODE_ID, line: 'Bonjour', speaker: 'PNJ' },
+      } as Node,
+      { id: 'END', type: 'endNode', position: { x: 0, y: 200 }, data: { line: '' } } as Node,
+    ],
+    edges: [],
+    documentId: 'scene_a',
+    dialogueMetadata: { title: 'Scène A', filename: 'scene_a', node_count: 2, edge_count: 0 },
+    hasUnsavedChanges: true,
+    saveDialogue,
   })
 }
 
-describe('useGraphToolbar handleExportUnity (Story 5.1)', () => {
-  beforeEach(() => {
-    useGraphStore.getState().resetGraph()
-    useGraphViewStore.getState().registerReactFlowInstance(null)
-    toastMock.mockClear()
-    vi.mocked(graphAPI.validateSchema).mockReset()
-    vi.mocked(graphAPI.saveGraphAndWrite).mockReset()
-  })
+function renderToolbar() {
+  return renderHook(() => useGraphToolbar(toastMock, 'scene_a.json', false, false, 'LR')).result
+}
 
-  it('blocks export when schema invalid — toast, panel, no saveGraphAndWrite', async () => {
-    seedValidGraph()
-    vi.mocked(graphAPI.validateSchema).mockResolvedValue({
-      is_valid: false,
+beforeEach(() => {
+  vi.clearAllMocks()
+  saveDialogue.mockImplementation(async () => {
+    useGraphStore.setState({ hasUnsavedChanges: false })
+    return { success: true, filename: 'scene_a', json_content: '' }
+  })
+  openDialogue()
+})
+
+afterEach(() => {
+  useGraphStore.setState(initialGraphState, true)
+})
+
+describe('useGraphToolbar — validation du schéma Unity', () => {
+  it('enregistre puis montre le verdict du document enregistré ; second appui : referme', async () => {
+    vi.mocked(validateDocumentSchema).mockResolvedValue(refusal('[nodes.0.choices.0] choiceId is required'))
+    const result = renderToolbar()
+
+    await act(async () => result.current.handleToggleSchemaValidation())
+
+    expect(saveDialogue).toHaveBeenCalledTimes(1)
+    expect(validateDocumentSchema).toHaveBeenCalledExactlyOnceWith('scene_a')
+    expect(result.current.schemaValidation).toMatchObject({
+      isOpen: true,
+      isLoading: false,
+      isValid: false,
       errors: ['[nodes.0.choices.0] choiceId is required'],
-      error_count: 1,
     })
 
-    const { result } = renderHook(() =>
-      useGraphToolbar(toastMock, 'test_export.json', false, false, 'LR')
-    )
-
-    await act(async () => {
-      await result.current.handleExportUnity()
-    })
-
-    expect(graphAPI.saveGraphAndWrite).not.toHaveBeenCalled()
-    expect(toastMock).toHaveBeenCalledWith(EXPORT_VALIDATION_BLOCKED_MESSAGE, 'error')
-    expect(result.current.showSchemaValidationPanel).toBe(true)
-    expect(result.current.schemaValidationIsValid).toBe(false)
-    expect(result.current.schemaValidationErrors.length).toBeGreaterThan(0)
+    await act(async () => result.current.handleToggleSchemaValidation())
+    expect(result.current.schemaValidation.isOpen).toBe(false)
+    expect(validateDocumentSchema).toHaveBeenCalledTimes(1)
   })
 
-  it('focuses node when schema error clicked ([nodes.N...])', async () => {
-    seedValidGraph()
+  it('document conforme : verdict favorable', async () => {
+    vi.mocked(validateDocumentSchema).mockResolvedValue(CONFORMING)
+    const result = renderToolbar()
+    await act(async () => result.current.handleToggleSchemaValidation())
+    expect(result.current.schemaValidation).toMatchObject({ isOpen: true, isValid: true, errorCount: 0 })
+  })
+
+  it('serveur injoignable : le panneau le dit au lieu de rester en attente', async () => {
+    vi.mocked(validateDocumentSchema).mockRejectedValue(new Error('Serveur occupé'))
+    const result = renderToolbar()
+    await act(async () => result.current.handleToggleSchemaValidation())
+    expect(result.current.schemaValidation).toMatchObject({
+      isOpen: true,
+      isLoading: false,
+      isValid: false,
+      errors: ['Serveur occupé'],
+    })
+  })
+
+  it('une erreur du panneau mène à son nœud ([nodes.N…])', () => {
     const focusSpy = vi.spyOn(useGraphViewStore.getState(), 'focusNode')
-
-    const { result } = renderHook(() =>
-      useGraphToolbar(toastMock, 'test_export.json', false, false, 'LR')
-    )
-
+    const result = renderToolbar()
     act(() => {
       result.current.handleSchemaIssueClick({
         code: 'missing_choice_id',
@@ -101,98 +108,7 @@ describe('useGraphToolbar handleExportUnity (Story 5.1)', () => {
         path: 'nodes.0.choices.0',
       })
     })
-
     expect(focusSpy).toHaveBeenCalledWith(VALID_NODE_ID)
     focusSpy.mockRestore()
-  })
-
-  it('successful export calls saveGraphAndWrite and shows success toast', async () => {
-    seedValidGraph()
-    vi.mocked(graphAPI.validateSchema).mockResolvedValue({
-      is_valid: true,
-      errors: [],
-      error_count: 0,
-    })
-    vi.mocked(graphAPI.saveGraphAndWrite).mockResolvedValue({
-      success: true,
-      filename: 'Test_Export.json',
-      json_content: '{"schemaVersion":"1.1.0","nodes":[]}',
-    })
-
-    const { result } = renderHook(() =>
-      useGraphToolbar(toastMock, 'test_export.json', false, false, 'LR')
-    )
-
-    await act(async () => {
-      await result.current.handleExportUnity()
-    })
-
-    expect(graphAPI.saveGraphAndWrite).toHaveBeenCalledTimes(1)
-    expect(toastMock).toHaveBeenCalledWith('Dialogue exporté : Test_Export.json', 'success', 3000)
-    expect(result.current.lastExportDownload).toEqual({
-      jsonContent: '{"schemaVersion":"1.1.0","nodes":[]}',
-      filename: 'Test_Export.json',
-    })
-  })
-
-  it('repeated export always calls saveGraphAndWrite (no seq skip)', async () => {
-    seedValidGraph()
-    vi.mocked(graphAPI.validateSchema).mockResolvedValue({
-      is_valid: true,
-      errors: [],
-      error_count: 0,
-    })
-    vi.mocked(graphAPI.saveGraphAndWrite).mockResolvedValue({
-      success: true,
-      filename: 'Test_Export.json',
-      json_content: '{"schemaVersion":"1.1.0","nodes":[]}',
-    })
-
-    const { result } = renderHook(() =>
-      useGraphToolbar(toastMock, 'test_export.json', false, false, 'LR')
-    )
-
-    await act(async () => {
-      await result.current.handleExportUnity()
-      await result.current.handleExportUnity()
-    })
-
-    expect(graphAPI.saveGraphAndWrite).toHaveBeenCalledTimes(2)
-    const firstCall = vi.mocked(graphAPI.saveGraphAndWrite).mock.calls[0][0]
-    const secondCall = vi.mocked(graphAPI.saveGraphAndWrite).mock.calls[1][0]
-    expect(firstCall).not.toHaveProperty('seq')
-    expect(secondCall).not.toHaveProperty('seq')
-  })
-
-  it('unity path missing shows explicit error and skips write', async () => {
-    seedValidGraph()
-    vi.mocked(graphAPI.validateSchema).mockResolvedValue({
-      is_valid: true,
-      errors: [],
-      error_count: 0,
-    })
-    vi.mocked(graphAPI.saveGraphAndWrite).mockRejectedValue({
-      response: {
-        data: {
-          error: {
-            message: 'Le chemin Unity dialogues n\'est pas configuré.',
-            details: { field: 'unity_dialogues_path' },
-          },
-        },
-      },
-    })
-
-    const { result } = renderHook(() =>
-      useGraphToolbar(toastMock, 'test_export.json', false, false, 'LR')
-    )
-
-    await act(async () => {
-      await result.current.handleExportUnity()
-    })
-
-    expect(toastMock).toHaveBeenCalledWith(
-      expect.stringContaining('chemin Unity'),
-      'error'
-    )
   })
 })

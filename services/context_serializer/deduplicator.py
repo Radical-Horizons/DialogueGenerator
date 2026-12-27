@@ -261,7 +261,7 @@ class FieldDeduplicator:
         # ÉTAPE 1 : Supprimer les chemins parents si leurs enfants sont présents
         # Ex: Si "Caractérisation.Faiblesse" est présent, supprimer "Caractérisation"
         # Utiliser une liste pour préserver l'ordre
-        paths_to_remove = set()
+        parent_paths: Set[str] = set()
         
         for path in fields_to_include:
             # Vérifier si ce chemin a des enfants dans la liste
@@ -273,12 +273,12 @@ class FieldDeduplicator:
             
             if has_children:
                 # Ce chemin est un parent avec des enfants inclus, le marquer pour suppression
-                paths_to_remove.add(path)
+                parent_paths.add(path)
                 if logger.isEnabledFor(logging.DEBUG):
                     logger.debug(f"Suppression parent '{path}' car enfants présents")
         
         # Filtrer en préservant l'ordre
-        fields_to_include = [p for p in fields_to_include if p not in paths_to_remove]
+        fields_to_include = [p for p in fields_to_include if p not in parent_paths]
         
         # ÉTAPE 2 : Détecter les doublons de valeurs
         duplicates = self.detect_duplicates(element_data)

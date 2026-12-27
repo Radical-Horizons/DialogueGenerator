@@ -7,17 +7,16 @@ import { useEffect, useMemo } from 'react'
 import { useEstimation, useEstimationRunner } from '../../../hooks/useEstimation'
 import { selectContentNodes, useSceneGeneration } from '../../../hooks/useSceneSheet'
 import { useGraphStore } from '../../../store/graphStore'
-import { generateNodeParentContent, reopenTarget } from '../../../store/slices/generationSlice'
+import { generateNodeParentContent, reopenTarget } from '../../../utils/generationParentContent'
 import { useLLMStore } from '../../../store/llmStore'
 import { useSceneGenerationSettingsStore } from '../../../store/sceneGenerationSettingsStore'
-import type { WriteSlotTarget } from '../../../store/writeSlotStore'
 import type { EstimateCostRequest } from '../../../types/graph'
-import type { EstimateTokensRequest } from '../../../types/api'
+import type { GenerateUnityDialogueRequest } from '../../../types/api'
 import { serializeDialogueNodesForApi } from '../../../utils/dialoguePathContext'
 import { currentGraphGenerationSettings, GRAPH_AUTO_CONTEXT_TOKENS } from '../../../utils/graphGenerationSettings'
 import { composeSceneInstructions, GRAPH_DEFAULT_REPLY_INSTRUCTION } from '../../../utils/sceneSheet'
 import { OPENING_NODE_ID } from '../../../utils/scriptPath'
-import { OPENING_DEFAULT_INSTRUCTION } from '../../../store/writeSlotStore'
+import { OPENING_DEFAULT_INSTRUCTION, type WriteSlotTarget } from '../../../store/writeSlot/model'
 
 /**
  * `reopenNodeId` : estimation d'une variante (story 20.11 lot C), la réponse qui mène à cette
@@ -57,7 +56,7 @@ export function useWriteSlotEstimate(
           sceneGeneration.brief,
           instructions.trim() || GRAPH_DEFAULT_REPLY_INSTRUCTION,
         ),
-        context_selections: sceneGeneration.contextSelections as unknown as Record<string, unknown>,
+        context_selections: sceneGeneration.contextSelections,
         llm_model_identifier: model,
         target_choice_index: choiceIndex ?? undefined,
         ...(outcome ? { target_outcome: outcome } : {}),
@@ -96,7 +95,7 @@ export function useOpeningEstimate(instructions: string, enabled: boolean) {
   const model = useLLMStore((state) => state.model)
   const reasoningEffort = useLLMStore((state) => state.reasoningEffort)
 
-  const request = useMemo<EstimateTokensRequest | null>(() => {
+  const request = useMemo<GenerateUnityDialogueRequest | null>(() => {
     if (!enabled) return null
     const settings = currentGraphGenerationSettings(sceneGeneration.maxContextTokens, model)
     return {
@@ -110,13 +109,13 @@ export function useOpeningEstimate(instructions: string, enabled: boolean) {
       max_context_tokens: settings.max_context_tokens ?? GRAPH_AUTO_CONTEXT_TOKENS,
       choices_mode: settings.choices_mode ?? 'free',
       llm_model_identifier: model,
-    } as EstimateTokensRequest
+    } as GenerateUnityDialogueRequest
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [enabled, instructions, sceneGeneration, model, reasoningEffort, sceneSettings])
 
   const json = request ? JSON.stringify(request) : null
-  const stableRequest = useMemo<EstimateTokensRequest | null>(() => (json ? (JSON.parse(json) as EstimateTokensRequest) : null), [json])
-  return useEstimation({ type: 'dialogue', request: stableRequest })
+  const stableRequest = useMemo<GenerateUnityDialogueRequest | null>(() => (json ? (JSON.parse(json) as GenerateUnityDialogueRequest) : null), [json])
+  return useEstimation({ type: 'opening', request: stableRequest })
 }
 
 /** Libellé du modèle de session, en capitales : « GPT-6.2 SOL ». */

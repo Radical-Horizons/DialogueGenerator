@@ -4,7 +4,7 @@
 import { useCallback, useMemo, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { getExportLogs, type ExportLogEntry, type ExportLogStatus } from '../../api/exports'
-import { previewUnityDialogueExport, downloadUnityDialogue } from '../../api/dialogues'
+import { previewUnityDialogueExport } from '../../api/dialogues'
 import { getErrorMessage } from '../../types/errors'
 import { formatBytes } from '../../utils/formatBytes'
 import { formatCostDetail } from '../../utils/formatCurrency'
@@ -66,24 +66,9 @@ export function ExportLogsPanel({ onClose }: ExportLogsPanelProps) {
     setPreviewError(null)
     setSinglePreview(null)
     try {
-      const preview = await previewUnityDialogueExport(entry.dialogue_id)
-      setSinglePreview(preview)
+      setSinglePreview(await previewUnityDialogueExport(entry.dialogue_id))
     } catch (previewErr) {
-      try {
-        const blob = await downloadUnityDialogue(entry.dialogue_id)
-        const jsonContent = await blob.text()
-        const parsed = JSON.parse(jsonContent) as { nodes?: unknown[] }
-        setSinglePreview({
-          json_content: jsonContent,
-          size_bytes: blob.size,
-          node_count: Array.isArray(parsed.nodes) ? parsed.nodes.length : 0,
-          filename: entry.filename,
-          schema_valid: true,
-          errors: [],
-        })
-      } catch {
-        setPreviewError(getErrorMessage(previewErr))
-      }
+      setPreviewError(getErrorMessage(previewErr))
     } finally {
       setPreviewLoading(false)
     }

@@ -187,9 +187,11 @@ export function useScenePaletteCommands({
         })
       }
     }
-    list.push({ id: 'nav.fiches', label: 'Fiches du GDD', run: () => navigate(FICHES_PATH) })
-    list.push({ id: 'nav.profiles', label: "Profils d'auteur", run: () => navigate(profilesHref()) })
-    if (!isGuest) list.push({ id: 'nav.usage', label: 'Usage et coûts', run: () => navigate('/usage') })
+    if (!isGuest) {
+      list.push({ id: 'nav.fiches', label: 'Fiches du GDD', run: () => navigate(FICHES_PATH) })
+      list.push({ id: 'nav.profiles', label: "Profils d'auteur", run: () => navigate(profilesHref()) })
+      list.push({ id: 'nav.usage', label: 'Usage et coûts', run: () => navigate('/usage') })
+    }
     return list
   }, [open, canCreateScene, createNewScene, isGuest, openSettings, contextDrawerAllowed, lotDrawerAllowed, reviewPending, navigate])
 

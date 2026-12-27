@@ -99,6 +99,13 @@ fi
 
 source .venv/bin/activate
 
+PYTHON_REFERENCE="$(cat .python-version)"
+PYTHON_VENV="$(python -c 'import sys; print("%d.%d" % sys.version_info[:2])')"
+if [ "$PYTHON_VENV" != "$PYTHON_REFERENCE" ]; then
+    log_error "Python $PYTHON_VENV in .venv, but the CI tests $PYTHON_REFERENCE (.python-version)"
+    exit 1
+fi
+
 log_info "Upgrading pip..."
 pip install --upgrade pip --quiet
 

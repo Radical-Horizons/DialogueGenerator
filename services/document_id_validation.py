@@ -16,8 +16,14 @@ _RESERVED_WINDOWS_NAMES = {
 
 
 def validate_document_id(document_id: str) -> str:
-    """Retourne un identifiant sûr ou lève ``ValueError`` avec une raison utile."""
-    normalized = document_id.removesuffix(".json").strip()
+    """Retourne un identifiant sûr ou lève ``ValueError`` avec une raison utile.
+
+    Appliquée à son propre résultat, elle le rend tel quel : une route contrôle un droit et un
+    service ouvre le fichier, chacun la rejoue, et tous deux doivent parler du même dialogue.
+    """
+    normalized = document_id.strip()
+    while normalized.endswith(".json"):
+        normalized = normalized.removesuffix(".json").strip()
     if not normalized:
         raise ValueError("L'identifiant du document est vide.")
     if len(normalized) > 200:

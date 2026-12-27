@@ -6,7 +6,7 @@ from typing import Any, Dict
 import pytest
 from pydantic import ValidationError
 
-from api.schemas.context import SelectContextRequest, SelectContextResponse
+from models.gdd_search import SelectContextRequest, SelectContextResponse
 from models.llm_usage import NOT_NODE_GENERATION_ENDPOINTS, SELECT_CONTEXT_ENDPOINT
 
 

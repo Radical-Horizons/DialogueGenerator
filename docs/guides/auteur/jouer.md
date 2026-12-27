@@ -31,9 +31,9 @@ Issue calculée sans dé : caractéristique + compétence contre la difficulté.
 
 ## L'état de la partie
 
-Rail « ÉTAT DE LA PARTIE » (D pour le replier) : flags, respect et influence de chaque PNJ, traits du PJ, scores, effort, réputation, visibilité, effets, couverture.
+Rail « ÉTAT DE LA PARTIE » (D pour le replier) : flags, respect et influence du PNJ qui parle, traits du PJ, scores, effort, réputation, visibilité, effets, couverture.
 
-- Réglage effacé en revenant avant le moment où il a été fait.
+- Flag ou réputation réglé : effacé en revenant avant ce réglage. Traits, relations et effort : gardés.
 - Traits de départ : « Axes de caractère » de la fiche du PJ. Sans fiche : 0.
 
 ## Aller ailleurs

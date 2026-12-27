@@ -3,7 +3,7 @@
 **Statut** : livré (FR118–121, stories 17.1–17.8).  
 **Source de vérité code** : `frontend/src/theme/responsiveChrome.ts`, hooks sous `frontend/src/hooks/`, shell dans `frontend/src/components/scene/shell/` et `components/layout/`.
 
-Ce document décrit l’architecture responsive du frontend React. Pour le suivi produit détaillé, voir `_bmad-output/initiative-dialoguegenerator/archive-v6/epics/epic-17.md` et les artifacts `17-*` dans `_bmad-output/implementation-artifacts/`.
+Ce document décrit l’architecture responsive du frontend React. Pour le suivi produit détaillé, voir `_bmad-output/initiative-dialoguegenerator/archive-v6/epics/epic-17.md` et les plans de `_bmad-output/initiative-dialoguegenerator/tickets/epic-experience-mobile-et-responsive-web/`.
 
 ---
 
@@ -38,7 +38,7 @@ Le layout ne repose pas uniquement sur des media queries CSS. Deux mécanismes c
 
 - `useSceneBinderLayout` place le classeur selon la largeur ; `useScenePhone()` (< 768px) est la seule source de l'écran téléphone de la scène.
 - Tiroirs de 380 px, jamais au téléphone ; classeur en tiroir sous 1024px. Un seul ouvert à la fois, classeur compris (`store/drawerStore.ts`) ; élargir la fenêtre ferme celui du classeur.
-- `useShellKeyboardFocusScroller` garde le champ ouvert au-dessus du clavier logiciel ; scroller `MainLayout`.
+- Clavier logiciel : la palette s'arrête au-dessus de lui (`useVisualViewportBottomInsetPx`) ; un champ de la scène s'y garde par `useKeepFieldAboveKeyboard`.
 - `shellSafeAreaCssVars` + `App.css` : marges `env(safe-area-inset-*)` via variables CSS (évite `env()` inline rejeté par jsdom).
 
 ---
@@ -104,7 +104,7 @@ Config Playwright dédiée : `playwright.pwa.config.ts` (non incluse dans `npm r
 2. Redimensionner à **≥320px** de large (DevTools device mode).
 3. Vérifier : pas de scroll horizontal document, drawers &lt;1024px, barre du graphe sur une rangée.
 
-Référence agents : `.cursor/skills/dialogue-frontend/SKILL.md` et `.cursor/rules/responsive_frontend.mdc`.
+Référence agents : `.claude/skills/dialogue-frontend/SKILL.md` et `.claude/rules/responsive_frontend.md`.
 
 ---
 

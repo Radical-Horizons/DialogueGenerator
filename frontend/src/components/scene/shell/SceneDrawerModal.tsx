@@ -12,6 +12,7 @@ import {
   redesignSurface,
   redesignText,
 } from '../../../theme/redesignTokens'
+import { layer } from '../../../theme/layers'
 import { STATUS_POPOVER_SHADOW } from './statusBarStyles'
 import { drawerLinkStyle } from './contextDrawerStyles'
 import { useModalDrawer } from '../../../hooks/useModalDrawer'
@@ -45,7 +46,7 @@ export function SceneDrawerModal({
       style={{
         position: 'fixed',
         inset: 0,
-        zIndex: 12000,
+        zIndex: layer.top,
         background: redesignBackdrop.a55,
         display: 'flex',
         alignItems: 'center',
@@ -62,6 +63,7 @@ export function SceneDrawerModal({
         aria-labelledby={titleId}
         tabIndex={-1}
         data-testid={testId}
+        className="dg-focus-panel"
         style={{
           width: 'min(760px, calc(100vw - 40px))',
           maxHeight: 'calc(100vh - 68px)',
@@ -72,7 +74,6 @@ export function SceneDrawerModal({
           border: `1px solid ${redesignHairline.strong}`,
           borderRadius: redesignRadius.node,
           boxShadow: STATUS_POPOVER_SHADOW,
-          outline: 'none',
         }}
       >
         <div

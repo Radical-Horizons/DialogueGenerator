@@ -1,34 +1,7 @@
-"""Chargement des instructions de scène alignées sur l'UI (templates + rôle narratif)."""
+"""Ancrage d'une première rencontre sur la fiche du PNJ (section ``rencontre_initiale``)."""
 from __future__ import annotations
 
 from typing import Any, Optional
-
-from services.configuration_service import ConfigurationService
-
-
-def load_scene_instructions_text(
-    config_service: ConfigurationService,
-    scene_type: str,
-) -> str:
-    """Charge le texte d'instructions pour un type de scène (ex. first_meeting).
-
-    Utilise la même source que GET /config/scene-instruction-templates
-    (fichiers ``config/scene_instructions/*.txt`` via ``prompts_metadata``).
-
-    Args:
-        config_service: Service de configuration projet.
-        scene_type: Identifiant du template (``first_meeting``, ``conversation``, …).
-
-    Returns:
-        Contenu du fichier de rôle narratif, ou chaîne vide si inconnu.
-    """
-    if not scene_type or not str(scene_type).strip():
-        return ""
-    key = str(scene_type).strip()
-    for template in config_service.get_scene_instruction_templates():
-        if template.get("id") == key:
-            return str(template.get("instructions") or "").strip()
-    return ""
 
 
 def extract_rencontre_initiale(character_data: Optional[dict[str, Any]]) -> str:
@@ -78,31 +51,3 @@ def augment_first_meeting_instructions(
         f"{rencontre}"
     )
     return f"{base}{anchor}" if base else rencontre
-
-
-def build_scene_user_instructions(
-    config_service: ConfigurationService,
-    scene_type: str,
-    *,
-    npc_speaker_id: Optional[str] = None,
-    context_builder: Any = None,
-) -> str:
-    """Assemble les instructions de scène comme l'UI (template + ancrage PNJ si applicable).
-
-    Args:
-        config_service: Service de configuration.
-        scene_type: Type de scène (``first_meeting`` par défaut côté CLI).
-        npc_speaker_id: PNJ interlocuteur pour ancrage ``rencontre_initiale``.
-        context_builder: Optionnel, pour enrichir la première rencontre.
-
-    Returns:
-        Instructions prêtes pour ``user_instructions``.
-    """
-    instructions = load_scene_instructions_text(config_service, scene_type)
-    if scene_type == "first_meeting" and context_builder and npc_speaker_id:
-        instructions = augment_first_meeting_instructions(
-            instructions,
-            npc_speaker_id=npc_speaker_id,
-            context_builder=context_builder,
-        )
-    return instructions.strip()

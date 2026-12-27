@@ -19,7 +19,7 @@ Le système utilise 3 niveaux de prompts :
 3. **Scene Instructions** (instructions de scène)
    - Rôle : Instructions spécifiques à une scène (ton, rythme, objectifs)
    - Niveau : Prompt utilisateur (section "--- BRIEF DE SCÈNE (LOCAL) ---")
-   - Source : `scene_instruction_templates.json` (ajouté aux `user_instructions`) ou saisie manuelle
+   - Source : brief de la fiche de scène, saisi ou repris d'un template (`config/prebuilt_templates.json`)
    - Portée : Local (spécifique à la scène)
 
 ## Problèmes identifiés
@@ -59,9 +59,9 @@ Cette guidance :
   - "Les répliques courtes créent de la tension, les longues développent l'émotion"
   - "Évite les monologues trop longs (max 3-4 phrases par réplique)"
 
-- **Scene instructions** : Règles spécifiques de rythme (ex: `scene_instruction_templates.json`)
-  - Template "action_scene" : "Privilégie les répliques COURTES et PERCUTANTES (1-2 phrases maximum)"
-  - Template "intimate_moment" : "Privilégie les répliques LONGUES et DÉVELOPPÉES (2-4 phrases)"
+- **Scene instructions** : Règles spécifiques de rythme (ex : les fiches de `config/prebuilt_templates.json`)
+  - Template "scene-action" : "Privilégie les répliques COURTES et PERCUTANTES (1-2 phrases maximum)"
+  - Template "moment-intime" : "Privilégie les répliques LONGUES et DÉVELOPPÉES (2-4 phrases)"
 
 - **Author profile** : Style général qui peut aussi mentionner le rythme
   - Template "minimal" : "Les répliques courtes sont la norme"

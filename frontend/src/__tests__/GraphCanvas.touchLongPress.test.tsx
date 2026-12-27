@@ -15,7 +15,6 @@ function delay(ms: number) {
 
 vi.mock('../api/graph', () => ({
   getNodePrompt: vi.fn(),
-  saveGraphAndWrite: vi.fn(),
   generateNode: vi.fn(),
   validateGraph: vi.fn(),
 }))

@@ -5,6 +5,7 @@
  * Contrat : `docs/architecture/conversations-ia.md`.
  */
 import apiClient from './client'
+import { API_TIMEOUTS } from '../constants'
 
 const BASE = '/api/v1/ai-conversations'
 
@@ -174,8 +175,7 @@ export async function postAIConversationMessage(
   const response = await apiClient.post<AIConversationExchange>(
     `${BASE}/${encodeURIComponent(conversationId)}/messages`,
     { content },
-    // Le contexte rejoué d'une génération du graphe pèse ~12 k tokens : plus long qu'une requête courante.
-    { timeout: 180000 },
+    { timeout: API_TIMEOUTS.MODEL_ANSWER },
   )
   return response.data
 }

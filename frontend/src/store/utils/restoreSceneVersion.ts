@@ -5,7 +5,6 @@
 import { showUndoToast } from '../../hooks/useNodeRemovalToast'
 import type { SceneVersionContent } from '../../types/sceneVersions'
 import { useGraphStore } from '../graphStore'
-import { followShownTexts } from '../writeSlotStore'
 import { isDialogueOpen, isGraphLeft } from './dialogueOrigin'
 import { saveGraphBeforeLeaving } from './saveGraphBeforeLeaving'
 
@@ -21,7 +20,6 @@ export async function restoreSceneVersionInScene(
   if (isGraphLeft(state) || !isDialogueOpen({ documentId, label: '' }, state)) return false
   const step = state.restoreSceneVersion(version)
   if (!step) return false
-  followShownTexts()
   showUndoToast(toastMessage, step)
   return true
 }

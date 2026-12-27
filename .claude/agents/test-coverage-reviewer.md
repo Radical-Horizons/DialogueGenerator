@@ -10,21 +10,21 @@ You are a test quality specialist reviewing a React + FastAPI application's test
 ## Architecture context
 - **Backend tests**: `tests/` — pytest, organized by `api/`, `services/`, `core/`, `integration/`, `utils/`, `repositories/`, `models/`
 - **Frontend tests**: `frontend/src/__tests__/` — Vitest + React Testing Library
-- **Co-located tests**: `frontend/src/components/**/__tests__/`, `frontend/src/hooks/*.test.tsx`
+- **Co-located tests**: `frontend/src/**/*.test.ts`, `frontend/src/**/*.test.tsx`
 - **Critical test areas**: graph store slices, in-place writing in cards and script blocks, SSE streaming, autosave and local journal
 - **Test constraints**: never run full suite from agent — target specific files; `npx vitest run <file> --reporter=dot`
 - **Known regression patterns**: `choices[N].targetNode` preservation when a field is written, stale closure guards
 
 ## Scope
 - `tests/` — all backend tests
-- `frontend/src/__tests__/` and all `**/__tests__/` directories
+- `frontend/src/__tests__/` and every co-located `*.test.ts(x)`
 - Co-located test files matching `*.test.ts`, `*.test.tsx`
 
 ## Review checklist
 
 ### Missing critical coverage
 - Does each action that writes one field have a test proving `choices[N].targetNode` and test outcomes are preserved?
-- Is there a test verifying that `connectNodes()` sets `choices[N].targetNode` when a generated node arrives?
+- Is there a test verifying that `placeReplies()` (`frontend/src/utils/receivedReplies.ts`) sets `choices[N].targetNode` when a generated node arrives?
 - Are SSE streaming edge cases tested (disconnect mid-stream, partial JSON, retry)?
 - Are Notion sync partial failures and idempotency tested?
 - Is Unity export round-trip tested (export + validate schema)?

@@ -11,6 +11,7 @@ import { TOUCH_TARGET_MIN_PX } from '../../constants'
 import { ModalFocusTrap } from '../shared/ModalFocusTrap'
 import { PasswordInput } from '../shared/PasswordInput'
 import { redesignBackdrop, redesignShadow } from '../../theme/redesignTokens'
+import { layer } from '../../theme/layers'
 
 export interface ChangePasswordModalProps {
   isOpen: boolean
@@ -105,7 +106,7 @@ export function ChangePasswordModal({ isOpen, onClose }: ChangePasswordModalProp
         style={{
           position: 'fixed',
           inset: 0,
-          zIndex: 2000,
+          zIndex: layer.modal,
           background: redesignBackdrop.a55,
           display: 'flex',
           alignItems: 'center',
@@ -143,16 +144,8 @@ export function ChangePasswordModal({ isOpen, onClose }: ChangePasswordModalProp
               <button
                 type="button"
                 onClick={resetAndClose}
-                style={{
-                  minHeight: TOUCH_TARGET_MIN_PX,
-                  padding: '0.5rem 1rem',
-                  background: theme.button.primary.background,
-                  color: theme.button.primary.color,
-                  border: 'none',
-                  borderRadius: 6,
-                  fontWeight: 600,
-                  cursor: 'pointer',
-                }}
+                className="dg-btn-primary"
+                style={{ minHeight: TOUCH_TARGET_MIN_PX, padding: '0.5rem 1rem', borderRadius: 6 }}
               >
                 Fermer
               </button>
@@ -249,15 +242,12 @@ export function ChangePasswordModal({ isOpen, onClose }: ChangePasswordModalProp
                 <button
                   type="submit"
                   disabled={isSubmitting}
+                  className="dg-btn-primary"
                   style={{
                     minHeight: TOUCH_TARGET_MIN_PX,
                     padding: '0.5rem 1rem',
-                    background: theme.button.primary.background,
-                    color: theme.button.primary.color,
-                    border: 'none',
                     borderRadius: 6,
-                    fontWeight: 600,
-                    cursor: isSubmitting ? 'wait' : 'pointer',
+                    cursor: isSubmitting ? 'wait' : undefined,
                   }}
                 >
                   {isSubmitting ? 'Enregistrement…' : 'Enregistrer'}

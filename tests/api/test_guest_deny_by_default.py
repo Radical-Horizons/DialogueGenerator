@@ -1,8 +1,10 @@
-"""Un invité ne peut rien écrire ni rien dépenser, quelle que soit la route.
+"""Un invité n'atteint que les routes des deux listes blanches, en lecture comme en écriture.
 
 Régression (décembre 2026) : la garde se posait route par route. Un visiteur anonyme du site
 public pouvait écraser le GDD (synchro Notion, restauration d'archive) et la configuration LLM,
-et lancer une expansion d'arbre de plusieurs centaines de milliers d'appels.
+et lancer une expansion d'arbre de plusieurs centaines de milliers d'appels. Les lectures, elles,
+restaient ouvertes sauf une liste de refus : fiches du GDD, templates, versions et journaux de toutes
+les scènes se lisaient sans compte.
 
 Le jeton est un vrai jeton invité : une surcharge de ``get_current_user`` ne passerait pas par
 la garde d'application et ne prouverait rien.
@@ -14,7 +16,7 @@ import re
 import pytest
 from fastapi.testclient import TestClient
 
-from api.authz import GUEST_ALLOWED_WRITES, GUEST_DENIED_READS, SAFE_METHODS
+from api.authz import GUEST_ALLOWED_READS, GUEST_ALLOWED_WRITES, SAFE_METHODS
 from api.config.security_config import get_security_config
 from api.main import app
 from api.utils.route_table import api_routes
@@ -77,48 +79,49 @@ def test_toute_ecriture_est_refusee_a_un_invite(invite: TestClient) -> None:
 
 
 @pytest.mark.p0
-def test_les_lectures_sensibles_sont_refusees_a_un_invite(invite: TestClient) -> None:
-    """Prompts, journaux, chemins du serveur et configuration Notion ne se lisent pas en invité."""
-    fermees = [("GET", path) for path in sorted(GUEST_DENIED_READS)]
+def test_toute_lecture_hors_liste_est_refusee_a_un_invite(invite: TestClient) -> None:
+    """Une lecture ajoutée est fermée d'office, comme une écriture."""
+    fermees = [couple for couple in _routes(ecriture=False) if couple[1] not in GUEST_ALLOWED_READS]
+    assert len(fermees) > 70
     assert _reponses_autres_que_403(invite, fermees) == []
 
 
-def test_chaque_entree_des_listes_designe_une_route_reelle() -> None:
-    """Une route renommée ne laisse pas derrière elle une permission ou un refus sans objet."""
-    assert GUEST_ALLOWED_WRITES <= set(_routes(ecriture=True))
-    assert GUEST_DENIED_READS <= {path for _method, path in _routes(ecriture=False)}
-
-
-def test_un_invite_garde_la_lecture_de_la_demonstration(invite: TestClient) -> None:
-    """Le mode invité sert à montrer l'application : la lecture reste ouverte."""
-    for path in (
+def test_les_listes_ne_s_allongent_pas_sans_le_dire() -> None:
+    """L'invité lit l'accueil et une scène ouverte ; une ligne de plus publie ce qu'elle nomme."""
+    assert {path for _method, path in GUEST_ALLOWED_WRITES} == {
+        "/api/v1/auth/login",
+        "/api/v1/auth/guest",
+        "/api/v1/auth/refresh",
+        "/api/v1/auth/logout",
+        "/api/v1/logs/frontend",
+    }
+    assert GUEST_ALLOWED_READS == {
+        "/health",
+        "/api/v1/healthcheck",
+        "/api/v1/auth/me",
         "/api/v1/unity-dialogues",
-        "/api/v1/templates",
-        "/api/v1/collections",
-        "/api/v1/config/llm/models",
-    ):
-        response = invite.get(path)
+        "/api/v1/unity-dialogues/search",
+        "/api/v1/documents/{document_id}",
+        "/api/v1/documents/{document_id}/layout",
+        "/api/v1/gdd-images",
+        "/api/v1/gdd-images/{entry_id}/{variant}",
+        "/api/v1/gdd-fiches/trait-axes/{entry_id}",
+    }
+
+
+def test_chaque_entree_des_listes_designe_une_route_reelle() -> None:
+    """Une route renommée ne laisse pas derrière elle une permission sans objet."""
+    assert GUEST_ALLOWED_WRITES <= set(_routes(ecriture=True))
+    assert GUEST_ALLOWED_READS <= {path for _method, path in _routes(ecriture=False)}
+
+
+def test_un_invite_atteint_les_routes_ouvertes(invite: TestClient) -> None:
+    """La garde d'application n'arrête pas ce que la liste ouvre."""
+    for path in sorted(GUEST_ALLOWED_READS):
+        response = invite.get(_url(path))
         assert response.status_code not in (401, 403), f"GET {path} : {response.status_code}"
-
-
-def test_un_invite_ne_lit_ni_usage_ni_cout(invite: TestClient) -> None:
-    """Toute route d'usage ou de coût, présente ou à venir, est refusée à un invité."""
-    couples = [
-        couple
-        for couple in _routes(ecriture=False) + _routes(ecriture=True)
-        if couple[1].startswith(("/api/v1/llm-usage", "/api/v1/costs"))
-    ]
-    assert len(couples) > 10
-    assert not (ouvertes := _reponses_autres_que_403(invite, couples)), "\n".join(ouvertes)
-
-
-def test_un_invite_garde_les_verifications_sans_ecriture(invite: TestClient) -> None:
-    """Une route de la liste ouverte n'est pas arrêtée par la garde d'application."""
-    response = invite.post(
-        "/api/v1/unity-dialogues/graph/validate",
-        json={"nodes": [], "edges": []},
-    )
-    assert response.status_code not in (401, 403)
+    response = invite.post("/api/v1/logs/frontend", json={"level": "ERROR", "message": "sonde"})
+    assert response.status_code == 200
 
 
 @pytest.mark.p0

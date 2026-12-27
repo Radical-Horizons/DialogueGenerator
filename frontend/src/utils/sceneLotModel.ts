@@ -4,6 +4,7 @@
  * usuels ; les montants arrivent en euros du serveur, jamais convertis ici.
  */
 import type {
+  SceneLotGeneration,
   SceneLotJob,
   SceneLotPreviewResponse,
   SceneLotScope,
@@ -12,6 +13,7 @@ import type {
   SceneSlotPayload,
 } from '../api/sceneLots'
 import { formatEuros } from './formatCurrency'
+import { TEST_RESULT_EDGE_CONFIG } from './graphEdgeBuilders'
 import { groupThousands, pad2, SCRIPT_OUTCOME_LABELS, type ScriptOutcome } from './scriptPath'
 
 /** Cible des `aria-controls` de la barre d'état et du Fil. */
@@ -158,7 +160,6 @@ export const LOT_LABELS = {
   bannerRunning: 'Les nouvelles répliques rejoignent la file au fil du lot.',
   bannerResume: 'Reprendre le lot',
   keepFailed: 'Réplique non validée : elle reste À VALIDER.',
-  rejectFailed: 'Réplique non retirée : elle reste À VALIDER.',
   threadKeysSlot: 'TAB · SUITE VIDE SUIVANTE',
   threadKeysPending: 'TAB · À VALIDER SUIVANTE',
 } as const
@@ -191,7 +192,6 @@ export function errorCount(job: SceneLotJob): number {
   return Object.values(job.results).filter((result) => result.status === 'error').length
 }
 
-/** Restent à générer à la reprise : tout ce qui n'a pas de résultat `ok`. */
 /** Suites que le lot n'a pas écrites, par raison du serveur (« Réponse supprimée… »), dans l'ordre du lot. */
 export function skippedReasons(job: SceneLotJob): { reason: string; count: number }[] {
   const counts = new Map<string, number>()
@@ -202,6 +202,7 @@ export function skippedReasons(job: SceneLotJob): { reason: string; count: numbe
   return [...counts].map(([reason, count]) => ({ reason, count }))
 }
 
+/** Restent à générer à la reprise : tout ce qui n'a pas de résultat `ok`. */
 export function remainingCount(job: SceneLotJob): number {
   return Math.max(0, job.total - okCount(job))
 }
@@ -261,12 +262,6 @@ export function lotParentRows(job: SceneLotJob, phase: LotPhase): LotParentRow[]
   return rows
 }
 
-/** Tokens estimés pour la part déjà générée (même estimation que le total, au prorata). */
-export function spentTokens(job: SceneLotJob): number {
-  if (job.total <= 0) return 0
-  return Math.round(((job.prompt_tokens + job.completion_tokens) * okCount(job)) / job.total)
-}
-
 /** Ancre des portées `choice` et `node`. */
 export interface LotAnchor {
   parentNodeId: string
@@ -299,6 +294,22 @@ export function scopeAvailable(scope: SceneLotScope, anchor: LotAnchor | null): 
   if (scope === 'choice') return anchor !== null && anchor.choiceIndex !== null
   if (scope === 'node') return anchor !== null
   return true
+}
+
+/** Parents ayant au moins une suite ouverte : ceux dont l'aperçu ou le lot peut avoir besoin. */
+export function parentsWithOpenSlots(nodes: SceneLotGeneration['dialogue_nodes']): string[] {
+  const ids = new Set(nodes.map((node) => node.id))
+  const leads = (target: unknown) => typeof target === 'string' && target !== '' && target !== 'END' && ids.has(target)
+  return nodes
+    .filter((node) =>
+      node.choices.some((choice) => {
+        if (choice.test?.trim()) {
+          return TEST_RESULT_EDGE_CONFIG.some(({ field }) => !leads(choice[field]))
+        }
+        return !leads(choice.targetNode) && choice.intendedEnd !== true
+      }),
+    )
+    .map((node) => node.id)
 }
 
 /** Clé de la réponse d'un emplacement ; un job antérieur à `choice_key` retombe sur la clé d'index. */

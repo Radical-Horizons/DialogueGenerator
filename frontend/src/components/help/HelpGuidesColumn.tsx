@@ -100,9 +100,8 @@ const aroundLinkStyle: CSSProperties = {
 
 export function HelpGuidesColumn({
   origin,
-  isGuest,
   ...list
-}: Omit<HelpGuideListProps, 'stacked'> & { origin: HelpOrigin; isGuest: boolean }) {
+}: Omit<HelpGuideListProps, 'stacked'> & { origin: HelpOrigin }) {
   return (
     <aside
       aria-label="Aide"
@@ -134,17 +133,13 @@ export function HelpGuidesColumn({
         <Link to={profilesHref()} style={aroundLinkStyle}>
           Profils d'auteur
         </Link>
-        {!isGuest && (
-          <Link to="/usage" style={aroundLinkStyle}>
-            Usage et coûts
-          </Link>
-        )}
-        {!isGuest && (
-          <Link to={settingsHref()} aria-keyshortcuts="Control+," style={aroundLinkStyle}>
-            Réglages
-            <span style={{ fontFamily: redesignFont.mono, fontSize: '10px', color: redesignText.label }}>CTRL+,</span>
-          </Link>
-        )}
+        <Link to="/usage" style={aroundLinkStyle}>
+          Usage et coûts
+        </Link>
+        <Link to={settingsHref()} aria-keyshortcuts="Control+," style={aroundLinkStyle}>
+          Réglages
+          <span style={{ fontFamily: redesignFont.mono, fontSize: '10px', color: redesignText.label }}>CTRL+,</span>
+        </Link>
         <Link to={helpHref()} state={list.linkState} style={{ ...aroundLinkStyle, color: redesignText.strong }}>
           Aide
         </Link>

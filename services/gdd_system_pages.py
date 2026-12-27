@@ -13,6 +13,7 @@ import threading
 from typing import Any, Dict, List, Optional, Tuple
 
 from services.gdd_loader import GDDLoader
+from services.gdd_notion_sync_utils import category_stem_to_list_category_key
 from services.gdd_paths import resolve_gdd_categories_path
 
 logger = logging.getLogger(__name__)
@@ -63,39 +64,48 @@ class GddSystemPagesReader:
         chemins, dates et tailles des fichiers sont inchangés.
         """
         with self._lock:
-            files = {spec.key: self._files(spec) for spec in SYSTEM_PAGE_SPECS}
-            fingerprint = _fingerprint([path for paths in files.values() for path in paths])
+            fingerprint = _fingerprint(
+                [path for spec in SYSTEM_PAGE_SPECS for path in gdd_base_files(self._root, spec.stem)]
+            )
             if self._cached is not None and self._cached[0] == fingerprint:
                 return self._cached[1]
-            pages = {spec.key: self._read(files[spec.key]) for spec in SYSTEM_PAGE_SPECS}
+            pages = {spec.key: read_gdd_base(self._root, spec.stem) for spec in SYSTEM_PAGE_SPECS}
             self._cached = (fingerprint, pages)
             return pages
 
-    def _files(self, spec: SystemPageSpec) -> List[Path]:
-        """Fichiers d'une source : dossier de fiches s'il en contient, sinon monolithe."""
-        folder = self._root / spec.stem
-        if folder.is_dir():
-            shards = sorted(p for p in folder.glob("*.json") if p.is_file())
-            if shards:
-                return shards
-        monolith = self._root / f"{spec.stem}.json"
-        return [monolith] if monolith.is_file() else []
 
-    def _read(self, paths: List[Path]) -> List[Dict[str, Any]]:
-        """Fiches nommées des fichiers d'une source ; un fichier illisible est journalisé."""
-        if not paths:
+def gdd_base_files(gdd_root: Path, stem: str) -> List[Path]:
+    """Fichiers d'une base extraite : son dossier de fiches s'il en contient, sinon son monolithe.
+
+    Args:
+        gdd_root: Dossier ``GDD_categories``.
+        stem: Nom de la base sur disque, sans extension (``Flags``, ``Axes_de_caractère``).
+    """
+    folder = gdd_root / (category_stem_to_list_category_key(stem) or stem)
+    if folder.is_dir():
+        shards = sorted(p for p in folder.glob("*.json") if p.is_file())
+        if shards:
+            return shards
+    monolith = gdd_root / f"{stem}.json"
+    return [monolith] if monolith.is_file() else []
+
+
+def read_gdd_base(gdd_root: Path, stem: str) -> List[Dict[str, Any]]:
+    """Fiches nommées d'une base, découpée ou non ; vide si elle est absente ou illisible."""
+    paths = gdd_base_files(gdd_root, stem)
+    if not paths:
+        return []
+    if paths[0].parent != gdd_root:
+        records: Any = GDDLoader(categories_path=gdd_root).load_shard_json_records(paths[0].parent)
+    else:
+        try:
+            records = json.loads(paths[0].read_text(encoding="utf-8"))
+        except (OSError, ValueError) as exc:
+            logger.error("Base du GDD illisible %s : %s", paths[0].name, exc)
             return []
-        if paths[0].parent != self._root:
-            records: Any = GDDLoader(categories_path=self._root).load_shard_json_records(paths[0].parent)
-        else:
-            try:
-                records = json.loads(paths[0].read_text(encoding="utf-8"))
-            except (OSError, ValueError) as exc:
-                logger.error("Page système illisible %s : %s", paths[0].name, exc)
-                return []
-        if isinstance(records, dict):
-            records = [records]
-        return [r for r in records if isinstance(r, dict) and r.get("Nom")] if isinstance(records, list) else []
+    if isinstance(records, dict):
+        records = [records]
+    return [r for r in records if isinstance(r, dict) and r.get("Nom")] if isinstance(records, list) else []
 
 
 def _fingerprint(paths: List[Path]) -> _Fingerprint:

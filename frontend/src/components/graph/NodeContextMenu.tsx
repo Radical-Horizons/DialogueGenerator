@@ -9,8 +9,11 @@ import { removeNodesWithUndoToast } from '../../hooks/useNodeRemovalToast'
 import { NO_PROMPT_REASON, useNodePromptAvailability } from '../../hooks/useNodePrompt'
 import { theme } from '../../theme'
 import { redesignShadow } from '../../theme/redesignTokens'
+import { layer } from '../../theme/layers'
 import { VERSIONS_LABELS } from '../scene/versions/versionsLabels'
 import { COMPARISON_LABELS } from '../scene/compare/comparisonLabels'
+
+const MENU_ITEM_SIZE = { padding: '8px 12px', fontSize: '0.9rem' } as const
 
 interface NodeContextMenuProps {
   id: string
@@ -24,7 +27,7 @@ interface NodeContextMenuProps {
   onRegenerate?: (nodeId: string) => void
   /** « Versions » ouvre le tiroir Versions de la réplique (story 20.17). */
   onOpenVersions?: (nodeId: string) => void
-  /** Scène : « Comparer avec… » demande la seconde réplique (story 12.2) ; invité et lecteur compris. */
+  /** Scène : « Comparer avec… » demande la seconde réplique (story 12.2) ; lecteur compris. */
   onCompareWith?: (nodeId: string) => void
 }
 
@@ -58,8 +61,7 @@ export function NodeContextMenu({
 
   const node = getNode(id)
   const isDialogueNode = node?.type === 'dialogueNode'
-  const promptAvailability = useNodePromptAvailability(id)
-  const promptAvailable = promptAvailability === 'available'
+  const promptAvailable = useNodePromptAvailability(id) === 'available'
 
   const handleGenerate = useCallback(() => {
     // Emplacement à écrire sur la première cible ouverte de la réplique (story 20.11 lot D).
@@ -76,7 +78,7 @@ export function NodeContextMenu({
         position: 'fixed',
         top,
         left,
-        zIndex: 10001,
+        zIndex: layer.dialog,
         backgroundColor: theme.background.panel,
         border: `1px solid ${theme.border.primary}`,
         borderRadius: '4px',
@@ -106,25 +108,8 @@ export function NodeContextMenu({
           e.stopPropagation()
           handleEdit()
         }}
-        style={{
-          width: '100%',
-          padding: '8px 12px',
-          textAlign: 'left',
-          backgroundColor: 'transparent',
-          border: 'none',
-          color: theme.text.primary,
-          fontSize: '0.9rem',
-          cursor: 'pointer',
-          display: 'flex',
-          alignItems: 'center',
-          gap: '8px',
-        }}
-        onMouseEnter={(e) => {
-          e.currentTarget.style.backgroundColor = theme.state.hover.background
-        }}
-        onMouseLeave={(e) => {
-          e.currentTarget.style.backgroundColor = 'transparent'
-        }}
+        className="dg-menu-item"
+        style={MENU_ITEM_SIZE}
       >
         <span>Éditer</span>
       </button>
@@ -138,25 +123,8 @@ export function NodeContextMenu({
               e.stopPropagation()
               handleGenerate()
             }}
-            style={{
-              width: '100%',
-              padding: '8px 12px',
-              textAlign: 'left',
-              backgroundColor: 'transparent',
-              border: 'none',
-              color: theme.text.primary,
-              fontSize: '0.9rem',
-              cursor: 'pointer',
-              display: 'flex',
-              alignItems: 'center',
-              gap: '8px',
-            }}
-            onMouseEnter={(e) => {
-              e.currentTarget.style.backgroundColor = theme.state.hover.background
-            }}
-            onMouseLeave={(e) => {
-              e.currentTarget.style.backgroundColor = 'transparent'
-            }}
+            className="dg-menu-item"
+            style={MENU_ITEM_SIZE}
           >
             <span>Générer</span>
           </button>
@@ -170,25 +138,8 @@ export function NodeContextMenu({
                 onRegenerate(id)
                 onClose()
               }}
-              style={{
-                width: '100%',
-                padding: '8px 12px',
-                textAlign: 'left',
-                backgroundColor: 'transparent',
-                border: 'none',
-                color: theme.text.primary,
-                fontSize: '0.9rem',
-                cursor: 'pointer',
-                display: 'flex',
-                alignItems: 'center',
-                gap: '8px',
-              }}
-              onMouseEnter={(e) => {
-                e.currentTarget.style.backgroundColor = theme.state.hover.background
-              }}
-              onMouseLeave={(e) => {
-                e.currentTarget.style.backgroundColor = 'transparent'
-              }}
+              className="dg-menu-item"
+              style={MENU_ITEM_SIZE}
             >
               <span>Régénérer</span>
             </button>
@@ -203,25 +154,8 @@ export function NodeContextMenu({
                 onOpenVersions(id)
                 onClose()
               }}
-              style={{
-                width: '100%',
-                padding: '8px 12px',
-                textAlign: 'left',
-                backgroundColor: 'transparent',
-                border: 'none',
-                color: theme.text.primary,
-                fontSize: '0.9rem',
-                cursor: 'pointer',
-                display: 'flex',
-                alignItems: 'center',
-                gap: '8px',
-              }}
-              onMouseEnter={(e) => {
-                e.currentTarget.style.backgroundColor = theme.state.hover.background
-              }}
-              onMouseLeave={(e) => {
-                e.currentTarget.style.backgroundColor = 'transparent'
-              }}
+              className="dg-menu-item"
+              style={MENU_ITEM_SIZE}
             >
               <span>{VERSIONS_LABELS.contextMenu}</span>
             </button>
@@ -236,63 +170,27 @@ export function NodeContextMenu({
                 onCompareWith(id)
                 onClose()
               }}
-              style={{
-                width: '100%',
-                padding: '8px 12px',
-                textAlign: 'left',
-                backgroundColor: 'transparent',
-                border: 'none',
-                color: theme.text.primary,
-                fontSize: '0.9rem',
-                cursor: 'pointer',
-                display: 'flex',
-                alignItems: 'center',
-                gap: '8px',
-              }}
-              onMouseEnter={(e) => {
-                e.currentTarget.style.backgroundColor = theme.state.hover.background
-              }}
-              onMouseLeave={(e) => {
-                e.currentTarget.style.backgroundColor = 'transparent'
-              }}
+              className="dg-menu-item"
+              style={MENU_ITEM_SIZE}
             >
               <span>{COMPARISON_LABELS.compareWith}</span>
             </button>
           )}
-          {promptAvailability !== 'absent' && (
-            <button
-              type="button"
-              role="menuitem"
-              disabled={!promptAvailable}
-              title={promptAvailable ? undefined : NO_PROMPT_REASON}
-              onClick={(e) => {
-                e.stopPropagation()
-                useGraphViewStore.getState().openPromptViewer(id)
-                onClose()
-              }}
-              style={{
-                width: '100%',
-                padding: '8px 12px',
-                textAlign: 'left',
-                backgroundColor: 'transparent',
-                border: 'none',
-                color: promptAvailable ? theme.text.primary : theme.text.tertiary,
-                fontSize: '0.9rem',
-                cursor: promptAvailable ? 'pointer' : 'not-allowed',
-                display: 'flex',
-                alignItems: 'center',
-                gap: '8px',
-              }}
-              onMouseEnter={(e) => {
-                if (promptAvailable) e.currentTarget.style.backgroundColor = theme.state.hover.background
-              }}
-              onMouseLeave={(e) => {
-                e.currentTarget.style.backgroundColor = 'transparent'
-              }}
-            >
-              <span>Voir le prompt</span>
-            </button>
-          )}
+          <button
+            type="button"
+            role="menuitem"
+            disabled={!promptAvailable}
+            title={promptAvailable ? undefined : NO_PROMPT_REASON}
+            onClick={(e) => {
+              e.stopPropagation()
+              useGraphViewStore.getState().openPromptViewer(id)
+              onClose()
+            }}
+            className="dg-menu-item"
+            style={MENU_ITEM_SIZE}
+          >
+            <span>Voir le prompt</span>
+          </button>
         </>
       )}
 
@@ -305,25 +203,8 @@ export function NodeContextMenu({
         }}
         disabled={!isDialogueNode}
         title={!isDialogueNode ? 'Disponible uniquement pour les nœuds de dialogue' : undefined}
-        style={{
-          width: '100%',
-          padding: '8px 12px',
-          textAlign: 'left',
-          backgroundColor: 'transparent',
-          border: 'none',
-          color: isDialogueNode ? theme.text.primary : theme.text.tertiary,
-          fontSize: '0.9rem',
-          cursor: isDialogueNode ? 'pointer' : 'not-allowed',
-          display: 'flex',
-          alignItems: 'center',
-          gap: '8px',
-        }}
-        onMouseEnter={(e) => {
-          if (isDialogueNode) e.currentTarget.style.backgroundColor = theme.state.hover.background
-        }}
-        onMouseLeave={(e) => {
-          e.currentTarget.style.backgroundColor = 'transparent'
-        }}
+        className="dg-menu-item"
+        style={MENU_ITEM_SIZE}
       >
         <span>Dupliquer</span>
       </button>
@@ -335,25 +216,9 @@ export function NodeContextMenu({
           e.stopPropagation()
           handleDelete()
         }}
-        style={{
-          width: '100%',
-          padding: '8px 12px',
-          textAlign: 'left',
-          backgroundColor: 'transparent',
-          border: 'none',
-          color: theme.state.error.color,
-          fontSize: '0.9rem',
-          cursor: 'pointer',
-          display: 'flex',
-          alignItems: 'center',
-          gap: '8px',
-        }}
-        onMouseEnter={(e) => {
-          e.currentTarget.style.backgroundColor = theme.state.hover.background
-        }}
-        onMouseLeave={(e) => {
-          e.currentTarget.style.backgroundColor = 'transparent'
-        }}
+        className="dg-menu-item"
+        data-tone="danger"
+        style={MENU_ITEM_SIZE}
       >
         <span>Supprimer</span>
       </button>

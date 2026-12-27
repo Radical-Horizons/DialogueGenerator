@@ -105,14 +105,8 @@ Actions :
 
 Plus de branche `dev` (2026-10-29) : le bump passe par une PR
 `release/vX.Y.Z` → `main` (voir étape 5). Une fois fusionnée, lancer la T3 sur `main` à
-jour — c'est ce commit-là qui part en prod — [`.claude/rules/ci_before_push.md`](../../rules/ci_before_push.md) :
-
-1. `npm run test:backend:full`
-2. `cd frontend && set VITEST_FULL=1&& npx vitest run --max-workers=2`
-3. `npm run test:e2e:auth`
-4. `npm run test:e2e:pwa`
-
-Alternative : `npm run test:ci:local` si documenté et vert.
+jour — c'est ce commit-là qui part en prod : `npm run test:ci:local`. Étapes une par une :
+[`.claude/rules/ci_before_push.md`](../../rules/ci_before_push.md).
 
 ---
 

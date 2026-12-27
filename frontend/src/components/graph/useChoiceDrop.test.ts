@@ -1,7 +1,10 @@
 import { act, renderHook } from '@testing-library/react'
-import { beforeEach, describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { useGraphStore } from '../../store/graphStore'
 import { useChoiceDrop } from './useChoiceDrop'
+import { loadScene } from '../../testFixtures/loadScene'
+
+vi.mock('../../api/documents')
 
 const DOC = {
   schemaVersion: '1.1.0',
@@ -30,9 +33,7 @@ function drop(choiceId: string) {
 describe('useChoiceDrop — « Générer » au lâcher d’un port dans le vide', () => {
   beforeEach(async () => {
     useGraphStore.getState().resetGraph()
-    await act(async () => {
-      await useGraphStore.getState().loadDialogueFromRawJson(JSON.stringify(DOC), 'forge')
-    })
+    await loadScene(DOC, 'forge')
   })
 
   it('réponse sans suite : proposé', () => {

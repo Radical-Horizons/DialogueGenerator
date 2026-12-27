@@ -9,10 +9,10 @@ import { useDrawerStore } from './drawerStore'
 import { useSceneLotStore } from './sceneLotStore'
 import { useEditJournalStore } from './editJournalStore'
 import { RECEIVED_TEXTS_STORAGE_KEY, useReceivedTextsStore } from './receivedTexts'
-import { generatedKey, useWriteSlotStore, variantKey, writeSlotKey, type WriteSlotTarget } from './writeSlotStore'
+import { useWriteSlotStore } from './writeSlotStore'
+import { generatedKey, variantKey, writeSlotKey, type WriteSlotTarget } from './writeSlot/model'
 import { createGenerateNodeJob } from '../api/graphGenerationJobs'
 import { getEditJournal } from '../api/editJournal'
-import { rejectNode as rejectNodeApi } from '../api/graph'
 import {
   acknowledgeSceneLotResults,
   cancelSceneLot,
@@ -25,6 +25,8 @@ import {
 import { commitNodeText } from './utils/nodeTextField'
 import { resolveSceneAuthorProfile } from './sceneProfileStore'
 import { noteGraphEditorMounted, noteGraphEditorUnmounted } from './utils/dialogueOrigin'
+import { FakeEventSource } from '../testFixtures/generationJobs'
+import { loadScene } from '../testFixtures/loadScene'
 
 vi.mock('../api/graphGenerationJobs', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../api/graphGenerationJobs')>()),
@@ -40,10 +42,6 @@ vi.mock('../api/sceneLots', () => ({
   abandonSceneLot: vi.fn(),
   acknowledgeSceneLotResults: vi.fn(),
 }))
-vi.mock('../api/graph', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('../api/graph')>()),
-  rejectNode: vi.fn(),
-}))
 vi.mock('../api/llmUsage', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../api/llmUsage')>()),
   markNodeDeleted: vi.fn().mockResolvedValue(undefined),
@@ -57,7 +55,7 @@ vi.mock('./sceneProfileStore', async (importOriginal) => ({
 }))
 vi.mock('../api/documents', () => ({
   getDocument: vi.fn(),
-  getLayout: vi.fn().mockRejectedValue(new Error('pas de layout')),
+  getLayout: vi.fn(),
   putDocument: vi.fn().mockResolvedValue({ revision: 2 }),
   putLayout: vi.fn().mockResolvedValue({ revision: 2 }),
   putDocumentKeepalive: vi.fn(),
@@ -75,27 +73,6 @@ vi.mock('../utils/graphJournal', async (importOriginal) => ({
   readJournalEntry: vi.fn().mockResolvedValue(null),
   discardJournal: vi.fn().mockResolvedValue(undefined),
 }))
-
-class FakeEventSource {
-  static readonly CONNECTING = 0
-  static readonly OPEN = 1
-  static readonly CLOSED = 2
-  static instances: FakeEventSource[] = []
-  readyState = 1
-  onopen: (() => void) | null = null
-  onmessage: ((event: { data: string }) => void) | null = null
-  onerror: (() => void) | null = null
-  constructor(readonly url: string) {
-    FakeEventSource.instances.push(this)
-  }
-  addEventListener() {}
-  close() {
-    this.readyState = 2
-  }
-  emit(data: Record<string, unknown>) {
-    this.onmessage?.({ data: JSON.stringify(data) })
-  }
-}
 
 const SCENE = 'forge'
 const OTHER = 'autre'
@@ -127,11 +104,7 @@ const choices = () => node('START')?.data?.choices as Array<Record<string, unkno
 const source = () => FakeEventSource.instances[FakeEventSource.instances.length - 1]
 const flush = () => act(async () => new Promise<void>((resolve) => setTimeout(resolve, 0)))
 
-async function load(document: unknown = DOC, id = SCENE) {
-  await act(async () => {
-    await useGraphStore.getState().loadDialogueFromRawJson(JSON.stringify(document), id)
-  })
-}
+const load = (document: object = DOC, id = SCENE) => loadScene(document, id)
 
 async function complete(line: string, callId = 'call-1', id = 'gen-1') {
   await act(async () => {
@@ -141,7 +114,7 @@ async function complete(line: string, callId = 'call-1', id = 'gen-1') {
 }
 
 /** Rechargement de la page : mémoire perdue, stockages du navigateur gardés. */
-async function reloadPage(document: unknown = DOC) {
+async function reloadPage(document: object = DOC) {
   const kept = [sessionStorage, localStorage].map((storage) => Object.entries({ ...storage }))
   act(() => slots().reset())
   ;[sessionStorage, localStorage].forEach((storage, i) => {
@@ -193,6 +166,7 @@ function lot(overrides: Partial<SceneLotJob> = {}): SceneLotJob {
     prompt_tokens: 1,
     completion_tokens: 1,
     estimated_cost_eur: 0,
+    spent_tokens: 0,
     spent_cost_eur: 0,
     ...overrides,
   } as SceneLotJob
@@ -218,7 +192,6 @@ beforeEach(async () => {
     return { job_id: `job-${jobs}`, stream_url: `/jobs/job-${jobs}/stream`, status: 'running' }
   })
   vi.mocked(acknowledgeSceneLotResults).mockResolvedValue(undefined as never)
-  vi.mocked(rejectNodeApi).mockResolvedValue({} as never)
   vi.mocked(resolveSceneAuthorProfile).mockResolvedValue(undefined)
   vi.mocked(getEditJournal).mockResolvedValue({ journal: { entries: {} }, revision: 1 })
   slots().reset()
@@ -336,7 +309,7 @@ describe('options (F5, F6)', () => {
     await act(async () => {
       await slots().retryOption('gen-1')
     })
-    const saved = useGraphStore.getState().document
+    const saved = useGraphStore.getState().document!
     await load(DOC, OTHER)
     await complete('Texte deux.', 'call-2')
     await load(saved)
@@ -358,7 +331,7 @@ describe('options (F5, F6)', () => {
     await act(async () => {
       await slots().variant('gen-1')
     })
-    const saved = useGraphStore.getState().document
+    const saved = useGraphStore.getState().document!
     await load(DOC, OTHER)
     await complete('Texte trois.', 'call-3')
     useEditJournalStore.getState().reset()
@@ -372,11 +345,11 @@ describe('options (F5, F6)', () => {
     expect(slots().replies[GK].options[slots().replies[GK].shown].line).toBe(lineOf('gen-1'))
   })
 
-  it('le serveur sait si l’appel écrit une suite ou une variante (story 13.1)', async () => {
+  it('le serveur sait si l’appel écrit une suite, ou une variante de quelle réplique (story 13.1)', async () => {
     await firstReply()
     await variant('Texte deux.', 'call-2')
-    const requests = vi.mocked(createGenerateNodeJob).mock.calls.map(([request]) => request.variant)
-    expect(requests).toEqual([undefined, true])
+    const requests = vi.mocked(createGenerateNodeJob).mock.calls.map(([request]) => request.variant_of)
+    expect(requests).toEqual([undefined, 'gen-1'])
   })
 
   it('variante, CTRL+Z, ‹ puis › : l’option affichée est celle du nœud et chacune garde son texte', async () => {
@@ -603,7 +576,7 @@ describe('rejet puis un seul CTRL+Z (F8)', () => {
     await load({ ...document, nodes: [...document.nodes, { id: 'node-x', speaker: 'Grish', line: 'Suite.' }] })
     const edges = useGraphStore.getState().edges.length
     await act(async () => {
-      await useGraphStore.getState().rejectNode('node-x').catch(() => {})
+      await useGraphStore.getState().rejectNode('node-x')
     })
     expect(node('node-x')).toBeUndefined()
     act(() => useGraphStore.getState().undo())
@@ -813,7 +786,7 @@ describe('constats de revue', () => {
     await act(async () => {
       await slots().variant('gen-1')
     })
-    const saved = useGraphStore.getState().document
+    const saved = useGraphStore.getState().document!
     await load(DOC, OTHER)
     await complete('Texte deux.', 'call-2')
     useEditJournalStore.getState().reset()

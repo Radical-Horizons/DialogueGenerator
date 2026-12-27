@@ -1,7 +1,7 @@
 """Tests pour le service des guides narratifs."""
 import pytest
 from services.narrative_guides_service import NarrativeGuidesService
-from api.utils.notion_cache import NotionCache
+from services.notion_cache import NotionCache
 
 
 @pytest.fixture
@@ -73,36 +73,6 @@ class TestNarrativeGuidesService:
         
         assert guides["dialogue_guide"] == ""
         assert guides["narrative_guide"] == ""
-    
-    def test_extract_rules(self, guides_service):
-        """Test de l'extraction des règles."""
-        guides = guides_service.load_guides()
-        rules = guides_service.extract_rules(guides)
-        
-        assert "ton" in rules
-        assert "structure" in rules
-        assert "interdits" in rules
-        assert "principes" in rules
-        # Vérifier qu'il y a des règles extraites
-        assert len(rules["ton"]) > 0 or len(rules["structure"]) > 0
-    
-    def test_format_for_prompt(self, guides_service):
-        """Test du formatage pour injection dans le prompt."""
-        guides = guides_service.load_guides()
-        formatted = guides_service.format_for_prompt(guides, include_rules=True)
-        
-        assert "[GUIDES NARRATIFS]" in formatted
-        assert "GUIDE DES DIALOGUES" in formatted
-        assert "GUIDE DE NARRATION" in formatted
-    
-    def test_format_for_prompt_without_rules(self, guides_service):
-        """Test du formatage sans les règles extraites."""
-        guides = guides_service.load_guides()
-        formatted = guides_service.format_for_prompt(guides, include_rules=False)
-        
-        assert "[GUIDES NARRATIFS]" in formatted
-        # Les règles ne devraient pas être présentes
-        assert "RÈGLES CLÉS EXTRAITES" not in formatted
     
     def test_simplify_markdown(self, guides_service):
         """Test de la simplification du markdown."""

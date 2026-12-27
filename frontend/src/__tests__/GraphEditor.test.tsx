@@ -18,6 +18,7 @@ import { useGraphViewStore } from '../store/graphViewStore'
 import { useAuthStore } from '../store/authStore'
 import { useWriteSlotStore } from '../store/writeSlotStore'
 import { toastManager } from '../store/toastStore'
+import { useTemplateSessionStore } from '../store/templateSessionStore'
 import { mockViewportWidth } from '../test/mockViewportWidth'
 
 vi.mock('../components/context/ContextRulesEditor', () => ({
@@ -79,6 +80,7 @@ function mountGraphEditor(
 describe('GraphEditor', () => {
   beforeEach(() => {
     window.localStorage.clear()
+    useAuthStore.setState({ isAuthenticated: true, user: { id: 'w', username: 'marc', role: 'writer', is_active: true } })
     useGraphViewStore.setState({ nodeEditRequest: null })
     useGraphStore.getState().resetGraph()
   })
@@ -111,35 +113,25 @@ describe('GraphEditor', () => {
     expect(empty.querySelector('svg, img')).toBeNull()
   })
 
+  it('contexte abandonné par une génération : un avertissement par signalement, même texte compris', () => {
+    const show = vi.spyOn(toastManager, 'show')
+    mountGraphEditor()
+    const warn = () => act(() => useTemplateSessionStore.getState().setContextDroppingWarning('Lore dans le mauvais champ'))
+    const warned = () => show.mock.calls.filter(([message, type]) => message === 'Lore dans le mauvais champ' && type === 'warning')
+
+    warn()
+    expect(warned()).toHaveLength(1)
+    expect(useTemplateSessionStore.getState().contextDroppingWarning).toBeNull()
+
+    warn()
+    expect(warned()).toHaveLength(2)
+  })
+
   it('suppression et relecture de la liste sont renvoyées à l’enveloppe', () => {
     const onDialogueListChanged = vi.fn()
     const onActiveDialogueDeleted = vi.fn()
     const useLoader = mountGraphEditor({ onDialogueListChanged, onActiveDialogueDeleted })
     expect(useLoader.mock.lastCall?.[2]).toEqual({ onDialogueListChanged, onActiveDialogueDeleted })
-  })
-
-  it('journal retrouvé pour le dialogue ouvert : le bandeau de reprise est laissé à la scène, un seul à la fois (11.2)', () => {
-    useGraphStore.setState({
-      documentId: 'forgeron',
-      journalRecovery: {
-        documentId: 'forgeron',
-        conflict: false,
-        entry: {
-          documentId: 'forgeron',
-          seq: 4,
-          baseRevision: 3,
-          savedAt: Date.now(),
-          document: { schemaVersion: '1.2.0', nodes: [] },
-          scene: null,
-          layout: {},
-          flagBindings: [],
-          dirty: { scene: false, title: false, flags: false },
-        },
-      },
-    })
-    mountGraphEditor()
-    expect(screen.getByTestId('graph-canvas')).toBeInTheDocument()
-    expect(screen.queryByTestId('journal-recovery-banner')).toBeNull()
   })
 
   it('graphe quitté : son historique d’annulation est vidé, un « Annuler » tardif n’y écrit rien', () => {
@@ -360,10 +352,15 @@ describe('GraphEditor', () => {
       {},
       {
         toolbar: {
-          showSchemaValidationPanel: true,
-          schemaValidationIsValid: false,
-          schemaValidationErrors: ['choices trop long'],
-          schemaValidationErrorCount: 1,
+          schemaValidation: {
+            isOpen: true,
+            isLoading: false,
+            isValid: false,
+            errors: ['choices trop long'],
+            errorCount: 1,
+            warnings: [],
+            structuredErrors: [],
+          },
         },
       },
     )

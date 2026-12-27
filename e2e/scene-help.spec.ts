@@ -414,15 +414,13 @@ test.describe('Aide', () => {
   test.describe('invité', () => {
     test.use({ storageState: { cookies: [], origins: [] } })
 
-    test('lit et cherche, sans question à l’IA ni nouvelle scène', async ({ page }) => {
+    test('aucun lien vers l’aide ; l’adresse tapée demande un compte', async ({ page }) => {
       await page.goto('/scene')
       await expect(page.getByTestId('scene-home-scroll')).toBeVisible({ timeout: E2E_MS.documentLoad })
-      await expect(page.getByRole('button', { name: 'Nouvelle scène' })).toHaveCount(0)
-      await page.getByTestId('scene-binder-help').click()
-      await expect(page.getByTestId('help-guide')).toBeVisible({ timeout: E2E_MS.ui })
-      await page.getByTestId('help-search').fill('doublage')
-      await expect(page.getByTestId('help-no-result')).toBeVisible()
-      await expect(page.getByTestId('help-ask')).toHaveCount(0)
+      await expect(page.getByRole('link', { name: 'Aide', exact: true })).toHaveCount(0)
+      await page.goto('/aide')
+      await expect(page.getByText('Cet écran demande un compte.')).toBeVisible({ timeout: E2E_MS.ui })
+      await expect(page.getByTestId('help-page')).toHaveCount(0)
     })
   })
 })

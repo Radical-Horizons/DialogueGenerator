@@ -16,9 +16,9 @@ from services.gdd_notion_full_sync_checkpoint import (
 from services.gdd_notion_manifest import GddNotionManifest, save_manifest
 from services.gdd_notion_sync_config_store import GddNotionSyncConfigStore
 from services.gdd_notion_sync_errors import (
+    SYNC_FATAL_ERRORS,
     SYNC_RECOVERABLE_ERRORS,
     GddNotionSyncUserCancelled,
-    NotionTokenRefusedError,
 )
 from services.gdd_notion_sync_log import log_sync_event
 from services.gdd_notion_sync_mirror import (
@@ -44,7 +44,7 @@ from services.gdd_notion_sync_scope import (
     persisted_included_categories,
     resolve_run_scope,
 )
-from services.gdd_notion_sync_source import sync_one_source
+from services.gdd_notion_sync_source import SourceSync
 from services.gdd_notion_sync_status import (
     GddNotionSyncResult,
     read_status_file,
@@ -433,7 +433,7 @@ class GddNotionSyncService:
                 success=False,
                 message="Synchronisation annulée.",
             )
-        except (NotionTokenRefusedError, *SYNC_RECOVERABLE_ERRORS) as exc:
+        except SYNC_FATAL_ERRORS as exc:
             msg = redact_notion_token_from_text(str(exc))
             result = GddNotionSyncResult(
                 success=False,
@@ -530,20 +530,19 @@ class GddNotionSyncService:
             paused=False,
         )
 
+        sources = SourceSync(
+            client=client,
+            workspace=self._workspace,
+            progress=self.progress,
+            scope=scope,
+            state=state,
+            force_full=force_full,
+            retry_policy=retry_policy,
+            request_id=request_id,
+        )
         try:
             for i, source in enumerate(scope.eligible, start=1):
-                await sync_one_source(
-                    client,
-                    self._workspace,
-                    self.progress,
-                    index=i,
-                    source=source,
-                    scope=scope,
-                    state=state,
-                    force_full=force_full,
-                    retry_policy=retry_policy,
-                    request_id=request_id,
-                )
+                await sources.sync(i, source)
         except Exception:
             if not state.mirror_ok and state.updated:
                 # Les bases déjà terminées sont écrites dans le GDD servi : il faut les voir.

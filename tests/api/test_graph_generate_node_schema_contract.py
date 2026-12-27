@@ -1,4 +1,4 @@
-"""Contrat API : generate-node (LLM mocké) → validate-schema → PUT /documents.
+"""Contrat API : generate-node (LLM mocké) → PUT /documents → validate-schema.
 
 ``enrich_with_ids`` et l'orchestrateur sont réels ; seul ``generate_dialogue_node`` est mocké.
 """
@@ -14,8 +14,8 @@ from fastapi.testclient import TestClient
 from api.dependencies import get_config_service, get_graph_node_orchestrator
 from api.main import app
 from services.configuration_service import ConfigurationService
-from services.graph_conversion_service import GraphConversionService
 from services.graph_node_orchestrator import GraphNodeOrchestrator
+from services.unity_document_format import empty_document
 from services.unity_dialogue_generation_service import UnityDialogueGenerationService
 from services.unity_export_validation_service import validate_unity_export_document
 from tests.fixtures.unity_post_generation import (
@@ -66,13 +66,13 @@ class TestGraphGenerateNodeSchemaContract:
     """Chaîne complète post-génération sans mock sur enrich_with_ids."""
 
     @pytest.mark.asyncio
-    async def test_generate_node_enrich_validate_schema_and_put(
+    async def test_generate_node_enrich_put_and_validate_schema(
         self,
         contract_client: TestClient,
         generation_service_with_mocked_llm: UnityDialogueGenerationService,
         tmp_path: Path,
     ) -> None:
-        """generate-node → graphe post-génération → validate-schema → PUT persiste un blob valide."""
+        """generate-node → PUT persiste un blob valide → validate-schema l'accepte."""
         with patch("factories.llm_factory.LLMClientFactory") as mock_factory:
             mock_factory.create_client.return_value = MagicMock()
 
@@ -107,29 +107,16 @@ class TestGraphGenerateNodeSchemaContract:
             assert choice["test"] == "Volonté+Adaptabilité:12"
             assert node["consequences"]["flag"] == "FLAG_RENCONTRE_VALKAZER_INIT"
 
-            nodes = [
-                {
-                    "id": node["id"],
-                    "type": "dialogueNode",
-                    "position": {"x": 0, "y": 0},
-                    "data": node,
-                }
-            ]
-            edges: list[dict[str, object]] = []
-            validate_response = contract_client.post(
-                "/api/v1/unity-dialogues/graph/validate-schema",
-                json={"nodes": nodes, "edges": edges},
-            )
-            assert validate_response.status_code == 200, validate_response.text
-            validate_data = validate_response.json()
-            assert validate_data["is_valid"] is True, validate_data.get("errors")
-
-            document = GraphConversionService.graph_to_unity_document(nodes, edges)
             put_response = contract_client.put(
                 "/api/v1/documents/schema-contract-gen",
-                json={"document": document, "revision": 1},
+                json={"document": {**empty_document(), "nodes": [node]}, "revision": 1},
             )
             assert put_response.status_code == 200, put_response.text
+
+            verdict = contract_client.post(
+                "/api/v1/dialogues/schema-contract-gen/validate-schema"
+            ).json()
+            assert verdict["is_valid"] is True, verdict["errors"]
 
             persisted = json.loads(
                 (tmp_path / "schema-contract-gen.json").read_text(encoding="utf-8")

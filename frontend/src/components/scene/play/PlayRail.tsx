@@ -15,6 +15,7 @@ import {
   redesignText,
 } from '../../../theme/redesignTokens'
 import { useId, type ReactNode } from 'react'
+import { useSceneTargetHeight } from '../../../hooks/useSceneBinderLayout'
 import { monoText } from '../script/scriptModel'
 import { sectionLabel, sectionStyle } from './playModel'
 import { CenteredBar, RailNumberInput } from './playRailParts'
@@ -62,7 +63,6 @@ export interface PlayRailTraceEntry {
 
 const helpButtonStyle = {
   ...monoText(10, '0.05em'),
-  minHeight: 24,
   padding: 0,
   border: 'none',
   background: 'transparent',
@@ -76,6 +76,26 @@ export const TRAIT_MIN = -100
 export const TRAIT_MAX = 100
 /** Respect et influence : barre bornée à ±5 (board `Jouer`). */
 const RELATION_BAR_LIMIT = 5
+
+/** Touches de la partie ; J et G se cliquent aussi. */
+function RailHelp({ minHeight, onJump, onOpenGraph }: { minHeight: number; onJump: () => void; onOpenGraph: () => void }) {
+  return (
+    <div style={sectionStyle}>
+      <span style={{ ...monoText(10, '0.05em'), lineHeight: 1.6, color: redesignText.label }}>
+        1–9 · CHOISIR · ENTRÉE · CONTINUER
+        <br />
+        RETOUR ARRIÈRE · REVENIR · R · REJOUER
+        <br />D · REPLIER CE PANNEAU
+      </span>
+      <button type="button" onClick={onJump} aria-keyshortcuts="J" style={{ ...helpButtonStyle, minHeight }}>
+        J · ALLER À UNE RÉPLIQUE
+      </button>
+      <button type="button" onClick={onOpenGraph} aria-keyshortcuts="G" style={{ ...helpButtonStyle, minHeight }}>
+        G · OUVRIR DANS LE GRAPHE
+      </button>
+    </div>
+  )
+}
 
 export function PlayRail({
   open,
@@ -116,6 +136,7 @@ export function PlayRail({
   onOpenGraph: () => void
 }) {
   const relationLabelId = useId()
+  const target = useSceneTargetHeight(24)
   return (
     <aside
       aria-label="État de la partie"
@@ -152,8 +173,8 @@ export function PlayRail({
               aria-expanded="true"
               aria-keyshortcuts="D"
               style={{
-                width: 24,
-                height: 24,
+                width: target,
+                height: target,
                 borderRadius: 6,
                 border: `1px solid ${redesignControl.border}`,
                 background: 'transparent',
@@ -176,7 +197,7 @@ export function PlayRail({
             ) : (
               flags.map((flag) => (
                 <div key={flag.id} style={{ display: 'flex', alignItems: 'center', gap: 9 }}>
-                  <label style={{ display: 'flex', alignItems: 'center', gap: 9, minHeight: 24, minWidth: 0, cursor: 'pointer' }}>
+                  <label style={{ display: 'flex', alignItems: 'center', gap: 9, minHeight: target, minWidth: 0, cursor: 'pointer' }}>
                     <input
                       type="checkbox"
                       checked={flag.on}
@@ -222,7 +243,7 @@ export function PlayRail({
               {relation.rows.map((row) => (
                 <div
                   key={row.field}
-                  style={{ display: 'grid', gridTemplateColumns: '74px minmax(0, 1fr) 40px', alignItems: 'center', columnGap: 9 }}
+                  style={{ display: 'grid', gridTemplateColumns: '74px minmax(0, 1fr) auto', alignItems: 'center', columnGap: 9 }}
                 >
                   <span style={{ fontSize: '12.5px', color: redesignText.body }}>{row.name}</span>
                   <CenteredBar
@@ -246,7 +267,7 @@ export function PlayRail({
               traits.map((trait) => (
                 <div key={trait.name} style={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
                   <div
-                    style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) 60px 40px', alignItems: 'center', columnGap: 9 }}
+                    style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) 60px auto', alignItems: 'center', columnGap: 9 }}
                   >
                     <span
                       style={{
@@ -352,20 +373,7 @@ export function PlayRail({
             </ol>
           </div>
 
-          <div style={sectionStyle}>
-            <span style={{ ...monoText(10, '0.05em'), lineHeight: 1.6, color: redesignText.label }}>
-              1–9 · CHOISIR · ENTRÉE · CONTINUER
-              <br />
-              RETOUR ARRIÈRE · REVENIR · R · REJOUER
-              <br />D · REPLIER CE PANNEAU
-            </span>
-            <button type="button" onClick={onJump} aria-keyshortcuts="J" style={helpButtonStyle}>
-              J · ALLER À UNE RÉPLIQUE
-            </button>
-            <button type="button" onClick={onOpenGraph} aria-keyshortcuts="G" style={helpButtonStyle}>
-              G · OUVRIR DANS LE GRAPHE
-            </button>
-          </div>
+          <RailHelp minHeight={target} onJump={onJump} onOpenGraph={onOpenGraph} />
         </div>
       ) : (
         <button

@@ -99,32 +99,7 @@ describe('ContextDetail', () => {
     expect(screen.getByRole('button', { name: /skills/i })).toBeInTheDocument()
   })
 
-  it('affiche les colonnes Notion (values) et le libellé Propriétés (table Notion)', async () => {
-    const user = userEvent.setup()
-    const character: CharacterResponse = {
-      name: 'PNJ Sync',
-      data: {
-        Nom: 'PNJ Sync',
-        values: { Région: 'Nord', Type: 'Marchand' },
-        sections: {
-          _general: 'Phrase d’accroche.\n\n## Section test\nContenu sous-section.',
-        },
-      },
-    }
-    render(<ContextDetail item={character} />)
-    expect(screen.getByText('PNJ Sync')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: /propriétés \(table notion\)/i })).toBeInTheDocument()
-    await user.click(screen.getByRole('button', { name: /propriétés \(table notion\)/i }))
-    const propPanel = screen.getByTestId('context-detail-proprietes-body')
-    expect(propPanel).toHaveTextContent('Région:')
-    expect(propPanel).toHaveTextContent('Nord')
-    expect(propPanel).toHaveTextContent('Type:')
-    expect(propPanel).toHaveTextContent('Marchand')
-    expect(screen.getByRole('button', { name: /préambule/i })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: /section test/i })).toBeInTheDocument()
-  })
-
-  it('affiche sync Notion : values en Propriétés, sections plates + section_titles (pas de _general)', async () => {
+  it('affiche sync Notion : values en Propriétés, sections plates + section_titles', async () => {
     const user = userEvent.setup()
     const character: CharacterResponse = {
       name: 'Quête',
@@ -144,11 +119,28 @@ describe('ContextDetail', () => {
     render(<ContextDetail item={character} />)
     expect(screen.getByRole('button', { name: /propriétés \(table notion\)/i })).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: /propriétés \(table notion\)/i }))
-    expect(screen.getByTestId('context-detail-proprietes-body')).toHaveTextContent('Difficulté')
-    expect(screen.getByTestId('context-detail-proprietes-body')).toHaveTextContent('Hard')
+    expect(screen.getByRole('region', { name: /propriétés/i })).toHaveTextContent('Difficulté')
+    expect(screen.getByRole('region', { name: /propriétés/i })).toHaveTextContent('Hard')
     expect(screen.getByRole('button', { name: /^objectifs$/i })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /^récompense$/i })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /re_compense/i })).not.toBeInTheDocument()
+  })
+
+  it.each([
+    ['le préambule', { objectifs: 'Tuer le dragon', preamble: 'Il était une fois' }, 'Il était une fois', 'Tuer le dragon'],
+    ['la première section, sans préambule', { objectifs: 'Tuer le dragon', lore: 'Vieux conte' }, 'Tuer le dragon', 'Vieux conte'],
+  ])('ouvre d’emblée %s, et une section se déplie au clavier', async (_cas, sections, ouvert, ferme) => {
+    const user = userEvent.setup()
+    render(<ContextDetail item={{ name: 'Quête', data: { Nom: 'Quête', sections } }} />)
+
+    expect(screen.getByText(ouvert)).toBeInTheDocument()
+    expect(screen.queryByText(ferme)).not.toBeInTheDocument()
+
+    screen.getByRole('button', { expanded: false }).focus()
+    await user.keyboard('{Enter}')
+    expect(screen.getByText(ferme)).toBeInTheDocument()
+    await user.keyboard(' ')
+    expect(screen.queryByText(ferme)).not.toBeInTheDocument()
   })
 
   it('affiche "—" pour une chaîne repr rich_text vide (fiche type Barvas)', async () => {
@@ -167,7 +159,7 @@ describe('ContextDetail', () => {
     const propButton = screen.getByRole('button', { name: /propriétés/i })
     expect(propButton).toBeInTheDocument()
     await user.click(propButton)
-    expect(screen.getByTestId('context-detail-proprietes-body')).toHaveTextContent('Résumé')
+    expect(screen.getByRole('region', { name: /propriétés/i })).toHaveTextContent('Résumé')
     expect(screen.getByText((_content, el) => el?.textContent === 'Résumé:')).toBeInTheDocument()
     expect(screen.getByText('—')).toBeInTheDocument()
     expect(screen.queryByText(/rich_text/)).not.toBeInTheDocument()

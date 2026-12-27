@@ -26,7 +26,7 @@ from unittest.mock import MagicMock
 
 import pytest
 
-from api.schemas.dialogue import ContextSelection
+from models.context_selection import ContextSelection
 from core.context.context_builder import (
     _GDD_RELOAD_LOCK_READ_TIMEOUT_SECONDS,
     ContextBuilder,
@@ -110,47 +110,53 @@ def test_build_context_json_falls_back_without_lock_on_contention(
     builder: ContextBuilder,
     caplog: pytest.LogCaptureFixture,
 ) -> None:
-    """Lecture avec verrou contesté : repli mesuré sans attente indéfinie.
+    """Pendant un vrai ``load_gdd_files()``, la lecture sert les anciennes fiches sans l'attendre.
 
-    Un writer détient ``_reload_lock`` pendant toute la durée du test. La lecture
-    doit se replier après ``_GDD_RELOAD_LOCK_READ_TIMEOUT_SECONDS`` plutôt que
-    d'attendre le relâchement du writer (le test le relâche seulement après avoir
-    mesuré la lecture, pour prouver que celle-ci ne l'a pas attendu).
+    Le rechargement s'arrête là où il passe l'essentiel de son temps : dans ``load_all``, verrou
+    pris, avant de remplacer ce que lit la génération. Il ne repart qu'une fois la lecture mesurée.
     """
-    writer_holds_lock = threading.Event()
-    release_writer = threading.Event()
+    reload_started = threading.Event()
+    release_reload = threading.Event()
 
-    def _writer() -> None:
-        with builder._reload_lock:
-            writer_holds_lock.set()
-            release_writer.wait(timeout=5.0)
+    def _gdd(text: str) -> GDDData:
+        return GDDData(characters=[{"Nom": "Grish", "sections": {"biographie": text}}])
 
-    writer_thread = threading.Thread(target=_writer)
-    writer_thread.start()
-    assert writer_holds_lock.wait(timeout=5.0), "writer n'a jamais pris le verrou"
+    def _slow_load_all() -> GDDData:
+        reload_started.set()
+        assert release_reload.wait(timeout=10.0), "rechargement jamais relâché"
+        return _gdd("Texte réécrit.")
 
-    # Service de construction minimal : le point sous test est le verrou, pas la
-    # construction réelle du contexte (évite une dépendance au GDD chargé).
-    fake_service = MagicMock()
-    fake_service.build_context_json = MagicMock(return_value="fake-structured-context")
-    builder._context_construction_service = fake_service
+    def _read() -> str:
+        structure = builder.build_context_json(
+            selected_elements={"characters": ["Grish"]},
+            scene_instruction="",
+            field_configs={"character": ["Nom", "sections.biographie"]},
+        )
+        return builder.serialize_context_to_text(structure)
+
+    builder._gdd_loader.load_all = lambda: _gdd("Ancien texte.")  # type: ignore[method-assign]
+    builder.load_gdd_files()
+    assert "Ancien texte." in _read()
+
+    builder._gdd_loader.load_all = _slow_load_all  # type: ignore[method-assign]
+    reload_thread = threading.Thread(target=builder.load_gdd_files)
+    reload_thread.start()
+    assert reload_started.wait(timeout=5.0), "le rechargement n'a jamais démarré"
 
     caplog.set_level(logging.WARNING, logger="core.context.context_builder")
-
     try:
         t0 = time.perf_counter()
-        result = builder.build_context_json(selected_elements={}, scene_instruction="")
+        during = _read()
         elapsed = time.perf_counter() - t0
     finally:
-        release_writer.set()
-        writer_thread.join(timeout=5.0)
+        release_reload.set()
+        reload_thread.join(timeout=5.0)
 
-    assert result == "fake-structured-context"
-    # Repli après le timeout d'acquisition (0.2s) : marge généreuse pour
-    # l'overhead thread/scheduler Windows, mais jamais proche des 5s que le
-    # writer aurait pu tenir — la lecture ne l'a structurellement pas attendu.
-    assert elapsed < _GDD_RELOAD_LOCK_READ_TIMEOUT_SECONDS * 5, (
-        f"build_context_json() a mis {elapsed:.3f}s : semble avoir attendu le writer "
+    assert "Ancien texte." in during
+    assert "Texte réécrit." in _read()
+    # Marge pour l'ordonnanceur ; un verrou attendu aurait tenu les 10 s du rechargement.
+    assert elapsed < _GDD_RELOAD_LOCK_READ_TIMEOUT_SECONDS * 10, (
+        f"build_context_json() a mis {elapsed:.3f}s : semble avoir attendu le rechargement "
         "au lieu de se replier sans verrou."
     )
     assert any(

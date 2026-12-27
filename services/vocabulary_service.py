@@ -3,7 +3,7 @@ import logging
 import re
 from typing import List, Dict, Any, Optional
 
-from api.utils.notion_cache import get_notion_cache
+from services.notion_cache import get_notion_cache
 
 logger = logging.getLogger(__name__)
 
@@ -64,48 +64,6 @@ class VocabularyService:
         terms = vocabulary_data.get("terms", [])
         logger.info(f"Vocabulaire chargé: {len(terms)} termes")
         return terms
-    
-    def format_for_prompt(
-        self,
-        terms: List[Dict[str, Any]],
-        max_terms: Optional[int] = None
-    ) -> str:
-        """Formate les termes pour injection dans le prompt système.
-        
-        Format: `[VOCABULAIRE ALTEIR] Terme: définition`
-        
-        Args:
-            terms: Liste des termes à formater.
-            max_terms: Nombre maximum de termes à inclure (None = tous).
-        
-        Returns:
-            Texte formaté pour injection dans le prompt.
-        """
-        if not terms:
-            return ""
-        
-        # Limiter le nombre de termes si nécessaire
-        terms_to_format = terms[:max_terms] if max_terms else terms
-        
-        lines = ["[VOCABULAIRE ALTEIR]"]
-        
-        for term in terms_to_format:
-            terme = term.get("term", "")
-            definition = term.get("definition", "")
-            
-            if terme:
-                if definition:
-                    lines.append(f"{terme}: {definition}")
-                else:
-                    lines.append(f"{terme}: (définition non disponible)")
-        
-        formatted_text = "\n".join(lines)
-        
-        if max_terms and len(terms) > max_terms:
-            formatted_text += f"\n\n(Note: {len(terms) - max_terms} autres termes non affichés)"
-        
-        logger.debug(f"Formatage vocabulaire: {len(terms_to_format)} termes formatés")
-        return formatted_text
     
     def get_statistics(self, terms: List[Dict[str, Any]]) -> Dict[str, Any]:
         """Compte les termes, au total et par niveau de popularité.

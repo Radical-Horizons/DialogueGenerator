@@ -16,11 +16,12 @@ import { mockViewportWidth, type ViewportMock } from '../../../test/mockViewport
 import { SceneHealthPopover } from '../shell/SceneHealthPopover'
 import { ScriptView } from './ScriptView'
 import { commitNodeText } from '../../../store/utils/nodeTextField'
+import { loadScene } from '../../../testFixtures/loadScene'
 
 vi.mock('../../../api/sceneReview', () => ({ estimateSceneReview: vi.fn(), reviewScene: vi.fn() }))
 vi.mock('../../../api/documents', () => ({
   getDocument: vi.fn(),
-  getLayout: vi.fn().mockRejectedValue(new Error('pas de layout')),
+  getLayout: vi.fn(),
   putDocument: vi.fn(),
   putLayout: vi.fn(),
   putDocumentKeepalive: vi.fn(),
@@ -38,6 +39,7 @@ vi.mock('../../../api/graph', async (importOriginal) => ({
   estimateCost: vi.fn().mockResolvedValue({
     prompt_tokens: 12000,
     completion_tokens: 500,
+    estimated_cost_usd: 0.05,
     estimated_cost_eur: 0.05,
     provider: 'openai',
     model_id: 'gpt-6.2-sol',
@@ -89,9 +91,7 @@ const LANGUAGE: SceneReviewNote = {
 }
 
 async function loadDoc() {
-  await act(async () => {
-    await useGraphStore.getState().loadDialogueFromRawJson(JSON.stringify(DOC), SCENE)
-  })
+  await loadScene(DOC, SCENE)
   act(() => flushSceneDiagnostics())
 }
 
@@ -234,7 +234,9 @@ describe('Relire la scène (story 20.14 lot B)', () => {
   })
 
   it('budget atteint : message sous le bouton, aucun groupe', async () => {
-    vi.mocked(sceneReviewAPI.reviewScene).mockRejectedValue({ response: { status: 429 } })
+    vi.mocked(sceneReviewAPI.reviewScene).mockRejectedValue({
+      response: { status: 429, data: { error: { code: 'QUOTA_EXCEEDED', message: 'Quota' } } },
+    })
     renderPopover()
     await act(async () => {
       fireEvent.click(screen.getByTestId('scene-health-review-run'))

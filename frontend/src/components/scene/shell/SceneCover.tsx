@@ -163,7 +163,7 @@ export function SceneCover({ cover, washes, variant }: SceneCoverProps) {
       }}
     >
       {figure}
-      {!resume && (
+      {!resume && cover.label && (
         <span
           data-testid="scene-cover-label"
           style={{

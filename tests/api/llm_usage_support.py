@@ -76,7 +76,7 @@ class Usage:
         """Écrit les options d'une réplique au journal d'édition, comme `setReplyState` du front."""
         source = {"kind": "continuation", "parentNodeId": "p", "choiceKey": "choice_0", "outcome": None, "speaker": "PNJ"}
         entry = {"variants": {"source": source, "options": list(options), "shown": shown}}
-        self.persistence.write_edit_journal(
+        self.persistence.journal.write(
             self.scenes, self.journals, scene_id, {"entries": {node_id: entry}}, 1, self.reader
         )
 

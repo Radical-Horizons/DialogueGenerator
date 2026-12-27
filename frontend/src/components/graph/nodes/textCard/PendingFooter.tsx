@@ -1,11 +1,8 @@
 import { useState, type CSSProperties, type MouseEvent } from 'react'
-import {
-  generatedCostLabel,
-  sourceOfNode,
-  useGeneratedProvenance,
-  useReplyOptions,
-  useWriteSlotStore,
-} from '../../../../store/writeSlotStore'
+import { useGeneratedProvenance, useReplyOptions, useWriteSlotStore } from '../../../../store/writeSlotStore'
+import { generatedCostLabel } from '../../../../store/writeSlot/model'
+import { sourceOfNode } from '../../../../store/writeSlot/targets'
+import { useGraphStore } from '../../../../store/graphStore'
 import { redesignHairline } from '../../../../theme/redesignTokens'
 import { useTouchDensity } from '../../../scene/choiceRowGestures'
 import { chainStopProps } from '../../../scene/fieldChain'
@@ -34,7 +31,7 @@ function PendingRedoField({
   regenerate: (expectedTokens: number | null) => void
   onEditingChange: (field: string, editing: boolean) => void
 }) {
-  const estimate = useRedoEstimate(nodeId, sourceOfNode(nodeId), state.value ?? '', true)
+  const estimate = useRedoEstimate(nodeId, sourceOfNode(useGraphStore.getState().nodes, nodeId), state.value ?? '', true)
   return (
     <RedoInstructionsField
       state={state}

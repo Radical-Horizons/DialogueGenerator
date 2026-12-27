@@ -6,8 +6,8 @@
 Le serveur ne touche jamais au document : il renvoie du texte, le front pose ce que l'auteur
 accepte. Invité refusé (403), droit d'édition du dialogue exigé (403
 ``dialogue_access_denied``), budget contrôlé sur l'estimation (429), plage invalide (422,
-aucun appel), réponse du modèle inutilisable ou erreur du fournisseur (502 générique : le
-détail reste dans les logs).
+aucun appel), réponse du modèle inutilisable, délai dépassé ou erreur du fournisseur (502, dit par
+``describe_generation_error`` : le détail reste au journal).
 """
 
 from __future__ import annotations
@@ -31,12 +31,13 @@ from api.dependencies import (
     get_request_id,
     get_token_estimation_service,
 )
-from api.exceptions import APIException, ValidationException
+from api.exceptions import ValidationException
 from api.routers.auth import get_current_user
 from api.routers.graph_router_helpers import (
     apply_max_completion_tokens,
     apply_reasoning_effort,
     create_llm_client_for_router,
+    model_call_failure,
     raise_if_over_budget,
     require_dialogue_edit,
     resolve_and_enrich_graph_context,
@@ -48,25 +49,24 @@ from api.schemas.graph_rewrite import (
 )
 from api.utils.graph_estimation import resolve_model_and_provider
 from core.context.context_builder import ContextBuilder
+from core.llm.provider_call import REQUEST_DEADLINE_SECONDS
 from services.configuration_service import ConfigurationService
 from services.cost_governance_service import CostGovernanceService
 from services.document_persistence_service import DocumentPersistenceService
-from services.generation_stream import is_simulated_client
 from services.graph_prompt_context import GraphPromptContextFactory
 from services.graph_rewrite_span import (
     REWRITE_USAGE_ENDPOINT,
     REWRITE_VARIANT_COUNT,
     RewriteSpanInput,
     RewriteSpanLLMResponse,
-    RewriteSpanUnusableError,
     build_rewrite_body,
     variants_of_response,
 )
 from services.llm_call_provenance import capture_llm_calls
-from services.llm_cost_estimation import as_float, usd_to_eur
+from services.llm_cost_estimation import usd_to_eur
 from services.llm_pricing_service import LLMPricingService
 from services.llm_usage_service import LLMUsageService
-from services.token_estimation_service import TokenEstimationService
+from services.token_estimation_service import TokenEstimationService, expected_completion_tokens
 
 logger = logging.getLogger(__name__)
 
@@ -75,7 +75,6 @@ router = APIRouter(dependencies=[Depends(get_current_user)])
 REWRITE_COMPLETION_OVERHEAD_TOKENS = 150
 """Enveloppe JSON des trois propositions, en plus de leur texte."""
 
-LLM_ERROR_MESSAGE = "Le modèle n'a pas produit de réécriture utilisable."
 ACCESS_DENIED_MESSAGE = "Réécriture refusée : ce dialogue ne vous est pas ouvert en écriture."
 
 
@@ -94,13 +93,12 @@ class _RewritePrompt:
 def _build_rewrite_prompt(
     body: RewriteSpanRequest,
     *,
-    config_service: ConfigurationService,
     token_service: TokenEstimationService,
     prompt_context_factory: GraphPromptContextFactory,
     context_builder: ContextBuilder,
 ) -> _RewritePrompt:
     """Construit le prompt envoyé et l'estime (bloquant : contexte GDD, comptage)."""
-    model_id, _provider = resolve_model_and_provider(body.llm_model_identifier, config_service)
+    model_id, _provider = resolve_model_and_provider(body.llm_model_identifier)
     dramatis, enriched = resolve_and_enrich_graph_context(
         body.context_selections or {},
         player_character_id=body.player_character_id,
@@ -140,10 +138,12 @@ def _build_rewrite_prompt(
         f"{system_prompt}\n\n{prompt}", model_id
     )
     span_tokens, _ = token_service.estimate_tokens(data.span, model_id)
-    completion_tokens = span_tokens * REWRITE_VARIANT_COUNT + REWRITE_COMPLETION_OVERHEAD_TOKENS
-    # La longueur maximale des Réglages plafonne la réponse : elle borne aussi l'estimation.
-    if body.max_completion_tokens:
-        completion_tokens = min(completion_tokens, body.max_completion_tokens)
+    completion_tokens = expected_completion_tokens(
+        span_tokens * REWRITE_VARIANT_COUNT + REWRITE_COMPLETION_OVERHEAD_TOKENS,
+        model_id,
+        reasoning_effort=body.reasoning_effort,
+        max_completion_tokens=body.max_completion_tokens,
+    )
     return _RewritePrompt(
         system_prompt=system_prompt,
         prompt=prompt,
@@ -173,7 +173,6 @@ def _cost_usd(pricing_service: LLMPricingService, built: _RewritePrompt) -> floa
 async def estimate_rewrite_span(
     current_user: Annotated[dict[str, object], Depends(require_non_guest_user)],
     body: RewriteSpanRequest,
-    config_service: Annotated[ConfigurationService, Depends(get_config_service)],
     token_service: Annotated[TokenEstimationService, Depends(get_token_estimation_service)],
     pricing_service: Annotated[LLMPricingService, Depends(get_llm_pricing_service)],
     context_builder: Annotated[ContextBuilder, Depends(get_context_builder)],
@@ -183,7 +182,7 @@ async def estimate_rewrite_span(
     persistence_service: Annotated[
         DocumentPersistenceService, Depends(get_document_persistence_service)
     ],
-    request_id: Annotated[str, Depends(get_request_id)] = None,
+    request_id: Annotated[str, Depends(get_request_id)],
 ) -> RewriteSpanEstimate:
     """Estime une réécriture (prompt réellement envoyé, réponse bornée), sans appel LLM."""
     await require_dialogue_edit(
@@ -192,7 +191,6 @@ async def estimate_rewrite_span(
     built = await asyncio.to_thread(
         _build_rewrite_prompt,
         body,
-        config_service=config_service,
         token_service=token_service,
         prompt_context_factory=prompt_context_factory,
         context_builder=context_builder,
@@ -227,7 +225,7 @@ async def rewrite_span(
     persistence_service: Annotated[
         DocumentPersistenceService, Depends(get_document_persistence_service)
     ],
-    request_id: Annotated[str, Depends(get_request_id)] = None,
+    request_id: Annotated[str, Depends(get_request_id)],
 ) -> RewriteSpanResponse:
     """Trois remplacements de la plage : budget, appel unique, provenance de l'appel."""
     await require_dialogue_edit(
@@ -236,7 +234,6 @@ async def rewrite_span(
     built = await asyncio.to_thread(
         _build_rewrite_prompt,
         body,
-        config_service=config_service,
         token_service=token_service,
         prompt_context_factory=prompt_context_factory,
         context_builder=context_builder,
@@ -255,37 +252,23 @@ async def rewrite_span(
         apply_reasoning_effort(llm_client, body.reasoning_effort)
         apply_max_completion_tokens(llm_client, body.max_completion_tokens)
         with capture_llm_calls() as llm_calls:
-            results = await llm_client.generate_variants(
-                prompt=built.prompt,
-                k=1,
-                response_model=RewriteSpanLLMResponse,
-                user_system_prompt_override=built.system_prompt,
-            )
+            async with asyncio.timeout(REQUEST_DEADLINE_SECONDS):
+                results = await llm_client.generate_variants(
+                    prompt=built.prompt,
+                    k=1,
+                    response_model=RewriteSpanLLMResponse,
+                    user_system_prompt_override=built.system_prompt,
+                )
         variants = variants_of_response(results[0] if results else None, built.span)
     except ValidationException:
         raise
-    except RewriteSpanUnusableError as exc:
-        logger.error("rewrite-span : réponse inutilisable (request_id=%s) : %s", request_id, exc)
-        raise APIException(
-            status_code=status.HTTP_502_BAD_GATEWAY,
-            code="llm_error",
-            message=LLM_ERROR_MESSAGE,
-            request_id=request_id,
-        ) from exc
     except Exception as exc:
-        # Le détail (fournisseur, identifiants de requête) reste dans les logs.
-        logger.error("rewrite-span : appel LLM en échec (request_id=%s) : %s", request_id, exc, exc_info=True)
-        raise APIException(
-            status_code=status.HTTP_502_BAD_GATEWAY,
-            code="llm_error",
-            message=LLM_ERROR_MESSAGE,
-            request_id=request_id,
-        ) from exc
+        raise model_call_failure(exc, request_id, call="rewrite-span") from exc
 
     call_id = llm_calls[-1] if llm_calls else None
     if call_id:
         await asyncio.to_thread(usage_service.annotate_call, call_id, body.dialogue_id, body.node_id)
-    cost_usd = 0.0 if is_simulated_client(llm_client) else as_float(getattr(llm_client, "last_call_cost", 0.0))
+    cost_usd = 0.0 if llm_client.simulated else llm_client.last_call_cost
     logger.info(
         "rewrite-span : %d proposition(s), nœud %s (request_id=%s)",
         len(variants),

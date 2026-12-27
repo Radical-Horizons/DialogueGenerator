@@ -1,10 +1,10 @@
 /** Menu « Disposer ▾ » : espacement et direction des cartes de texte. */
 import { theme } from '../../theme'
-import { GRAPH_TOOLBAR_DROPDOWN_Z_INDEX } from './graphToolbarConstants'
 import { graphToolbarChevronStyle, graphToolbarTextEntryStyle } from './graphToolbarTextEntry'
 import type { GraphToolbarToolsRowProps } from './graphToolbarTypes'
 import { redesignShadow } from '../../theme/redesignTokens'
 import { graphToolbarChrome } from '../../theme/responsiveChrome'
+import { layer } from '../../theme/layers'
 
 /** « Ordre d'avant » : frères rangés comme dans le graphe d'avant, cartes recalculées sans chevauchement. */
 const DIRECTIONS = [
@@ -60,7 +60,7 @@ export function GraphToolbarLayoutDropdown({
             backgroundColor: theme.input.background,
             color: theme.input.color,
             boxShadow: `0 4px 12px ${redesignShadow.a20}`,
-            zIndex: GRAPH_TOOLBAR_DROPDOWN_Z_INDEX,
+            zIndex: layer.toolMenu,
           }}
         >
           <div

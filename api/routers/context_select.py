@@ -8,7 +8,7 @@ tout appel (429) ; un échec du modèle rend le contexte des seules fiches impos
 ``GET …/estimate`` donne le coût au plus ; ``POST …/{search_id}/cancel`` arrête une recherche que le
 client a nommée : un appel parti va au bout, sa dépense est comptée et son résultat abandonné.
 
-``POST …/status`` compare les fiches d'une scène au GDD chargé, sans modèle ; invité et lecteur compris.
+``POST …/status`` compare les fiches d'une scène au GDD chargé, sans modèle ; lecteur compris.
 """
 from __future__ import annotations
 
@@ -29,16 +29,12 @@ from api.dependencies import (
     get_gdd_passage_selector,
 )
 from api.exceptions import InternalServerException, ValidationException
-from api.middleware.billable_user_context import get_billable_user_id
+from services.billable_user import get_billable_user_id
 from api.routers.auth import get_current_user
 from api.routers.graph_router_helpers import raise_if_over_budget, require_generation_rights
-from api.schemas.context import (
-    ChosenFichesStatusResponse,
-    SelectContextEstimateResponse,
-    SelectContextRequest,
-    SelectContextResponse,
-)
-from api.schemas.context_selection import GddSearch
+from api.schemas.context import ChosenFichesStatusResponse, SelectContextEstimateResponse
+from models.gdd_search import SelectContextRequest, SelectContextResponse
+from models.context_selection import GddSearch
 from constants import ModelNames
 from core.context.context_builder import ContextBuilder
 from services.context_search_stops import ContextSearchStops
@@ -133,9 +129,9 @@ async def select_context(
     search_id = body.search_id
     should_stop = None if search_id is None else lambda: _stops.is_stopped(owner, search_id)
     try:
-        with capture_llm_cost() as costs:
+        with capture_llm_cost() as billed:
             response = await select_and_render_context(body, selector, context_builder, system_pages, should_stop)
-        response.cost_eur = usd_to_eur(sum(costs))
+        response.cost_eur = usd_to_eur(sum(call.cost_usd for call in billed))
     except ImposedAndExcludedError as exc:
         raise ValidationException(message=str(exc), details={"hints": str(exc)}, request_id=request_id) from exc
     except Exception as exc:

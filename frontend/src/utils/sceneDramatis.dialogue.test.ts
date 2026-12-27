@@ -49,6 +49,28 @@ describe('readDialogueDramatis — le dialogue ouvert dit qui parle, sans repli'
     ).toEqual({ playerCharacterId: 'Uresaïr', npcSpeakerId: VOKNIR })
   })
 
+  it('une frappe ne relit que la carte écrite, et le PJ suit le nouveau texte', () => {
+    const reads: string[] = []
+    const reply = (id: string, line: string): DramatisGraphNode => ({
+      id,
+      type: 'dialogueNode',
+      data: {
+        speaker: VOKNIR,
+        get line() {
+          reads.push(id)
+          return line
+        },
+      },
+    })
+    const before = [reply('a', 'Uresaïr approche.'), reply('b', 'La porte grince.'), reply('c', 'Rien.')]
+    const playerOf = (nodes: DramatisGraphNode[]) =>
+      readDialogueDramatis({ nodes, parentNodeId: 'a' }).playerCharacterId
+    expect(playerOf(before)).toBe('Uresaïr')
+    reads.length = 0
+    expect(playerOf([before[0], reply('b', 'Vethraak ! Vethraak !'), before[2]])).toBe('Vethraak')
+    expect(new Set(reads)).toEqual(new Set(['b']))
+  })
+
   it('parent donné comme barre de test : le PNJ est celui du nœud qui porte le choix', () => {
     expect(
       findParentDialogueNode(voknirNodes, 'test-node-node-craquement-choice-0')?.id,

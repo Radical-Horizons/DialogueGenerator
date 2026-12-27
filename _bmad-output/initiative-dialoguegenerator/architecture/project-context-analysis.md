@@ -114,7 +114,7 @@ DialogueGenerator est un éditeur de dialogues narratifs IA-assisté en **produc
 - **OpenAI API** : GPT-5.2 avec Responses API (reasoning + structured outputs)
   - Contrainte : `reasoning.effort` incompatible avec `temperature`
   - Format requêtes différent Chat Completions (voir `.cursor/rules/llm.mdc`)
-- **React Flow** : Éditeur graphe (version 12, SSR/SSG support)
+- **React Flow** : Éditeur graphe (paquet `reactflow` 11)
 - **Pydantic** : Modèles Unity + validation schémas
 - **Zustand** : State management (léger, performant)
 - **FastAPI** : Async/await, validation Pydantic, OpenAPI auto
@@ -199,4 +199,4 @@ Le projet DialogueGenerator présente une **architecture mature en brownfield** 
 Les 8 cross-cutting concerns identifiés structureront les décisions techniques à venir.
 
 ---
-
+

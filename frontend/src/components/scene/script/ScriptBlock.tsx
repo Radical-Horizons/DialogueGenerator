@@ -16,14 +16,8 @@
 import { useCallback, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode, type Ref } from 'react'
 import { DialogueLineField } from '../DialogueLineField'
 import { GeneratedTintContext } from '../../shared/generatedTint'
-import {
-  ACTIVE_STATUSES,
-  generatedCostLabel,
-  useGeneratedProvenance,
-  useReplyOptions,
-  useWriteSlotStore,
-  variantKey,
-} from '../../../store/writeSlotStore'
+import { useGeneratedProvenance, useReplyOptions, useWriteSlotStore } from '../../../store/writeSlotStore'
+import { ACTIVE_STATUSES, generatedCostLabel, variantKey } from '../../../store/writeSlot/model'
 import { openDialogueId } from '../../../store/utils/dialogueOrigin'
 import { CompareLink, FoldedOptions, OptionsActions, OptionsLegend, OptionsNav } from '../slot/OptionsBar'
 import { OptionsCompareDialog } from '../slot/OptionsCompareDialog'
@@ -403,6 +397,7 @@ export function ScriptBlock({
       }}
       {...{ [FIELD_CHAIN_ATTR]: '' }}
       tabIndex={options ? -1 : undefined}
+      className="dg-focus-panel"
       data-options={options ? (options.folded ? 'folded' : 'shown') : undefined}
       onKeyDown={onOptionKeys}
       onKeyDownCapture={(event) =>
@@ -414,7 +409,6 @@ export function ScriptBlock({
       data-focus-dimmed={dimmed ? '' : undefined}
       style={{
         scrollMarginTop: 34,
-        outline: 'none',
         position: 'relative',
         opacity: dimmed ? redesignDim.focusBlock : 1,
         transition: 'opacity var(--dg-motion-base, 160ms) ease-out',

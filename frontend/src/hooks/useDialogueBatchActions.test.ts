@@ -8,7 +8,9 @@ import * as dialoguesAPI from '../api/dialogues'
 import { useGraphStore } from '../store/graphStore'
 import type { UnityDialogueMetadata } from '../types/api'
 import { triggerBlobDownloadAsync } from '../utils/downloadBlob'
-import { BATCH_UNSAVED_WARNING, useDialogueBatchActions, type UseDialogueBatchActionsOptions } from './useDialogueBatchActions'
+import { EXPORT_VALIDATION_BLOCKED_MESSAGE } from '../utils/graphApiErrors'
+import { renderedExport } from '../testFixtures/unityExport'
+import { useDialogueBatchActions, type UseDialogueBatchActionsOptions } from './useDialogueBatchActions'
 
 vi.mock('../api/collections', () => ({
   createCollection: vi.fn(),
@@ -19,6 +21,8 @@ vi.mock('../api/collections', () => ({
 
 vi.mock('../api/dialogues', () => ({
   batchExportUnityDialogues: vi.fn(),
+  batchPreviewUnityDialogues: vi.fn(),
+  validateDocumentSchema: vi.fn(),
   batchDownloadUnityDialogues: vi.fn(),
   downloadUnityDialogue: vi.fn(),
 }))
@@ -95,19 +99,78 @@ describe('useDialogueBatchActions — sélection', () => {
 })
 
 describe('useDialogueBatchActions — export', () => {
-  it('scène ouverte non enregistrée dans la sélection : avertissement, aucun export', () => {
-    useGraphStore.setState({ hasUnsavedChanges: true, documentId: 'b' })
+  const saveDialogue = vi.fn()
+
+  function openWithPendingText() {
+    saveDialogue.mockImplementation(async () => {
+      useGraphStore.setState({ hasUnsavedChanges: false })
+      return { success: true, filename: 'b', json_content: '' }
+    })
+    useGraphStore.setState({ hasUnsavedChanges: true, documentId: 'b', saveDialogue })
+    vi.mocked(dialoguesAPI.batchExportUnityDialogues).mockResolvedValue({
+      exported: ['b.json'],
+      failed: [],
+      success: true,
+    })
+  }
+
+  it('scène ouverte au texte en attente dans la sélection : enregistrée d’abord, sans avertir', async () => {
+    openWithPendingText()
+    vi.mocked(dialoguesAPI.batchExportUnityDialogues).mockImplementation(async () => {
+      expect(useGraphStore.getState().hasUnsavedChanges).toBe(false)
+      return { exported: ['b.json'], failed: [], success: true }
+    })
     const { result } = setup()
     act(() => result.current.setChecked('b', true))
-    act(() => result.current.startExport())
-    expect(toast).toHaveBeenCalledWith(BATCH_UNSAVED_WARNING, 'warning')
+    await act(() => result.current.startExport())
+    expect(saveDialogue).toHaveBeenCalledTimes(1)
+    expect(result.current.batch.batchSummary?.exportedCount).toBe(1)
+    expect(toast).not.toHaveBeenCalledWith(expect.anything(), 'warning')
+  })
+
+  it('elle n’est pas du lot : son enregistrement ne retient pas les autres', async () => {
+    openWithPendingText()
+    const { result } = setup()
+    act(() => result.current.setChecked('a', true))
+    await act(() => result.current.startExport())
+    expect(saveDialogue).not.toHaveBeenCalled()
+    expect(dialoguesAPI.batchExportUnityDialogues).toHaveBeenCalledTimes(1)
+  })
+
+  it('son enregistrement échoue : l’erreur est dite, aucun fichier périmé ne part', async () => {
+    openWithPendingText()
+    saveDialogue.mockRejectedValue(new Error('Révision périmée'))
+    const { result } = setup()
+    act(() => result.current.setChecked('b', true))
+    await act(() => result.current.startExport())
+    expect(toast).toHaveBeenCalledExactlyOnceWith('Révision périmée', 'error')
     expect(dialoguesAPI.batchExportUnityDialogues).not.toHaveBeenCalled()
   })
 
-  it('valider ouvre le rapport ; le fermer le retire', () => {
+  it('aperçu du lot : ouvert avec les rendus ; en échec, l’erreur dans la fenêtre', async () => {
+    const { json_content, ...rendered } = renderedExport({ filename: 'a.json' })
+    const lot = {
+      dialogue_count: 1,
+      total_size_bytes: rendered.size_bytes,
+      items: [{ ...rendered, document_id: 'a', json_preview: json_content, json_preview_truncated: false }],
+    }
+    vi.mocked(dialoguesAPI.batchPreviewUnityDialogues).mockResolvedValueOnce(lot)
     const { result } = setup()
     act(() => result.current.setChecked('a', true))
-    act(() => result.current.startValidate())
+    await act(() => result.current.startPreview())
+    expect(result.current.batchPreview).toMatchObject({ isOpen: true, isLoading: false, error: null, preview: lot })
+
+    vi.mocked(dialoguesAPI.batchPreviewUnityDialogues).mockRejectedValueOnce(new Error('Serveur occupé'))
+    await act(() => result.current.startPreview())
+    expect(result.current.batchPreview).toMatchObject({ isOpen: true, error: 'Serveur occupé', preview: null })
+    act(() => result.current.batchPreview.close())
+    expect(result.current.batchPreview.isOpen).toBe(false)
+  })
+
+  it('valider ouvre le rapport ; le fermer le retire', async () => {
+    const { result } = setup()
+    act(() => result.current.setChecked('a', true))
+    await act(() => result.current.startValidate())
     expect(result.current.showValidationReport).toBe(true)
     act(() => result.current.closeValidationReport())
     expect(result.current.showValidationReport).toBe(false)
@@ -155,6 +218,24 @@ describe('useDialogueBatchActions — téléchargement', () => {
     await act(() => result.current.downloadDialogue({ filename: 'La_carte_refusée.json' } as UnityDialogueMetadata))
     expect(dialoguesAPI.downloadUnityDialogue).toHaveBeenCalledExactlyOnceWith('La_carte_refusée')
     expect(triggerBlobDownloadAsync).toHaveBeenCalledWith(expect.objectContaining({ filename: 'La_carte_refusée.json' }))
+  })
+
+  it('refusé par le schéma : les erreurs dans le panneau, rien n’est téléchargé', async () => {
+    vi.mocked(dialoguesAPI.downloadUnityDialogue).mockRejectedValue({
+      response: {
+        status: 422,
+        data: { error: { message: 'Refusé', details: { validation_errors: ['id invalide', 'ligne trop longue'] } } },
+      },
+    })
+    const { result } = setup()
+    await act(() => result.current.downloadDialogue({ filename: 'a.json' } as UnityDialogueMetadata))
+    expect(triggerBlobDownloadAsync).not.toHaveBeenCalled()
+    expect(toast).toHaveBeenCalledExactlyOnceWith(EXPORT_VALIDATION_BLOCKED_MESSAGE, 'error')
+    expect(result.current.schemaPanel).toMatchObject({
+      isOpen: true,
+      isValid: false,
+      errors: ['id invalide', 'ligne trop longue'],
+    })
   })
 
   it('échec : dit en clair, et le téléchargement n’est plus en cours', async () => {

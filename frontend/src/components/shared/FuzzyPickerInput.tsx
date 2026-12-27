@@ -12,12 +12,14 @@ import {
   type CSSProperties,
 } from 'react'
 import { createPortal } from 'react-dom'
+import { useSceneTargetHeight } from '../../hooks/useSceneBinderLayout'
 import { theme } from '../../theme'
 import { mechanicalFormClass } from '../../theme/fieldTokens'
 import { remSize } from '../../theme/uiTypography'
 import { fieldErrorBorder } from './InlineFieldError'
 import { rankFuzzyOptions } from '../../utils/fuzzyMatch'
 import { redesignShadow } from '../../theme/redesignTokens'
+import { layer } from '../../theme/layers'
 
 export interface FuzzyPickerOption {
   id: string
@@ -35,6 +37,8 @@ export interface FuzzyPickerInputProps {
   disabled?: boolean
   hasError?: boolean
   'data-testid'?: string
+  /** Valeur tenue par le store du graphe : CTRL+Z y défait le store, pas le champ. */
+  'data-store-undo'?: boolean
 }
 
 export const FuzzyPickerInput = memo(function FuzzyPickerInput({
@@ -47,7 +51,9 @@ export const FuzzyPickerInput = memo(function FuzzyPickerInput({
   disabled = false,
   hasError = false,
   'data-testid': testId,
+  'data-store-undo': storeUndo,
 }: FuzzyPickerInputProps) {
+  const targetHeight = useSceneTargetHeight(0)
   const listId = useId()
   const containerRef = useRef<HTMLDivElement>(null)
   const dropdownRef = useRef<HTMLDivElement>(null)
@@ -112,6 +118,7 @@ export const FuzzyPickerInput = memo(function FuzzyPickerInput({
   )
 
   const inputStyle: CSSProperties = {
+    minHeight: targetHeight || undefined,
     border: `1px solid ${fieldErrorBorder(hasError, theme.input.border)}`,
     backgroundColor: theme.background.tertiary,
     color: theme.text.primary,
@@ -131,6 +138,7 @@ export const FuzzyPickerInput = memo(function FuzzyPickerInput({
         aria-controls={listId}
         aria-autocomplete="list"
         data-testid={testId}
+        data-store-undo={storeUndo}
         onFocus={() => {
           syncDropdownPosition()
           setIsOpen(true)
@@ -169,7 +177,7 @@ export const FuzzyPickerInput = memo(function FuzzyPickerInput({
               top: dropdownBox.top,
               left: dropdownBox.left,
               width: dropdownBox.width,
-              zIndex: 12000,
+              zIndex: layer.top,
               backgroundColor: theme.background.panel,
               border: `1px solid ${theme.border.primary}`,
               borderRadius: 4,
@@ -189,6 +197,7 @@ export const FuzzyPickerInput = memo(function FuzzyPickerInput({
                 style={{
                   display: 'block',
                   width: '100%',
+                  minHeight: targetHeight,
                   textAlign: 'left',
                   padding: '0.45rem 0.6rem',
                   border: 'none',

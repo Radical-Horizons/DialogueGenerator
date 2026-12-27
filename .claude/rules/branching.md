@@ -38,12 +38,14 @@ PR ne déploie rien ; le déploiement est une action à part, à la demande de l
 | Moment | Attendu |
 |---|---|
 | Avant d'ouvrir une PR | **T2** — `npm run test:premerge` vert, plus typecheck si le frontend bouge et la preuve UI si le changement est visible |
-| Avant de fusionner | CI de la PR **verte** (`ci.yml` : T2 + e2e auth + PWA) |
+| Avant de fusionner | CI de la PR **verte** (`ci.yml` : T2 + e2e auth, PWA et scène ; documentation seule : `docs.yml`) |
 | Après la fusion | `ci.yml` rejoue **T3** sur le push `main` |
 | Avant un déploiement | **T3** local complet — `.claude/rules/ci_before_push.md` et `/prod-release` |
 
-Seule dérogation au T2 local : un diff **sans aucune surface de test** — uniquement
-`.claude/**`, `CLAUDE.md`, `AGENTS.md`, `docs/**` ou `_bmad-output/**`.
+Seule dérogation au T2 local : un diff limité à `.claude/**`, `CLAUDE.md`, `AGENTS.md`, `README*`,
+les pages de `docs/` ou `_bmad-output/**`. Lancer alors `pytest tests/test_docs_links.py
+tests/test_claude_rules_frontmatter.py` (quelques secondes), qui refusent un renvoi mort ou une règle
+inerte ; `docs.yml` les rejoue sur une PR de documentation seule.
 
 ### Pourquoi T2 avant d'ouvrir la PR
 

@@ -1,22 +1,17 @@
 /**
- * Éditeur de règles de sélection de contexte (Story 3.4).
- * Affiche la liste des règles avec contrôles toggle/↑↓/supprimer,
- * et un formulaire de création de nouvelle règle.
- * Invité : les règles se lisent, aucune ne s'écrit.
+ * Règles de sélection de contexte (Story 3.4), communes à tous les auteurs : chacun les lit ;
+ * l'administrateur en crée, les active, les ordonne et les supprime.
  */
 import { memo, useEffect, useState } from 'react'
-import { selectIsGuest } from '../../store/authSelectors'
-import { useAuthStore } from '../../store/authStore'
 import { useContextRulesStore } from '../../store/contextRulesStore'
 import type { ContextRule, EntityTypeStr } from '../../types/api'
 import { theme } from '../../theme'
 import { remSize } from '../../theme/uiTypography'
 import { redesignControl, redesignRadius, redesignText } from '../../theme/redesignTokens'
-import { AccountRequiredNote } from '../shared/AccountRequiredNote'
+import { useAuthStore } from '../../store/authStore'
+import { selectIsActiveAdmin } from '../../store/authSelectors'
+import { AdminOnlyNote } from '../shared/AdminOnlyNote'
 import { StyledSelect } from '../shared/StyledSelect'
-
-export const CONTEXT_RULES_GUEST_TEXT = 'Lecture seule : modifier les règles demande un compte.'
-const GUEST_NOTE_ID = 'context-rules-guest'
 
 const ENTITY_TYPE_OPTIONS: { value: EntityTypeStr; label: string }[] = [
   { value: 'character', label: 'Personnage' },
@@ -38,9 +33,9 @@ const DIALOGUE_TYPE_OPTIONS = [
 
 interface RuleItemProps {
   rule: ContextRule
+  canChange: boolean
   isFirst: boolean
   isLast: boolean
-  readOnly: boolean
   onToggle: () => void
   onMoveUp: () => void
   onMoveDown: () => void
@@ -49,9 +44,9 @@ interface RuleItemProps {
 
 const RuleItem = memo(function RuleItem({
   rule,
+  canChange,
   isFirst,
   isLast,
-  readOnly,
   onToggle,
   onMoveUp,
   onMoveDown,
@@ -92,42 +87,44 @@ const RuleItem = memo(function RuleItem({
       >
         {rule.enabled ? 'Actif' : 'Inactif'}
       </span>
-      <button
-        aria-label={`Activer/Désactiver ${rule.name}`}
-        title={rule.enabled ? 'Désactiver' : 'Activer'}
-        onClick={onToggle}
-        disabled={readOnly}
-        style={ruleActionStyle(readOnly)}
-      >
-        {rule.enabled ? '●' : '○'}
-      </button>
-      <button
-        aria-label={`Monter ${rule.name}`}
-        title="Monter"
-        onClick={onMoveUp}
-        disabled={readOnly || isFirst}
-        style={ruleActionStyle(readOnly || isFirst)}
-      >
-        ↑
-      </button>
-      <button
-        aria-label={`Descendre ${rule.name}`}
-        title="Descendre"
-        onClick={onMoveDown}
-        disabled={readOnly || isLast}
-        style={ruleActionStyle(readOnly || isLast)}
-      >
-        ↓
-      </button>
-      <button
-        aria-label={`Supprimer ${rule.name}`}
-        title="Supprimer"
-        onClick={onDelete}
-        disabled={readOnly}
-        style={{ ...ruleActionStyle(readOnly), color: theme.state.error.color }}
-      >
-        ✕
-      </button>
+      {canChange && (
+        <>
+          <button
+            aria-label={`Activer/Désactiver ${rule.name}`}
+            title={rule.enabled ? 'Désactiver' : 'Activer'}
+            onClick={onToggle}
+            style={iconBtnStyle}
+          >
+            {rule.enabled ? '●' : '○'}
+          </button>
+          <button
+            aria-label={`Monter ${rule.name}`}
+            title="Monter"
+            onClick={onMoveUp}
+            disabled={isFirst}
+            style={ruleActionStyle(isFirst)}
+          >
+            ↑
+          </button>
+          <button
+            aria-label={`Descendre ${rule.name}`}
+            title="Descendre"
+            onClick={onMoveDown}
+            disabled={isLast}
+            style={ruleActionStyle(isLast)}
+          >
+            ↓
+          </button>
+          <button
+            aria-label={`Supprimer ${rule.name}`}
+            title="Supprimer"
+            onClick={onDelete}
+            style={{ ...iconBtnStyle, color: theme.state.error.color }}
+          >
+            ✕
+          </button>
+        </>
+      )}
     </div>
   )
 })
@@ -227,8 +224,8 @@ export function ContextRulesEditor() {
     deleteRule,
   } =
     useContextRulesStore()
-  const readOnly = useAuthStore(selectIsGuest)
 
+  const canChange = useAuthStore(selectIsActiveAdmin)
   const [showForm, setShowForm] = useState(false)
   const { form, setForm, isValid, reset, toggleSuggestedType, addCondition, removeCondition, updateCondition } = useRuleForm()
 
@@ -247,7 +244,7 @@ export function ContextRulesEditor() {
   }
 
   const handleSubmit = async () => {
-    if (!isValid || readOnly) return
+    if (!isValid) return
     await createRule({
       name: form.name.trim(),
       dialogueType: selectedDialogueType,
@@ -293,25 +290,24 @@ export function ContextRulesEditor() {
             <option key={opt.value} value={opt.value}>{opt.label}</option>
           ))}
         </StyledSelect>
-        <button
-          aria-label="Ajouter règle"
-          onClick={() => setShowForm(v => !v)}
-          disabled={readOnly}
-          aria-describedby={readOnly ? GUEST_NOTE_ID : undefined}
-          style={{
-            ...actionBtnStyle,
-            padding: '2px 8px',
-            fontSize: remSize('small'),
-            ...(readOnly ? { opacity: 0.5, cursor: 'not-allowed' } : {}),
-          }}
-        >
-          + Ajouter règle
-        </button>
+        {canChange && (
+          <button
+            aria-label="Ajouter règle"
+            onClick={() => setShowForm(v => !v)}
+            style={{
+              ...actionBtnStyle,
+              padding: '2px 8px',
+              fontSize: remSize('small'),
+            }}
+          >
+            + Ajouter règle
+          </button>
+        )}
       </div>
 
-      {readOnly && (
+      {!canChange && (
         <div style={{ padding: '0.35rem 0.5rem', borderBottom: `1px solid ${theme.border.primary}` }}>
-          <AccountRequiredNote id={GUEST_NOTE_ID}>{CONTEXT_RULES_GUEST_TEXT}</AccountRequiredNote>
+          <AdminOnlyNote>Règles communes à tous les auteurs : seul l&apos;administrateur les change.</AdminOnlyNote>
         </div>
       )}
 
@@ -324,7 +320,9 @@ export function ContextRulesEditor() {
             borderBottom: `1px solid ${theme.border.primary}`,
           }}
         >
-          {readOnly ? 'Règles globales utilisées.' : 'Règles globales utilisées - configurer des règles spécifiques ?'}
+          {canChange
+            ? 'Règles globales utilisées - configurer des règles spécifiques ?'
+            : 'Règles globales utilisées.'}
         </div>
       )}
 
@@ -359,16 +357,16 @@ export function ContextRulesEditor() {
         </div>
       ) : rules.length === 0 && !showForm ? (
         <div style={{ padding: '0.4rem 0.5rem', color: theme.text.secondary, fontStyle: 'italic', fontSize: remSize('small') }}>
-          {readOnly ? 'Aucune règle définie.' : 'Aucune règle définie. Cliquez "+ Ajouter règle" pour en créer une.'}
+          Aucune règle définie.{canChange ? ' Cliquez "+ Ajouter règle" pour en créer une.' : ''}
         </div>
       ) : (
         rules.map((rule, idx) => (
           <RuleItem
             key={rule.id}
             rule={rule}
+            canChange={canChange}
             isFirst={idx === 0}
             isLast={idx === rules.length - 1}
-            readOnly={readOnly}
             onToggle={() => void toggleRule(rule.id)}
             onMoveUp={() => handleMoveUp(idx)}
             onMoveDown={() => handleMoveDown(idx)}
@@ -378,7 +376,7 @@ export function ContextRulesEditor() {
       )}
 
       {/* Formulaire de création */}
-      {showForm && !readOnly && (
+      {canChange && showForm && (
         <div
           data-testid="rule-form"
           style={{ padding: '0.5rem', borderTop: `1px solid ${theme.border.primary}` }}

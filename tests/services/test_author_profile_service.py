@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 
-from api.schemas.author_profile import AuthorProfile
+from models.author_profile import AuthorProfile
 from services.author_profile_service import AuthorProfileService
 
 

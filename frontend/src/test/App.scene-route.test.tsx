@@ -13,7 +13,7 @@ const authState = { initialize, isAuthenticated: true, isLoading: false, user: {
 vi.mock('../store/authStore', () => ({
   useAuthStore: Object.assign(
     (selector?: (state: typeof authState) => unknown) => (selector ? selector(authState) : authState),
-    { getState: () => authState },
+    { getState: () => authState, subscribe: () => () => {} },
   ),
 }))
 

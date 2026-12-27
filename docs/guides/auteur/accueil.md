@@ -10,7 +10,7 @@ Liste des scènes : ouverture, recherche, tri, export et collections.
 
 ## Couvertures et liste
 
-**COUVERTURES** (par défaut) ou **LISTE** : choix gardé dans ce navigateur. Au téléphone : une ligne par scène.
+**COUVERTURES** (par défaut) ou **LISTE** : choix gardé dans ce navigateur. Au téléphone : une couverture par ligne.
 
 Image de la couverture, par ordre de priorité : fiche Scène liée, lieu, premier PNJ illustré, PJ, initiales. [Ambiance](reglages-et-profils.md#ambiance) Réduite : initiales sur la teinte du lieu. Ambiance Aucune : pas de couverture.
 
@@ -24,19 +24,17 @@ Image de la couverture, par ordre de priorité : fiche Scène liée, lieu, premi
 
 ## Sélection et collections
 
-Compte requis.
-
-1. Cocher les scènes dans la marge, ou cliquer sur **Tout sélectionner** (scènes affichées).
+1. Cocher une ou plusieurs scènes. **Tout sélectionner** : toutes les scènes affichées.
 2. Choisir **Valider**, **Aperçu de l'export**, **Exporter** ou **Ajouter à une collection ▾**.
 
-Créer, renommer ou supprimer une collection : menu **Collection** de la barre de filtres. Les scènes d'une collection supprimée restent à l'Accueil.
+Créer une collection : menu **Collection** de la barre de filtres. La renommer ou la supprimer : même menu, collection choisie. Les scènes d'une collection supprimée restent à l'Accueil.
 
 ## Exporter plusieurs scènes
 
 1. Cocher les scènes, puis cliquer sur **Exporter**.
-2. Cliquer sur **Télécharger tous**. **Réexporter les échecs** : scènes refusées seulement.
+2. Cliquer sur **Télécharger tous**. **Réexporter les échecs** : scènes non conformes au schéma Unity, après correction.
 
-**Exports ▾** : **Journal d'export** (compte requis), **Options d'export** (validation avant export), **Options de téléchargement** (ZIP ou JSON individuels, nom des fichiers).
+**Exports ▾** : **Journal d'export**, **Options de téléchargement** (ZIP ou JSON individuels, nom des fichiers).
 
 ## Supprimer une scène
 

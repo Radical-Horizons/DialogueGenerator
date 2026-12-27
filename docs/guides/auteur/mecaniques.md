@@ -4,7 +4,7 @@ Tests, traits, relations, conditions, effets et flags. Valeurs tirées des catal
 
 ## Ouvrir les mécaniques
 
-- D'une réponse : cliquer sur **+** sous la réponse, ou sur une de ses puces (Script, ou Graphe à partir de 75 % de zoom).
+- D'une réponse : cliquer sur **+** sous la réponse (texte requis), ou sur une de ses puces (Script, ou Graphe à partir de 75 % de zoom).
 - D'une réplique : activer la [lentille Technique](scene-et-vues.md#la-vue-graphe) (L), puis cliquer sur **ENTRÉE** ou **POSE**.
 
 ## Poser un test
@@ -33,8 +33,8 @@ Quatre issues par test : échec critique, échec, réussite, réussite critique.
 
 ## Conditions, effets et flags
 
-- **Condition** d'une réponse : flag exigé pour la choisir.
-- **Effets** d'une réponse : flags modifiés par le choix.
+- **Condition** d'une réponse : flag ou réputation exigé pour la choisir.
+- **Effets** d'une réponse : flags et réputation modifiés par le choix.
 - **ENTRÉE** d'une réplique : condition d'entrée.
 - **POSE** d'une réplique : flag posé quand elle est jouée.
 
@@ -48,7 +48,7 @@ Une valeur hors catalogue déjà présente dans la scène est gardée et marqué
 
 ## Renommer une mécanique
 
-Compte requis, hors téléphone.
+Hors téléphone.
 
 1. **Actions ▾**, puis **Renommer une mécanique…**
 2. Choisir le type : trait, compétence ou flag.

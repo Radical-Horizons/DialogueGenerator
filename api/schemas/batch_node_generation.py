@@ -81,6 +81,7 @@ class BatchGenerateParentItemResponse(BaseModel):
     failed_choices_count: Optional[int] = None
     total_choices_count: Optional[int] = None
     context_gdd_content_fingerprint: Optional[str] = None
+    context_gdd_selections: Optional[Dict[str, Any]] = None
 
 
 class BatchGenerateFromNodesReport(BaseModel):

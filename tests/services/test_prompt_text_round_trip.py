@@ -22,7 +22,7 @@ from models.prompt_structure import (
 )
 from services.context_serializer import ContextSerializer
 from services.prompt_builder import PromptBuilder
-from services.prompt_xml_parsers import build_narrative_guides_xml, build_vocabulary_xml
+from services.prompt_reference_xml import build_narrative_guides_xml, build_vocabulary_xml
 from utils.xml_utils import create_xml_document
 
 MARKUP = '> "non" & <part> ; lit &amp; ; <td>x</td> ; a?b=1&c=2'
@@ -116,8 +116,11 @@ def test_flat_context_over_budget_is_read_back_exactly() -> None:
 
 def test_guides_and_vocabulary_are_read_back_exactly() -> None:
     """Guides narratifs et termes du vocabulaire, nom en attribut compris."""
-    guides = ET.fromstring(create_xml_document(build_narrative_guides_xml(f"--- GUIDE DE NARRATION ---\n{MARKUP}")))
-    term = ET.fromstring(create_xml_document(build_vocabulary_xml(f"R&D <x>: {MARKUP}"))).find("scope/term")
+    guides_section = build_narrative_guides_xml({"narrative_guide": MARKUP})
+    vocabulary = build_vocabulary_xml([{"term": "R&D <x>", "definition": MARKUP, "popularité": "Mondialement"}])
+    assert guides_section is not None and vocabulary is not None
+    guides = ET.fromstring(create_xml_document(guides_section))
+    term = ET.fromstring(create_xml_document(vocabulary)).find("scope/term")
 
     assert guides.findtext("narrative_guide") == MARKUP
     assert term is not None and (term.get("name"), term.text) == ("R&D <x>", MARKUP)

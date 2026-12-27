@@ -17,66 +17,6 @@ client = TestClient(app)
 
 _VALID_NODE_ID = "node-a1b2c3d4e5f6789012345678abcdef01"
 
-_VALID_GRAPH = {
-    "nodes": [
-        {
-            "id": _VALID_NODE_ID,
-            "type": "dialogueNode",
-            "position": {"x": 0, "y": 0},
-            "data": {
-                "stableId": _VALID_NODE_ID,
-                "displayName": "Ouverture",
-                "line": "Bonjour aventurier !",
-                "speaker": "PNJ",
-                "choices": [{"choiceId": "choice_reply", "text": "Répondre"}],
-            },
-        },
-        {
-            "id": "END",
-            "type": "endNode",
-            "position": {"x": 0, "y": 200},
-            "data": {"line": ""},
-        },
-    ],
-    "edges": [
-        {
-            "id": "e1",
-            "source": _VALID_NODE_ID,
-            "target": "END",
-            "data": {"edgeType": "choice", "choiceIndex": 0},
-        }
-    ],
-    "metadata": {"title": "Export Log Test", "node_count": 2, "edge_count": 1},
-}
-
-_INVALID_NODE_ID = "LEGACY_INVALID_SANS_PREFIXE"
-
-_INVALID_GRAPH = {
-    "nodes": [
-        {
-            "id": _INVALID_NODE_ID,
-            "type": "dialogueNode",
-            "position": {"x": 0, "y": 0},
-            "data": {
-                "id": _INVALID_NODE_ID,
-                "line": "Id nœud hors schéma v1.2.0",
-                "speaker": "PNJ",
-                "choices": [{"text": "Accepter"}],
-            },
-        },
-        {"id": "END", "type": "endNode", "position": {"x": 0, "y": 200}, "data": {"line": ""}},
-    ],
-    "edges": [
-        {
-            "id": "e1",
-            "source": _INVALID_NODE_ID,
-            "target": "END",
-            "data": {"edgeType": "choice", "choiceIndex": 0},
-        }
-    ],
-    "metadata": {"title": "Invalid Log Test", "node_count": 2, "edge_count": 1},
-}
-
 _VALID_DOCUMENT = {
     "schemaVersion": "1.2.0",
     "nodes": [
@@ -138,46 +78,16 @@ def _count_log_entries(export_svc: ExportLogService) -> int:
 class TestExportLoggingOnRealExport:
     """AC #1, #2, #7 — journalisation export réel uniquement."""
 
-    def test_save_and_write_success_creates_log_entry(self, unity_and_logs_tmp):
+    def test_showing_an_export_does_not_create_a_log(self, unity_and_logs_tmp):
+        """Aperçu et verdict du schéma ne font que montrer."""
         unity_dir, export_svc = unity_and_logs_tmp
-        before = _count_log_entries(export_svc)
-        response = client.post(
-            "/api/v1/unity-dialogues/graph/save-and-write",
-            json=_VALID_GRAPH,
-        )
-        assert response.status_code == 200
-        assert _count_log_entries(export_svc) == before + 1
-        entries = export_svc.list_exports().entries
-        assert entries[0]["export_status"] == "success"
-        assert entries[0]["validation_status"] == "valid"
-        assert entries[0]["file_size_bytes"] is not None
-        assert (unity_dir / entries[0]["filename"]).is_file()
+        _write_doc(unity_dir, "valid_one", _VALID_DOCUMENT)
 
-    def test_save_and_write_validation_failure_logs_without_file(
-        self, unity_and_logs_tmp
-    ):
-        unity_dir, export_svc = unity_and_logs_tmp
-        before = _count_log_entries(export_svc)
-        response = client.post(
-            "/api/v1/unity-dialogues/graph/save-and-write",
-            json=_INVALID_GRAPH,
-        )
-        assert response.status_code == 422
-        assert _count_log_entries(export_svc) == before + 1
-        entry = export_svc.list_exports().entries[0]
-        assert entry["export_status"] == "failure"
-        assert len(entry["errors"]) > 0
-        assert list(unity_dir.glob("*.json")) == []
+        previewed = client.get("/api/v1/dialogues/valid_one/preview-export")
+        validated = client.post("/api/v1/dialogues/valid_one/validate-schema")
 
-    def test_preview_export_does_not_create_log(self, unity_and_logs_tmp):
-        _, export_svc = unity_and_logs_tmp
-        before = _count_log_entries(export_svc)
-        response = client.post(
-            "/api/v1/unity-dialogues/graph/preview-export",
-            json=_VALID_GRAPH,
-        )
-        assert response.status_code == 200
-        assert _count_log_entries(export_svc) == before
+        assert (previewed.status_code, validated.status_code) == (200, 200)
+        assert _count_log_entries(export_svc) == 0
 
     def test_batch_export_two_docs_one_ok_one_invalid(self, unity_and_logs_tmp):
         unity_dir, export_svc = unity_and_logs_tmp
@@ -190,9 +100,13 @@ class TestExportLoggingOnRealExport:
         )
         assert response.status_code == 200
         assert _count_log_entries(export_svc) == before + 2
-        statuses = {e["dialogue_id"]: e["export_status"] for e in export_svc.list_exports().entries[:2]}
-        assert statuses["valid_one"] == "success"
-        assert statuses["invalid_one"] == "failure"
+        logged = {e["dialogue_id"]: e for e in export_svc.list_exports().entries[:2]}
+        delivered, refused = logged["valid_one"], logged["invalid_one"]
+        preview = client.get("/api/v1/dialogues/valid_one/preview-export").json()
+        assert (delivered["export_status"], delivered["validation_status"]) == ("success", "valid")
+        assert delivered["file_size_bytes"] == preview["size_bytes"]
+        assert (refused["export_status"], refused["validation_status"]) == ("failure", "invalid")
+        assert refused["errors"] and refused["file_size_bytes"] is None
 
 
 @pytest.mark.api

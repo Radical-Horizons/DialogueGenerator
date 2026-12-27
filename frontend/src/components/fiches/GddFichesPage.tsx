@@ -1,9 +1,9 @@
 /**
  * Écran « Fiches du GDD » (story 20.25, lot B ; board `Fiches`) : `/fiches?cat=<dossier>&fiche=<id>`.
- * Lecture seule ; « Synchroniser » relit une fiche depuis Notion (écrivain seulement).
+ * Lecture seule ; « Synchroniser » relit une fiche depuis Notion.
  * Sous 1024 px, les trois colonnes s'empilent.
  */
-import { useCallback, useMemo, useRef, useState } from 'react'
+import { useCallback, useRef, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import {
@@ -15,9 +15,6 @@ import {
 } from '../../api/gddFiches'
 import { useKeyboardShortcuts } from '../../hooks/useKeyboardShortcuts'
 import { useMediaQuery } from '../../hooks/useMediaQuery'
-import { useNewScene } from '../../hooks/useNewScene'
-import type { PaletteCommand } from '../../store/commandPaletteStore'
-import { useAuthStore } from '../../store/authStore'
 import { getErrorMessage } from '../../types/errors'
 import {
   redesignAccent,
@@ -26,10 +23,10 @@ import {
   redesignText,
 } from '../../theme/redesignTokens'
 import { AccountMenu } from '../layout/AccountMenu'
+import { usePageCommands } from '../layout/usePageCommands'
 import { SCENE_PATH } from '../../utils/sceneRoute'
 import { SceneSearchButton } from '../scene/shell/SceneHeader'
 import { settingsHref } from '../../utils/settingsModel'
-import { profilesHref } from '../profiles/profilesModel'
 import { ScenePalette } from '../scene/palette/ScenePalette'
 import { AskDrawerHost } from '../scene/discussion/AskDrawerHost'
 import { openScenePaletteUnlessSelection } from '../scene/palette/paletteCommands'
@@ -53,8 +50,6 @@ export function GddFichesPage() {
   const stacked = !useMediaQuery(FICHES_WIDE_QUERY)
   const compact = useMediaQuery(FICHES_COMPACT_QUERY)
   const navigate = useNavigate()
-  const { canCreate, createNewScene } = useNewScene()
-  const isGuest = useAuthStore((s) => !(s.isAuthenticated && s.user && s.user.role !== 'guest'))
 
   useKeyboardShortcuts(
     [
@@ -68,22 +63,12 @@ export function GddFichesPage() {
         key: 'ctrl+,',
         handler: () => navigate(settingsHref()),
         description: 'Ouvrir les réglages',
-        enabled: !isGuest,
       },
     ],
-    [isGuest, navigate],
+    [navigate],
   )
   // Pas de scène ici : ni répliques, ni commandes du graphe ou de la scène.
-  const paletteCommands = useMemo<PaletteCommand[]>(() => {
-    const list: PaletteCommand[] = []
-    if (canCreate) {
-      list.push({ id: 'scene.new', label: 'Nouvelle scène', shortcut: 'alt+n', run: () => void createNewScene() })
-    }
-    list.push({ id: 'nav.profiles', label: "Profils d'auteur", run: () => navigate(profilesHref()) })
-    if (!isGuest) list.push({ id: 'nav.usage', label: 'Usage et coûts', run: () => navigate('/usage') })
-    if (!isGuest) list.push({ id: 'nav.settings', label: 'Réglages', shortcut: 'ctrl+,', run: () => navigate(settingsHref()) })
-    return list
-  }, [canCreate, createNewScene, navigate, isGuest])
+  const paletteCommands = usePageCommands()
   const queryClient = useQueryClient()
 
   const listQuery = useQuery({ queryKey: GDD_FICHES_QUERY_KEY, queryFn: listGddFiches })
@@ -242,7 +227,6 @@ export function GddFichesPage() {
           categories={categories}
           currentKey={category?.key ?? categoryKey}
           stacked={stacked}
-          showAccountLinks={!isGuest}
         />
         {listQuery.isLoading && (
           <p style={{ margin: 0, padding: 20, fontSize: '13px', color: redesignText.secondary }}>Lecture des fiches…</p>
@@ -273,8 +257,7 @@ export function GddFichesPage() {
                   detailError={detailQuery.isError}
                   categoryKey={category.key}
                   singular={category.singular}
-                  onSync={isGuest ? undefined : () => void runSync()}
-                  canEditImage={!isGuest}
+                  onSync={() => void runSync()}
                   syncing={syncState.running}
                   syncError={syncState.error}
                   compact={stacked}

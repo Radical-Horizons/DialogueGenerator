@@ -22,7 +22,11 @@ logger = logging.getLogger(__name__)
 
 
 class DialogueMetadataNotFoundError(LookupError):
-    """Signale qu'aucune entrée indexée exploitable ne correspond au dialogue."""
+    """Signale qu'aucune scène ne porte cet identifiant."""
+
+
+class DialogueMetadataUnreadableError(RuntimeError):
+    """La scène existe, mais son fichier ne se lit pas."""
 
 
 @dataclass(frozen=True)
@@ -111,10 +115,12 @@ class DialogueMetadataService:
         path = Path(entry.storage_path)
         try:
             return json.loads(path.read_text(encoding="utf-8"))
-        except (OSError, json.JSONDecodeError) as exc:
+        except FileNotFoundError as exc:
             raise DialogueMetadataNotFoundError(
-                f"Document dialogue introuvable ou illisible: {entry.document_id}"
+                f"Document dialogue introuvable: {entry.document_id}"
             ) from exc
+        except (OSError, ValueError) as exc:
+            raise DialogueMetadataUnreadableError(entry.document_id) from exc
 
     def _find_entry(self, document_id: str) -> DialogueIndexEntry | None:
         """Retourne l'index ou un repli fichier pour un dialogue historique."""

@@ -1,7 +1,7 @@
 """Images des fiches du GDD (story 20.20 lot B, architecture A16).
 
-Lecture ouverte à l'invité ; dépôt et retrait réservés aux comptes. Les WebP sont servis
-sous une URL versionnée (``?v=<version>``) avec un cache long privé.
+Un invité voit celles que montrent les scènes qui lui sont ouvertes ; dépôt et retrait réservés aux
+comptes. Les WebP sont servis sous une URL versionnée (``?v=<version>``) avec un cache long privé.
 """
 from __future__ import annotations
 
@@ -12,6 +12,7 @@ from typing import Annotated, Literal
 from fastapi import APIRouter, Depends, File, Query, Response, UploadFile, status
 from fastapi.responses import FileResponse
 
+from api.authz import GuestShownEntries
 from api.dependencies import require_non_guest
 from api.exceptions import APIException, NotFoundException, ValidationException
 from api.routers.auth import get_current_user
@@ -78,11 +79,16 @@ async def _read_bounded(file: UploadFile) -> bytes:
 @router.get("", response_model=GddImageIndexResponse)
 async def list_gdd_images(
     service: Annotated[GddImageService, Depends(get_gdd_image_service)],
+    shown: GuestShownEntries,
 ) -> GddImageIndexResponse:
     """Index ``{id: {version, source}}`` des fiches qui ont une image."""
     index = await asyncio.to_thread(service.index)
     return GddImageIndexResponse(
-        images={key: GddImageEntry.model_validate(value) for key, value in index.items()}
+        images={
+            key: GddImageEntry.model_validate(value)
+            for key, value in index.items()
+            if shown is None or key in shown
+        }
     )
 
 
@@ -91,14 +97,16 @@ async def get_gdd_image(
     entry_id: str,
     variant: Literal["portrait", "cover", "filigrane"],
     service: Annotated[GddImageService, Depends(get_gdd_image_service)],
+    shown: GuestShownEntries,
     v: Annotated[str | None, Query(description="Version attendue (index)")] = None,
 ) -> FileResponse:
-    """WebP d'une variante ; 404 sans image.
+    """WebP d'une variante ; 404 sans image, ou si aucune scène ouverte à l'invité ne la montre.
 
     Cache long privé seulement quand ``v`` est la version sur disque ; sinon ``no-store``.
     """
     key = _entry_key(entry_id)
-    path = await asyncio.to_thread(service.variant_path, key, variant)
+    readable = shown is None or key in shown
+    path = await asyncio.to_thread(service.variant_path, key, variant) if readable else None
     if path is None:
         raise NotFoundException(resource_type="Image de fiche", resource_id=key)
     meta = await asyncio.to_thread(service.meta, key)

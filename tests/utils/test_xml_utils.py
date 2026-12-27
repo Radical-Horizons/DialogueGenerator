@@ -91,13 +91,12 @@ class TestDescribeXmlError:
         """L'analyseur compte les trois fins de ligne ; la ligne citée est bien la sienne."""
         error = describe_xml_error("<root>\r<a>un</a>\r\n<b>deux</a>\n</root>")
 
-        assert (error["line"], error["error_line"]) == (3, "<b>deux</a>")
-        assert error["problematic_char"] == "<b>deux</a>"
+        assert (error["line"], error["problematic_char"]) == (3, "<b>deux</a>")
 
     @pytest.mark.parametrize("xml_str", ["", "<root><child>content<invalid"], ids=["vide", "coupé"])
     def test_truncated_document_is_an_error(self, xml_str):
         """Un document vide ou coupé est refusé, pas seulement un document mal imbriqué."""
-        assert describe_xml_error(xml_str)["raw_xml_preview"] == xml_str
+        assert describe_xml_error(xml_str) is not None
 
 
 class TestCreateXmlDocument:

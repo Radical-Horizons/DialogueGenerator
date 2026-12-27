@@ -62,7 +62,7 @@ class TraitCatalogService:
                 
                 # Vérifier que les colonnes attendues existent
                 required_columns = ["Label Positif", "Label Négatif"]
-                missing_columns = [col for col in required_columns if col not in reader.fieldnames]
+                missing_columns = [col for col in required_columns if col not in (reader.fieldnames or [])]
                 if missing_columns:
                     raise ValueError(
                         f"Colonnes manquantes dans le CSV: {missing_columns}. "

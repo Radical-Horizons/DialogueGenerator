@@ -47,6 +47,22 @@ def test_get_current_user_without_auth(client: TestClient) -> None:
         assert response.status_code == 401  # HTTPBearer retourne 401 si pas de token
 
 
+def test_disable_auth_acts_as_the_seeded_admin(client: TestClient) -> None:
+    """DISABLE_AUTH=true sans jeton : ce que l'admin crée référence son vrai compte."""
+    app.state.container.get_auth_service().seed_admin_if_needed("admin123")
+    admin = app.state.container.get_user_repository().find_by_username("admin")
+    assert admin is not None
+
+    collection = client.post("/api/v1/collections", json={"name": "Acte I"})
+    conversation = client.post(
+        "/api/v1/ai-conversations",
+        json={"subject": {"kind": "ui_help", "question": "Comment jouer la scène ?", "screen": "accueil"}},
+    )
+
+    assert client.get("/api/v1/auth/me").json()["id"] == admin["id"]
+    assert (collection.status_code, conversation.status_code) == (201, 201), conversation.text
+
+
 def test_disable_auth_honors_guest_bearer(client: TestClient) -> None:
     """DISABLE_AUTH=true : un JWT guest est honoré (chemin E2E /login guest-first)."""
     assert get_security_config().disable_auth is True

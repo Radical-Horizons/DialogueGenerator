@@ -2,18 +2,8 @@
  * Types TypeScript pour l'API.
  */
 
+import type { ValidateSchemaResponse } from './graph'
 import type { GddSearchSelection } from './sceneSearch'
-
-// WARNING: Types distincts pour éviter les faux amis
-// RawPrompt = Le prompt brut réellement utilisé pour la génération
-// Ces deux prompts peuvent différer et NE DOIVENT JAMAIS être confondus dans l'UI.
-
-/**
- * Type pour le prompt brut réellement utilisé pour la génération.
- * Ce prompt provient de raw_prompt dans EstimateTokensResponse ou GenerateUnityDialogueResponse.
- * C'est le SEUL prompt qui doit être affiché comme "PROMPT BRUT" dans l'UI.
- */
-export type RawPrompt = string
 
 // Flags in-game
 export interface InGameFlag {
@@ -105,7 +95,7 @@ export interface ContextSelection {
   scene_location?: Record<string, unknown>
   generation_settings?: Record<string, unknown>
   /** Fiches de la recherche et fiches gardées ; clé absente sans l'une ni l'autre, jamais `null`. */
-  gdd_search?: GddSearchSelection
+  gdd_search?: GddSearchSelection | null
 }
 
 /**
@@ -132,11 +122,6 @@ export interface BasePromptRequest {
   max_completion_tokens?: number | null
 }
 
-export interface EstimateTokensRequest extends BasePromptRequest {
-  field_configs?: Record<string, string[]>
-  organization_mode?: string
-}
-
 /** Règles MVP optimisation contexte (FR21) — alignées Pydantic `ContextOptimizationRules`. */
 export interface ContextOptimizationRules {
   pinned_entity_keys?: string[]
@@ -144,7 +129,9 @@ export interface ContextOptimizationRules {
   pre_generation_proxy_warning_threshold_percent?: number
 }
 
-export interface OptimizeContextRequest extends EstimateTokensRequest {
+export interface OptimizeContextRequest extends BasePromptRequest {
+  field_configs?: Record<string, string[]>
+  organization_mode?: string
   optimization_rules?: ContextOptimizationRules
 }
 
@@ -177,41 +164,6 @@ export interface OptimizeContextResponse {
   budget_respected: boolean
 }
 
-export interface ContextTokenBreakdownRow {
-  entity_type: string
-  mode: string
-  token_count: number
-}
-
-/** Réponse POST /context/estimate-tokens — voir schéma Pydantic pour la sémantique exacte. */
-export interface EstimateTokensResponse {
-  /** Contexte GDD tel qu’avec troncature `max_context_tokens` de la requête (budget). */
-  context_tokens: number
-  /** Sélection complète mesurée avec plafond technique élevé (sans ce budget comme limite). */
-  selection_tokens: number
-  context_token_breakdown: ContextTokenBreakdownRow[]
-  context_breakdown_note: string
-  token_count: number
-  /** Alias rétrocompatible OpenAPI (souvent égal à token_count). */
-  total_estimated_tokens?: number | null
-  raw_prompt: RawPrompt
-  prompt_hash: string
-  structured_prompt?: import('./prompt').PromptStructure | null
-  completion_tokens?: number
-  estimated_cost_eur?: number | null
-}
-
-export interface PreviewPromptRequest extends BasePromptRequest {
-  field_configs?: Record<string, string[]>
-  organization_mode?: string
-}
-
-export interface PreviewPromptResponse {
-  raw_prompt: RawPrompt
-  prompt_hash: string
-  structured_prompt?: import('./prompt').PromptStructure | null
-}
-
 // Context
 export interface CharacterResponse {
 
@@ -222,9 +174,9 @@ export interface CharacterResponse {
 export interface CharacterListResponse {
   characters: CharacterResponse[]
   total: number
-  page?: number
-  page_size?: number
-  total_pages?: number
+  page?: number | null
+  page_size?: number | null
+  total_pages?: number | null
 }
 
 export interface LocationResponse {
@@ -235,9 +187,9 @@ export interface LocationResponse {
 export interface LocationListResponse {
   locations: LocationResponse[]
   total: number
-  page?: number
-  page_size?: number
-  total_pages?: number
+  page?: number | null
+  page_size?: number | null
+  total_pages?: number | null
 }
 
 export interface ItemResponse {
@@ -248,9 +200,9 @@ export interface ItemResponse {
 export interface ItemListResponse {
   items: ItemResponse[]
   total: number
-  page?: number
-  page_size?: number
-  total_pages?: number
+  page?: number | null
+  page_size?: number | null
+  total_pages?: number | null
 }
 
 export interface SpeciesResponse {
@@ -261,9 +213,9 @@ export interface SpeciesResponse {
 export interface SpeciesListResponse {
   species: SpeciesResponse[]
   total: number
-  page?: number
-  page_size?: number
-  total_pages?: number
+  page?: number | null
+  page_size?: number | null
+  total_pages?: number | null
 }
 
 export interface CommunityResponse {
@@ -274,9 +226,9 @@ export interface CommunityResponse {
 export interface CommunityListResponse {
   communities: CommunityResponse[]
   total: number
-  page?: number
-  page_size?: number
-  total_pages?: number
+  page?: number | null
+  page_size?: number | null
+  total_pages?: number | null
 }
 
 export interface NarrativeContextResponse {
@@ -310,7 +262,7 @@ export interface SuggestionItem {
 }
 
 export interface SuggestionsRequest {
-  trigger_type: string
+  trigger_type: EntityTypeStr
   trigger_name: string
   already_selected?: ContextSelection | null
   dialogue_type?: string | null
@@ -380,8 +332,6 @@ export interface LLMModelsListResponse {
   total: number
 }
 
-// InteractionContextPathResponse supprimé - système obsolète
-
 // Unity Dialogue
 /**
  * Effort de raisonnement (GPT-5.6 / GPT-6.x) — miroir du Literal backend défini dans
@@ -393,33 +343,11 @@ export interface GenerateUnityDialogueRequest extends BasePromptRequest {
   llm_model_identifier: string
   max_completion_tokens?: number | null
   reasoning_effort?: ReasoningEffort | null
-  top_p?: number | null
-  field_configs?: Record<string, string[]>
   organization_mode?: string
-  /** Aligné Pydantic ``reasoning_summary`` (ex. ``"auto"``). */
-  reasoning_summary?: 'auto' | null
   /** Dialogue auquel rattacher le nœud créé (coût par nœud, conversations IA). */
   dialogue_id?: string | null
   /** Autre option d'une première réplique déjà écrite (type d'action au suivi d'usage). */
   variant?: boolean
-}
-
-export interface ReasoningTrace {
-  effort?: string
-  summary?: string
-  items?: Array<Record<string, unknown> | string>
-  items_count?: number
-}
-
-export interface GenerateUnityDialogueResponse {
-  json_content: string
-  title?: string
-  reasoning_trace?: ReasoningTrace | null
-  raw_prompt: RawPrompt
-  prompt_hash: string
-  estimated_tokens: number
-  warning?: string
-  structured_prompt?: import('./prompt').PromptStructure | null
 }
 
 export interface BatchExportFailedItem {
@@ -429,7 +357,6 @@ export interface BatchExportFailedItem {
 
 export interface BatchExportRequest {
   document_ids: string[]
-  skip_validation?: boolean
 }
 
 export interface BatchExportResponse {
@@ -450,6 +377,7 @@ export interface BatchExportPreviewItem {
   node_count: number
   json_preview: string
   json_preview_truncated: boolean
+  validation: ValidateSchemaResponse
 }
 
 export interface BatchExportPreviewResponse {
@@ -469,9 +397,8 @@ export interface DialogueMetadataResponse {
   created_at: string
   updated_at: string
   node_count: number
-  /** `null` pour un invité. */
-  total_cost_eur: number | null
-  cost_per_node_eur: number | null
+  total_cost_eur: number
+  cost_per_node_eur: number
 }
 
 export interface UnityDialogueMetadata {
@@ -480,26 +407,28 @@ export interface UnityDialogueMetadata {
   size_bytes: number
   modified_time: string
   /** Date de création (ISO) : index SQLite si indexé, sinon repli fichier. */
-  created_at?: string
-  title?: string
+  created_at?: string | null
+  title?: string | null
   /** Personnages (`speaker`) uniques du dialogue, pour la recherche (FR81). */
-  speakers?: string[]
+  speakers?: string[] | null
   /** Texte cherchable minuscule (répliques concaténées, borné) pour FR81. */
-  search_text?: string
+  search_text?: string | null
   /** Identifiant propriétaire (index SQLite) — filtre auteur FR82. */
-  owner_id?: string
+  owner_id?: string | null
   /** Username du propriétaire résolu, si indexé. */
-  owner_username?: string
+  owner_username?: string | null
   /** Coût LLM agrégé en euros ; absent si aucun usage connu. */
   total_cost_eur?: number | null
   /** Identifiant du dernier éditeur indexé. */
-  last_modified_by?: string
+  last_modified_by?: string | null
   /** Username du dernier éditeur indexé. */
-  last_modified_by_username?: string
+  last_modified_by_username?: string | null
   share_count?: number
+  /** Ouverte à tout visiteur du site, sans compte. */
+  guest_visible?: boolean
   /** Présent côté UI / listes enrichies ; optionnel selon l’endpoint. */
-  node_count?: number
-  edge_count?: number
+  node_count?: number | null
+  edge_count?: number | null
   /** Répliques écrites (nœuds dont `line` n'est pas vide) — « N RÉPLIQUES » du classeur. */
   reply_count?: number | null
   /** Réplique d'ouverture, 280 caractères au plus (Accueil, story 20.26). */
@@ -527,7 +456,7 @@ export interface UnityDialogueMetadata {
     can_edit: boolean
     can_delete: boolean
     is_owner: boolean
-  }
+  } | null
 }
 
 export interface SceneCastMember {
@@ -546,15 +475,6 @@ export interface UnityDialogueListResponse {
   page_size?: number | null
   /** Nombre total de pages si la pagination serveur est active. */
   total_pages?: number | null
-}
-
-export interface UnityDialogueReadResponse {
-  filename: string
-  json_content: string
-  title?: string
-  size_bytes: number
-  modified_time: string
-  capabilities?: UnityDialogueMetadata['capabilities']
 }
 
 // FR42 — types juge qualité (canoniques dans graph.ts).

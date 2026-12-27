@@ -31,28 +31,6 @@ def client(mock_config_service):
     app.dependency_overrides.clear()
 
 
-@pytest.fixture
-def sample_unity_dialogue():
-    """Contenu JSON Unity de test (v1.1.0 avec choiceId)."""
-    return [
-        {
-            "id": "START",
-            "speaker": "TEST_NPC",
-            "line": "Bonjour, comment allez-vous ?",
-            "choices": [
-                {"choiceId": "c1", "text": "Je vais bien", "targetNode": "node1"},
-                {"choiceId": "c2", "text": "Pas très bien", "targetNode": "node2"},
-            ],
-        },
-        {
-            "id": "node1",
-            "speaker": "TEST_NPC",
-            "line": "C'est bien !",
-            "nextNode": "END"
-        }
-    ]
-
-
 class TestListUnityDialogues:
     """Tests pour l'endpoint GET /api/v1/unity-dialogues."""
     
@@ -456,7 +434,7 @@ class TestListUnityDialoguesSearchFields:
         self, client, mock_config_service, tmp_path
     ):
         """search_text est borné à SEARCH_TEXT_MAX_CHARS (2000)."""
-        from api.routers.unity_dialogues import SEARCH_TEXT_MAX_CHARS
+        from services.unity_dialogue_search_fields import SEARCH_TEXT_MAX_CHARS
 
         target = tmp_path / "long"
         long_line = "mot " * 1000  # ~4000 caractères
@@ -513,10 +491,8 @@ class TestListUnityDialoguesOwnerFields:
             get_document_persistence_service,
             get_user_repository,
         )
-        from services.document_persistence_service import (
-            DialogueCapabilities,
-            DialogueListingIndexFields,
-        )
+        from services.dialogue_access import DialogueCapabilities
+        from services.document_persistence_service import DialogueListingIndexFields
 
         target = tmp_path / "owned_listing"
         target.mkdir(parents=True, exist_ok=True)
@@ -530,7 +506,7 @@ class TestListUnityDialoguesOwnerFields:
             created_at="2026-06-01 10:00:00",
             owner_id="owner-1",
         )
-        persistence.capabilities.return_value = DialogueCapabilities(
+        persistence.access.capabilities.return_value = DialogueCapabilities(
             can_read=True,
             can_edit=True,
             can_delete=True,
@@ -586,147 +562,3 @@ class TestListUnityDialoguesOwnerFields:
         assert item["owner_id"] is None
         assert item["owner_username"] is None
         assert item["created_at"] is not None
-
-
-class TestReadUnityDialogue:
-    """Tests pour l'endpoint GET /api/v1/unity-dialogues/{filename}."""
-    
-    def test_read_unity_dialogue_success(self, client, mock_config_service, tmp_path, sample_unity_dialogue):
-        """Test de lecture d'un dialogue Unity."""
-        # Créer un dossier dédié pour éviter les conflits
-        test_dir = tmp_path / "test_dialogues"
-        test_dir.mkdir(parents=True, exist_ok=True)
-        
-        dialogue_file = test_dir / "test_dialogue.json"
-        dialogue_file.write_text(json.dumps(sample_unity_dialogue), encoding="utf-8")
-        
-        mock_config_service.get_unity_dialogues_path.return_value = str(test_dir)
-        
-        response = client.get("/api/v1/unity-dialogues/test_dialogue.json")
-        
-        assert response.status_code == 200
-        data = response.json()
-        assert "filename" in data
-        assert "json_content" in data
-        assert "title" in data
-        assert "size_bytes" in data
-        assert "modified_time" in data
-        assert data["filename"] == "test_dialogue.json"
-        
-        # Vérifier que le contenu JSON est correct
-        content = json.loads(data["json_content"])
-        assert isinstance(content, list)
-        assert len(content) == 2
-    
-    def test_read_unity_dialogue_without_extension(self, client, mock_config_service, tmp_path, sample_unity_dialogue):
-        """Test de lecture avec nom de fichier sans extension."""
-        test_dir = tmp_path / "test_dialogues2"
-        test_dir.mkdir(parents=True, exist_ok=True)
-        
-        dialogue_file = test_dir / "test_dialogue.json"
-        dialogue_file.write_text(json.dumps(sample_unity_dialogue), encoding="utf-8")
-        
-        mock_config_service.get_unity_dialogues_path.return_value = str(test_dir)
-        
-        response = client.get("/api/v1/unity-dialogues/test_dialogue")
-        
-        assert response.status_code == 200
-        data = response.json()
-        assert data["filename"] == "test_dialogue.json"
-    
-    def test_read_unity_dialogue_not_found(self, client, mock_config_service, tmp_path):
-        """Test de lecture d'un dialogue inexistant."""
-        test_dir = tmp_path / "test_dialogues3"
-        test_dir.mkdir(parents=True, exist_ok=True)
-        
-        mock_config_service.get_unity_dialogues_path.return_value = str(test_dir)
-        
-        response = client.get("/api/v1/unity-dialogues/nonexistent.json")
-        
-        assert response.status_code == 404
-        data = response.json()
-        assert "error" in data
-        assert data["error"]["code"] == "NOT_FOUND"
-    
-    def test_read_unity_dialogue_path_traversal(self, client, mock_config_service):
-        """Test de sécurité contre path traversal."""
-        test_dir = Path("/tmp") if Path("/tmp").exists() else Path("C:/tmp")
-        test_dir.mkdir(exist_ok=True)
-        
-        mock_config_service.get_unity_dialogues_path.return_value = str(test_dir)
-        
-        response = client.get("/api/v1/unity-dialogues/../../../etc/passwd")
-        
-        # Le path traversal devrait être détecté et retourner 422
-        # Mais FastAPI peut aussi retourner 404 si la route n'existe pas
-        assert response.status_code in [404, 422]
-        data = response.json()
-        if response.status_code == 404:
-            assert "detail" in data
-        else:
-            assert "error" in data
-            assert data["error"]["code"] == "VALIDATION_ERROR"
-    
-    def test_read_unity_dialogue_invalid_json(self, client, mock_config_service, tmp_path):
-        """Test de lecture d'un fichier JSON invalide."""
-        test_dir = tmp_path / "test_dialogues4"
-        test_dir.mkdir(parents=True, exist_ok=True)
-        
-        invalid_file = test_dir / "invalid.json"
-        invalid_file.write_text("not valid json", encoding="utf-8")
-        
-        mock_config_service.get_unity_dialogues_path.return_value = str(test_dir)
-        
-        response = client.get("/api/v1/unity-dialogues/invalid.json")
-        
-        # Le fichier existe mais JSON invalide devrait retourner 422
-        assert response.status_code == 422
-        data = response.json()
-        assert "error" in data
-        assert data["error"]["code"] == "VALIDATION_ERROR"
-    
-    def test_read_unity_dialogue_not_array(self, client, mock_config_service, tmp_path):
-        """Test de lecture d'un JSON qui n'est pas un tableau."""
-        test_dir = tmp_path / "test_dialogues5"
-        test_dir.mkdir(parents=True, exist_ok=True)
-        
-        invalid_file = test_dir / "not_array.json"
-        invalid_file.write_text(json.dumps({"not": "an array"}), encoding="utf-8")
-        
-        mock_config_service.get_unity_dialogues_path.return_value = str(test_dir)
-        
-        response = client.get("/api/v1/unity-dialogues/not_array.json")
-        
-        # JSON valide mais pas un tableau devrait retourner 422
-        assert response.status_code == 422
-        data = response.json()
-        assert "error" in data
-        assert data["error"]["code"] == "VALIDATION_ERROR"
-
-    def test_read_unity_dialogue_document_format(self, client, mock_config_service, tmp_path, sample_unity_dialogue):
-        """GET accepte le format document (schemaVersion + nodes) et renvoie la liste des nœuds (ADR-008)."""
-        test_dir = tmp_path / "test_dialogues_doc_format"
-        test_dir.mkdir(parents=True, exist_ok=True)
-        doc_file = test_dir / "document_format.json"
-        document = {"schemaVersion": "1.1.0", "nodes": sample_unity_dialogue}
-        doc_file.write_text(json.dumps(document), encoding="utf-8")
-        mock_config_service.get_unity_dialogues_path.return_value = str(test_dir)
-        response = client.get("/api/v1/unity-dialogues/document_format.json")
-        assert response.status_code == 200
-        data = response.json()
-        assert "json_content" in data
-        content = json.loads(data["json_content"])
-        assert isinstance(content, list)
-        assert len(content) == len(sample_unity_dialogue)
-        assert content[0].get("id") == "START"
-
-    def test_read_unity_dialogue_path_not_configured(self, client, mock_config_service):
-        """Test avec chemin Unity non configuré."""
-        mock_config_service.get_unity_dialogues_path.return_value = None
-        
-        response = client.get("/api/v1/unity-dialogues/test.json")
-        
-        assert response.status_code == 422
-        data = response.json()
-        assert "error" in data
-        assert data["error"]["code"] == "VALIDATION_ERROR"

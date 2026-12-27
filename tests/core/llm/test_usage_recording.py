@@ -7,7 +7,7 @@ from typing import Callable, Iterator
 
 import pytest
 
-from core.llm.usage_recording import cancelled_after_recording, record_off_loop
+from core.llm.usage_recording import interruptible_calls, record_off_loop
 from services.llm_call_provenance import capture_llm_calls, report_llm_call
 
 
@@ -69,7 +69,8 @@ async def test_loop_serves_the_others_during_the_write(write: _SlowWrite) -> Non
 
 async def test_cancelled_task_ends_after_its_write(write: _SlowWrite) -> None:
     """Annulée deux fois pendant l'écriture, la tâche la finit, puis s'arrête comme demandé."""
-    task = asyncio.create_task(record_off_loop(write))
+    with interruptible_calls(lambda: False) as interruption:
+        task = asyncio.create_task(record_off_loop(write))
     await _until(write.started.is_set)
 
     for _ in range(2):
@@ -78,10 +79,10 @@ async def test_cancelled_task_ends_after_its_write(write: _SlowWrite) -> None:
         assert not task.done()
     write.release.set()
 
-    with pytest.raises(asyncio.CancelledError, match="arrêt demandé") as cancelled:
+    with pytest.raises(asyncio.CancelledError, match="arrêt demandé"):
         await task
     assert write.done
-    assert cancelled_after_recording(cancelled.value)
+    assert interruption.recorded
 
 
 async def test_deadline_reached_during_the_write_stays_a_timeout(write: _SlowWrite) -> None:

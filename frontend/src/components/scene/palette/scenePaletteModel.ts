@@ -64,7 +64,7 @@ export interface PaletteSources {
   /** Dernière réponse de la recherche GDD (`null` : pas cherché, en cours ou en échec). */
   fiches: GddFichesSearchResponse | null
   commands: readonly PaletteCommand[]
-  /** DEMANDER proposé (écrivain ou invité, tiroir possible : hors téléphone). */
+  /** DEMANDER proposé (compte, tiroir possible : hors téléphone). */
   ask?: boolean
 }
 

@@ -218,7 +218,7 @@ test.describe('Cost Governance — UI (Story 0.7)', () => {
     try {
       // Sous l'estimation d'un seul appel : le refus ne dépend pas de ce qui a déjà été dépensé.
       await page.request.put(`${API_BASE}/api/v1/costs/budget`, { data: { quota: 0.001 } })
-      const generateResponse = await page.request.post(`${API_BASE}/api/v1/dialogues/generate/unity-dialogue`, {
+      const generateResponse = await page.request.post(`${API_BASE}/api/v1/unity-dialogues/graph/opening/jobs`, {
         data: {
           user_instructions: 'Test generation',
           context_selections: { characters_full: ['TEST_CHAR'] },

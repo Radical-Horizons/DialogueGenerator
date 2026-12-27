@@ -1,6 +1,6 @@
 /**
  * Page d'aide `/aide` (stories 20.22 et 11.2, board `Aide`) : guide et ancre, sommaire, recherche
- * dans l'adresse, retour à l'écran quitté, invité, téléphone, contenus refusés.
+ * dans l'adresse, retour à l'écran quitté, téléphone, contenus refusés.
  */
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
@@ -86,7 +86,7 @@ function renderAt(path: string, state?: unknown) {
   return router
 }
 
-function signIn(role: 'writer' | 'guest') {
+function signIn(role: 'writer') {
   useAuthStore.setState({ isAuthenticated: true, user: { id: 'u', username: 'claire', role } } as never)
 }
 
@@ -201,18 +201,15 @@ describe('HelpPage', () => {
       expect(await screen.findByText('Aucun résultat pour « doublage ».')).toBeInTheDocument()
       expect(screen.getByRole('status')).toHaveTextContent('0 RÉSULTAT')
       await userEvent.click(screen.getByRole('button', { name: "Demander à l'IA (coût estimé avant l'envoi)" }))
-      expect(open).toHaveBeenCalledWith({ mode: 'ui', text: 'doublage', screen: 'aide' }, 'writer')
+      expect(open).toHaveBeenCalledWith({ mode: 'ui', text: 'doublage', screen: 'aide' })
     } finally {
       useAskStore.setState({ open: realOpen })
     }
   })
 
-  it.each([
-    ['invité', 'guest' as const, true],
-    ['téléphone', 'writer' as const, false],
-  ])('aucun résultat, %s : pas de question à l’IA', async (_name, role, drawerAllowed) => {
-    signIn(role)
-    useDrawerStore.getState().setAllowed('ask', drawerAllowed)
+  it('aucun résultat au téléphone : pas de question à l’IA', async () => {
+    signIn('writer')
+    useDrawerStore.getState().setAllowed('ask', false)
     renderAt('/aide?q=doublage')
     expect(await screen.findByTestId('help-no-result')).toBeInTheDocument()
     expect(screen.queryByTestId('help-ask')).toBeNull()

@@ -5,7 +5,7 @@
 import { fireEvent, screen, within } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { useGraphStore } from '../store/graphStore'
-import { makeMockToolbar, renderGraphEditorHeader } from './graphEditorHeaderTestUtils'
+import { makeMockToolbar, renderGraphEditorHeader, signInAs } from './graphEditorHeaderTestUtils'
 import { SCENE_LENS_STORAGE_KEY, useGraphViewStore } from '../store/graphViewStore'
 import { mockViewportWidth } from '../test/mockViewportWidth'
 
@@ -117,9 +117,12 @@ describe('GraphEditorHeader', () => {
     expect(within(slot).getByRole('button', { name: /^Actions/ })).toBeInTheDocument()
   })
 
-  it('invité : Actions ▾ reste ouvrable, ↶ ↷ absents', () => {
+  it('invité : chercher et la lentille ; ni menu, ni sélection multiple, ni santé, ni ↶ ↷', () => {
+    signInAs('guest')
     const { slot } = renderGraphEditorHeader({ canEditGraph: false })
     expect(within(slot).queryByTestId('btn-undo')).toBeNull()
-    expect(within(slot).getByRole('button', { name: /^Actions/ })).not.toBeDisabled()
+    expect(within(slot).getByRole('group', { name: 'Lentille' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /^(Actions|Qualités|Disposer|Auto-layout|Sélection)/ })).toBeNull()
+    expect(screen.queryByTestId('graph-health-badge')).toBeNull()
   })
 })

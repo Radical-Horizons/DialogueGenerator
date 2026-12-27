@@ -26,7 +26,9 @@ from services.batch_node_generation_service import (
     BatchNodeGenerationReport,
     BatchParentResult,
 )
+from services.gdd_context_fingerprint import NotedGddContext
 from services.graph_node_orchestrator import GenerationResult
+from services.token_estimation_service import expected_completion_tokens
 
 
 def _user(user_id: str = "writer-1", role: str = "writer") -> dict[str, object]:
@@ -99,7 +101,7 @@ def test_job_rejects_small_batch(
         "/api/v1/unity-dialogues/graph/batch-generate-from-nodes/jobs",
         json={"parents": [_parent_spec(f"n{i}") for i in range(3)]},
     )
-    assert response.status_code in (400, 422)
+    assert response.status_code == 422
 
 
 def test_job_large_batch_returns_202(
@@ -163,7 +165,8 @@ def test_job_budget_check_uses_real_parent_count_not_spoofed_header(
     _, kwargs = pricing_service.calculate_cost.call_args
     # Deux choix vides par parent = deux emplacements, chacun au prompt complet.
     assert kwargs["prompt_tokens"] == 12_500 * 2 * real_parent_count
-    assert kwargs["completion_tokens"] == 800 * 2 * real_parent_count
+    written_and_reasoned = expected_completion_tokens(800, kwargs["model_name"])
+    assert kwargs["completion_tokens"] == written_and_reasoned * 2 * real_parent_count
 
 
 def test_job_blocked_when_budget_exceeded(
@@ -280,18 +283,20 @@ async def test_service_fingerprints_raw_selection_not_enriched_context() -> None
     )
 
     raw_selection = {"characters_full": ["A"]}
-    fingerprint_for = MagicMock(return_value="v2:abc")
+    noted = NotedGddContext(raw_selection, "v2:abc")
+    note_context = MagicMock(return_value=noted)
     service = BatchNodeGenerationService(orchestrator=orchestrator)
 
     report = await service.generate_batch(
         [BatchParentInput("p1", {"choices": [{"text": "a"}]}, raw_selection)],
         llm_client=MagicMock(),
         enrich_context=lambda _parent, raw: {**raw, "characters_excerpt": ["Tirée au sort"]},
-        fingerprint_for=fingerprint_for,
+        note_context=note_context,
     )
 
-    fingerprint_for.assert_called_once_with(raw_selection)
+    note_context.assert_called_once_with(raw_selection)
     assert report.items[0].context_gdd_content_fingerprint == "v2:abc"
+    assert report.items[0].context_gdd_selections == raw_selection
 
 
 @pytest.mark.asyncio

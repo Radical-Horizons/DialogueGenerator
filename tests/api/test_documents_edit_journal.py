@@ -91,7 +91,11 @@ def test_get_absent_journal_is_empty_at_revision_one(journal_client: Storage) ->
     response = client.get("/api/v1/documents/scene/journal")
 
     assert response.status_code == 200
-    assert response.json() == {"journal": {"entries": {}}, "revision": 1}
+    assert response.json() == {
+        "journal": {"entries": {}},
+        "revision": 1,
+        "recoveredRevision": None,
+    }
     assert not journal_dir.exists()
 
 
@@ -108,7 +112,7 @@ def test_unreadable_journal_starts_empty_and_can_be_rewritten(journal_client: St
 
     read = client.get("/api/v1/documents/scene/journal")
     assert read.status_code == 200
-    assert read.json() == {"journal": {"entries": {}}, "revision": 2}
+    assert read.json() == {"journal": {"entries": {}}, "revision": 2, "recoveredRevision": None}
 
     written = client.put(
         "/api/v1/documents/scene/journal",
@@ -183,47 +187,14 @@ def test_stale_revision_is_409_with_server_state(journal_client: Storage) -> Non
     )
 
     assert stale.status_code == 409
-    assert stale.json() == {"journal": _journal("Serveur."), "revision": 2}
+    assert stale.json() == {
+        "journal": _journal("Serveur."),
+        "revision": 2,
+        "recoveredRevision": None,
+    }
     assert client.get("/api/v1/documents/scene/journal").json()["journal"] == _journal(
         "Serveur."
     )
-
-
-def test_guest_reads_but_cannot_write(journal_client: Storage) -> None:
-    """Invité (lecture seule) : GET 200, PUT 403 ``dialogue_access_denied``."""
-    client, _, journal_dir = journal_client
-    app.dependency_overrides[get_current_user] = lambda: _user("guest-1", "guest")
-
-    read = client.get("/api/v1/documents/scene/journal")
-    write = client.put(
-        "/api/v1/documents/scene/journal", json={"journal": _journal(), "revision": 1}
-    )
-
-    assert read.status_code == 200
-    assert write.status_code == 403
-    assert write.json()["error"]["code"] == "dialogue_access_denied"
-    assert not (journal_dir / "scene.journal.json").exists()
-
-
-def test_guest_never_reads_generation_costs(journal_client: Storage) -> None:
-    """Un invité lit le journal sans aucun coût ; l'auteur les garde, le fichier aussi."""
-    client, _, _ = journal_client
-    entry = {
-        "provenance": {"line": "Oui.", "costUsd": 0.03, "durationMs": 1200},
-        "variants": {"shown": 0, "options": [{"line": "Oui.", "costUsd": 0.03}, {"line": "Non."}]},
-    }
-    journal = {"entries": {"START": entry, "vide": {"versions": []}}}
-    url = "/api/v1/documents/scene/journal"
-    assert client.put(url, json={"journal": journal, "revision": 1}).status_code == 200
-
-    app.dependency_overrides[get_current_user] = lambda: _user("guest-1", "guest")
-    public = client.get(url)
-    app.dependency_overrides[get_current_user] = lambda: _user("writer-a")
-
-    assert public.status_code == 200
-    assert "costUsd" not in public.text
-    assert public.json()["journal"]["entries"]["START"]["provenance"]["durationMs"] == 1200
-    assert client.get(url).json()["journal"] == journal
 
 
 def test_other_writer_neither_reads_nor_writes(journal_client: Storage) -> None:

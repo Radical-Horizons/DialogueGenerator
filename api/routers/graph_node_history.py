@@ -1,4 +1,4 @@
-"""Router API — prompt d'un nœud, accept / reject (historique génération)."""
+"""Router API — prompt qui a écrit une réplique."""
 
 from __future__ import annotations
 
@@ -20,50 +20,19 @@ from api.exceptions import (
     ValidationException,
 )
 from api.schemas.graph import (
-    AcceptNodeRequest,
     NodePromptResponse,
-    RejectNodeRequest,
 )
+from api.utils.dialogue_read_access import readable_dialogue_id
 from services.configuration_service import ConfigurationService
+from services.dialogue_dramatic_progression import DEFAULT_NODE_SCENE_INSTRUCTIONS
 from services.dialogue_path_context import build_enriched_generation_prompt
 from services.llm_usage_service import LLMUsageService
-from services.unity_persisted_document_io import resolve_unity_dir
+from services.repositories.llm_usage_repository import is_same_dialogue
+from services.unity_persisted_document_io import read_document_blob
 
 logger = logging.getLogger(__name__)
 
 router = APIRouter()
-
-
-def _validate_dialogue_exists(
-    dialogue_id: str,
-    config_service: ConfigurationService,
-    request_id: Optional[str],
-) -> None:
-    """Vérifie que le dialogue existe (fichier Unity). Skip si dialogue_id == 'current'."""
-    if dialogue_id == "current":
-        return
-    fname = dialogue_id
-    if ".." in fname or "/" in fname or "\\" in fname:
-        raise ValidationException(
-            message="Nom de fichier invalide (caractères interdits)",
-            details={"dialogue_id": dialogue_id},
-            request_id=request_id,
-        )
-    unity_dir = resolve_unity_dir(config_service, request_id)
-    if not fname.endswith(".json"):
-        fname = fname + ".json"
-    path = unity_dir / fname
-    if not path.exists():
-        raise NotFoundException(
-            resource_type="Dialogue Unity",
-            resource_id=fname,
-            request_id=request_id,
-        )
-
-
-from services.dialogue_dramatic_progression import DEFAULT_NODE_SCENE_INSTRUCTIONS
-
-_DEFAULT_INSTRUCTIONS = DEFAULT_NODE_SCENE_INSTRUCTIONS
 
 
 def _load_unity_nodes_from_dialogue(
@@ -74,15 +43,7 @@ def _load_unity_nodes_from_dialogue(
     unity_path = config_service.get_unity_dialogues_path()
     if not unity_path:
         raise ValueError("Chemin Unity non configuré")
-    fname = dialogue_id if dialogue_id.endswith(".json") else dialogue_id + ".json"
-    path = Path(unity_path) / fname
-    if not path.exists():
-        raise FileNotFoundError(f"Dialogue {dialogue_id} introuvable")
-    raw = path.read_text(encoding="utf-8")
-    doc = json.loads(raw)
-    if isinstance(doc, list):
-        return doc
-    return doc.get("nodes", [])
+    return read_document_blob(Path(unity_path), dialogue_id).get("nodes", [])
 
 
 def _reconstruct_prompt_for_node(
@@ -96,7 +57,7 @@ def _reconstruct_prompt_for_node(
     node = next((n for n in nodes if n.get("id") == node_id), None)
     if not node:
         raise NotFoundException(
-            resource_type="Node",
+            resource_type="Réplique",
             resource_id=node_id,
             request_id=request_id,
         )
@@ -117,7 +78,7 @@ def _reconstruct_prompt_for_node(
             parent_node_id=str(node.get("id", node_id)),
             parent_speaker=str(node.get("speaker") or "PNJ"),
             parent_line=str(node.get("line") or ""),
-            user_instructions=_DEFAULT_INSTRUCTIONS,
+            user_instructions=DEFAULT_NODE_SCENE_INSTRUCTIONS,
         )
 
     parent_id = str(parent_node.get("id", ""))
@@ -126,7 +87,7 @@ def _reconstruct_prompt_for_node(
         parent_node_id=parent_id,
         parent_speaker=str(parent_node.get("speaker") or "PNJ"),
         parent_line=str(parent_node.get("line") or ""),
-        user_instructions=_DEFAULT_INSTRUCTIONS,
+        user_instructions=DEFAULT_NODE_SCENE_INSTRUCTIONS,
         choice_text=choice_text,
     )
 
@@ -136,12 +97,12 @@ def _reconstruct_prompt_for_node(
     response_model=NodePromptResponse,
     status_code=status.HTTP_200_OK,
 )
-async def get_node_prompt(
-    dialogue_id: str,
+def get_node_prompt(
+    dialogue_id: Annotated[str, Depends(readable_dialogue_id)],
     node_id: str,
     config_service: Annotated[ConfigurationService, Depends(get_config_service)],
     usage_service: Annotated[LLMUsageService, Depends(get_llm_usage_service)],
-    request_id: Annotated[str, Depends(get_request_id)] = None,
+    request_id: Annotated[str, Depends(get_request_id)],
     call_id: Optional[str] = None,
 ) -> NodePromptResponse:
     """Retourne le prompt exact ou reconstruit pour un nœud (Story 1.14).
@@ -151,14 +112,9 @@ async def get_node_prompt(
     d'un autre dialogue compte comme absent.
     """
     try:
-        _validate_dialogue_exists(dialogue_id, config_service, request_id)
-    except (NotFoundException, ValidationException):
-        raise
-    try:
         if call_id:
             record = usage_service.repository.get_by_call_id(call_id)
-            owner = (record.dialogue_id or "") if record else ""
-            if owner.removesuffix(".json") != dialogue_id.removesuffix(".json"):
+            if record and not is_same_dialogue(record.dialogue_id, dialogue_id):
                 record = None
         else:
             record = usage_service.repository.get_by_dialogue_and_node(dialogue_id, node_id)
@@ -190,7 +146,7 @@ async def get_node_prompt(
         raise
     except FileNotFoundError as e:
         raise NotFoundException(
-            resource_type="Dialogue Unity",
+            resource_type="Scène",
             resource_id=dialogue_id,
             request_id=request_id,
         ) from e
@@ -217,69 +173,3 @@ async def get_node_prompt(
         is_historical=False,
         message="Prompt reconstruit (contexte actuel)",
     )
-
-
-@router.post(
-    "/nodes/{node_id}/accept",
-    status_code=status.HTTP_200_OK,
-)
-async def accept_node(
-    node_id: str,
-    request_data: AcceptNodeRequest,
-    config_service: Annotated[ConfigurationService, Depends(get_config_service)],
-    request_id: Annotated[str, Depends(get_request_id)] = None,
-):
-    """Accepte un nœud généré (validation dialogue existant ; persistance côté client)."""
-    try:
-        _validate_dialogue_exists(
-            request_data.dialogue_id, config_service, request_id
-        )
-        logger.info(
-            "Nœud accepté: %s, dialogue: %s (request_id: %s)",
-            node_id,
-            request_data.dialogue_id,
-            request_id,
-        )
-        return {"success": True, "node_id": node_id, "status": "accepted"}
-    except (NotFoundException, ValidationException):
-        raise
-    except Exception as e:
-        logger.exception("Erreur lors de l'acceptation du nœud (request_id: %s)", request_id)
-        raise InternalServerException(
-            message="Erreur lors de l'acceptation du nœud",
-            details={"error": str(e)},
-            request_id=request_id,
-        )
-
-
-@router.post(
-    "/nodes/{node_id}/reject",
-    status_code=status.HTTP_200_OK,
-)
-async def reject_node(
-    node_id: str,
-    request_data: RejectNodeRequest,
-    config_service: Annotated[ConfigurationService, Depends(get_config_service)],
-    request_id: Annotated[str, Depends(get_request_id)] = None,
-):
-    """Rejette un nœud généré (validation dialogue existant ; persistance côté client)."""
-    try:
-        _validate_dialogue_exists(
-            request_data.dialogue_id, config_service, request_id
-        )
-        logger.info(
-            "Nœud rejeté: %s, dialogue: %s (request_id: %s)",
-            node_id,
-            request_data.dialogue_id,
-            request_id,
-        )
-        return {"success": True, "node_id": node_id, "status": "rejected"}
-    except (NotFoundException, ValidationException):
-        raise
-    except Exception as e:
-        logger.exception("Erreur lors du rejet du nœud (request_id: %s)", request_id)
-        raise InternalServerException(
-            message="Erreur lors du rejet du nœud",
-            details={"error": str(e)},
-            request_id=request_id,
-        )

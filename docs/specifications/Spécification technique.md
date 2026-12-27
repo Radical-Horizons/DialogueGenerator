@@ -1,5 +1,7 @@
 # Spécification technique — Outil de génération de dialogues IA
 
+> **Document historique**, d'avant l'application web : exécutable Windows, commit Git automatique. Il garde l'intention d'origine. Ce qui existe aujourd'hui est dans [`architecture.md`](../architecture/architecture.md) ; ce qui n'a pas été repris, dans [`FONCTIONNALITES_MANQUANTES_API.md`](../architecture/FONCTIONNALITES_MANQUANTES_API.md).
+
 ## 0. Objectif
 
 Concevoir une **application autonome** (exécutable Windows) qui :

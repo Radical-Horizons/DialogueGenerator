@@ -121,23 +121,3 @@ class TestBatchExportApiPathUnavailable:
             assert body["error"]["details"]["field"] == "unity_dialogues_path"
         finally:
             app.dependency_overrides.pop(get_config_service, None)
-
-
-@pytest.mark.api
-class TestBatchExportApiSkipValidation:
-    """Option skip_validation."""
-
-    def test_batch_export_skip_validation_writes_invalid(self, unity_tmp_path: Path):
-        _write_doc(unity_tmp_path, "invalid_doc", _INVALID_DOCUMENT)
-
-        response = client.post(
-            "/api/v1/dialogues/batch-export",
-            json={
-                "document_ids": ["invalid_doc"],
-                "skip_validation": True,
-            },
-        )
-        assert response.status_code == 200
-        body = response.json()
-        assert len(body["exported"]) == 1
-        assert body["failed"] == []

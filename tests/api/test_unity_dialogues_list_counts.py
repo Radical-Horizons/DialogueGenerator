@@ -310,16 +310,16 @@ def test_listing_survit_a_des_fichiers_compagnons_abimes(dialogues_dir: Path) ->
 
 
 def test_date_de_modification_avec_fuseau(dialogues_dir: Path) -> None:
-    """``modified_time`` porte son décalage UTC, au listing comme à la lecture : le navigateur
-    prendrait une date sans fuseau pour son heure locale."""
+    """``modified_time`` porte son décalage UTC : le navigateur prendrait une date sans fuseau pour
+    son heure locale."""
     path = dialogues_dir / "datee.json"
     path.write_text(json.dumps(SCENE_DOCUMENT), encoding="utf-8")
     os.utime(path, (1_766_000_000, 1_766_000_000))
-    read = TestClient(app).get("/api/v1/unity-dialogues/datee.json").json()
 
-    for value in (_listed("datee.json")["modified_time"], read["modified_time"]):
-        assert datetime.fromisoformat(value) == datetime.fromtimestamp(1_766_000_000, tz=timezone.utc)
-        assert datetime.fromisoformat(value).utcoffset() == timedelta(0)
+    modified = datetime.fromisoformat(_listed("datee.json")["modified_time"])
+
+    assert modified == datetime.fromtimestamp(1_766_000_000, tz=timezone.utc)
+    assert modified.utcoffset() == timedelta(0)
 
 
 def test_listing_suit_l_enregistrement(dialogues_dir: Path) -> None:
@@ -390,7 +390,7 @@ def test_listing_sort_quand_une_fiche_personnage_disparait(
     def vanished(_gdd_root: Path) -> list[tuple[str, str]]:
         raise FileNotFoundError("personnages/uresair.json")
 
-    monkeypatch.setattr("api.routers.unity_dialogues.character_index", vanished)
+    monkeypatch.setattr("services.dialogue_listing_service.character_index", vanished)
 
     row = _listed("forgeron.json")
     assert row["speakers"]
@@ -403,15 +403,15 @@ def test_listing_calcule_les_droits_une_fois_par_scene(
     """Le même calcul des droits filtre la scène et remplit sa ligne."""
     for name in ("a", "b"):
         (dialogues_dir / f"{name}.json").write_text(json.dumps(SCENE_DOCUMENT), encoding="utf-8")
-    service = app.state.container.get_document_persistence_service()
+    access = app.state.container.get_document_persistence_service().access
     computed: list[str] = []
-    real_capabilities = service.capabilities
+    real_capabilities = access.capabilities
 
     def counted_capabilities(document_id: str, *args: Any) -> Any:
         computed.append(document_id)
         return real_capabilities(document_id, *args)
 
-    monkeypatch.setattr(service, "capabilities", counted_capabilities)
+    monkeypatch.setattr(access, "capabilities", counted_capabilities)
 
     dialogues = TestClient(app).get("/api/v1/unity-dialogues").json()["dialogues"]
 
@@ -476,4 +476,4 @@ def test_listing_ne_garde_jamais_les_droits(dialogues_dir: Path) -> None:
 
     assert [d["capabilities"]["can_edit"] for d in listed_as("admin")] == [True]
     assert listed_as("writer") == []
-    assert [d["capabilities"]["can_edit"] for d in listed_as("guest")] == [False]
+    assert listed_as("guest") == []

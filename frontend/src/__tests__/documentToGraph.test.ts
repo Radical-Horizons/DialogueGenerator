@@ -11,6 +11,7 @@ import {
   type LayoutPositions,
 } from '../utils/documentToGraph'
 import { normalizeTestBars } from '../utils/graphNormalizers'
+import { UNITY_SCHEMA_VERSION } from '../utils/unitySchemaVersion'
 import { postGenerationReactFlowGraph } from '../testFixtures/rawPostGeneration'
 
 describe('documentToGraph', () => {
@@ -588,6 +589,11 @@ describe('graphToDocument', () => {
     expect(start?.choices?.[1].targetNode).toBe('END')
   })
 
+  it.each(['1.1.0', UNITY_SCHEMA_VERSION])('écrit la version courante pour une scène lue en %s', (schemaVersion) => {
+    const { nodes, edges } = documentToGraph({ schemaVersion, nodes: [{ id: 'START', line: 'Bonjour.' }] }, null)
+    expect(graphToDocument(nodes, edges).schemaVersion).toBe(UNITY_SCHEMA_VERSION)
+  })
+
   it('persists test*Node from test-node edges so round-trip preserves TestNode result links', () => {
     const nodes = [
       {
@@ -683,6 +689,32 @@ describe('graphToDocument', () => {
     const { nodes: reloadedNodes, edges: reloadedEdges } = documentToGraph(doc, undefined)
     const renormalized = normalizeTestBars(reloadedNodes, reloadedEdges)
     expect(renormalized.nodes.filter((n) => n.type === 'testNode')).toHaveLength(1)
+  })
+
+  it('garde les champs du schéma Unity que l’app ne lit pas (`skillCheck`, `*_fr94`)', () => {
+    const target = { kind: 'community', id: 'garde' }
+    const visibilityConditions = {
+      combinator: 'AND',
+      items: [
+        { kind: 'reputation_fr94', heroineId: 'H', target, axis: 'Crainte', readMode: 'raw_npc', operator: '>=', threshold: 3 },
+      ],
+    }
+    const choice = {
+      choiceId: 'c1',
+      text: 'Persuader.',
+      targetNode: 'END',
+      skillCheck: { attributeId: 'Volonté', skillId: 'Persuasion', dc: 8 },
+      visibilityConditions,
+      choiceEffects: [{ kind: 'reputation_delta_fr94', heroineId: 'H', target, axis: 'Crainte', delta: 2 }],
+    }
+    const document = {
+      schemaVersion: UNITY_SCHEMA_VERSION,
+      nodes: [{ id: 'START', line: 'Halte.', visibilityConditions, choices: [choice] }],
+    }
+    const { nodes, edges } = documentToGraph(document, null)
+    const [start] = graphToDocument(nodes, edges).nodes as Array<Record<string, unknown>>
+    expect(start.visibilityConditions).toEqual(visibilityConditions)
+    expect(start.choices).toEqual([choice])
   })
 
   it('omits empty visibilityConditions blocks from nodes and choices', () => {

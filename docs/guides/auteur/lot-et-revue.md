@@ -1,6 +1,6 @@
 # Lot et revue en série
 
-Génération de plusieurs suites à la fois, puis relecture une à une. Compte requis, hors téléphone.
+Génération de plusieurs suites à la fois, puis relecture une à une. Hors téléphone.
 
 ## Ouvrir le tiroir Lot
 

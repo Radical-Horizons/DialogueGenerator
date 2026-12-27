@@ -16,5 +16,6 @@ export interface SceneMenuRequest {
 export interface CoverContext {
   level: AppearanceAmbiance
   index: Record<string, GddImageEntry> | null
+  canWrite: boolean
   washesOf: (tint: ReturnType<typeof sceneCover>['tint']) => HomeWashes | null
 }

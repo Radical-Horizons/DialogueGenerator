@@ -28,6 +28,7 @@ import { useAppearanceStore } from '../../../store/appearanceStore'
 import { DEFAULT_APPEARANCE } from '../../../utils/appearance'
 import { useGddImageStore } from '../../../store/gddImageStore'
 import { redesignDim } from '../../../theme/redesignTokens'
+import { loadScene } from '../../../testFixtures/loadScene'
 
 const gddImageApi = vi.hoisted(() => ({
   getGddImageIndex: vi.fn(),
@@ -41,7 +42,7 @@ vi.mock('../../../api/gddImages', async (importOriginal) => ({
 
 vi.mock('../../../api/documents', () => ({
   getDocument: vi.fn(),
-  getLayout: vi.fn().mockRejectedValue(new Error('pas de layout')),
+  getLayout: vi.fn(),
   putDocument: vi.fn(),
   putLayout: vi.fn(),
   putDocumentKeepalive: vi.fn(),
@@ -69,6 +70,7 @@ vi.mock('../../../api/graph', async (importOriginal) => ({
   estimateCost: vi.fn().mockResolvedValue({
     prompt_tokens: 12000,
     completion_tokens: 500,
+    estimated_cost_usd: 0.05,
     estimated_cost_eur: 0.05,
     provider: 'openai',
     model_id: 'gpt-6.2-sol',
@@ -128,11 +130,7 @@ const DOC = {
   ],
 }
 
-async function loadDoc(doc: unknown = DOC) {
-  await act(async () => {
-    await useGraphStore.getState().loadDialogueFromRawJson(JSON.stringify(doc), SCENE)
-  })
-}
+const loadDoc = (doc: object = DOC) => loadScene(doc, SCENE)
 
 const openInGraph = vi.fn()
 
@@ -342,6 +340,32 @@ describe('ScriptView (story 20.6, lot A)', () => {
     expect(JSON.parse(window.localStorage.getItem(scriptPathStorageKey(SCENE))!)).toEqual([
       { choiceIndex: 0, outcome: 2 },
       { choiceIndex: 1 },
+    ])
+  })
+
+  it('partie jouée au-delà d’un renvoi : la réplique relue tient en une ligne, la suite s’affiche', async () => {
+    await loadDoc()
+    act(() =>
+      useScriptPathStore
+        .getState()
+        .setPath(SCENE, [{ choiceIndex: 0, outcome: 2 }, { choiceIndex: 1 }, { choiceIndex: 1, revisits: 'START' }]),
+    )
+    renderScript()
+    expect(blockIds()).toEqual(['START', 'node-a', 'node-b'])
+    expect(screen.queryByTestId('script-return')).toBeNull()
+    const revisit = screen.getByTestId('script-revisit')
+    expect(revisit).toHaveTextContent('→ Ouverture · RÉPONSE 02')
+    const scrolled = vi.fn()
+    block('Réplique Ouverture de Grish').scrollIntoView = scrolled
+    fireEvent.click(revisit)
+    expect(scrolled).toHaveBeenCalledTimes(1)
+    const thread = within(screen.getByRole('complementary', { name: 'Fil de la lecture' })).getAllByRole('listitem')
+    expect(thread.map((entry) => entry.textContent)).toEqual([
+      expect.stringContaining('Ouverture'),
+      expect.stringContaining('Réussite'),
+      expect.stringContaining('OuvertureRÉPONSE 02'),
+      expect.stringContaining('Branche B'),
+      expect.stringContaining('À écrire'),
     ])
   })
 
@@ -676,6 +700,7 @@ describe('ScriptView au clavier et vers le graphe (story 20.6, lot B)', () => {
         prompt_tokens: 0,
         completion_tokens: 0,
         estimated_cost_eur: 0,
+        spent_tokens: 0,
         spent_cost_eur: 0,
       },
     })
@@ -724,6 +749,7 @@ describe('ScriptView au clavier et vers le graphe (story 20.6, lot B)', () => {
         prompt_tokens: 0,
         completion_tokens: 0,
         estimated_cost_eur: 0,
+        spent_tokens: 0,
         spent_cost_eur: 0,
       },
     })
@@ -977,7 +1003,7 @@ describe('ScriptView — ajouter et supprimer une réponse dans le bloc (story 1
     renderScript()
     fireEvent.click(within(opening()).getByRole('button', { name: '+ Réponse' }))
     expect(docChoices()).toHaveLength(4)
-    expect(docChoices()![3]).toEqual({ choiceId: 'choice_START_0', text: '', targetNode: 'END' })
+    expect(docChoices()![3]).toEqual({ choiceId: expect.stringMatching(/^choice_START_[0-9a-f]{8}$/), text: '', targetNode: 'END' })
     const field = within(opening()).getByRole('textbox', { name: 'Réponse 04' })
     expect(field).toHaveFocus()
     expect(blockIds()).toEqual(['START', 'node-a'])
@@ -1052,7 +1078,7 @@ describe('ScriptView — ajouter et supprimer une réponse dans le bloc (story 1
     })
     renderScript()
     fireEvent.click(within(opening()).getByRole('button', { name: '+ Réponse' }))
-    expect(docChoices()).toEqual([{ choiceId: 'choice_START_0', text: '', targetNode: 'node-b' }])
+    expect(docChoices()).toEqual([{ choiceId: expect.stringMatching(/^choice_START_[0-9a-f]{8}$/), text: '', targetNode: 'node-b' }])
     expect(docNodes().find((n) => n.id === 'START')!.nextNode).toBeUndefined()
   })
 
@@ -1898,6 +1924,20 @@ describe('ScriptView en mode Focus (story 20.16)', () => {
     act(() => within(success).getAllByRole('button')[0].focus())
     expect(success).toHaveStyle({ opacity: '1' })
     expect(block('Réplique Ouverture de Grish').style.opacity).toBe(redesignDim.focusBlock)
+  })
+
+  it('fil laissé ouvert en entrant : TAB mène quand même à la suite vide suivante', async () => {
+    await loadDoc()
+    const { rerender } = renderScript('narrow')
+    fireEvent.click(within(screen.getByTestId('tools-slot')).getByRole('button', { name: 'FIL ▾' }))
+    rerender(
+      <MemoryRouter>
+        <Harness tier="narrow" focusActive />
+      </MemoryRouter>,
+    )
+    expect(screen.queryByRole('dialog', { name: 'Fil de la lecture' })).toBeNull()
+    fireEvent.keyDown(document.body, { key: 'Tab' })
+    expect(screen.getByTestId('script-slot')).toHaveAttribute('data-tab-target', 'true')
   })
 
   it('hors Focus : aucun bloc atténué, le fil revient', async () => {

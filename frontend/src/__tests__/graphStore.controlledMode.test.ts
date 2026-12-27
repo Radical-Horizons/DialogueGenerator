@@ -7,7 +7,6 @@ import { useGraphStore } from '../store/graphStore'
 import type { Node, NodeChange } from 'reactflow'
 
 vi.mock('../api/graph', () => ({
-  saveGraphAndWrite: vi.fn(),
   generateNode: vi.fn(),
   validateGraph: vi.fn(),
 }))

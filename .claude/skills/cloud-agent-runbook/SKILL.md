@@ -18,7 +18,7 @@ Use this skill when you need to **run the app**, **log in**, **toggle dev behavi
 
 ## Auth and login (UI)
 
-- **Guest-first (default `DISABLE_AUTH=false`)** : sans JWT, l'UI appelle `POST /api/v1/auth/guest` (lecture seule). Bouton **Connexion** pour `admin` / `writer`.
+- **Guest-first (default `DISABLE_AUTH=false`)** : sans JWT, l'UI appelle `POST /api/v1/auth/guest` : il ne lit que les scènes ouvertes aux invités (aucune par défaut). Bouton **Connexion** pour `admin` / `writer`.
 - **Compte admin seed** : définir `ADMIN_PASSWORD` dans `.env` avant le premier boot API ; login `admin` + ce mot de passe. En dev courant : `admin` / `admin123` si `ADMIN_PASSWORD=admin123`.
 - **`DISABLE_AUTH=true`** : bypass JWT + mock admin — **défaut pytest/Playwright**, pas le défaut `.env.example`. Interdit en production.
 - **E2E** : `playwright.config.ts` force souvent `DISABLE_AUTH=true` pour la stabilité ; voir commentaires du fichier pour des specs auth-strict.

@@ -70,9 +70,8 @@ def describe_xml_error(xml_str: str) -> Optional[Dict[str, Any]]:
         xml_str: Document XML, avec ou sans déclaration.
 
     Returns:
-        ``line`` et ``column`` de l'erreur (comptées sans la déclaration), ligne fautive
-        (``error_line``), son passage à 10 caractères près (``problematic_char``), début et longueur
-        du document ; ``None`` si le XML est valide.
+        ``line`` et ``column`` de l'erreur (comptées sans la déclaration) et le passage fautif à
+        10 caractères près (``problematic_char``) ; ``None`` si le XML est valide.
     """
     content = xml_str.split("?>", 1)[-1].strip() if xml_str.startswith("<?xml") else xml_str
     try:
@@ -84,10 +83,7 @@ def describe_xml_error(xml_str: str) -> Optional[Dict[str, Any]]:
         return {
             "line": line,
             "column": column,
-            "error_line": error_line,
             "problematic_char": error_line[max(0, column - 10):column + 10],
-            "raw_xml_preview": xml_str[:2000],
-            "raw_xml_length": len(xml_str),
         }
 
 

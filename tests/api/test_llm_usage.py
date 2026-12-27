@@ -355,7 +355,9 @@ def test_mark_node_deleted_endpoint(client, dialogue_records):
 
     try:
         # Marquer un nœud existant
-        response = client.post("/api/v1/llm-usage/nodes/node_0/mark-deleted")
+        response = client.post(
+            "/api/v1/llm-usage/nodes/node_0/mark-deleted", params={"dialogue_id": "dialogue_alpha"}
+        )
         assert response.status_code == 200
         data = response.json()
         assert data["success"] is True
@@ -370,7 +372,9 @@ def test_mark_node_deleted_endpoint(client, dialogue_records):
         assert deleted_entries[0]["deleted"] is True
 
         # Nœud inconnu → found=False, toujours 200
-        response_unknown = client.post("/api/v1/llm-usage/nodes/node_ghost/mark-deleted")
+        response_unknown = client.post(
+            "/api/v1/llm-usage/nodes/node_ghost/mark-deleted", params={"dialogue_id": "dialogue_alpha"}
+        )
         assert response_unknown.status_code == 200
         assert response_unknown.json()["found"] is False
     finally:
@@ -514,7 +518,7 @@ def test_get_context_relevance_and_history(client, tmp_path):
         assert detail.status_code == 200
         body = detail.json()
         assert body.get("record_present", True) is True
-        assert body["dialogue_id"] == "hist_dialogue.json"
+        assert body["dialogue_id"] == "hist_dialogue"
         assert body["node_id"] == "NODE_A"
         assert "score_percent" in body
         assert body["request_id"] == "hr1"
@@ -589,7 +593,7 @@ def test_get_context_section_usage_200(client, tmp_path):
         )
         assert res.status_code == 200
         body = res.json()
-        assert body["dialogue_id"] == "dlg_cu.json"
+        assert body["dialogue_id"] == "dlg_cu"
         assert body["node_id"] == "NODE_CU"
         assert body["request_id"] == "req_cu1"
         assert len(body["entity_groups"]) >= 1

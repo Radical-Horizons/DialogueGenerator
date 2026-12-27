@@ -25,7 +25,7 @@ class GddFicheSummary(BaseModel):
     occupation: str = ""
     notion_state: str = Field("", description="Propriété Notion « État »")
     notion_modified_at: Optional[str] = Field(None, description="« Dernière modification » Notion")
-    synced_at: Optional[str] = Field(None, description="Date d'écriture du fichier de la fiche (ISO UTC)")
+    synced_at: Optional[str] = Field(None, description="Dernière synchro Notion de la fiche (ISO UTC)")
     uses: List[GddFicheUse] = Field(default_factory=list)
 
 

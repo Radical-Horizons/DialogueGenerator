@@ -82,7 +82,7 @@ class CostGovernanceService:
             return {
                 "allowed": False,
                 "percentage": percentage,
-                "warning": f"Budget dépassé ({percentage:.1f}%) - Veuillez augmenter le budget ou attendre le prochain mois"
+                "warning": f"Budget dépassé ({percentage:.1f}%) : attendez le mois prochain ou demandez à l'administrateur de relever votre quota"
             }
         
         # Soft warning à 90%
@@ -137,28 +137,14 @@ class CostGovernanceService:
             cost: Coût réel de la génération.
         """
         current_month = datetime.now().strftime("%Y-%m")
-        # Mise à jour atomique si disponible (thread-safe)
-        if hasattr(self.repository, "add_cost"):
-            try:
-                # quota: si existant, sera préservé par le repository
-                new_amount = self.repository.add_cost(  # type: ignore[attr-defined]
-                    user_id,
-                    current_month,
-                    cost,
-                    quota=float(Defaults.DEFAULT_MONTHLY_LLM_QUOTA_USD),
-                )
-                logger.debug(f"Budget mis à jour (atomique) pour {user_id}: {new_amount:.2f} USD")
-                return
-            except Exception:
-                # Fallback sur l'ancienne logique si le repository ne supporte pas correctement add_cost
-                logger.exception("Fallback update_budget: add_cost a échoué")
+        new_amount = self.repository.add_cost(
+            user_id,
+            current_month,
+            cost,
+            quota=float(Defaults.DEFAULT_MONTHLY_LLM_QUOTA_USD),
+        )
+        logger.debug(f"Budget mis à jour pour {user_id}: {new_amount:.2f} USD")
 
-        budget = self._budget_for_month(user_id, current_month)
-        quota = budget["quota"]
-        amount = budget["amount"] + cost
-        self.repository.update_budget(user_id, current_month, amount, quota)
-        logger.debug(f"Budget mis à jour pour {user_id}: {amount:.2f} / {quota:.2f} USD")
-    
     def update_quota(self, user_id: str, new_quota: float) -> None:
         """Met à jour le quota mensuel.
         

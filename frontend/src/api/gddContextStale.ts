@@ -1,10 +1,11 @@
 /**
  * API — empreinte GDD et historique d'entité (Story 3.9 FR19).
  */
+import type { ContextSelection } from '../types/api'
 import apiClient from './client'
 
 export interface GddContentFingerprintBody {
-  context_selections: Record<string, unknown>
+  context_selections: ContextSelection
 }
 
 export async function postGddContentFingerprint(

@@ -4,18 +4,20 @@
  * puces « Cond. » et « Effets », pied ENTRÉE / POSE ; le flag posé s'écrit au fil de la saisie.
  */
 import { describe, it, expect, beforeAll, beforeEach, vi } from 'vitest'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import type { ComponentProps, CSSProperties, ReactNode } from 'react'
 import { ReactFlowProvider } from 'reactflow'
 import { TextCardNode } from '../components/graph/nodes/TextCardNode'
 import { useGraphStore } from '../store/graphStore'
+import { openScene } from '../testFixtures/openScene'
 import { useGraphViewStore } from '../store/graphViewStore'
 import { useAuthStore } from '../store/authStore'
 import { TextCardCanvasHiddenContext } from '../components/graph/nodes/textCardCanvasContext'
 import { flagCatalogResource } from '../hooks/useFlagCatalog'
+import { listFlags } from '../api/flags'
 
-vi.mock('../api/graph', () => ({
-}))
+vi.mock('../api/graph', () => ({}))
 vi.mock('../api/flags', () => ({ listFlags: vi.fn().mockResolvedValue({ flags: [], total: 0 }) }))
 vi.mock('../api/context', () => ({ listCommunities: vi.fn().mockResolvedValue({ communities: [], total: 0 }) }))
 vi.mock('../api/skillCheckCatalog', () => ({
@@ -69,17 +71,19 @@ function StoreCard({ selected = true }: { selected?: boolean }) {
 
 const renderStoreCard = (hidden = false, selected = true) =>
   render(
-    <ReactFlowProvider>
-      <TextCardCanvasHiddenContext.Provider value={hidden}>
-        <div className="react-flow__node dg-text-card" tabIndex={0} data-id="START">
-          <StoreCard selected={selected} />
-        </div>
-      </TextCardCanvasHiddenContext.Provider>
-    </ReactFlowProvider>
+    <QueryClientProvider client={new QueryClient()}>
+      <ReactFlowProvider>
+        <TextCardCanvasHiddenContext.Provider value={hidden}>
+          <div className="react-flow__node dg-text-card" tabIndex={0} data-id="START">
+            <StoreCard selected={selected} />
+          </div>
+        </TextCardCanvasHiddenContext.Provider>
+      </ReactFlowProvider>
+    </QueryClientProvider>
   )
 
 const setData = (data: Record<string, unknown>) =>
-  useGraphStore.setState({
+  openScene({
     nodes: [{ id: 'START', type: 'dialogueNode', position: { x: 0, y: 0 }, data }],
     selectedNodeId: 'START',
     selectedNodeIds: ['START'],
@@ -335,14 +339,18 @@ describe('TextCardNode — lentille Technique (story 20.9 lot B)', () => {
     expect(field.style.webkitLineClamp).toBe('')
   })
 
-  it('invité : vue technique lisible, ENTRÉE et POSE en texte, aucun popover', () => {
+  it('invité : vue technique lisible, ENTRÉE et POSE en texte, aucun popover ni catalogue demandé', async () => {
     useAuthStore.setState({ user: { id: 'g', username: 'guest', role: 'guest' } as never })
+    flagCatalogResource.reset()
+    vi.mocked(listFlags).mockClear()
     setData({ ...baseData, consequences: { flag: 'MET_GRISH' } })
     renderStoreCard()
     expect(screen.getByTestId('text-card-node-id')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /^POSE/ })).toBeNull()
     expect(screen.getByTestId('line-flag').tagName).toBe('SPAN')
     expect(screen.getByTestId('line-flag')).toHaveTextContent('MET_GRISH')
+    expect(listFlags).not.toHaveBeenCalled()
+    await act(async () => void (await flagCatalogResource.ensureLoaded()))
   })
 
   it('paliers « lire » et « situer » : la carte reste en vue texte, le popover ouvert se ferme', () => {

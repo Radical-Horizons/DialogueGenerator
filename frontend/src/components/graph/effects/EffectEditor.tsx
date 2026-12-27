@@ -3,18 +3,18 @@
  */
 import { memo, useEffect, useMemo, useState } from 'react'
 import { useFieldArray, useFormContext } from 'react-hook-form'
-import * as flagsAPI from '../../../api/flags'
 import * as contextAPI from '../../../api/context'
 import { theme } from '../../../theme'
 import type { DialogueNodeData } from '../../../types/dialogueNode'
-import type { ChoiceEffectAtom } from '../../../types/choiceEffects'
-import type { FlagDefinition } from '../../../types/flags'
+import type { ChoiceEffect } from '../../../types/choiceEffects'
 import type { CommunityResponse } from '../../../types/api'
 import {
   applyChoiceEffectsToEvalState,
   formatChoiceEffectsSummary,
 } from '../../../utils/choiceEffects'
 import { useGraphViewStore } from '../../../store/graphViewStore'
+import { FlagIdField } from '../../shared/flags/FlagIdField'
+import { useFlagChoices } from '../../shared/flags/useFlagChoices'
 
 export interface EffectEditorProps {
   choiceIndex: number
@@ -22,7 +22,7 @@ export interface EffectEditorProps {
 
 const REPUTATION_AXES = ['Admiration', 'Prestige', 'Crainte'] as const
 
-function defaultEffect(kind: ChoiceEffectAtom['kind']): ChoiceEffectAtom {
+function defaultEffect(kind: ChoiceEffect['kind']): ChoiceEffect {
   switch (kind) {
     case 'set_bool':
       return { kind: 'set_bool', flagId: '', value: true }
@@ -46,31 +46,12 @@ export const EffectEditor = memo(function EffectEditor({ choiceIndex }: EffectEd
     name: base,
   })
 
-  const watchEffects = watch(base) as ChoiceEffectAtom[] | undefined
+  const watchEffects = watch(base) as ChoiceEffect[] | undefined
   const summary = useMemo(() => formatChoiceEffectsSummary(watchEffects), [watchEffects])
 
-  const [catalogById, setCatalogById] = useState<Record<string, FlagDefinition>>({})
+  const flagChoices = useFlagChoices()
+  const { catalogById } = flagChoices
   const [communities, setCommunities] = useState<CommunityResponse[]>([])
-  useEffect(() => {
-    let c = false
-    flagsAPI
-      .listFlags()
-      .then((res) => {
-        if (c) return
-        const idx: Record<string, FlagDefinition> = {}
-        res.flags.forEach((f) => {
-          idx[f.id] = f
-        })
-        setCatalogById(idx)
-      })
-      .catch((err: unknown) => {
-        console.warn('[EffectEditor] listFlags failed', err)
-      })
-    return () => {
-      c = true
-    }
-  }, [])
-
   useEffect(() => {
     let c = false
     contextAPI
@@ -115,7 +96,7 @@ export const EffectEditor = memo(function EffectEditor({ choiceIndex }: EffectEd
           aria-label="Ajouter un effet"
           defaultValue=""
           onChange={(e) => {
-            const k = e.target.value as ChoiceEffectAtom['kind'] | ''
+            const k = e.target.value as ChoiceEffect['kind'] | ''
             e.target.value = ''
             if (!k) return
             append(defaultEffect(k))
@@ -188,22 +169,14 @@ export const EffectEditor = memo(function EffectEditor({ choiceIndex }: EffectEd
               </div>
               {eff?.kind === 'set_bool' && (
                 <div style={{ marginTop: 6, display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-                  <select
+                  <FlagIdField
                     value={eff.flagId}
-                    onChange={(e) =>
-                      update(idx, { ...eff, flagId: e.target.value })
-                    }
-                    style={{ flex: '1 1 140px', minWidth: 120 }}
-                  >
-                    <option value="">— flag —</option>
-                    {Object.values(catalogById)
-                      .filter((f) => f.semanticType === 'bool')
-                      .map((f) => (
-                        <option key={f.id} value={f.id}>
-                          {f.id}
-                        </option>
-                      ))}
-                  </select>
+                    onCommit={(flagId) => update(idx, { ...eff, flagId })}
+                    flagChoices={flagChoices}
+                    nature="bool"
+                    listId={`effect-flag-${choiceIndex}-${idx}`}
+                    label="Flag de l'effet"
+                  />
                   <label style={{ fontSize: '0.75rem', display: 'flex', alignItems: 'center', gap: 4 }}>
                     <input
                       type="checkbox"
@@ -216,26 +189,20 @@ export const EffectEditor = memo(function EffectEditor({ choiceIndex }: EffectEd
               )}
               {eff?.kind === 'adjust_counter' && (
                 <div style={{ marginTop: 6, display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-                  <select
+                  <FlagIdField
                     value={eff.flagId}
-                    onChange={(e) => update(idx, { ...eff, flagId: e.target.value })}
-                    style={{ flex: '1 1 140px', minWidth: 120 }}
-                  >
-                    <option value="">— compteur —</option>
-                    {Object.values(catalogById)
-                      .filter((f) => f.semanticType === 'compteur')
-                      .map((f) => (
-                        <option key={f.id} value={f.id}>
-                          {f.id}
-                        </option>
-                      ))}
-                  </select>
+                    onCommit={(flagId) => update(idx, { ...eff, flagId })}
+                    flagChoices={flagChoices}
+                    nature="compteur"
+                    listId={`effect-flag-${choiceIndex}-${idx}`}
+                    label="Flag de l'effet"
+                  />
                   <select
                     value={eff.operator}
                     onChange={(e) =>
                       update(idx, {
                         ...eff,
-                        operator: e.target.value as (ChoiceEffectAtom & { kind: 'adjust_counter' })['operator'],
+                        operator: e.target.value as (ChoiceEffect & { kind: 'adjust_counter' })['operator'],
                       })
                     }
                   >
@@ -255,26 +222,18 @@ export const EffectEditor = memo(function EffectEditor({ choiceIndex }: EffectEd
               )}
               {eff?.kind === 'set_enum' && (
                 <div style={{ marginTop: 6, display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-                  <select
+                  <FlagIdField
                     value={eff.flagId}
-                    onChange={(e) => {
-                      const fid = e.target.value
-                      const meta = catalogById[fid]
-                      const first = meta?.enumValues?.[0] ?? ''
-                      update(idx, { kind: 'set_enum', flagId: fid, value: first })
-                    }}
-                    style={{ flex: '1 1 140px', minWidth: 120 }}
-                  >
-                    <option value="">— enum —</option>
-                    {Object.values(catalogById)
-                      .filter((f) => f.semanticType === 'enum')
-                      .map((f) => (
-                        <option key={f.id} value={f.id}>
-                          {f.id}
-                        </option>
-                      ))}
-                  </select>
+                    onCommit={(flagId) =>
+                      update(idx, { kind: 'set_enum', flagId, value: catalogById[flagId]?.enumValues?.[0] ?? '' })
+                    }
+                    flagChoices={flagChoices}
+                    nature="enum"
+                    listId={`effect-flag-${choiceIndex}-${idx}`}
+                    label="Flag de l'effet"
+                  />
                   <select
+                    aria-label="État posé par l'effet"
                     value={eff.value}
                     onChange={(e) => update(idx, { ...eff, value: e.target.value })}
                   >

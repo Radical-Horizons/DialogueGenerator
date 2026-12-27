@@ -15,7 +15,6 @@ import { estimateTextCardHeight, TEXT_CARD_WIDTH } from '../utils/textCardLayout
 vi.mock('../api/graph', () => ({
   generateNode: vi.fn(),
   detectContextDropping: vi.fn(),
-  saveGraphAndWrite: vi.fn(),
   validateGraph: vi.fn(),
 }))
 

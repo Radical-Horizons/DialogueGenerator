@@ -1,20 +1,10 @@
 """Tests Story 5.3 — pipeline validation export unifié (FR51)."""
 from __future__ import annotations
 
-import json
 from typing import Any, Dict, List
 
 import pytest
-from fastapi.testclient import TestClient
-
-from api.dependencies import get_config_service
-from api.main import app
-from services.batch_export_service import export_persisted_document
-from services.graph_conversion_service import GraphConversionService
 from services.unity_export_validation_service import validate_unity_export_document
-from unittest.mock import MagicMock
-
-client = TestClient(app)
 
 _VALID_NODE = {
     "id": "node-a1b2c3d4e5f6789012345678abcdef01",
@@ -73,69 +63,6 @@ class TestFrenchSchemaErrorMessages:
 
 
 @pytest.mark.unit
-class TestUnifiedValidationVerdict:
-    """AC #1 — même verdict validate-schema, write et batch."""
-
-    _INVALID_GRAPH = {
-        "nodes": [
-            {
-                "id": "node-b2c3d4e5f678901234567890abcdef12",
-                "type": "dialogueNode",
-                "position": {"x": 0, "y": 0},
-                "data": {
-                    "stableId": "node-b2c3d4e5f678901234567890abcdef12",
-                    "line": "Choix sans texte",
-                    "speaker": "PNJ",
-                    "choices": [{"choiceId": "c1", "targetNode": "END"}],
-                },
-            },
-            {"id": "END", "type": "endNode", "position": {"x": 0, "y": 200}, "data": {"line": ""}},
-        ],
-        "edges": [
-            {
-                "id": "e1",
-                "source": "node-b2c3d4e5f678901234567890abcdef12",
-                "target": "END",
-                "data": {"edgeType": "choice", "choiceIndex": 0},
-            }
-        ],
-    }
-
-    def test_validate_schema_write_and_service_same_verdict_invalid(self, tmp_path):
-        unity_str = GraphConversionService.graph_to_unity_json(
-            self._INVALID_GRAPH["nodes"], self._INVALID_GRAPH["edges"]
-        )
-        doc = json.loads(unity_str)
-
-        service_result = validate_unity_export_document(doc)
-        assert service_result.is_valid is False
-
-        response = client.post(
-            "/api/v1/unity-dialogues/graph/validate-schema",
-            json={"nodes": self._INVALID_GRAPH["nodes"], "edges": self._INVALID_GRAPH["edges"]},
-        )
-        assert response.status_code == 200
-        api_valid = response.json()["is_valid"]
-        assert api_valid is False
-
-        mock_config = MagicMock()
-        mock_config.get_unity_dialogues_path.return_value = str(tmp_path)
-        app.dependency_overrides[get_config_service] = lambda: mock_config
-        try:
-            written = client.post(
-                "/api/v1/unity-dialogues/graph/save-and-write",
-                json={
-                    **self._INVALID_GRAPH,
-                    "metadata": {"title": "blocked", "node_count": 2, "edge_count": 1},
-                },
-            )
-        finally:
-            app.dependency_overrides.pop(get_config_service, None)
-        assert written.status_code == 422
-        assert not (tmp_path / "blocked.json").exists()
-
-
-@pytest.mark.unit
 class TestGddThresholdWarnings:
     """AC #5 — avertissements non bloquants seuils GDD."""
 
@@ -171,76 +98,3 @@ class TestGddThresholdWarnings:
         result = validate_unity_export_document(doc)
         assert result.is_valid is True
         assert any("1000" in w["message"] for w in result.warnings)
-
-
-@pytest.mark.unit
-class TestGraphValidateSchemaWithDialogueFlags:
-    """AC #1 — validate-schema graphe inclut dialogueFlags GDD."""
-
-    _VALID_GRAPH = {
-        "nodes": [
-            {
-                "id": "node-a1b2c3d4e5f6789012345678abcdef01",
-                "type": "dialogueNode",
-                "position": {"x": 0, "y": 0},
-                "data": {
-                    "stableId": "node-a1b2c3d4e5f6789012345678abcdef01",
-                    "line": "Hello",
-                    "speaker": "NPC",
-                    "choices": [{"choiceId": "c1", "text": "Go", "targetNode": "END"}],
-                },
-            },
-            {"id": "END", "type": "endNode", "position": {"x": 0, "y": 200}, "data": {"line": ""}},
-        ],
-        "edges": [
-            {
-                "id": "e1",
-                "source": "node-a1b2c3d4e5f6789012345678abcdef01",
-                "target": "END",
-                "data": {"edgeType": "choice", "choiceIndex": 0},
-            }
-        ],
-    }
-
-    def test_rep_palier_in_dialogue_flags_invalidates_graph_validate_schema(self):
-        payload = {
-            **self._VALID_GRAPH,
-            "dialogue_flags": [
-                {"flagId": "RepPalierHostilite", "type": "enum", "initialValue": "neutre"}
-            ],
-        }
-        response = client.post("/api/v1/unity-dialogues/graph/validate-schema", json=payload)
-        assert response.status_code == 200
-        data = response.json()
-        assert data["is_valid"] is False
-        codes = [e["code"] for e in data["structured_errors"]]
-        assert "reputation_palier_runtime_only" in codes
-
-    def test_flag_threshold_warning_on_graph_validate_schema(self):
-        flags = [
-            {"flagId": f"flag_conv_{i}", "type": "bool", "initialValue": False}
-            for i in range(11)
-        ]
-        payload = {**self._VALID_GRAPH, "dialogue_flags": flags}
-        response = client.post("/api/v1/unity-dialogues/graph/validate-schema", json=payload)
-        assert response.status_code == 200
-        data = response.json()
-        assert data["is_valid"] is True
-        assert data["warnings"]
-    """AC #5 — batch export autorisé avec warnings seuls."""
-
-    def test_batch_export_accepts_a_document_with_only_warnings(self, tmp_path):
-        flags = [
-            {"flagId": f"flag_conv_{i}", "type": "bool", "initialValue": False}
-            for i in range(11)
-        ]
-        doc = _minimal_document(dialogueFlags=flags)
-        doc_path = tmp_path / "warn_doc.json"
-        doc_path.write_text(json.dumps(doc, ensure_ascii=False), encoding="utf-8")
-
-        mock_config = MagicMock()
-        mock_config.get_unity_dialogues_path.return_value = str(tmp_path)
-        filename = export_persisted_document(
-            mock_config, "warn_doc", skip_validation=False
-        )
-        assert filename == "warn_doc.json"

@@ -1,11 +1,11 @@
 /**
- * Fenêtres des gestes de lot (story 20.26 lot C) : options d'export, options de téléchargement,
+ * Fenêtres des gestes de lot (story 20.26 lot C) : options de téléchargement,
  * aperçu de l'export, rapport de validation, journal d'export, progression de l'export, schéma
  * d'un dialogue. Pilotées par `useDialogueBatchActions`.
  */
 import { type CSSProperties, type ReactNode } from 'react'
 import { theme } from '../../theme'
-import { remSize } from '../../theme/uiTypography'
+import { layer } from '../../theme/layers'
 import type { DialogueBatchActions } from '../../hooks/useDialogueBatchActions'
 import { SchemaValidationPanel } from '../graph/SchemaValidationPanel'
 import { BatchExportProgressBar } from './BatchExportProgressBar'
@@ -32,7 +32,6 @@ const panelStyle: CSSProperties = {
 function Overlay({
   label,
   onClose,
-  zIndex,
   align,
   backdrop,
   contentStyle,
@@ -40,7 +39,6 @@ function Overlay({
 }: {
   label: string
   onClose: () => void
-  zIndex: number
   align: 'center' | 'end'
   backdrop: string
   contentStyle: CSSProperties
@@ -53,11 +51,11 @@ function Overlay({
         aria-modal="true"
         aria-label={label}
         tabIndex={-1}
+        className="dg-focus-panel"
         style={{
-          outline: 'none',
           position: 'fixed',
           inset: 0,
-          zIndex,
+          zIndex: layer.batchDialog,
           backgroundColor: backdrop,
           display: 'flex',
           alignItems: align === 'center' ? 'center' : 'stretch',
@@ -75,53 +73,32 @@ function Overlay({
 }
 
 export function DialogueBatchDialogs({ actions }: { actions: DialogueBatchActions }) {
-  const { batch, batchValidation, batchPreview, docSchemaValidation } = actions
+  const { batch, batchValidation, batchPreview, schemaPanel } = actions
 
   return (
     <>
       <SchemaValidationPanel
-        isOpen={docSchemaValidation.isOpen}
-        isLoading={docSchemaValidation.isLoading}
-        isValid={docSchemaValidation.isValid}
-        errors={docSchemaValidation.errors}
-        errorCount={docSchemaValidation.errorCount}
-        warnings={docSchemaValidation.warnings}
-        structuredErrors={docSchemaValidation.structuredErrors}
-        onClose={docSchemaValidation.close}
+        isOpen={schemaPanel.isOpen}
+        isLoading={schemaPanel.isLoading}
+        isValid={schemaPanel.isValid}
+        errors={schemaPanel.errors}
+        errorCount={schemaPanel.errorCount}
+        warnings={schemaPanel.warnings}
+        structuredErrors={schemaPanel.structuredErrors}
+        onClose={schemaPanel.close}
       />
       <ExportPreviewModal
-        isOpen={batchPreview.previewOpen && batchPreview.previewMode === 'batch'}
+        isOpen={batchPreview.isOpen}
         mode="batch"
-        isLoading={batchPreview.previewLoading}
-        error={batchPreview.previewError}
-        batchPreview={batchPreview.batchPreview}
-        onClose={batchPreview.closePreview}
+        isLoading={batchPreview.isLoading}
+        error={batchPreview.error}
+        batchPreview={batchPreview.preview}
+        onClose={batchPreview.close}
       />
-      {batch.showOptionsPanel && (
-        <Overlay
-          label="Options export batch"
-          onClose={() => batch.setShowOptionsPanel(false)}
-          zIndex={1850}
-          align="center"
-          backdrop={redesignBackdrop.a45}
-          contentStyle={panelStyle}
-        >
-          <label style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', fontSize: remSize('small') }}>
-            <input
-              type="checkbox"
-              data-testid="batch-option-validate"
-              checked={batch.batchOptions.validateBeforeExport}
-              onChange={(e) => batch.setBatchOptions({ ...batch.batchOptions, validateBeforeExport: e.target.checked })}
-            />
-            Valider avant export
-          </label>
-        </Overlay>
-      )}
       {actions.showDownloadOptionsPanel && (
         <Overlay
           label="Options téléchargement"
           onClose={() => actions.setShowDownloadOptionsPanel(false)}
-          zIndex={1850}
           align="center"
           backdrop={redesignBackdrop.a45}
           contentStyle={panelStyle}
@@ -147,7 +124,6 @@ export function DialogueBatchDialogs({ actions }: { actions: DialogueBatchAction
         <Overlay
           label="Logs d'export"
           onClose={() => actions.setShowExportLogsPanel(false)}
-          zIndex={1900}
           align="end"
           backdrop={redesignBackdrop.a55}
           contentStyle={{

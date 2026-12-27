@@ -122,9 +122,7 @@ describe('discussionStore (story 20.21)', () => {
     expect(store().estimate).toEqual(estimate)
   })
 
-  it('invité ou lecteur : verrou seul, aucun appel', async () => {
-    await store().open('START', 'guest')
-    expect(store().lock).toBe('guest')
+  it('lecteur : verrou seul, aucun appel', async () => {
     await store().open('START', 'reader')
     expect(store().lock).toBe('reader')
     expect(api.previewAIConversation).not.toHaveBeenCalled()
@@ -224,25 +222,29 @@ describe('discussionStore (story 20.21)', () => {
   it('502 ou réseau : échec du modèle, question remise dans le champ', async () => {
     await store().open('START', 'writer')
     vi.mocked(api.createAIConversation).mockResolvedValue(conversation())
-    vi.mocked(api.postAIConversationMessage).mockRejectedValue(httpError(502, 'llm_error'))
+    vi.mocked(api.postAIConversationMessage).mockRejectedValue(
+      httpError(502, 'llm_error', 'Le service du modèle est saturé ou son quota est atteint.'),
+    )
     store().setDraft('Pourquoi ?')
     await store().send()
-    expect(store().turnError).toBe('model')
+    expect(store().turnError).toBe('Le service du modèle est saturé ou son quota est atteint.')
     expect(store().draft).toBe('Pourquoi ?')
     // La conversation créée reste : réessayer ne la recrée pas.
     vi.mocked(api.postAIConversationMessage).mockRejectedValue(new Error('Network Error'))
     await store().send()
     expect(api.createAIConversation).toHaveBeenCalledTimes(1)
-    expect(store().turnError).toBe('model')
+    expect(store().turnError).toMatch(/^Connexion perdue.*a pu être facturée/)
   })
 
   it('429 sans `QUOTA_EXCEEDED` (limite de débit) : échec réessayable, jamais un budget atteint', async () => {
     await store().open('START', 'writer')
-    vi.mocked(api.createAIConversation).mockRejectedValue(httpError(429, 'RATE_LIMIT_EXCEEDED'))
+    vi.mocked(api.createAIConversation).mockRejectedValue(
+      httpError(429, 'RATE_LIMIT_EXCEEDED', 'Trop de demandes.'),
+    )
     store().setDraft('Pourquoi ?')
     await store().send()
     expect(store().budgetBlocked).toBe(false)
-    expect(store().turnError).toBe('model')
+    expect(store().turnError).toBe('Trop de demandes.')
     expect(store().draft).toBe('Pourquoi ?')
   })
 

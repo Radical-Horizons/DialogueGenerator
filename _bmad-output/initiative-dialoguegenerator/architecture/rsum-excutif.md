@@ -35,7 +35,7 @@
 - **Tests** : pytest >80% coverage, TestClient FastAPI
 
 **Frontend (React 18) :**
-- **Stack** : TypeScript + Vite + Zustand + React Flow 12
+- **Stack** : TypeScript + Vite + Zustand + React Flow 11
 - **Components** : Organisation par domaine (auth, generation, graph, presets)
 - **State** : Zustand stores (immutable updates), hooks custom
 - **Tests** : Vitest + React Testing Library + Playwright E2E
@@ -87,4 +87,4 @@
 **Status :** ✅ Prêt pour implémentation
 
 ---
-
+

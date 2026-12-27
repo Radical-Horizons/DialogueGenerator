@@ -21,12 +21,13 @@ import {
 } from '../api/sceneReview'
 import { serializeDialogueNodesForApi } from '../utils/dialoguePathContext'
 import { currentGraphGenerationSettings } from '../utils/graphGenerationSettings'
-import { readNodes } from '../utils/scriptPath'
+import { openingNode, readNodes } from '../utils/scriptPath'
 import { choiceKeyOf } from '../utils/stableChoiceId'
 import { useGraphStore } from './graphStore'
 import { useLLMStore } from './llmStore'
 import { resolveSceneAuthorProfile } from './sceneProfileStore'
 import { openSceneGeneration } from './slices/sceneSlice'
+import { modelRequestError } from './utils/conversationErrors'
 import { openDialogueId } from './utils/dialogueOrigin'
 import { useDismissedNotes, useEditJournalStore } from './editJournalStore'
 import type { JournalDismissed } from '../types/editJournal'
@@ -74,29 +75,6 @@ let estimateSeq = 0
 let reviewSeq = 0
 let estimateTimer: ReturnType<typeof setTimeout> | null = null
 
-/** Code d'erreur du serveur (`{error: {code}}` d'`APIException`). */
-function errorCode(error: unknown): string | undefined {
-  const data = (error as { response?: { data?: { error?: { code?: unknown } } } })?.response?.data
-  const code = data?.error?.code
-  return typeof code === 'string' ? code : undefined
-}
-
-function errorMessage(error: unknown): string {
-  const response = (error as { response?: { status?: number } })?.response
-  switch (response?.status) {
-    case 429:
-      return 'Budget atteint : la relecture n’est pas partie.'
-    case 502:
-      return 'Le modèle n’a pas produit de relecture utilisable.'
-    case 403:
-      return 'Vous ne pouvez pas relire cette scène.'
-    case 422:
-      return errorCode(error) === 'scene_empty' ? 'Scène vide : rien à relire.' : 'La scène n’a pas pu être relue.'
-    default:
-      return response ? 'La relecture a échoué.' : 'Réseau indisponible : la relecture n’est pas partie.'
-  }
-}
-
 /** Nœuds envoyés : ceux du chemin de génération, avec la clé de chaque réponse (`choiceKeyOf`). */
 function reviewNodes(): Array<Record<string, unknown>> {
   const nodes = useGraphStore.getState().nodes
@@ -120,7 +98,7 @@ function reviewNodes(): Array<Record<string, unknown>> {
 async function buildRequest(dialogueId: string, store = false): Promise<SceneReviewRequest> {
   if (store) useGraphStore.getState().ensureSceneStored()
   const state = useGraphStore.getState()
-  const anchor = state.nodes.find((node) => node.id === 'START')?.id ?? state.nodes[0]?.id ?? ''
+  const anchor = openingNode(state.nodes)?.id ?? ''
   const generation = openSceneGeneration({ scene: state.scene, nodes: state.nodes }, anchor)
   const model = useLLMStore.getState().model || undefined
   const authorProfile = generation.authorProfileId
@@ -130,7 +108,7 @@ async function buildRequest(dialogueId: string, store = false): Promise<SceneRev
     ...currentGraphGenerationSettings(generation.maxContextTokens, model),
     dialogue_id: dialogueId,
     dialogue_nodes: reviewNodes(),
-    context_selections: generation.contextSelections as unknown as Record<string, unknown>,
+    context_selections: generation.contextSelections,
     npc_speaker_id: generation.npcSpeakerId,
     player_character_id: generation.playerCharacterId,
     narrative_tags: generation.narrativeTags,
@@ -189,7 +167,7 @@ export const useSceneReviewStore = create<SceneReviewState>((set, get) => {
       } catch (error) {
         if (seq !== reviewSeq || get().dialogueId !== dialogueId) return
         // Une passe ratée garde les notes de la précédente.
-        set({ status: get().reviewedAt ? 'done' : 'error', error: errorMessage(error) })
+        set({ status: get().reviewedAt ? 'done' : 'error', error: modelRequestError(error, 'la relecture') })
       }
     },
 

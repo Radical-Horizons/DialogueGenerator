@@ -1,13 +1,11 @@
-export type RuntimeSourceStatus = 'connected' | 'disconnected' | 'unknown'
-
 export interface GameSystemFamily {
   id: 'attributes_skills' | 'effort' | 'reputation'
   label: string
   description: string
 }
 
-export interface RuntimeSourceState {
-  status: RuntimeSourceStatus
+export interface RuntimeSourceStatus {
+  status: 'connected' | 'disconnected' | 'unknown'
   label: string
   editing_blocked: boolean
   message: string
@@ -15,5 +13,5 @@ export interface RuntimeSourceState {
 
 export interface GameSystemsIntegrationCatalog {
   families: GameSystemFamily[]
-  runtime_source: RuntimeSourceState
+  runtime_source: RuntimeSourceStatus
 }

@@ -1,7 +1,7 @@
 /**
  * Page d'aide `/aide?guide=…#section` (stories 20.22 et 11.2, board `Aide`) : guides d'auteur de la
  * liste blanche (`docs/guides/auteur/`), recherche locale dans `?q=`, retour à l'écran quitté gardé
- * dans l'historique. Une seule requête, les guides entiers. Ouverte à l'invité.
+ * dans l'historique. Une seule requête, les guides entiers. Compte requis.
  */
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useLocation, useNavigate, useNavigationType, useSearchParams } from 'react-router-dom'
@@ -12,8 +12,6 @@ import { useKeyboardShortcuts } from '../../hooks/useKeyboardShortcuts'
 import { useMediaQuery } from '../../hooks/useMediaQuery'
 import { useNewScene } from '../../hooks/useNewScene'
 import { useAskStore } from '../../store/askStore'
-import { useAuthStore } from '../../store/authStore'
-import { selectIsGuest } from '../../store/authSelectors'
 import type { PaletteCommand } from '../../store/commandPaletteStore'
 import { useDrawerStore } from '../../store/drawerStore'
 import { redesignDisclosureArrow, redesignFont, redesignText } from '../../theme/redesignTokens'
@@ -53,7 +51,6 @@ export function HelpPage() {
   const navigationType = useNavigationType()
   const { stacked, compact } = useAppPageSize()
   const summaryRail = useMediaQuery(HELP_SUMMARY_RAIL_QUERY)
-  const isGuest = useAuthStore(selectIsGuest)
   const askAllowed = useDrawerStore((s) => s.allowed.ask)
   const { canCreate, createNewScene } = useNewScene()
 
@@ -151,9 +148,9 @@ export function HelpPage() {
   useKeyboardShortcuts(
     [
       { key: 'ctrl+k', handler: openScenePaletteUnlessSelection, description: 'Ouvrir la palette de commandes' },
-      { key: 'ctrl+,', handler: () => navigate(settingsHref()), description: 'Ouvrir les réglages', enabled: !isGuest },
+      { key: 'ctrl+,', handler: () => navigate(settingsHref()), description: 'Ouvrir les réglages' },
     ],
-    [isGuest, navigate],
+    [navigate],
   )
   const commands = useMemo<PaletteCommand[]>(() => {
     const list: PaletteCommand[] = []
@@ -162,12 +159,12 @@ export function HelpPage() {
     }
     list.push({ id: 'nav.fiches', label: 'Fiches du GDD', run: () => navigate(FICHES_PATH) })
     list.push({ id: 'nav.profiles', label: "Profils d'auteur", run: () => navigate(profilesHref()) })
-    if (!isGuest) list.push({ id: 'nav.usage', label: 'Usage et coûts', run: () => navigate('/usage') })
-    if (!isGuest) list.push({ id: 'nav.settings', label: 'Réglages', shortcut: 'ctrl+,', run: () => navigate(settingsHref()) })
+    list.push({ id: 'nav.usage', label: 'Usage et coûts', run: () => navigate('/usage') })
+    list.push({ id: 'nav.settings', label: 'Réglages', shortcut: 'ctrl+,', run: () => navigate(settingsHref()) })
     return list
-  }, [canCreate, createNewScene, navigate, isGuest])
+  }, [canCreate, createNewScene, navigate])
 
-  const askAI = !isGuest && askAllowed ? () => useAskStore.getState().open({ mode: 'ui', text: query.trim(), screen: 'aide' }, 'writer') : undefined
+  const askAI = askAllowed ? () => useAskStore.getState().open({ mode: 'ui', text: query.trim(), screen: 'aide' }) : undefined
   const currentId = searching ? null : guideId
   const summary = (layout: 'rail' | 'list') =>
     guide && (
@@ -243,7 +240,7 @@ export function HelpPage() {
         stacked ? (
           <HelpReturnLink origin={origin} stacked />
         ) : (
-          <HelpGuidesColumn origin={origin} guides={guides} currentId={currentId} linkState={linkState} isGuest={isGuest} />
+          <HelpGuidesColumn origin={origin} guides={guides} currentId={currentId} linkState={linkState} />
         )
       }
       status={<span>AIDE</span>}

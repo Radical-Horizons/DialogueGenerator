@@ -23,8 +23,12 @@ function parseSteps(raw: string | null): ScriptStep[] {
     for (const item of value) {
       const choiceIndex = (item as { choiceIndex?: unknown })?.choiceIndex
       if (typeof choiceIndex !== 'number' || !Number.isInteger(choiceIndex) || choiceIndex < 0) break
-      const outcome = (item as { outcome?: unknown }).outcome
-      steps.push(isScriptOutcome(outcome) ? { choiceIndex, outcome } : { choiceIndex })
+      const { outcome, revisits } = item as { outcome?: unknown; revisits?: unknown }
+      steps.push({
+        choiceIndex,
+        ...(isScriptOutcome(outcome) ? { outcome } : {}),
+        ...(typeof revisits === 'string' ? { revisits } : {}),
+      })
     }
     return steps
   } catch {

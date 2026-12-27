@@ -11,11 +11,14 @@ logger = logging.getLogger(__name__)
 
 @dataclass
 class ValidationIssue:
-    """Problème de validation détecté."""
+    """Champ de ``context_config`` absent du GDD.
+
+    Toujours un avertissement : l'organizer l'ignore à la lecture, et bloquer le démarrage
+    dessus a empêché des déploiements alors que le GDD était chargé.
+    """
     element_type: str
     field_path: str
     issue_type: str  # "missing", "obsolete", "similar_found"
-    severity: str  # "error" (réservé) | "warning" (chemins absents du GDD)
     message: str
     suggested_path: Optional[str] = None  # Chemin suggéré si similar_found
 
@@ -28,14 +31,6 @@ class ValidationResult:
     invalid_fields: List[ValidationIssue]
     total_fields_in_config: int
     total_fields_detected: int
-    
-    def has_errors(self) -> bool:
-        """True si au moins une issue est en severity ``error`` (rare ; chemins GDD manquants = warning)."""
-        return any(issue.severity == "error" for issue in self.invalid_fields)
-    
-    def has_warnings(self) -> bool:
-        """Vérifie s'il y a des avertissements."""
-        return any(issue.severity == "warning" for issue in self.invalid_fields)
 
 
 class ContextFieldValidator:
@@ -148,14 +143,10 @@ class ContextFieldValidator:
                 # Champ invalide : chercher un équivalent
                 suggested_path = self._find_similar_field(path, detected_fields)
                 
-                # Toujours en "warning" : à l'exécution, l'organizer filtre déjà ces chemins ;
-                # bloquer le démarrage en prod sur l'absence de fuzzy-match créait des faux positifs
-                # (GDD chargé correctement dans l'UI, panneau gauche OK) tout en empêchant le déploiement.
                 issue = ValidationIssue(
                     element_type=element_type,
                     field_path=path,
                     issue_type="missing" if not suggested_path else "similar_found",
-                    severity="warning",
                     message=f"Champ '{path}' non trouvé dans les données GDD",
                     suggested_path=suggested_path
                 )
@@ -177,7 +168,7 @@ class ContextFieldValidator:
             logger.warning(
                 f"[{element_type}] {n} champ(s) de context_config absents du schéma GDD détecté(s) "
                 f"({with_suggestion} avec suggestion). Filtrés à l'exécution — "
-                f"voir STARTUP_REPORT=full ou npm run diagnose:prod-context."
+                f"voir STARTUP_REPORT=full ou npm run diagnose:context-fields."
             )
         
         return ValidationResult(
@@ -281,8 +272,7 @@ class ContextFieldValidator:
         
         report_lines = ["=== RAPPORT DE VALIDATION DES CHAMPS GDD ===\n"]
         
-        total_errors = 0
-        total_warnings = 0
+        total_invalid = 0
         
         for element_type, result in results.items():
             report_lines.append(f"\n--- {element_type.upper()} ---")
@@ -294,22 +284,17 @@ class ContextFieldValidator:
             if result.invalid_fields:
                 report_lines.append("\n  Problèmes détectés:")
                 for issue in result.invalid_fields:
-                    severity_icon = "[ERREUR]" if issue.severity == "error" else "[WARNING]"
-                    report_lines.append(f"    {severity_icon} {issue.field_path}")
+                    report_lines.append(f"    - {issue.field_path}")
                     report_lines.append(f"       {issue.message}")
                     if issue.suggested_path:
                         report_lines.append(f"       -> Remplacer par: {issue.suggested_path}")
                 
-                errors = sum(1 for i in result.invalid_fields if i.severity == "error")
-                warnings = sum(1 for i in result.invalid_fields if i.severity == "warning")
-                total_errors += errors
-                total_warnings += warnings
+                total_invalid += len(result.invalid_fields)
         
         report_lines.append("\n=== RÉSUMÉ ===")
-        report_lines.append(f"Erreurs critiques: {total_errors}")
-        report_lines.append(f"Avertissements: {total_warnings}")
+        report_lines.append(f"Champs absents du GDD : {total_invalid}")
         
-        if total_errors == 0 and total_warnings == 0:
+        if not total_invalid:
             report_lines.append("\n[OK] Tous les champs sont valides!")
         
         return "\n".join(report_lines)

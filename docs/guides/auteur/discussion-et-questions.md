@@ -1,6 +1,6 @@
 # Discuter avec l'IA
 
-Questions à l'IA sur une réplique générée, sur le GDD ou sur l'application. Compte requis, hors téléphone.
+Questions à l'IA sur une réplique générée, sur le GDD ou sur l'application. Hors téléphone.
 
 ## Pourquoi cette réplique ?
 
@@ -35,9 +35,6 @@ Recherche sans IA : [Aide](ecrans.md#aide).
 
 - Avant l'envoi : coût estimé, en euros.
 - Après la réponse : heure et coût réel, en dollars.
-- Champ verrouillé pendant la réponse.
-- Discussion pleine : **Nouvelle discussion**.
-
-## Invité
-
-Questions à l'IA réservées aux comptes. Recherche dans l'aide ouverte à tous.
+- Champ verrouillé pendant la réponse. Tiroir fermé (ÉCHAP) : réponse en cours reçue à la réouverture.
+- Échange sur une réplique : gardé. Question au GDD ou sur l'outil : effacée à la fermeture du tiroir.
+- 40 messages au maximum, puis **Nouvelle discussion** ou **Nouvelle question**.

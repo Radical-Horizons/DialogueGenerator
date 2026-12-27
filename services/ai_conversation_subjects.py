@@ -1,6 +1,6 @@
 """Sujets de conversation « Demander » (story 20.22) : ``gdd_query`` et ``ui_help``.
 
-Deux résolveurs sur le socle de ``ai_conversation_service`` (PR #103) :
+Deux résolveurs du contrat ``ai_conversation_contract`` :
 
 - ``gdd_query`` : une question sur le monde du jeu. Les fiches que la question désigne
   (``GddFichesService.find_for_question``) partent en extraits numérotés, dans un budget de
@@ -24,8 +24,9 @@ import re
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Mapping, Sequence
 
-from services.ai_conversation_service import ConversationSeed, InvalidSubjectError
-from services.gdd_fiches_service import GddFichesService, fold_search_text, question_words
+from services.ai_conversation_contract import ConversationSeed, InvalidSubjectError
+from services.gdd_fiches_service import GddFichesService, question_words
+from utils.text_folding import fold_search_text
 from services.help_guides import (
     SCREEN_SECTIONS,
     SCREENS_GUIDE_ID,

@@ -6,8 +6,6 @@ Réglages, voix d'écriture, templates, usage et sauvegardes. Enregistrement aut
 
 **Réglages** dans le classeur, CTRL+, ou palette (CTRL+K).
 
-Sans compte : Apparence (gardée dans ce navigateur) et Raccourcis seulement.
-
 ## Apparence
 
 - **Thème** : Nuit, Papier, Suivre le système.
@@ -33,7 +31,7 @@ Images : [Images des fiches](fiches-et-contexte.md#images-des-fiches).
 ## Modèles et budget
 
 - Modèle par défaut (aussi **MODÈLE** dans la barre d'état d'une scène).
-- Quota mensuel du compte, en dollars (0 : pas de plafond). Dépense remise à zéro chaque mois.
+- Quota mensuel du compte, en dollars (0 : pas de plafond), réglé par l'administrateur. Dépense remise à zéro chaque mois.
 
 Appel refusé si dépense du mois + coût estimé atteint le quota. Écriture sans IA toujours possible.
 
@@ -51,17 +49,17 @@ Raisonnement : [tiroir Contexte](fiches-et-contexte.md#ce-que-le-modele-saura-le
 
 ## Notion et GDD
 
-- Connexion à Notion et synchronisation des fiches (token Notion requis).
+- Synchronisation des fiches (administrateur, token Notion requis). Actualiser une seule fiche : [Fiches du GDD](fiches-et-contexte.md#l-ecran-fiches-du-gdd).
 - **CONTEXTE** et **MÉTADONNÉES** : champs des fiches envoyés à l'IA.
-- Vocabulaire et guides.
-- Réinitialisation de ces choix.
+- **VOCABULAIRE & GUIDES** : termes et guides envoyés à l'IA (choix gardé dans ce navigateur). Synchronisation : administrateur.
+- **Réinitialiser** : configuration par défaut des champs, de l'organisation du prompt et de l'optimisation du contexte.
 
 ## Sauvegardes
 
-Compte requis. Archive de toutes les scènes chaque nuit à 4 h (heure de Paris). Archives gardées : 14 derniers jours, et la première de chacun des 6 derniers mois.
+Archive de toutes les scènes chaque nuit à 4 h (heure de Paris). Archives gardées : 14 derniers jours, et la première de chacun des 6 derniers mois.
 
 - **Sauvegarder maintenant** : nouvelle archive.
-- **Télécharger** : archive ZIP.
+- **Télécharger** : archive ZIP des scènes de tous les auteurs (administrateur).
 - **Récupérer une scène ▾** : chercher la scène dans l'archive.
 
 Scène supprimée : **Récupérer la scène** la remet à l'Accueil de son propriétaire, avec sa fiche et ses versions.
@@ -74,7 +72,7 @@ Liste des raccourcis et de l'endroit où ils agissent. Dans une scène : touche 
 
 ## Compte
 
-Identifiant, mot de passe, déconnexion (cet appareil ou tous). Administrateur : lien **Administration**.
+Identifiant, mot de passe, déconnexion (cet appareil ou tous). Administrateur : lien **Administration** (comptes, quotas).
 
 ## Profils d'auteur
 
@@ -97,7 +95,7 @@ Partagé : lisible et modifiable par toute l'équipe. Privé : visible de son au
 
 ## Usage et coûts
 
-Appels à l'IA de toute l'équipe : durées, échecs, coûts. Compte requis. Ouvrir : classeur ou palette (CTRL+K).
+Appels à l'IA de toute l'équipe : durées, échecs, coûts. Ouvrir : classeur ou palette (CTRL+K).
 
 - Filtres : **DU**, **AU** (30 derniers jours par défaut), **MODÈLE**, **COMPTE**.
 - **BUDGET DU MOIS** : votre compte seulement, sans effet des filtres.

@@ -18,8 +18,8 @@ export interface DocumentFieldError {
 export interface ValidationReportRow {
   code?: string
   message: string
-  path?: string
-  node_id?: string
+  path?: string | null
+  node_id?: string | null
 }
 
 const PATH_IN_BRACKETS = /\[(nodes\.[^\]]+)\]/

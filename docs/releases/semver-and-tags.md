@@ -1,55 +1,27 @@
-# Semver produit et tags git
+# Version du produit et tags git
 
-Convention canonique du dépôt. Règle agent : `.cursor/rules/app_versioning.mdc` · procédure prod : `/prod-release`.
+Règle pour les agents : `.claude/rules/app_versioning.md`. Mise en production : `/prod-release`.
 
-## Règles
+| Événement | Version | Tag |
+|---|---|---|
+| PR d'epic fusionnée dans `main`, dans l'ordre des fusions | mineure | `vX.Y.0` sur le commit de fusion |
+| Correctif déployé hors epic | patch | `vX.Y.Z` sur le commit déployé |
 
-| Événement | Bump | Tag |
-|-----------|------|-----|
-| Baseline prod | `1.0.0` majeure | `v1.0.0` |
-| **1 merge PR epic** sur `main` (ordre chronologique) | +1 mineure | `vX.Y.0` sur le commit de merge |
-| Commits **directs sur `main`** deployés en prod | patch | `vX.Y.Z` sur le commit déployé |
+Le numéro d'une epic n'est pas un numéro de version : l'epic 17 a donné la `1.5.0`.
 
-Le numéro d'epic (Epic 17, Epic 5…) **n'est pas** le numéro de version.
+La version s'écrit dans `package.json`, à la racine. `npm run version:sync` la recopie dans
+`frontend/package.json` et `api/app_version.py` ; `npm run verify:app-version` contrôle les trois.
 
-Sources synchronisées : `package.json` (racine) → `npm run version:sync` → `frontend/package.json`, `api/app_version.py`.
+Ce que contient chaque version, avec sa PR et son commit :
+`.claude/skills/prod-release/references/epic-pr-map.md`, à compléter à chaque version.
 
-## Échelle des tags (état actuel)
+Deux tags anciens ne suivent pas ce format : `1.0`, le même commit que `v1.0.0`, et `v1.1`, un
+déploiement d'infrastructure.
 
-| Tag | Commit | Événement |
-|-----|--------|-----------|
-| `v1.0.0` | `fe9c3374` | Baseline prod |
-| `v1.1.0` | `1e7c100b` | PR #5 — Epic 1 Génération |
-| `v1.2.0` | `bccc8fcb` | PR #25 — Epic 2 Graphe |
-| `v1.3.0` | `81a00d59` | PR #27 — Epic 3 Contexte |
-| `v1.4.0` | `f6cc4fd0` | PR #33 — Epic 4 Validation QA |
-| `v1.5.0` | `03729b00` | PR #39 — Epic 17 Responsive/PWA |
-| `v1.6.0` | `a73255ce` | PR #43 — Epic 9 Variables |
-| `v1.7.0` | `2c5a1ed8` | PR #46 — Epic 5 Export Unity |
-| `v1.7.1` | `2dcf3a24` | Patches main + alignement semver/docs |
-
-Prochaine epic mergée → **1.8.0** (`v1.8.0`). Patches inter-epic → **1.7.2**, etc.
-
-Cartographie détaillée (à mettre à jour à chaque epic) : `.cursor/skills/prod-release/references/epic-pr-map.md`.
-
-## Tags legacy (ne pas utiliser pour semver)
-
-| Tag | Rôle |
-|-----|------|
-| `1.0` | Ancien tag baseline — même commit que `v1.0.0` |
-| `v1.1` | Deploy ponctuel (infra nginx/CORS), **pas** une mineure semver |
-
-Pour « commits depuis prod » : `npm run release:commits-since-prod` (dernier `v*.*.*`).
-
-## Commandes
-
-```powershell
-git tag -l "v*" --sort=v:refname
-npm run release:commits-since-prod
+```bash
+git tag -l "v*" --sort=-v:refname
+npm run release:commits-since-prod     # depuis le dernier tag vX.Y.Z
 npm run verify:app-version
-git push origin vX.Y.Z          # après deploy OK
 ```
 
-## Rétrospective epic
-
-Chaque document `epic-N-retro-*.md` inclut une section **Version livrée** (semver + tag + PR). Voir `_bmad/bmm/workflows/4-implementation/retrospective/instructions.md` (étape alignement version).
+La rétrospective d'une epic comporte une section « Version livrée » : version, tag, PR.

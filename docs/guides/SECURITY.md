@@ -39,7 +39,8 @@ python -c "import secrets; print(secrets.token_urlsafe(32))"
 | `AUTH_RATE_LIMIT_ENABLED` | Activer le rate limiting | Non | `true` |
 | `AUTH_RATE_LIMIT_REQUESTS` | Nombre de requêtes par fenêtre | Non | `20` |
 | `AUTH_RATE_LIMIT_WINDOW` | Fenêtre en secondes | Non | `60` |
-| `CORS_ORIGINS` | Origines CORS autorisées (CSV) | Oui (si prod) | `*` (dev) |
+| `CORS_ORIGINS` | Origines CORS autorisées (CSV) ; prioritaire sur `PUBLIC_ORIGIN` | L'une des deux | `*` (dev) |
+| `PUBLIC_ORIGIN` | Adresse publique de l'interface | L'une des deux | — |
 | `DISABLE_AUTH` | Bypass JWT (mock admin) — **interdit** si `ENVIRONMENT=production` | Non | `false` |
 | `ADMIN_PASSWORD` | Mot de passe du compte seed `admin` au premier démarrage (bcrypt en SQLite) ; `admin123` refusé en production | Oui, au premier démarrage (prod) | — |
 | `APP_DATABASE` | Chemin SQLite applicatif (override tests) | Non | `data/app.db` |
@@ -79,7 +80,7 @@ Si la limite est dépassée, l'API retourne :
     "code": "RATE_LIMIT_EXCEEDED",
     "message": "Trop de requêtes. Limite: 20 requêtes par 60 secondes.",
     "details": {
-      "limit": 5,
+      "limit": 20,
       "window_seconds": 60,
       "retry_after": 60
     },
@@ -101,7 +102,7 @@ L'API utilise JWT (JSON Web Tokens) pour l'authentification :
 
 - **HttpOnly cookies** : Les refresh tokens sont stockés dans des cookies httpOnly (non accessibles via JavaScript)
 - **Secure cookies** : En production, les cookies sont marqués comme Secure (HTTPS uniquement)
-- **SameSite** : Protection CSRF via SameSite=Lax (dev) ou SameSite=None; Secure (prod)
+- **SameSite** : `Lax`, contre les requêtes venues d'un autre site
 
 ### Rotation des tokens
 
@@ -125,15 +126,17 @@ Un jeton sans version (émis avant la migration `014`) vaut 0. Changer un rôle 
 |------|---------------|----------------|-----------|
 | `admin` | Oui | Oui | Gestion utilisateurs, audit, paramètres app, CRUD dialogues (tous) |
 | `writer` | Oui | Oui | Édition dialogues (propriétaire ou partagé), préférences serveur |
-| `guest` | Non | Non | Lecture seule (démo) ; `403` sur mutations |
+| `guest` | Non | Non | Lit les scènes qu'on lui a ouvertes, rien d'autre |
 
 **Entrée UI (défaut `DISABLE_AUTH=false`)** : sans JWT valide, le frontend appelle `POST /api/v1/auth/guest` et obtient un access token `role=guest` (TTL 8 h). Connexion explicite via `/login` pour `admin` / `writer`.
+
+**Ce que lit un invité, donc tout visiteur du site** : une scène est fermée tant que son propriétaire ou l'administrateur ne l'a pas ouverte (fenêtre de partage, « Visible par les invités », ou `PUT /api/v1/dialogues/{document_id}/guest-visibility`). Fermée, elle répond comme une scène qui n'existe pas : ni l'accueil, ni la recherche, ni les décomptes ne la trahissent. Ouverte, elle se lit sans le brief, les fiches du GDD choisies pour l'IA, les consignes de génération, ni les noms des comptes. Les images et les axes de caractère servis sont ceux de ses personnages et de son lieu. Toute autre route répond `403` : `api/authz.py` ne laisse passer que deux listes blanches, une de lectures, une d'écritures. Ouvrir et fermer une scène s'inscrit au journal d'audit.
 
 **`DISABLE_AUTH=true`** (pytest, Playwright E2E) : mock admin sans JWT — réservé au développement ; refusé au démarrage si `ENVIRONMENT=production`.
 
 ### Comptes et base SQLite
 
-Les utilisateurs persistés vivent dans `data/app.db` (override `APP_DATABASE`). Migrations versionnées au démarrage (`services/repositories/sqlite/migrations/`, tables `users`, `user_settings`, `app_settings`, `dialogues_index`, `dialogue_shares`, `audit_logs`).
+Les utilisateurs persistés vivent dans `data/app.db` (override `APP_DATABASE`). Les migrations se jouent au démarrage ; ce que contient la base est décrit dans `.claude/rules/storage.md`.
 
 - **Seed admin** : au premier boot, si `ADMIN_PASSWORD` est défini et qu'aucun `admin` n'existe, le compte `admin` est créé (mot de passe hashé bcrypt). Sans `ADMIN_PASSWORD` : warning au démarrage, pas de seed automatique. **En production**, ce premier démarrage est refusé si `ADMIN_PASSWORD` est absent ou vaut `admin123` ; si le compte `admin` existe déjà avec `admin123`, le serveur démarre et journalise une alerte `CRITICAL`.
 - **Provisioning** : `POST /api/v1/users` (admin only) crée des comptes `writer`.
@@ -143,7 +146,7 @@ Contrats détaillés : [`docs/api/api-contracts-api.md`](../api/api-contracts-ap
 
 ### Journal d'audit (FR71)
 
-Les mutations sensibles (création/utilisateur, sauvegarde/suppression dialogue, partages) sont journalisées en append-only dans SQLite. Consultation admin :
+Les mutations sensibles (création/utilisateur, sauvegarde/suppression dialogue, partages, ouverture aux invités) sont journalisées en append-only dans SQLite : des déclencheurs y refusent `UPDATE` et `DELETE`. L'enregistrement automatique d'une scène y laisse une ligne par auteur et par tranche de dix minutes. Consultation admin :
 
 - `GET /api/v1/audit-logs` — pagination, filtres `user_id`, `action`, dates
 - `GET /api/v1/audit-logs/export` — export JSON/CSV (plafond 10 000 lignes)
@@ -159,7 +162,7 @@ Avant de déployer en production, vérifier :
 - [ ] `ADMIN_PASSWORD` est défini et propre à ce serveur (premier démarrage)
 - [ ] `ENVIRONMENT=production` est défini
 - [ ] `OPENAI_API_KEY` est configurée
-- [ ] `CORS_ORIGINS` est configuré avec les domaines autorisés (format CSV)
+- [ ] `PUBLIC_ORIGIN` ou `CORS_ORIGINS` est configuré
 - [ ] HTTPS est activé (requis pour les cookies Secure)
 - [ ] Rate limiting est activé (recommandé)
 - [ ] Les logs ne contiennent pas de secrets
@@ -169,7 +172,7 @@ Avant de déployer en production, vérifier :
 L'application valide automatiquement la configuration au démarrage :
 
 - **En développement** : Warnings si valeurs par défaut utilisées
-- **En production** : Erreur et arrêt si `JWT_SECRET_KEY` est la valeur par défaut ; alerte `CRITICAL` sans arrêt si elle fait moins de 32 caractères
+- **En production** : arrêt si `JWT_SECRET_KEY` est la valeur par défaut, si `DISABLE_AUTH` est actif ou si aucune origine publique n'est définie ; alerte `CRITICAL` sans arrêt si le secret fait moins de 32 caractères
 
 ### Message d'erreur en cas de configuration invalide
 
@@ -207,32 +210,15 @@ Veuillez définir une clé secrète sécurisée dans .env ou les variables d'env
 - **Pas de suivi de sessions actives** : impossible de lister les appareils connectés ou d'en couper un seul
 - **Invité** : pas de compte ni de refresh ; reconnexion guest requise après expiration du token
 
-## Limites anti-DoS (Epic 9)
-
-L'endpoint de preview d'un document borne la taille des payloads **authentifiés** pour éviter un abus CPU/mémoire. Constantes dans `services/dialogue_preview_limits.py` :
-
-| Limite | Valeur | Endpoint / champ |
-|--------|--------|------------------|
-| `MAX_PREVIEW_FLAG_STATES` | 512 | `POST /documents/{id}/preview` → `flag_states` |
-| `MAX_PREVIEW_REPUTATION_STATES` | 256 | `preview` → `reputation_states` |
-| `MAX_PREVIEW_GAME_SYSTEMS_ATTRIBUTES` | 64 | `preview` → `game_systems_state.attributes` |
-| `MAX_PREVIEW_GAME_SYSTEMS_SKILLS` | 128 | `preview` → `game_systems_state.skills` |
-| `MAX_PREVIEW_GAME_SYSTEMS_REPUTATION_VALUES` | 256 | `preview` → `game_systems_state.reputation_values` |
-| `MAX_PREVIEW_GAME_SYSTEMS_FACTION_TITLES` | 64 | `preview` → `game_systems_state.faction_titles` |
-
-Dépassement → `422` (validation Pydantic) avant exécution métier.
-
 ## Export Unity — path traversal
 
-Les routes d'export Unity (graphe `save-and-write`, bibliothèque `batch-export`, téléchargement) valident les identifiants et noms de fichier **avant** toute écriture ou lecture disque :
+Les routes d'export Unity (aperçu, `batch-export`, téléchargement) valident les identifiants et noms de fichier **avant** toute lecture disque, par la même fonction ; aucune n'écrit :
 
 | Fonction | Module | Rôle |
 |----------|--------|------|
-| `safe_document_id` | `services/unity_persisted_document_io.py` | Normalise l'id document (pas de `..`, `/`, `\`) |
-| `safe_export_filename` | `services/unity_dialogue_download_service.py` | Basename uniquement, extension `.json` forcée |
-| `validate_document_id` | `services/document_id_validation.py` | Refuse séparateurs, `..`, lettres de lecteur et noms réservés de Windows avant toute écriture (`save-and-write`, `PUT /documents/{id}`) |
+| `validate_document_id` | `services/document_id_validation.py` | Seule règle d'identifiant des documents, des exports et des lots, au contrôle du droit comme à la lecture, à l'écriture et au nom livré : refuse séparateurs, lettres de lecteur et noms réservés de Windows, ôte `.json`. Rejouée, elle rend le même nom |
 
-Comportement en cas d'abus : `ValidationException` (422) ou `ValueError` côté service — pas d'écriture hors du dossier Unity. Tests : `tests/services/test_unity_dialogue_download_service.py`, `tests/api/test_unity_export_story_5_1.py`.
+Comportement en cas d'abus : `ValidationException` (422) ou `ValueError` côté service — pas d'écriture hors du dossier Unity. Tests : `tests/services/test_unity_dialogue_download_service.py`, `tests/api/test_dialogue_download_story_5_4.py`, `tests/api/test_dialogue_preview_export_story_5_5.py`.
 
 ## Réponses d'erreur en production
 
@@ -246,11 +232,8 @@ En développement, les détails restent visibles pour le diagnostic. Voir aussi 
 ## Évolutions futures
 
 - Rotation des refresh tokens à chaque usage
+- Claims `aud` et `iss` dans les jetons, si un deuxième service doit un jour les lire
+- Access token hors du `localStorage` du navigateur, où un script injecté le lirait
+- CSP sur les scripts : aujourd'hui `docs/deployment/nginx-headers.conf.example` ne les restreint pas, à cause du script en ligne d'`index.html` qui pose le thème
 - Authentification multi-facteurs (2FA)
 - Gestion des sessions avec suivi des connexions actives
-
-
-
-
-
-

@@ -8,7 +8,7 @@ Une scène : une fiche, un dialogue, trois vues. Sauvegarde automatique.
 - Classeur, à gauche : cliquer sur la scène (vue en cours conservée).
 - Palette (CTRL+K) : taper le titre.
 
-Créer une scène : **Nouvelle scène** sur l'Accueil, **+** dans le classeur ou ALT+N (compte requis).
+Créer une scène : **Nouvelle scène** sur l'Accueil, **+** dans le classeur ou ALT+N.
 
 Classeur : replié sous 1280 px de large, bouton **CLASSEUR** sous 1024 px, « ⋯ » au téléphone.
 
@@ -79,14 +79,24 @@ CTRL+Z : annuler, y compris dans un champ. CTRL+Y ou CTRL+MAJ+Z : rétablir. Fra
 
 Supprimer une réplique ou une réponse : sans confirmation, **Annuler** pendant 6 secondes.
 
-Fiche de scène : non annulable.
+Fiche de scène : annulable, sauf le titre.
+
+## Écrire à deux dans la même scène
+
+Écriture possible à deux personnes, ou dans deux onglets. Texte de l'autre reçu au prochain enregistrement, avec un message :
+
+- « LES DEUX VERSIONS SONT RÉUNIES » : aucune action requise.
+- « ÉCRIT DES DEUX CÔTÉS » : même texte modifié par les deux. Votre texte est gardé ; celui de l'autre est dans **Versions de la scène**, « Avant un conflit ».
+- « SUPPRESSION IGNORÉE » : texte supprimé d'un côté, modifié de l'autre. Il est gardé.
+
+CTRL+Z : annule vos modifications seulement.
 
 ## Retrouver une version précédente de la scène
 
 Ouvrir : **Versions de la scène**, dans **fiche de scène ▾**, **Actions ▾** ou la palette. Hors téléphone.
 
-- Versions automatiques : une toutes les 10 minutes d'écriture au maximum, et une avant chaque suppression de réplique, lot, renommage de mécanique ou restauration.
-- Versions gardées : 50, plus toutes les versions nommées (**Nommer…**).
+- Versions automatiques : une toutes les 10 minutes d'écriture au maximum, et une avant chaque suppression de réplique, lot, renommage de mécanique, restauration, fusion ou conflit.
+- Versions gardées : 50, plus 50 pour les conflits et toutes les versions nommées (**Nommer…**).
 - Cliquer sur une version : répliques ajoutées, retirées ou modifiées depuis.
 - **Restaurer cette version** : répliques, liens, titre, fiche et positions. Annulable avec CTRL+Z.
 
@@ -96,8 +106,11 @@ Scène supprimée : [Sauvegardes](reglages-et-profils.md#sauvegardes).
 
 CTRL+\ ou **Focus** dans la barre du Script : classeur, fiche et fil masqués. ÉCHAP ou CTRL+\ pour sortir. Hors téléphone.
 
-## Invité et lecture seule
+## Montrer une scène aux invités {#invite-et-lecture-seule}
 
-Sans compte : lecture, vue Jouer, comparaison, export et aide. Écriture, génération et questions à l'IA réservées aux comptes (**Connexion** en haut à droite, ou **Se connecter pour écrire** dans une scène).
+1. **fiche de scène ▾**, puis **Partager** (propriétaire ou administrateur).
+2. Activer **Visible par les invités** (désactivé par défaut).
 
-Visibilité des scènes : un invité lit toutes les scènes. Un compte voit les siennes et celles partagées avec lui.
+Invité : visiteur sans compte. Lecture des vues Script, Graphe et Jouer. Brief, fiches liées, versions et consignes de génération masqués.
+
+« OUVERTE AUX INVITÉS » : scènes ouvertes, sur l'Accueil (propriétaire et administrateur). Scène supprimée puis récupérée : de nouveau fermée.

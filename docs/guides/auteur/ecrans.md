@@ -7,7 +7,7 @@ Contenu de chaque écran. En haut : recherche et commandes (CTRL+K), compte (sau
 - En haut : fiche de scène, onglets SCRIPT · GRAPHE · JOUER, annuler et rétablir, A− et A+, **Focus**, **Actions ▾**.
 - À gauche : classeur des scènes.
 - Au centre : répliques du chemin lu. Pour chacune : locuteur, titre, **VERSIONS · n**, **Pourquoi ?**, **Comparer avec…**, réplique, réponses, puces de mécaniques.
-- État d'une réponse : SUITE ÉCRITE, SUITE À ÉCRIRE, 4 ISSUES, ■ FIN, ▲ RÉPONSE VIDE. État d'une réplique : À VALIDER, VALIDÉ, EN ÉCRITURE.
+- État d'une réponse : SUITE ÉCRITE, SUITE À ÉCRIRE, 4 ISSUES, ■ FIN, ▲ RÉPONSE VIDE. État d'une réplique : À VALIDER, PROPOSITION, VALIDÉ, EN ÉCRITURE.
 - Sous la dernière réponse suivie : emplacement à écrire, en pointillé.
 - À droite, à partir de 1280 px : fil (chemin lu, compteurs, **Générer en lot ›**).
 - En bas : barre d'état.
@@ -37,7 +37,7 @@ Guide : [Jouer une scène](jouer.md).
 - En haut : **Exports ▾**, **Nouvelle scène**, filtres, tri, COUVERTURES ou LISTE.
 - **REPRENDRE** : dernière scène ouverte.
 - Scènes : titre, extrait, personnages, répliques à valider, suites à écrire.
-- Avec un compte : cases à cocher (valider, exporter, ranger dans une collection).
+- Cases à cocher (valider, exporter, ranger dans une collection).
 
 Guide : [L'Accueil des scènes](accueil.md).
 

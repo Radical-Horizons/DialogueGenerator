@@ -4,6 +4,7 @@
  * `placement: 'scene'` tant qu'elle est montée ; sans elle, ils vont au conteneur global.
  */
 import { useCallback, useEffect, useState, type CSSProperties } from 'react'
+import { layer } from '../../../theme/layers'
 import { useToastExpiry } from '../../../hooks/useToast'
 import { ToastCountdownBar, ToastMessageText } from '../../shared/Toast'
 import { toastDurationMs, toastManager, type Toast } from '../../../store/toastStore'
@@ -31,7 +32,7 @@ const toastStyle: CSSProperties = {
   overflow: 'hidden',
 }
 
-/** « VERSION PLUS RÉCENTE ADOPTÉE / SAISIE RÉAPPLIQUÉE » : point d'accent, deux lignes mono. */
+/** « SCÈNE MODIFIÉE AILLEURS / LES DEUX VERSIONS SONT RÉUNIES » : point d'accent, lignes mono. */
 function MonoAnnouncement({ toast }: { toast: Toast }) {
   const [first, ...rest] = toast.message.split('\n')
   return (
@@ -172,7 +173,7 @@ export function SceneToastRegion() {
         left: 14,
         right: 14,
         bottom: 14,
-        zIndex: 20,
+        zIndex: layer.sceneNotice,
         display: 'flex',
         flexDirection: 'column',
         alignItems: 'center',

@@ -2,9 +2,11 @@
 
 from __future__ import annotations
 
+from typing import Any
 from dataclasses import dataclass
 
 from services.repositories.sqlite.connection import DatabaseConnection
+from services.repositories.sqlite.id_list import IN_ID_LIST, id_list
 
 _CONVERSATION_COLUMNS = (
     "id, owner_id, subject_kind, subject_key, subject_json, title, model_name, "
@@ -78,7 +80,7 @@ class AIConversationsRepository:
         self._database = database
 
     @staticmethod
-    def _conversation_from_row(row: tuple[object, ...]) -> AIConversationEntry:
+    def _conversation_from_row(row: tuple[Any, ...]) -> AIConversationEntry:
         """Convertit une ligne SQLite en conversation typée."""
         return AIConversationEntry(
             id=str(row[0]),
@@ -94,18 +96,18 @@ class AIConversationsRepository:
         )
 
     @staticmethod
-    def _message_from_row(row: tuple[object, ...]) -> AIConversationMessageEntry:
+    def _message_from_row(row: tuple[Any, ...]) -> AIConversationMessageEntry:
         """Convertit une ligne SQLite en message typé."""
         return AIConversationMessageEntry(
             id=str(row[0]),
             conversation_id=str(row[1]),
-            position=int(row[2]),  # type: ignore[arg-type]
+            position=int(row[2]),
             role=str(row[3]),
             content=str(row[4]),
             reasoning_summary=str(row[5]) if row[5] is not None else None,
             llm_call_id=str(row[6]) if row[6] is not None else None,
             model_name=str(row[7]) if row[7] is not None else None,
-            cost_usd=float(row[8]) if row[8] is not None else None,  # type: ignore[arg-type]
+            cost_usd=float(row[8]) if row[8] is not None else None,
             created_at=str(row[9]),
         )
 
@@ -193,20 +195,17 @@ class AIConversationsRepository:
             "SELECT COUNT(*) FROM ai_conversation_messages WHERE conversation_id = ?",
             (conversation_id,),
         )
-        return int(value or 0)  # type: ignore[arg-type]
+        return int(value or 0)
 
     def message_counts(self, conversation_ids: list[str]) -> dict[str, int]:
         """Nombre de messages par conversation (0 pour une conversation sans message)."""
-        if not conversation_ids:
-            return {}
-        placeholders = ", ".join("?" for _ in conversation_ids)
         rows = self._database.execute_fetchall(
             "SELECT conversation_id, COUNT(*) FROM ai_conversation_messages "
-            f"WHERE conversation_id IN ({placeholders}) GROUP BY conversation_id",
-            tuple(conversation_ids),
+            f"WHERE conversation_id {IN_ID_LIST} GROUP BY conversation_id",
+            (id_list(conversation_ids),),
         )
         counts = {conversation_id: 0 for conversation_id in conversation_ids}
-        counts.update({str(row[0]): int(row[1]) for row in rows})  # type: ignore[arg-type]
+        counts.update({str(row[0]): int(row[1]) for row in rows})
         return counts
 
     def append_exchange(

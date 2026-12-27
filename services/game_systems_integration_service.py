@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from api.schemas.game_systems import (
+from models.game_systems import (
     GameSystemFamily,
     GameSystemsIntegrationCatalogResponse,
     RuntimeSourceStatus,

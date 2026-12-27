@@ -1,12 +1,13 @@
 /**
  * Feuille des raccourcis (story 20.14, board `Gestes` 05) : générée depuis `GENERAL_SHORTCUTS`,
  * champ « Chercher un raccourci » (casse et accents ignorés), groupes par contexte. Montrée par
- * l'aide « ? » de la scène.
+ * l'aide « ? » de la scène ; un invité n'y lit pas les gestes réservés aux comptes.
  */
 import { useId, useMemo, useState } from 'react'
 import { getAllShortcuts } from '../../hooks/useKeyboardShortcuts'
+import { useAuthStore } from '../../store/authStore'
 import { redesignAccent, redesignControl, redesignFont, redesignRadius, redesignText } from '../../theme/redesignTokens'
-import { collectHelpShortcuts, formatShortcutLabel, groupHelpShortcuts } from '../../utils/generalShortcuts'
+import { collectHelpShortcuts, formatShortcutLabel, groupHelpShortcuts, openToGuests } from '../../utils/generalShortcuts'
 
 interface Props {
   autoFocus?: boolean
@@ -16,7 +17,9 @@ export function ShortcutsSheet({ autoFocus = false }: Props) {
   const [query, setQuery] = useState('')
   const inputId = useId()
   // Lue au montage : le registre change avec les écrans montés.
-  const entries = useMemo(() => collectHelpShortcuts(getAllShortcuts()), [])
+  const all = useMemo(() => collectHelpShortcuts(getAllShortcuts()), [])
+  const isGuest = useAuthStore((s) => s.user?.role === 'guest')
+  const entries = useMemo(() => (isGuest ? all.filter(openToGuests) : all), [all, isGuest])
   const groups = useMemo(() => groupHelpShortcuts(entries, query, formatShortcutLabel), [entries, query])
 
   return (

@@ -85,3 +85,22 @@ def test_summary_ok_counts():
     assert result.error_count == 0
     assert "0 erreur" in result.summary.lower()
     assert "1" in result.summary  # flags utilisés
+
+
+def test_flag_posed_or_read_by_legacy_condition_is_used():
+    """Un flag posé par ``consequences`` ou lu par l'ancienne ``condition`` sert : aucun avertissement."""
+    doc = _minimal_doc(declared=["VF_POSED", "VF_READ", "VF_UNUSED"])
+    doc["nodes"][0]["consequences"] = {"flag": "vf_posed"}
+    doc["nodes"][0]["choices"] = [
+        {"choiceId": "c1", "text": "Go", "condition": "NOT VF_READ"},
+        {"choiceId": "c2", "text": "Non", "condition": "VF_UNUSED == 1"},
+    ]
+    result = analyze_dialogue_flag_references(doc, catalog_flag_ids=frozenset())
+    assert [w.flag_id for w in result.warnings] == ["VF_UNUSED"]
+
+
+def test_flag_posed_without_declaration_is_not_an_error():
+    """Le catalogue suffit à un flag posé : l'éditeur ne le déclare pas dans ``dialogueFlags``."""
+    doc = _minimal_doc(declared=[])
+    doc["nodes"][0]["consequences"] = {"flag": "CADRAN_EMPORTE"}
+    assert analyze_dialogue_flag_references(doc, catalog_flag_ids=frozenset()).error_count == 0

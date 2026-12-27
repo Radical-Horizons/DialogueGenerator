@@ -3,8 +3,9 @@
  */
 import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { describe, expect, it, vi, beforeEach } from 'vitest'
+import { afterEach, describe, expect, it, vi, beforeEach } from 'vitest'
 import { useGddRevisionStore } from '../../store/gddRevisionStore'
+import { signInAs, signOut } from '../../testFixtures/accounts'
 import { GddNotionSyncSection } from './GddNotionSyncSection'
 
 const mockGetStatus = vi.fn()
@@ -61,8 +62,10 @@ vi.mock('../../api/gddNotionSync', () => ({
 }))
 
 describe('GddNotionSyncSection', () => {
+  afterEach(signOut)
   beforeEach(() => {
     vi.clearAllMocks()
+    signInAs('admin')
     mockPutConfig.mockImplementation(async (body: {
       included_categories?: string[]
       sync_interval_minutes?: number
@@ -170,6 +173,23 @@ describe('GddNotionSyncSection', () => {
       expect.objectContaining({ includedCategories: [] }),
     )
     expect(useGddRevisionStore.getState().revision).toBe(1)
+  })
+
+  it('un auteur lit la configuration et exporte le GDD, sans régler ni lancer', async () => {
+    signInAs('writer')
+    mockGetArchives.mockResolvedValue({
+      archives: [{ archive_id: '20261227-1000', created_at: '2026-12-27T10:00:00Z', size_bytes: 10, categories: [] }],
+    })
+    render(<GddNotionSyncSection />)
+
+    expect(await screen.findByText(/Résumé configuration/i)).toBeInTheDocument()
+    expect(screen.getByText(/Seul l'administrateur règle et lance cette synchronisation/)).toBeInTheDocument()
+    expect(screen.getAllByRole('button').map((button) => button.textContent)).toEqual([
+      'Télécharger tout le GDD local (.zip)',
+      'Export périmètre sync sauvegardé',
+    ])
+    expect(screen.queryByRole('textbox')).not.toBeInTheDocument()
+    expect(screen.queryByRole('checkbox')).not.toBeInTheDocument()
   })
 
   it('affiche le résumé de configuration chargée depuis l’API', async () => {

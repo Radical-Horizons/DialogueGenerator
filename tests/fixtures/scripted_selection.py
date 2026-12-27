@@ -8,7 +8,8 @@ from typing import Any, Dict, List, Mapping, Optional, Sequence, Tuple, Union
 
 from core.context.context_builder import ContextBuilder
 from core.llm.llm_client import DummyLLMClient, passages_containing, scripted_tool_turn
-from core.llm.tool_calling import ToolTurn, ToolTurnUsage
+from core.llm.answers import CallUsage
+from core.llm.tool_calling import ToolTurn
 from services.context_organizer import _ORGANIZE_JSON_CACHE
 from services.gdd_relation_resolver import build_notion_page_id_index
 from services.gdd_system_pages import GddSystemPagesReader
@@ -43,7 +44,7 @@ def choose(*texts: str) -> List[Call]:
 class ScriptedClient(DummyLLMClient):
     """Modèle joué : une étape par tour, la dernière répétée ; garde chaque requête."""
 
-    def __init__(self, steps: Sequence[Step], usage: ToolTurnUsage = ToolTurnUsage(1000, 100, 1100)) -> None:
+    def __init__(self, steps: Sequence[Step], usage: CallUsage = CallUsage(1000, 100, 1100)) -> None:
         """Prépare les tours."""
         super().__init__()
         self.steps = list(steps)
@@ -103,9 +104,8 @@ def build_selection_gdd(
     config.write_text(json.dumps(_RULES, ensure_ascii=False), encoding="utf-8")
     builder = ContextBuilder(config_file_path=config, gdd_categories_path=categories, gdd_import_path=root)
     builder.load_gdd_files()
-    construction = builder._context_construction_service
-    assert construction is not None
+    construction = builder.construction_service
     records = [json.loads(path.read_text(encoding="utf-8")) for path in categories.glob("*/*.json")]
-    construction._relation_index = build_notion_page_id_index(records)
+    construction.relation_index = build_notion_page_id_index(records)
     _ORGANIZE_JSON_CACHE.clear()
     return builder, GddSystemPagesReader(categories)

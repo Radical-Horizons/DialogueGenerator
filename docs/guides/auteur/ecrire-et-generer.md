@@ -31,7 +31,7 @@ Délier : **Délier** sur la même ligne, ou cliquer sur le fil puis Suppr. La r
 
 ## Mécaniques d'une réponse
 
-**+** sous la réponse : test, trait requis, respect, influence, condition, effets.
+**+** sous la réponse (texte requis) : test, trait requis, respect, influence, condition, effets.
 
 Détails : [Mécaniques d'une réponse](mecaniques.md).
 
@@ -48,14 +48,14 @@ Ouvrir l'emplacement :
 
 Remplir l'emplacement :
 
-- Sans IA : cliquer sur **Écrire la réplique…** et taper le texte.
-- Avec l'IA : remplir **CONSIGNE** (optionnel), puis cliquer sur **Générer la suite** (CTRL+↵).
+- Sans IA : cliquer sur **Écrire la réplique de** (PNJ) et taper le texte.
+- Avec l'IA : remplir **CONSIGNE** (optionnel), puis cliquer sur **Générer la suite** ou **Générer** (CTRL+↵).
 
 Coût estimé avant l'envoi, coût réel à l'arrivée. Pendant la génération : **TRACE ▸** (résumé de réflexion), **Interrompre** (ÉCHAP).
 
 ## Options, variantes et validation
 
-Une réplique générée arrive « À VALIDER ».
+Une réplique générée arrive « À VALIDER » (« PROPOSITION » dans le Script, options affichées).
 
 - **Garder** : valider l'option affichée. Les autres options sont écartées.
 - **Variante** : générer une autre option (4 au maximum).
@@ -65,7 +65,7 @@ Une réplique générée arrive « À VALIDER ».
 - ‹ › : option précédente ou suivante. Retouches gardées dans chaque option.
 - **comparer les 4 côte à côte ›** : options en colonnes, dès deux options (Script).
 
-Réplique déjà suivie : **Variante**, **Réessayer** et **Régénérer** (clic droit sur la carte) détachent ses suites, après confirmation. Avec Variante et Régénérer, revenir à l'ancienne option rétablit les liens.
+Réplique déjà suivie : **Variante**, **Réessayer** et **Régénérer** (carte ou clic droit) détachent ses suites, après confirmation. Avec Variante et Régénérer, revenir à l'ancienne option rétablit les liens.
 
 CTRL+Z juste après l'arrivée : réplique et options retirées.
 
@@ -81,7 +81,7 @@ Versions de toute la scène : [Versions de la scène](scene-et-vues.md#retrouver
 
 ## Réécrire une sélection
 
-Compte requis, hors téléphone.
+Hors téléphone.
 
 1. Sélectionner un passage d'une réplique ou d'une réponse, puis CTRL+K.
 2. Écrire une consigne et valider avec ENTRÉE (trois propositions au maximum, ‹ ›).
@@ -112,7 +112,7 @@ Barre d'état : **n ERREURS**, **n AVERTISSEMENTS** ou **AUCUN PROBLÈME**. Cliq
 ## Export Unity
 
 1. **Actions ▾**, puis **Export Unity**. En cas d'erreur de schéma : export arrêté, erreurs listées dans la vue Graphe.
-2. Cliquer sur **Télécharger**. Sans compte : téléchargement direct.
+2. Cliquer sur **Télécharger**.
 
 Fins voulues, versions et état « À VALIDER » absents du JSON Unity.
 
@@ -120,7 +120,7 @@ Plusieurs scènes à la fois : [Exporter plusieurs scènes](accueil.md#exporter-
 
 ## Texte reçu sans place
 
-« TEXTE REÇU SANS PLACE » : texte généré dont la réponse a été supprimée ou reliée ailleurs pendant la génération.
+« TEXTE REÇU SANS PLACE » : texte généré dont la réponse a été supprimée ou reliée ailleurs pendant la génération, ou réplique déjà à quatre options.
 
 - **Copier** : réplique et réponses.
 - **Écarter** : suppression définitive.
@@ -131,4 +131,4 @@ Texte gardé dans ce navigateur, absent de la scène et de l'export.
 
 - « HORS LIGNE — MODIFICATIONS GARDÉES » : saisie gardée dans ce navigateur, envoyée au retour du réseau.
 - « HORS LIGNE — NON ENREGISTRÉ » : stockage du navigateur refusé. Garder l'onglet ouvert.
-- « MODIFICATIONS NON ENREGISTRÉES RETROUVÉES », à la réouverture : cliquer sur **Reprendre** ou **Écarter**. Avec « MODIFIÉ AILLEURS DEPUIS », Reprendre remplace la version enregistrée depuis.
+- « MODIFICATIONS NON ENREGISTRÉES RETROUVÉES », à la réouverture : cliquer sur **Reprendre** ou **Écarter**. Avec « MODIFIÉ AILLEURS DEPUIS », Reprendre [réunit les deux versions](scene-et-vues.md#ecrire-a-deux-dans-la-meme-scene). Avec « SCÈNE RÉCUPÉRÉE D’UNE SAUVEGARDE DEPUIS », il remet la vôtre.

@@ -8,16 +8,15 @@ from __future__ import annotations
 import json
 from dataclasses import dataclass, field
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any, Dict, List, Mapping, Optional
 
 import pytest
 
-from services.document_persistence_service import (
-    DialogueCapabilities,
-    DialogueRevisionConflictError,
-    PersistedDocument,
-    PersistedEditJournal,
-)
+from services.dialogue_access import DialogueCapabilities
+from services.document_persistence_service import PersistedDocument
+from services.edit_journal_service import PersistedEditJournal
+from services.scene_files import DialogueRevisionConflictError
 from services.mechanics_rename import (
     MechanicRenameSourceError,
     MechanicsRenameService,
@@ -146,6 +145,11 @@ class FakePersistence:
     writes: List[str] = field(default_factory=list)
     bump_before_write: Optional[str] = None
 
+    @property
+    def access(self) -> "FakePersistence":
+        """Le double répond aussi des droits."""
+        return self
+
     def can_list(self, document_id: str, current_user: Mapping[str, object], path: Path) -> bool:
         """Listable si le document existe en mémoire."""
         return document_id in self.documents
@@ -156,7 +160,6 @@ class FakePersistence:
         return PersistedDocument(
             document=json.loads(json.dumps(self.documents[document_id])),
             revision=self.revisions[document_id],
-            was_legacy_list=False,
             capabilities=DialogueCapabilities(can_read=True, can_edit=editable, can_delete=editable, is_owner=editable),
         )
 
@@ -287,8 +290,7 @@ def test_apply_renames_hidden_reply_options_of_the_journal(library: FakePersiste
         state["journal"] = renamed
         return revision + 1
 
-    library.read_edit_journal = read
-    library.write_edit_journal = write
+    library.journal = SimpleNamespace(read=read, write=write)
     service = MechanicsRenameService(library, tmp_path, tmp_path / "Journal")
     rows = service.apply("trait", "Empatique", "Empathique", {"scene-a": 3}, None, USER)
 

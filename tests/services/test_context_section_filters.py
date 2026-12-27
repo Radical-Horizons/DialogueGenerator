@@ -9,7 +9,12 @@ from unittest.mock import MagicMock
 
 import pytest
 
-from api.schemas.context import SelectionJustification, SectionFilters, SelectedElement, SelectedElements
+from models.context_selection import (
+    SelectionJustification,
+    SectionFilters,
+    SelectedElement,
+    SelectedElements,
+)
 from core.context.context_builder import ContextBuilder
 from services.context_field_manager import list_field_paths
 from services.context_value_cleaner import clean_context_value
@@ -76,7 +81,7 @@ def test_cached_render_is_the_direct_one(
     selected = {**CONFIGURED, "chapters": ["La nuit sans phare", "Retour au quai", "Marée basse"]}
     direct = render(builder, selected, mode, organization_mode=organization)
     rebuilt = MagicMock(side_effect=AssertionError("fiche rendue de nouveau au lieu d'être relue"))
-    monkeypatch.setattr(builder._context_construction_service, "_build_context_item", rebuilt)
+    monkeypatch.setattr(builder.construction_service, "_build_context_item", rebuilt)
 
     assert render(builder, selected, mode, organization_mode=organization) == direct
 
@@ -104,7 +109,7 @@ WHOLE = {"Nom", "values.Alias", "values.Occupation", "values.Espèce", SUMMARY, 
 def shown(builder: ContextBuilder, structure: Dict[str, Any], category: str, name: str) -> Set[str]:
     """Champs d'une fiche dont le texte entier est dans le contexte rendu ; vide si la fiche est absente."""
     record = next(r for r in getattr(builder, category) if r["Nom"] == name)
-    index = builder._context_construction_service._relation_index
+    index = builder.construction_service.relation_index
     texts: List[str] = [
         str(value)
         for section in structure["sections"]
@@ -205,7 +210,7 @@ def test_exclude_does_not_widen_custom_fields_left_empty(builder: ContextBuilder
     custom = {"character": ["sections.disparue"]}
     filters = SectionFilters(exclude=[SECRETS])
     assert shown_with(builder, "full", filters, field_configs=custom) == {"Nom"}
-    manager = builder._context_construction_service._get_field_manager()
+    manager = builder.construction_service._get_field_manager()
     record = next(r for r in builder.characters if r["Nom"] == HEROINE)
     assert manager.resolve_fields_for_element("character", record, "full", custom["character"]) is None
 

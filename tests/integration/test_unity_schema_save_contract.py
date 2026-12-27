@@ -1,7 +1,7 @@
 """Contrat schéma Unity — chemin réel génération IA → sauvegarde graphe.
 
-Régression : les tests Story 5.x validaient surtout l'export (validate-schema /
-save-and-write) avec des fixtures déjà conformes (node-*, choiceId, arêtes).
+Régression : les tests Story 5.x validaient surtout l'export (validate-schema)
+avec des fixtures déjà conformes (node-*, choiceId, arêtes).
 Le save principal (PUT /documents ← graphToDocument) passait par un validateur
 sans normalisation et n'était pas couvert par un fixture post-LLM.
 """
@@ -16,13 +16,10 @@ from fastapi.testclient import TestClient
 
 from api.dependencies import get_config_service
 from api.main import app
-from api.utils.unity_schema_validator import validate_unity_json_structured
-from services.graph_conversion_service import GraphConversionService
+from services.unity_schema_validator import validate_unity_json_structured
+from services.unity_export_rendering import render_persisted_export
 from services.unity_export_validation_service import validate_unity_export_document
-from tests.fixtures.unity_post_generation import (
-    RAW_POST_GENERATION_DOCUMENT,
-    react_flow_graph_payload,
-)
+from tests.fixtures.unity_post_generation import RAW_POST_GENERATION_DOCUMENT
 
 client = TestClient(app)
 
@@ -46,17 +43,23 @@ class TestUnitySchemaSaveContract:
         blob = json.dumps(errors, ensure_ascii=False)
         assert "flag" in blob.lower() or "FLAG_rencontre" in blob
 
-    def test_export_pipeline_heals_post_generation_document(self) -> None:
-        """validate-schema / export : graph → normaliseur → schéma OK."""
-        nodes, edges = react_flow_graph_payload()
-        document = GraphConversionService.graph_to_unity_document(nodes, edges)
-        result = validate_unity_export_document(document)
-        assert result.is_valid is True, result.errors
-        choice = document["nodes"][0]["choices"][0]
+    def test_export_pipeline_heals_post_generation_document(self, tmp_path: Path) -> None:
+        """Un fichier sorti brut du modèle s'exporte conforme, sans être réécrit."""
+        source = json.dumps(RAW_POST_GENERATION_DOCUMENT, ensure_ascii=False)
+        (tmp_path / "brut.json").write_text(source, encoding="utf-8")
+        mock_config = MagicMock()
+        mock_config.get_unity_dialogues_path.return_value = str(tmp_path)
+
+        export = render_persisted_export(mock_config, "brut")
+
+        assert export.validation.is_valid is True, export.validation.errors
+        node = export.document["nodes"][0]
+        choice = node["choices"][0]
         assert choice["choiceId"] == "choice_START_0"
         assert choice["targetNode"] == "END"
         assert choice["test"] == "Volonté+Adaptabilité:12"
-        assert document["nodes"][0]["consequences"]["flag"] == "FLAG_RENCONTRE_VALKAZER_INIT"
+        assert node["consequences"]["flag"] == "FLAG_RENCONTRE_VALKAZER_INIT"
+        assert (tmp_path / "brut.json").read_text(encoding="utf-8") == source
 
     def test_put_document_persists_healed_post_generation_payload(
         self, tmp_path: Path

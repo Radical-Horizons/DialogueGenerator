@@ -320,6 +320,10 @@ class InMemoryBatchJobManager:
         task = self._tasks.get(job_id)
         return task is not None and not task.done()
 
+    def live_task_count(self) -> int:
+        """Nombre de lots qui tournent dans ce process."""
+        return sum(not task.done() for task in self._tasks.values())
+
     async def start_cleanup_task(self) -> None:
         """Démarre la tâche de nettoyage périodique des jobs expirés.
 

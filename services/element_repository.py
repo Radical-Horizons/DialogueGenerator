@@ -1,10 +1,10 @@
 """Repository pour l'accès aux éléments GDD par nom avec normalisation."""
 import logging
-import unicodedata
 from enum import Enum
 from typing import Dict, List, Optional, Any
 
 from services.gdd_loader import GDDData
+from utils.text_folding import comparable_name
 
 logger = logging.getLogger(__name__)
 
@@ -52,7 +52,7 @@ class ElementRepository:
         Args:
             gdd_data: Instance de GDDData contenant les données chargées.
         """
-        self._gdd_data = gdd_data
+        self.gdd_data = gdd_data
     
     @staticmethod
     def _normalize_string_for_matching(text: str) -> str:
@@ -66,19 +66,7 @@ class ElementRepository:
         """
         if not text:
             return text
-        # Normaliser les apostrophes typographiques vers apostrophe droite
-        # U+2019 (') -> U+0027 (')
-        # U+2018 (') -> U+0027 (')
-        # U+201C (") -> U+0022 (")
-        # U+201D (") -> U+0022 (")
-        normalized = text.replace('\u2019', "'").replace('\u2018', "'")
-        normalized = normalized.replace('\u201C', '"').replace('\u201D', '"')
-        # Normaliser les espaces insécables
-        normalized = normalized.replace('\u00A0', ' ')
-        # Insensible aux accents (ex. Uresair → Uresaïr)
-        folded = unicodedata.normalize("NFKD", normalized)
-        ascii_folded = "".join(c for c in folded if not unicodedata.combining(c))
-        return ascii_folded.strip().casefold()
+        return comparable_name(text)
     
     def _alias_tokens(self, element_data: Dict[str, Any]) -> List[str]:
         """Extrait les alias normalisés d'un élément GDD."""
@@ -127,20 +115,8 @@ class ElementRepository:
         Returns:
             Liste des éléments (peut être vide).
         """
-        attribute_name = category.value
-        element_list = getattr(self._gdd_data, attribute_name, None)
-        
-        if element_list is None:
-            return []
-        
-        # Pour macro_structure et micro_structure qui sont des dict, retourner une liste vide
-        if isinstance(element_list, dict):
-            return []
-        
-        if isinstance(element_list, list):
-            return element_list
-        
-        return []
+        element_list = getattr(self.gdd_data, category.value, None)
+        return element_list if isinstance(element_list, list) else []
     
     def _get_element_details_by_name(
         self,

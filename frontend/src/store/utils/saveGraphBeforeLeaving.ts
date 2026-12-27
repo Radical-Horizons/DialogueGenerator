@@ -3,7 +3,7 @@
  * nouvelle scène, démontage du graphe). Une réponse (génération payée, saisie) peut arriver
  * pendant le PUT : on réenregistre donc tant qu'il en arrive.
  */
-import type { SaveGraphResponse } from '../../types/graph'
+import type { SaveOutcome } from '../../types/graph'
 import { API_TIMEOUTS } from '../../constants'
 import { useGraphStore } from '../graphStore'
 import { captureDialogueOrigin, isOriginStillOpen } from './dialogueOrigin'
@@ -39,7 +39,7 @@ const waitForInFlightSave = (timeoutMs: number) => waitUntilIdle((state) => stat
 
 /** Rejette avec l'erreur de l'enregistrement ; résout quand plus rien n'est en attente. */
 export async function saveGraphBeforeLeaving(
-  onSaved?: (response: SaveGraphResponse | undefined) => void,
+  onSaved?: (response: SaveOutcome | undefined) => void,
 ): Promise<void> {
   let sentSeq: number | null = null
   const deadline = Date.now() + IN_FLIGHT_SAVE_WAIT_MS
@@ -59,13 +59,12 @@ export async function saveGraphBeforeLeaving(
 
 /**
  * Le graphe se démonte (quitter la scène : palette, liens, retour arrière) : on enregistre ce
- * dialogue-là après le PUT et la génération en vol, avec les gardes de l'autosave (document en
- * suppression, graphe vide jamais modifié). Pas de minuteur : une microtâche laisse passer ce que le
- * démontage écrit encore dans le store, et l'enregistrement part avant que l'onglet ne puisse se
- * fermer sur un autre écran.
+ * dialogue-là après le PUT et la génération en vol, sauf si le document est en suppression. Pas de
+ * minuteur : une microtâche laisse passer ce que le démontage écrit encore dans le store, et
+ * l'enregistrement part avant que l'onglet ne puisse se fermer sur un autre écran.
  */
 export async function saveGraphOnUnmount(
-  onSaved?: (response: SaveGraphResponse | undefined) => void,
+  onSaved?: (response: SaveOutcome | undefined) => void,
 ): Promise<void> {
   const origin = captureDialogueOrigin(useGraphStore.getState())
   await Promise.resolve()
@@ -79,8 +78,6 @@ export async function saveGraphOnUnmount(
     if (!isOriginStillOpen(origin, state) || state.isDeletingDocument) return
     if ((state.isSaving || state.isGenerating) && Date.now() < deadline) continue
     if (!state.hasUnsavedChanges || state.clientSeq === sentSeq) return
-    // Même règle que l'autosave : un graphe vide ne s'écrit pas, sauf fiche, titre ou flags changés.
-    if (state.nodes.length === 0 && !state.sceneDirty && !state.titleDirty && !state.flagsDirty) return
     sentSeq = state.clientSeq
     const response = await state.saveDialogue()
     onSaved?.(response)

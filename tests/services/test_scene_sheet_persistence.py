@@ -7,17 +7,15 @@ from unittest.mock import MagicMock
 
 import pytest
 
-from services.document_persistence_service import (
-    DialogueRevisionConflictError,
-    DocumentPersistenceService,
-    scene_sheet_path,
-)
+from services import document_persistence_service
+from services.document_persistence_service import DocumentPersistenceService
+from services.scene_files import DialogueRevisionConflictError, scene_sheet_path
 from services.repositories.sqlite.connection import DatabaseConnection
 from services.repositories.sqlite.dialogues_index_repository import (
     DialoguesIndexRepository,
 )
-from services.unity_dialogue_download_service import read_document_download_payload
 from services.unity_export_normalizer import normalize_unity_export_document
+from services.unity_export_rendering import render_persisted_export
 
 SHEET: dict[str, object] = {
     "npcs": [{"entryId": "id-npc", "name": "PNJ de test"}],
@@ -121,6 +119,38 @@ def test_creation_does_not_inherit_an_orphan_sheet(
     assert not companion.exists()
 
 
+def test_a_lost_creation_race_leaves_the_winner_whole(
+    service: DocumentPersistenceService,
+    dialogue_dir: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Un autre processus crée le même dialogue entre le contrôle et l'écriture : il garde tout."""
+    create_file = document_persistence_service.create_file
+    companion = scene_sheet_path(dialogue_dir, "race")
+
+    def beaten(path: Path, content: bytes) -> None:
+        """L'autre processus écrit dialogue, fiche et révision juste avant celui-ci."""
+        path.write_text(json.dumps(_document(title="Le premier")), encoding="utf-8")
+        companion.parent.mkdir(parents=True)
+        companion.write_text(json.dumps(SHEET), encoding="utf-8")
+        (dialogue_dir / "race.meta").write_text(
+            json.dumps({"revision": 1, "save_id": "premier"}), encoding="utf-8"
+        )
+        create_file(path, content)
+
+    monkeypatch.setattr(document_persistence_service, "create_file", beaten)
+    with pytest.raises(DialogueRevisionConflictError) as refused:
+        service.write_document(
+            dialogue_dir, "race", _document(title="Le second"), 1, ADMIN, create_only=True
+        )
+
+    assert refused.value.scene == SHEET
+    persisted = service.read_document(dialogue_dir, "race", ADMIN)
+    assert persisted.document["title"] == "Le premier"
+    assert persisted.scene == SHEET
+    assert persisted.save_id == "premier"
+
+
 @pytest.mark.parametrize("scene", [[], "fiche", 3])
 def test_malformed_scene_writes_nothing(
     service: DocumentPersistenceService, dialogue_dir: Path, scene: object
@@ -146,7 +176,7 @@ def test_failure_after_the_companion_restores_document_meta_and_sheet(
         scene_sheet_path(dialogue_dir, "fail"),
     ]
     before = [path.read_bytes() for path in paths]
-    original_replace = service._replace_file
+    original_replace = document_persistence_service.replace_file
     failures: list[Path] = []
 
     def failing_replace(path: Path, content: bytes) -> None:
@@ -155,7 +185,7 @@ def test_failure_after_the_companion_restores_document_meta_and_sheet(
             raise OSError("disque plein")
         original_replace(path, content)
 
-    monkeypatch.setattr(service, "_replace_file", failing_replace)
+    monkeypatch.setattr(document_persistence_service, "replace_file", failing_replace)
 
     with pytest.raises(OSError):
         service.write_document(
@@ -235,14 +265,14 @@ def test_export_normalizer_drops_the_sheet_without_touching_the_source() -> None
     assert source["scene"] == SHEET
 
 
-def test_download_never_serves_a_sheet(dialogue_dir: Path) -> None:
-    """Même un fichier posé à la main avec ``scene`` est téléchargé sans elle."""
+def test_export_never_carries_a_sheet(dialogue_dir: Path) -> None:
+    """Même un fichier posé à la main avec ``scene`` est livré sans elle."""
     (dialogue_dir / "hand.json").write_text(
         json.dumps(_document(scene=SHEET)), encoding="utf-8"
     )
     config = MagicMock()
     config.get_unity_dialogues_path.return_value = str(dialogue_dir)
 
-    content, _filename = read_document_download_payload(config, "hand")
+    export = render_persisted_export(config, "hand")
 
-    assert "scene" not in json.loads(content)
+    assert "scene" not in json.loads(export.json_content)

@@ -36,7 +36,7 @@ def test_middleware_allows_under_budget(temp_budget_file):
     test_app = FastAPI()
     test_app.add_middleware(CostGovernanceMiddleware)
     
-    @test_app.post("/api/v1/dialogues/generate/unity-dialogue")
+    @test_app.post("/api/v1/unity-dialogues/graph/generate-node")
     async def test_generate():
         return JSONResponse(content={"status": "generated"})
     
@@ -46,7 +46,7 @@ def test_middleware_allows_under_budget(temp_budget_file):
         
         # Budget: 0€ dépensés sur 100€ (0%)
         response = client.post(
-            "/api/v1/dialogues/generate/unity-dialogue",
+            "/api/v1/unity-dialogues/graph/generate-node",
             json={"test": "data"}
         )
         
@@ -62,13 +62,14 @@ def test_middleware_blocks_at_100_percent(temp_budget_file):
     # Configurer le budget à 100€ dépensés sur 100€ (100%)
     repository = FileCostBudgetRepository(storage_file=str(temp_budget_file))
     current_month = datetime.now().strftime("%Y-%m")
-    repository.update_budget("default_user", current_month, 100.0, 100.0)
+    repository.set_quota("default_user", current_month, 100.0)
+    repository.add_cost("default_user", current_month, 100.0, 100.0)
     
     # Créer l'app de test avec le middleware
     test_app = FastAPI()
     test_app.add_middleware(CostGovernanceMiddleware)
     
-    @test_app.post("/api/v1/dialogues/generate/unity-dialogue")
+    @test_app.post("/api/v1/unity-dialogues/graph/generate-node")
     async def test_generate():
         return JSONResponse(content={"status": "generated"})
     
@@ -78,7 +79,7 @@ def test_middleware_blocks_at_100_percent(temp_budget_file):
         
         # Tenter une génération
         response = client.post(
-            "/api/v1/dialogues/generate/unity-dialogue",
+            "/api/v1/unity-dialogues/graph/generate-node",
             json={"test": "data"}
         )
         
@@ -99,12 +100,12 @@ def test_middleware_blocks_when_budget_file_is_unreadable(temp_budget_file):
     test_app = FastAPI()
     test_app.add_middleware(CostGovernanceMiddleware)
 
-    @test_app.post("/api/v1/dialogues/generate/unity-dialogue")
+    @test_app.post("/api/v1/unity-dialogues/graph/generate-node")
     async def test_generate():
         return JSONResponse(content={"status": "generated"})
 
     with patch("api.middleware.cost_governance.get_cost_budget_repository", return_value=repository):
-        response = TestClient(test_app).post("/api/v1/dialogues/generate/unity-dialogue", json={})
+        response = TestClient(test_app).post("/api/v1/unity-dialogues/graph/generate-node", json={})
 
     assert response.status_code == 500
     assert response.json()["error"]["code"] == "BUDGET_CHECK_ERROR"
@@ -119,14 +120,14 @@ def test_a_route_failure_is_not_reported_as_a_budget_error(temp_budget_file, fai
     test_app.add_middleware(CostGovernanceMiddleware)
     calls: list[str] = []
 
-    @test_app.post("/api/v1/dialogues/generate/unity-dialogue")
+    @test_app.post("/api/v1/unity-dialogues/graph/generate-node")
     async def test_generate() -> None:
         calls.append("generate")
         raise failure
 
     with patch("api.middleware.cost_governance.get_cost_budget_repository", return_value=repository):
         with pytest.raises(type(failure)):
-            TestClient(test_app).post("/api/v1/dialogues/generate/unity-dialogue", json={})
+            TestClient(test_app).post("/api/v1/unity-dialogues/graph/generate-node", json={})
 
     assert calls == ["generate"]
 
@@ -138,13 +139,14 @@ def test_middleware_warns_at_90_percent(temp_budget_file):
     # Configurer le budget à 90€ dépensés sur 100€ (90%)
     repository = FileCostBudgetRepository(storage_file=str(temp_budget_file))
     current_month = datetime.now().strftime("%Y-%m")
-    repository.update_budget("default_user", current_month, 90.0, 100.0)
+    repository.set_quota("default_user", current_month, 100.0)
+    repository.add_cost("default_user", current_month, 90.0, 100.0)
     
     # Créer l'app de test avec le middleware
     test_app = FastAPI()
     test_app.add_middleware(CostGovernanceMiddleware)
     
-    @test_app.post("/api/v1/dialogues/generate/unity-dialogue")
+    @test_app.post("/api/v1/unity-dialogues/graph/generate-node")
     async def test_generate():
         return JSONResponse(content={"status": "generated"})
     
@@ -154,7 +156,7 @@ def test_middleware_warns_at_90_percent(temp_budget_file):
         
         # Tenter une génération
         response = client.post(
-            "/api/v1/dialogues/generate/unity-dialogue",
+            "/api/v1/unity-dialogues/graph/generate-node",
             json={"test": "data"}
         )
         
@@ -193,7 +195,7 @@ def test_middleware_concurrent_requests_under_budget(temp_budget_file):
     test_app = FastAPI()
     test_app.add_middleware(CostGovernanceMiddleware)
     
-    @test_app.post("/api/v1/dialogues/generate/unity-dialogue")
+    @test_app.post("/api/v1/unity-dialogues/graph/generate-node")
     async def test_generate():
         return JSONResponse(content={"status": "generated"})
     
@@ -208,7 +210,7 @@ def test_middleware_concurrent_requests_under_budget(temp_budget_file):
             """Faire une requête POST."""
             try:
                 response = client.post(
-                    "/api/v1/dialogues/generate/unity-dialogue",
+                    "/api/v1/unity-dialogues/graph/generate-node",
                     json={"test": f"data_{thread_id}"}
                 )
                 responses.append((thread_id, response.status_code))
@@ -242,13 +244,14 @@ def test_middleware_concurrent_requests_at_90_percent(temp_budget_file):
     # Configurer le budget à 90€ dépensés sur 100€ (90%)
     repository = FileCostBudgetRepository(storage_file=str(temp_budget_file))
     current_month = datetime.now().strftime("%Y-%m")
-    repository.update_budget("default_user", current_month, 90.0, 100.0)
+    repository.set_quota("default_user", current_month, 100.0)
+    repository.add_cost("default_user", current_month, 90.0, 100.0)
     
     # Créer l'app de test avec le middleware
     test_app = FastAPI()
     test_app.add_middleware(CostGovernanceMiddleware)
     
-    @test_app.post("/api/v1/dialogues/generate/unity-dialogue")
+    @test_app.post("/api/v1/unity-dialogues/graph/generate-node")
     async def test_generate():
         return JSONResponse(content={"status": "generated"})
     
@@ -261,7 +264,7 @@ def test_middleware_concurrent_requests_at_90_percent(temp_budget_file):
         def make_request(thread_id: int):
             """Faire une requête POST."""
             response = client.post(
-                "/api/v1/dialogues/generate/unity-dialogue",
+                "/api/v1/unity-dialogues/graph/generate-node",
                 json={"test": f"data_{thread_id}"}
             )
             responses.append((thread_id, response.status_code))
@@ -293,7 +296,7 @@ def test_middleware_resolve_model_uses_x_llm_model_header_when_known() -> None:
         "type": "http",
         "asgi": {"version": "3.0"},
         "method": "POST",
-        "path": "/api/v1/dialogues/generate/jobs",
+        "path": "/api/v1/unity-dialogues/graph/generate-node",
         "raw_path": b"/",
         "root_path": "",
         "scheme": "http",
@@ -317,7 +320,7 @@ def test_middleware_resolve_model_ignores_unknown_x_llm_model_header() -> None:
         "type": "http",
         "asgi": {"version": "3.0"},
         "method": "POST",
-        "path": "/api/v1/dialogues/generate/jobs",
+        "path": "/api/v1/unity-dialogues/graph/generate-node",
         "raw_path": b"/",
         "root_path": "",
         "scheme": "http",

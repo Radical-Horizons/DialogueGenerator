@@ -3,8 +3,9 @@
  */
 import type { CSSProperties } from 'react'
 import { Link } from 'react-router-dom'
+import { selectIsGuest } from '../../store/authSelectors'
 import { useAuthStore } from '../../store/authStore'
-import { useCommandPalette } from '../../hooks/useCommandPalette'
+import { useCommandPaletteStore } from '../../store/commandPaletteStore'
 import { useKeyboardShortcuts } from '../../hooks/useKeyboardShortcuts'
 import { settingsHref } from '../../utils/settingsModel'
 import { HelpLink } from '../help/HelpLink'
@@ -29,28 +30,26 @@ const headerMonoLinkStyle: CSSProperties = {
   minWidth: TOUCH_TARGET_MIN_PX,
   boxSizing: 'border-box',
   padding: '0 0.25rem',
-  backgroundColor: 'transparent',
   border: 'none',
   cursor: 'pointer',
   fontFamily: redesignFont.mono,
   fontSize: '10.5px',
   letterSpacing: '0.08em',
   textTransform: 'uppercase',
-  color: redesignText.label,
   whiteSpace: 'nowrap',
 }
 
 export function Header() {
   const { user, isAuthenticated } = useAuthStore()
-  const commandPalette = useCommandPalette()
+  const openPalette = useCommandPaletteStore((s) => s.open)
   const { openSettings } = useOpenSettings()
-  // Même règle que la pastille de compte : sans session écrivain, pas de réglages.
-  const canOpenSettings = Boolean(isAuthenticated && user && user.role !== 'guest')
+  // `/login` garde cet en-tête pour l'invité, à qui les Réglages sont fermés.
+  const canOpenSettings = !selectIsGuest({ user, isAuthenticated })
   useKeyboardShortcuts(
     [
       {
         key: 'ctrl+k',
-        handler: () => commandPalette.open(),
+        handler: openPalette,
         description: 'Ouvrir la palette de commandes',
         enabled: isAuthenticated,
       },
@@ -61,7 +60,7 @@ export function Header() {
         enabled: canOpenSettings,
       },
     ],
-    [canOpenSettings, openSettings, isAuthenticated, commandPalette]
+    [canOpenSettings, openSettings, isAuthenticated]
   )
 
   return (
@@ -117,22 +116,6 @@ export function Header() {
             <span style={{ color: redesignAccent.base, fontStyle: 'italic' }}>Generator</span>
           </Link>
         </h1>
-        {user?.role === 'guest' && (
-          <span
-            data-testid="guest-mode-banner"
-            role="status"
-            style={{
-              fontFamily: redesignFont.mono,
-              fontSize: '10px',
-              letterSpacing: '0.09em',
-              textTransform: 'uppercase',
-              color: redesignText.label,
-              whiteSpace: 'nowrap',
-            }}
-          >
-            Invité — lecture seule
-          </span>
-        )}
         {/* Horodatage de build : en info-bulle seulement, il n'a pas sa place dans le chrome. */}
         <span
           title={`Date de compilation : ${new Date(__BUILD_DATE__).toLocaleString('fr-FR')}`}
@@ -153,8 +136,9 @@ export function Header() {
           {/* Écran 1c : la recherche est un libellé mono, pas un champ. */}
           <button
             type="button"
-            onClick={() => commandPalette.open()}
+            onClick={openPalette}
             aria-label="Rechercher une action, un personnage, un lieu"
+            className="dg-label-btn"
             style={{
               display: 'flex',
               alignItems: 'center',
@@ -162,21 +146,13 @@ export function Header() {
               minHeight: TOUCH_TARGET_MIN_PX,
               boxSizing: 'border-box',
               padding: '0 0.25rem',
-              backgroundColor: 'transparent',
               border: 'none',
               cursor: 'pointer',
               fontFamily: redesignFont.mono,
               fontSize: '10.5px',
               letterSpacing: '0.08em',
               textTransform: 'uppercase',
-              color: redesignText.label,
               whiteSpace: 'nowrap',
-            }}
-            onMouseEnter={(e) => {
-              e.currentTarget.style.color = theme.text.secondary
-            }}
-            onMouseLeave={(e) => {
-              e.currentTarget.style.color = redesignText.label
             }}
           >
             <span aria-hidden>{formatShortcut('ctrl+k')}</span>
@@ -190,13 +166,8 @@ export function Header() {
       <div style={{ flex: '1 1 auto', display: 'flex', justifyContent: 'flex-end', alignItems: 'center', gap: '0.75rem', minWidth: 0, flexWrap: 'wrap' }}>
         <HelpLink
           data-testid="header-help-link"
+          className="dg-label-btn"
           style={{ ...headerMonoLinkStyle, textDecoration: 'none' }}
-          onMouseEnter={(e) => {
-            e.currentTarget.style.color = theme.text.secondary
-          }}
-          onMouseLeave={(e) => {
-            e.currentTarget.style.color = redesignText.label
-          }}
         >
           Aide
         </HelpLink>
@@ -205,13 +176,8 @@ export function Header() {
             to={settingsHref()}
             data-testid="header-settings-link"
             aria-keyshortcuts="Control+,"
+            className="dg-label-btn"
             style={{ ...headerMonoLinkStyle, textDecoration: 'none' }}
-            onMouseEnter={(e) => {
-              e.currentTarget.style.color = theme.text.secondary
-            }}
-            onMouseLeave={(e) => {
-              e.currentTarget.style.color = redesignText.label
-            }}
           >
             Réglages
           </Link>

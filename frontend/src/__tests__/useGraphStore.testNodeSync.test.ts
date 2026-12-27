@@ -8,7 +8,6 @@ import type { Choice } from '../types/dialogueNode'
 
 // Mock graphAPI
 vi.mock('../api/graph', () => ({
-  saveGraphAndWrite: vi.fn(),
   generateNode: vi.fn(),
   validateGraph: vi.fn(),
 }))

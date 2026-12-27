@@ -7,36 +7,38 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { act } from '@testing-library/react'
 import { useDetachWarningStore } from './detachWarningStore'
 import { useGraphStore } from './graphStore'
+import { useWriteSlotStore } from './writeSlotStore'
 import {
   generatedKey,
-  TARGET_CHANGED_MESSAGE,
-  MAX_REPLY_OPTIONS,
   openingSlotKey,
-  useWriteSlotStore,
+  TARGET_CHANGED_MESSAGE,
   variantKey,
+  writeSlotKey,
   type WriteSlotTarget,
-} from './writeSlotStore'
-import { cancelGenerateNodeJob, createGenerateNodeJob } from '../api/graphGenerationJobs'
-import { cancelGenerationJob, createGenerationJob } from '../api/dialogues'
+} from './writeSlot/model'
+import { MAX_REPLY_OPTIONS } from '../utils/editJournalModel'
+import { cancelGenerateNodeJob, createGenerateNodeJob, createOpeningJob } from '../api/graphGenerationJobs'
 import { postOptionKept } from '../api/llmUsage'
 import { getBudget } from '../api/costs'
+import { putDocument } from '../api/documents'
 import { commitNodeText } from './utils/nodeTextField'
 import { useEditJournalStore } from './editJournalStore'
 import { useReceivedTextsStore } from './receivedTexts'
 import { useLLMStore } from './llmStore'
 import { GRAPH_DEFAULT_REPLY_INSTRUCTION } from '../utils/sceneSheet'
-import { writeSlotKey } from './writeSlotStore'
+import { FakeEventSource } from '../testFixtures/generationJobs'
+import { loadScene } from '../testFixtures/loadScene'
 
 vi.mock('../api/graphGenerationJobs', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../api/graphGenerationJobs')>()),
   createGenerateNodeJob: vi.fn(),
+  createOpeningJob: vi.fn(),
   cancelGenerateNodeJob: vi.fn(),
 }))
 
-vi.mock('../api/dialogues', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('../api/dialogues')>()),
-  createGenerationJob: vi.fn(),
-  cancelGenerationJob: vi.fn(),
+vi.mock('../api/graph', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../api/graph')>()),
+  validateGraph: vi.fn().mockResolvedValue({ valid: true, errors: [], warnings: [] }),
 }))
 
 vi.mock('../api/llmUsage', async (importOriginal) => ({
@@ -50,9 +52,9 @@ vi.mock('../api/costs', () => ({
 
 vi.mock('../api/documents', () => ({
   getDocument: vi.fn(),
-  getLayout: vi.fn().mockRejectedValue(new Error('pas de layout')),
-  putDocument: vi.fn(),
-  putLayout: vi.fn(),
+  getLayout: vi.fn(),
+  putDocument: vi.fn().mockResolvedValue({ revision: 2 }),
+  putLayout: vi.fn().mockResolvedValue({ revision: 2 }),
   putDocumentKeepalive: vi.fn(),
   putLayoutKeepalive: vi.fn(),
 }))
@@ -70,27 +72,6 @@ vi.mock('../utils/graphJournal', async (importOriginal) => ({
   readJournalEntry: vi.fn().mockResolvedValue(null),
   discardJournal: vi.fn().mockResolvedValue(undefined),
 }))
-
-class FakeEventSource {
-  static readonly CONNECTING = 0
-  static readonly OPEN = 1
-  static readonly CLOSED = 2
-  static instances: FakeEventSource[] = []
-  readyState = 1
-  onopen: (() => void) | null = null
-  onmessage: ((event: { data: string }) => void) | null = null
-  onerror: (() => void) | null = null
-  constructor(readonly url: string) {
-    FakeEventSource.instances.push(this)
-  }
-  addEventListener() {}
-  close() {
-    this.readyState = 2
-  }
-  emit(data: Record<string, unknown>) {
-    this.onmessage?.({ data: JSON.stringify(data) })
-  }
-}
 
 const SCENE = 'forge'
 const DOC = {
@@ -117,11 +98,7 @@ const result = (line: string, choice = 'Adieu.') => ({
   parent_node_id: 'START',
 })
 
-async function load(doc: unknown = DOC, id = SCENE) {
-  await act(async () => {
-    await useGraphStore.getState().loadDialogueFromRawJson(JSON.stringify(doc), id)
-  })
-}
+const load = (doc: object = DOC, id = SCENE) => loadScene(doc, id)
 
 const source = () => FakeEventSource.instances[FakeEventSource.instances.length - 1]
 const reply = (gk = GK) => useWriteSlotStore.getState().replies[gk]
@@ -130,13 +107,6 @@ const lineOf = (id: string) => node(id)?.data?.line
 const startChoices = () => node('START')?.data?.choices as Array<{ choiceId: string; targetNode?: string }>
 
 let jobCount = 0
-const realAccept = useGraphStore.getState().acceptNode
-/** `acceptNode` sans réseau : le statut seul, comme la mise à jour optimiste du store. */
-const acceptLocally = vi.fn(async (nodeId: string) => {
-  useGraphStore.setState((state) => ({
-    nodes: state.nodes.map((n) => (n.id === nodeId ? { ...n, data: { ...n.data, status: 'accepted' } } : n)),
-  }))
-})
 async function complete(line: string, callId: string, cost = 0.02, intention?: string) {
   await act(async () => {
     const payload = result(line)
@@ -197,8 +167,7 @@ describe('writeSlotStore — options sur place (story 20.11 lot C)', () => {
     vi.stubGlobal('cancelAnimationFrame', () => {})
     vi.mocked(createGenerateNodeJob).mockReset()
     vi.mocked(cancelGenerateNodeJob).mockReset()
-    vi.mocked(createGenerationJob).mockReset()
-    vi.mocked(cancelGenerationJob).mockReset()
+    vi.mocked(createOpeningJob).mockReset()
     vi.mocked(postOptionKept).mockReset()
     vi.mocked(postOptionKept).mockResolvedValue({ call_id: 'x', option_rank: 1, option_count: 1 })
     useWriteSlotStore.getState().reset()
@@ -207,7 +176,6 @@ describe('writeSlotStore — options sur place (story 20.11 lot C)', () => {
   })
 
   afterEach(() => {
-    useGraphStore.setState({ acceptNode: realAccept })
     useWriteSlotStore.getState().reset()
     vi.unstubAllGlobals()
   })
@@ -351,11 +319,9 @@ describe('writeSlotStore — options sur place (story 20.11 lot C)', () => {
     await variant('Deux.', 'call-2')
     await variant('Trois.', 'call-3')
     act(() => useWriteSlotStore.getState().showOption('gen-1', 1))
-    useGraphStore.setState({ acceptNode: acceptLocally })
     await act(async () => {
       await useWriteSlotStore.getState().keepOption('gen-1')
     })
-    expect(acceptLocally).toHaveBeenCalledWith('gen-1')
     expect(node('gen-1')?.data?.status).toBe('accepted')
     expect(lineOf('gen-1')).toBe('Deux.')
     expect(reply()).toBeUndefined()
@@ -371,7 +337,6 @@ describe('writeSlotStore — options sur place (story 20.11 lot C)', () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
     vi.mocked(postOptionKept).mockRejectedValue(new Error('réseau'))
     await firstReply()
-    useGraphStore.setState({ acceptNode: acceptLocally })
     await act(async () => {
       await useWriteSlotStore.getState().keepOption('gen-1')
     })
@@ -447,6 +412,39 @@ describe('writeSlotStore — options sur place (story 20.11 lot C)', () => {
     expect(lineOf('gen-1')).toBe('Je ne répare rien.')
   })
 
+  it('« GDD modifié » : le contexte noté suit l’option affichée, dans la carte et dans le document', async () => {
+    const noted = (n: number) => ({
+      context_gdd_content_fingerprint: `v2:${n}`,
+      context_gdd_selections: { characters_full: [`Fiche ${n}`] },
+    })
+    const notes = () => {
+      const saved = (useGraphStore.getState().document as { nodes: Record<string, unknown>[] }).nodes.find((n) => n.id === 'gen-1')
+      return [node('gen-1')?.data, saved].map((data) => [
+        data?.contextGddContentFingerprint,
+        (data?.gddContextSelectionsSnapshot as { characters_full?: string[] } | undefined)?.characters_full?.[0],
+      ])
+    }
+    const variant = async (line: string, extra: object) => {
+      await act(async () => {
+        await useWriteSlotStore.getState().variant('gen-1')
+      })
+      await act(async () => {
+        source().emit({ type: 'complete', result: { ...result(line), ...extra }, cost_usd: 0.02, call_id: line })
+      })
+    }
+    await firstReply()
+    expect(notes()).toEqual([[undefined, undefined], [undefined, undefined]])
+
+    await variant('Deux.', noted(2))
+    await variant('Trois.', noted(3))
+    expect(notes()).toEqual([['v2:3', 'Fiche 3'], ['v2:3', 'Fiche 3']])
+
+    act(() => useWriteSlotStore.getState().showOption('gen-1', 1))
+    expect(notes()).toEqual([['v2:2', 'Fiche 2'], ['v2:2', 'Fiche 2']])
+    act(() => useWriteSlotStore.getState().showOption('gen-1', 0))
+    expect(notes()).toEqual([[undefined, undefined], [undefined, undefined]])
+  })
+
   it('Garder pendant une variante : le job est annulé, la variante retirée', async () => {
     vi.mocked(cancelGenerateNodeJob).mockResolvedValue({ success: true } as never)
     await firstReply()
@@ -455,7 +453,6 @@ describe('writeSlotStore — options sur place (story 20.11 lot C)', () => {
     })
     const jobId = useWriteSlotStore.getState().generations[VK]?.jobId
     expect(jobId).toBeTruthy()
-    useGraphStore.setState({ acceptNode: acceptLocally })
     await act(async () => {
       await useWriteSlotStore.getState().keepOption('gen-1')
     })
@@ -463,14 +460,15 @@ describe('writeSlotStore — options sur place (story 20.11 lot C)', () => {
     expect(useWriteSlotStore.getState().generations[VK]).toBeUndefined()
   })
 
-  it('Garder refusé par le serveur : les options restent', async () => {
+  it('Garder sans pouvoir enregistrer : À VALIDER, les options restent', async () => {
     const error = vi.spyOn(console, 'error').mockImplementation(() => {})
     await firstReply()
     await variant('Deux.', 'call-2')
-    useGraphStore.setState({ acceptNode: vi.fn().mockRejectedValue(new Error('refus')) })
+    vi.mocked(putDocument).mockRejectedValueOnce(new Error('panne'))
     await act(async () => {
       await useWriteSlotStore.getState().keepOption('gen-1')
     })
+    expect(node('gen-1')?.data?.status).toBe('pending')
     expect(reply().options).toHaveLength(2)
     expect(postOptionKept).not.toHaveBeenCalled()
     error.mockRestore()
@@ -874,16 +872,11 @@ describe('writeSlotStore — consigne d’une régénération', () => {
 
   it('Garder referme le champ', async () => {
     await firstReply()
-    useGraphStore.setState({ acceptNode: acceptLocally })
-    try {
-      act(() => store().openRedoInstructions('gen-1'))
-      await act(async () => {
-        await store().keepOption('gen-1')
-      })
-      expect(typed()).toBeUndefined()
-    } finally {
-      useGraphStore.setState({ acceptNode: realAccept })
-    }
+    act(() => store().openRedoInstructions('gen-1'))
+    await act(async () => {
+      await store().keepOption('gen-1')
+    })
+    expect(typed()).toBeUndefined()
   })
 
   it('CTRL+Z qui change l’option affichée : le champ non retouché la suit, la saisie reste sinon', async () => {
@@ -939,6 +932,7 @@ describe('writeSlotStore — première réplique d’une scène vide (story 20.1
 
   beforeEach(async () => {
     localStorage.clear()
+    sessionStorage.clear()
     useReceivedTextsStore.getState().reload()
     FakeEventSource.instances = []
     vi.stubGlobal('EventSource', FakeEventSource)
@@ -949,9 +943,8 @@ describe('writeSlotStore — première réplique d’une scène vide (story 20.1
     vi.stubGlobal('cancelAnimationFrame', () => {})
     vi.mocked(createGenerateNodeJob).mockReset()
     vi.mocked(cancelGenerateNodeJob).mockReset()
-    vi.mocked(cancelGenerationJob).mockReset()
-    vi.mocked(createGenerationJob).mockReset()
-    vi.mocked(createGenerationJob).mockResolvedValue({ job_id: 'open-1', stream_url: '/open/open-1/stream', status: 'running' })
+    vi.mocked(createOpeningJob).mockReset()
+    vi.mocked(createOpeningJob).mockResolvedValue({ job_id: 'open-1', stream_url: '/open/open-1/stream', status: 'running' })
     useWriteSlotStore.getState().reset()
     useGraphStore.getState().resetGraph()
     await load({ schemaVersion: '1.1.0', nodes: [] })
@@ -962,23 +955,26 @@ describe('writeSlotStore — première réplique d’une scène vide (story 20.1
     vi.unstubAllGlobals()
   })
 
-  it('CTRL+↵ : un job de la page Générer, START créé avec ses options, teinte, une étape d’annulation', async () => {
+  const opened = (line: string, choices: unknown[] = []) => ({
+    node: { id: 'START', speaker: 'Grish', title: 'Ouverture', line, choices },
+    suggested_connections: [],
+    parent_node_id: '',
+  })
+
+  it('CTRL+↵ : un seul job, START créé avec ses options, teinte, une étape d’annulation', async () => {
     await act(async () => {
       const first = useWriteSlotStore.getState().generateOpening('Grish')
       const second = useWriteSlotStore.getState().generateOpening('Grish')
       await Promise.all([first, second])
     })
-    expect(createGenerationJob).toHaveBeenCalledTimes(1)
-    expect(createGenerationJob).toHaveBeenCalledWith(expect.objectContaining({ dialogue_id: SCENE, reasoning_summary: 'auto' }))
+    expect(createOpeningJob).toHaveBeenCalledTimes(1)
+    expect(createOpeningJob).toHaveBeenCalledWith(expect.objectContaining({ dialogue_id: SCENE, context_selections: expect.any(Object) }))
     expect(createGenerateNodeJob).not.toHaveBeenCalled()
     expect(source().url).toBe('/open/open-1/stream')
     await act(async () => {
       source().emit({
         type: 'complete',
-        result: {
-          json_content: JSON.stringify([{ speaker: 'Grish', line: 'Qui va là ?', choices: [{ text: 'Un ami.' }] }]),
-          title: 'Ouverture',
-        },
+        result: opened('Qui va là ?', [{ text: 'Un ami.' }]),
         call_id: 'call-open',
       })
     })
@@ -994,8 +990,30 @@ describe('writeSlotStore — première réplique d’une scène vide (story 20.1
     expect(useGraphStore.getState().nodes.filter((n) => n.type === 'dialogueNode')).toEqual([])
   })
 
+  it('« GDD modifié » : START note le contexte de sa génération', async () => {
+    await act(async () => {
+      await useWriteSlotStore.getState().generateOpening('Grish')
+    })
+    await act(async () => {
+      source().emit({
+        type: 'complete',
+        result: {
+          ...opened('Entrez.'),
+          context_gdd_content_fingerprint: 'v2:1',
+          context_gdd_selections: { characters_full: ['Grish'] },
+        },
+        cost_usd: 0.01,
+        call_id: 'call-1',
+      })
+    })
+    expect(node('START')?.data).toMatchObject({
+      contextGddContentFingerprint: 'v2:1',
+      gddContextSelectionsSnapshot: { characters_full: ['Grish'] },
+    })
+  })
+
   it('429 : plafond atteint, Générer la première réplique refusée ensuite', async () => {
-    vi.mocked(createGenerationJob).mockRejectedValue(
+    vi.mocked(createOpeningJob).mockRejectedValue(
       Object.assign(new Error('quota'), { response: { status: 429, data: { error: { code: 'QUOTA_EXCEEDED', message: 'Budget atteint' } } } }),
     )
     vi.mocked(getBudget).mockResolvedValueOnce({ quota: 20, amount: 20, percentage: 100, remaining: 0 })
@@ -1008,7 +1026,7 @@ describe('writeSlotStore — première réplique d’une scène vide (story 20.1
       started = await useWriteSlotStore.getState().generateOpening('Grish')
     })
     expect(started).toBe(false)
-    expect(createGenerationJob).toHaveBeenCalledTimes(1)
+    expect(createOpeningJob).toHaveBeenCalledTimes(1)
   })
 
   it('une réplique écrite entre-temps : rien n’est posé, le texte est gardé sans place', async () => {
@@ -1026,7 +1044,7 @@ describe('writeSlotStore — première réplique d’une scène vide (story 20.1
     await act(async () => {
       source().emit({
         type: 'complete',
-        result: { json_content: JSON.stringify([{ speaker: 'Grish', line: 'Reçue.', choices: [] }]) },
+        result: opened('Reçue.'),
         call_id: 'call-open',
       })
     })
@@ -1040,55 +1058,120 @@ describe('writeSlotStore — première réplique d’une scène vide (story 20.1
       source().emit({ type: 'draft', draft: { title: '', line, choices: [] }, cost_engaged_usd: 0.001 })
     })
 
-  it('Interrompre : annulation par la page Générer, brouillon gardé', async () => {
-    vi.mocked(cancelGenerationJob).mockResolvedValue({ success: true, message: '', job_id: 'open-1' })
+  it('Interrompre : le job s’arrête, brouillon gardé', async () => {
+    vi.mocked(cancelGenerateNodeJob).mockResolvedValue({
+      success: true,
+      draft: { title: '', line: 'Qui va', choices: [] },
+      cost_engaged_usd: 0.002,
+    })
     await act(async () => {
       await useWriteSlotStore.getState().generateOpening('Grish')
     })
-    emitDraft('Qui va')
+    emitDraft('Qui')
     await act(async () => {
       await useWriteSlotStore.getState().interrupt(OPENING_KEY)
     })
-    expect(cancelGenerationJob).toHaveBeenCalledWith('open-1')
-    expect(cancelGenerateNodeJob).not.toHaveBeenCalled()
-    expect(useWriteSlotStore.getState().generations[OPENING_KEY]).toMatchObject({ status: 'interrupted', draft: { line: 'Qui va' } })
+    expect(cancelGenerateNodeJob).toHaveBeenCalledWith('open-1')
+    expect(useWriteSlotStore.getState().generations[OPENING_KEY]).toMatchObject({
+      status: 'interrupted',
+      draft: { line: 'Qui va' },
+      costEngagedUsd: 0.002,
+    })
   })
 
-  it('erreur de code « cancelled » (page Générer) : interrompue, pas en échec', async () => {
+  it('interrompue pendant la préparation : aucun job créé', async () => {
+    await act(async () => {
+      const launched = useWriteSlotStore.getState().generateOpening('Grish')
+      await useWriteSlotStore.getState().interrupt(OPENING_KEY)
+      await launched
+    })
+    expect(createOpeningJob).not.toHaveBeenCalled()
+    expect(useWriteSlotStore.getState().generations[OPENING_KEY]).toMatchObject({ status: 'interrupted' })
+  })
+
+  /** Recharge la page : l'état en mémoire disparaît, les copies de reprise restent. */
+  const reload = async (edit: (copies: { jobs: string; results: string }) => { jobs: string; results: string } = (kept) => kept) => {
+    const copies = edit({
+      jobs: sessionStorage.getItem('dialogueGenerator.writeSlotJobs.v1') ?? '{}',
+      results: localStorage.getItem('dialogueGenerator.writeSlotResults.v1') ?? '{}',
+    })
+    act(() => useWriteSlotStore.getState().reset())
+    sessionStorage.setItem('dialogueGenerator.writeSlotJobs.v1', copies.jobs)
+    localStorage.setItem('dialogueGenerator.writeSlotResults.v1', copies.results)
+    FakeEventSource.instances = []
+    await load({ schemaVersion: '1.1.0', nodes: [] })
+    act(() => useWriteSlotStore.getState().resumeJobs(SCENE))
+  }
+
+  it('F5 pendant une ouverture : flux rouvert, START posé à l’arrivée, coût réel', async () => {
     await act(async () => {
       await useWriteSlotStore.getState().generateOpening('Grish')
     })
-    emitDraft('Qui va')
-    act(() => source().emit({ type: 'error', code: 'cancelled', message: 'Génération annulée' }))
-    expect(useWriteSlotStore.getState().generations[OPENING_KEY]).toMatchObject({ status: 'interrupted', draft: { line: 'Qui va' } })
+    await reload()
+    expect(source().url).toBe('/open/open-1/stream')
+    expect(useWriteSlotStore.getState().generations[OPENING_KEY]).toMatchObject({ status: 'streaming', resumed: true })
+    await act(async () => {
+      source().emit({ type: 'complete', result: opened('Qui va là ?'), call_id: 'call-open', cost_usd: 0.03 })
+    })
+    await vi.waitFor(() => expect(lineOf('START')).toBe('Qui va là ?'))
+    expect(createOpeningJob).toHaveBeenCalledTimes(1)
+    expect(reply(generatedKey(SCENE, 'START')).options[0].costUsd).toBe(0.03)
   })
 
-  it('coût du `metadata` : porté par l’option et la provenance', async () => {
+  it('F5 sur un job d’ouverture de l’ancienne version : ni flux ni erreur, l’emplacement est libre', async () => {
+    await act(async () => {
+      await useWriteSlotStore.getState().generateOpening('Grish')
+    })
+    await reload(({ jobs, results }) => ({
+      jobs: jobs.replace('/open/open-1/stream', '/api/v1/dialogues/generate/jobs/open-1/stream?sse_token=x'),
+      results,
+    }))
+    expect(FakeEventSource.instances).toEqual([])
+    expect(useWriteSlotStore.getState().generations).toEqual({})
+    await act(async () => {
+      await useWriteSlotStore.getState().generateOpening('Grish')
+    })
+    expect(source().url).toBe('/open/open-1/stream')
+  })
+
+  it('ouverture payée gardée par l’ancienne version : posée avec son titre', async () => {
+    const waiting = {
+      kind: 'opening',
+      opening: true,
+      choiceKey: null,
+      nodeId: null,
+      replaceIndex: null,
+      dialogueId: SCENE,
+      target: { parentNodeId: '', choiceIndex: null, outcome: null, speaker: 'Grish' },
+      instructions: 'Écris.',
+      jobId: 'open-0',
+      expectedTokens: null,
+      startedAt: 1,
+      draft: { title: '', line: 'Qui va là ?', choices: [] },
+      result: {
+        response: { json_content: JSON.stringify([{ id: 'START', speaker: 'Grish', line: 'Qui va là ?' }]), title: 'La porte' },
+        costUsd: 0.03,
+        durationMs: 9,
+        callId: 'call-0',
+      },
+      status: 'ready',
+    }
+    await reload(({ jobs }) => ({ jobs, results: JSON.stringify({ [OPENING_KEY]: waiting }) }))
+    await act(async () => {
+      await useWriteSlotStore.getState().keepWritten(OPENING_KEY)
+    })
+    expect(node('START')?.data).toMatchObject({ line: 'Qui va là ?', title: 'La porte' })
+    expect(useReceivedTextsStore.getState().texts).toEqual([])
+  })
+
+  it('Variante d’une ouverture : demande sans parent, deux options, START mis à jour', async () => {
     await act(async () => {
       await useWriteSlotStore.getState().generateOpening('Grish')
     })
     await act(async () => {
-      source().emit({ type: 'metadata', cost_usd: 0.03 })
       source().emit({
         type: 'complete',
-        result: { json_content: JSON.stringify([{ speaker: 'Grish', line: 'Qui va là ?', choices: [] }]) },
-        call_id: 'call-open',
-      })
-    })
-    const gk = generatedKey(SCENE, 'START')
-    await vi.waitFor(() => expect(reply(gk)).toBeDefined())
-    expect(reply(gk).options[0].costUsd).toBe(0.03)
-    expect(useWriteSlotStore.getState().generated[gk].costUsd).toBe(0.03)
-  })
-
-  it('Variante d’une ouverture : job de la page Générer, deux options, START mis à jour', async () => {
-    await act(async () => {
-      await useWriteSlotStore.getState().generateOpening('Grish')
-    })
-    await act(async () => {
-      source().emit({
-        type: 'complete',
-        result: { json_content: JSON.stringify([{ speaker: 'Grish', line: 'Qui va là ?', choices: [] }]) },
+        result: opened('Qui va là ?'),
         call_id: 'call-open',
       })
     })
@@ -1097,14 +1180,14 @@ describe('writeSlotStore — première réplique d’une scène vide (story 20.1
     await act(async () => {
       await useWriteSlotStore.getState().variant('START')
     })
-    expect(createGenerationJob).toHaveBeenCalledTimes(2)
+    expect(createOpeningJob).toHaveBeenCalledTimes(2)
     // Le suivi d'usage les sépare : « Première réplique », puis « Variante ».
-    expect(vi.mocked(createGenerationJob).mock.calls.map(([request]) => request.variant)).toEqual([undefined, true])
+    expect(vi.mocked(createOpeningJob).mock.calls.map(([request]) => request.variant)).toEqual([undefined, true])
     expect(createGenerateNodeJob).not.toHaveBeenCalled()
     await act(async () => {
       source().emit({
         type: 'complete',
-        result: { json_content: JSON.stringify([{ speaker: 'Grish', line: 'Halte !', choices: [] }]) },
+        result: opened('Halte !'),
         call_id: 'call-open-2',
       })
     })

@@ -4,6 +4,7 @@ import { useNarrativeGuidesStore } from '../../../store/narrativeGuidesStore'
 import { useSceneGenerationSettingsStore } from '../../../store/sceneGenerationSettingsStore'
 import { useVocabularyStore } from '../../../store/vocabularyStore'
 import type { OptimizeContextRequest } from '../../../types/api'
+import { sentFieldConfigs } from '../../../utils/contextFields'
 import { GRAPH_AUTO_CONTEXT_TOKENS } from '../../../utils/graphGenerationSettings'
 import {
   composeSceneInstructions,
@@ -16,15 +17,6 @@ export type SceneGenerationWithVoice = SceneGeneration & { authorProfile: string
 /** Plafond du bloc contexte envoyé : celui de la fiche, sinon celui d'AUTO. */
 export function sceneContextCap(generation: SceneGeneration): number {
   return generation.maxContextTokens ?? GRAPH_AUTO_CONTEXT_TOKENS
-}
-
-function fieldConfigsWithEssential(): Record<string, string[]> | undefined {
-  const { fieldConfigs, essentialFields } = useContextConfigStore.getState()
-  const entries = Object.entries(fieldConfigs).map(([elementType, fields]) => [
-    elementType,
-    [...new Set([...(essentialFields[elementType] ?? []), ...fields])],
-  ])
-  return entries.length > 0 ? Object.fromEntries(entries) : undefined
 }
 
 export function buildSceneOptimizeRequest(generation: SceneGenerationWithVoice): OptimizeContextRequest {
@@ -46,7 +38,7 @@ export function buildSceneOptimizeRequest(generation: SceneGenerationWithVoice):
       ? (vocabularyConfig as unknown as Record<string, string>)
       : undefined,
     include_narrative_guides: useNarrativeGuidesStore.getState().includeNarrativeGuides,
-    field_configs: fieldConfigsWithEssential(),
+    field_configs: sentFieldConfigs(config.fieldConfigs, config.essentialFields),
     organization_mode: config.organization,
     optimization_rules: {
       pinned_entity_keys: config.contextOptimizationPinnedKeys,

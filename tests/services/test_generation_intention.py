@@ -13,7 +13,7 @@ from unittest.mock import MagicMock
 
 import pytest
 
-from core.llm.llm_client import DummyLLMClient
+from core.llm.llm_client import DummyLLMClient, ILLMClient
 from core.llm.openai.parameter_builder import OpenAIParameterBuilder
 from models.dialogue_structure.unity_dialogue_node import (
     INTENTION_FIRST_SENTENCE,
@@ -40,7 +40,7 @@ from services.unity_export_normalizer import normalize_unity_export_document
 INTENTION = "Faire douter le garde pour ouvrir une négociation, en reprenant la fiche du poste."
 
 
-class RecordingClient:
+class RecordingClient(ILLMClient):
     """Faux client d'un bloc : mémorise le schéma demandé, rend un nœud (avec intention si demandée)."""
 
     def __init__(self, intention: str = INTENTION) -> None:
@@ -69,10 +69,6 @@ class RecordingClient:
         if response_model is UnityDialogueGenerationWithIntentResponse:
             payload["intention"] = self.intention
         return [response_model.model_validate(payload)]
-
-    def get_max_tokens(self) -> int:
-        """Plafond factice."""
-        return 1000
 
 
 def _tool_schema(response_model: Any) -> Dict[str, Any]:

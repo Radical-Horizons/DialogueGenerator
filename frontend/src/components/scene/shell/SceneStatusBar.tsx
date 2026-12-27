@@ -1,12 +1,13 @@
 /**
- * Barre d'état 28 px d'une scène (boards `Main`, `Problemes`, `Etats`), story 20.5 :
+ * Barre d'état d'une scène, 28 px, 44 sous 1024 px et au doigt (boards `Main`, `Problemes`, `Etats`), story 20.5 :
  * ENREGISTRÉ · PROBLÈMES · CONTEXTE · TOKENS / RÉPLIQUE · MODÈLE ··· MOTS · LECTURE · ? RACCOURCIS.
- * Invité : LECTURE SEULE · CONTEXTE ··· MOTS · LECTURE, rien d'autre et aucune estimation.
+ * Invité : LECTURE SEULE ··· MOTS · LECTURE, rien d'autre.
  * Écrivain : CONTEXTE ouvre le tiroir de génération (story 20.25) ; un seul tiroir ou popover de la
  * barre à la fois.
- * Sous 768 px (`compact`, lot D) : ENREGISTRÉ · PROBLÈMES · MODÈLE ··· ?. Barre de 44 px et cibles
- * de 44 (story 20.18 lot A, board `Mobile`) ; vue Graphe : ENREGISTRÉ · LOT · « GRAPHE · LECTURE AU
- * TÉLÉPHONE » ··· ?.
+ * Sous 768 px (`compact`, lot D) : ENREGISTRÉ · PROBLÈMES · MODÈLE ··· ? ; vue Graphe : ENREGISTRÉ ·
+ * LOT · « GRAPHE · LECTURE AU TÉLÉPHONE » ··· ?.
+ * Barre pleine : les commandes restent toutes dans la fenêtre. TOKENS / RÉPLIQUE demande 1280 px ;
+ * l'aide de gestes, l'ambiance et les mots se montrent entiers ou pas du tout (`WholeItems`).
  * Vue Graphe (story 20.7, lot B ; board `Graphe`) : l'aide de gestes avant MOTS · LECTURE.
  * Vue Jouer (story 20.24, lot A ; board `Jouer`) : « PARTIE · n CHOIX » avant MOTS, invité compris.
  * Au téléphone (lot C, board `Mobile`) : « PARTIE · N'ÉCRIT RIEN DANS LA SCÈNE ··· n CHOIX » seuls.
@@ -16,10 +17,12 @@
  * ou « n SUR N AFFICHÉES » à droite.
  * Mode Focus (story 20.16, board `Main`) : ENREGISTRÉ · FOCUS · ÉCHAP POUR SORTIR ··· MOTS · ? RACCOURCIS.
  * Recherche dans le GDD à refaire (story 15.6, board `Contexte`) : « ▲ À REFAIRE » dans CONTEXTE.
- * Ambiance (story 20.20, board `Ambiance`) : « AMBIANCE PLEINE · BRAISE » avant l'espace, la teinte
+ * Ambiance (story 20.20, board `Ambiance`) : « AMBIANCE PLEINE · BRAISE » avant l'espace (après
+ * l'aide de gestes, qui passe d'abord), la teinte
  * seulement dans une scène teintée ; ni au téléphone, ni en mode Focus, ni en Ambiance Aucune.
  */
-import { useCallback, useEffect, type RefObject } from 'react'
+import { useCallback, useEffect, type CSSProperties, type ReactNode, type RefObject } from 'react'
+import { selectIsGuest } from '../../../store/authSelectors'
 import { useAuthStore } from '../../../store/authStore'
 import { useGraphStore } from '../../../store/graphStore'
 import { useSceneSearchStore } from '../../../store/sceneSearchStore'
@@ -30,6 +33,7 @@ import { redesignFont, redesignHairline, redesignText } from '../../../theme/red
 import { staleSearchTitle } from '../../../utils/sceneSearchFreshness'
 import { countSceneWords, formatSceneReading } from '../../../utils/sceneWordCount'
 import { derivedSelector } from '../../../utils/reuseUnchanged'
+import { SCENE_WIDE_QUERY, useSceneNarrowerThan, useSceneTouchTargets } from '../../../hooks/useSceneBinderLayout'
 import { useSceneReplyEstimate } from '../../../hooks/useSceneReplyEstimate'
 import { useSearchStaleReasons } from '../../../hooks/useSceneFicheStatus'
 import { selectContentNodes } from '../../../hooks/useSceneSheet'
@@ -37,10 +41,9 @@ import { GraphSaveStatusIndicator } from '../../graph/GraphSaveStatusIndicator'
 import { SceneHealthPopover } from './SceneHealthPopover'
 import { SceneModelPopover } from './SceneModelPopover'
 import { SceneShortcutsPopover } from './SceneShortcutsPopover'
-import { formatContextFiches, formatTokensPerReply, statusBarButtonStyle, statusColors } from './statusBarStyles'
+import { formatContextFiches, formatTokensPerReply, statusColors, statusSegmentStyle } from './statusBarStyles'
 import { CONTEXT_DRAWER_ID } from './contextDrawerStyles'
 import { SCENE_TOUCH_TARGET_PX } from './binderStyles'
-import { redesignSurface } from '../../../theme/redesignTokens'
 import type { SceneView } from '../../../utils/sceneRoute'
 import { SceneLotStatus } from '../lot/SceneLotStatus'
 import { useDrawerStore } from '../../../store/drawerStore'
@@ -48,8 +51,21 @@ import { useSceneStatusPopoverStore, type SceneStatusPopover } from '../../../st
 import { useSceneAmbiance } from '../../../hooks/useSceneAmbiance'
 import { ambianceStatusLabel } from '../../../utils/sceneAmbiance'
 
-/** Aide de gestes du board `Graphe`, telle quelle : le clic dans le texte écrit depuis 18.5b, L attend 20.9. */
-export const GRAPH_GESTURE_HINT = 'CLIC DANS LE TEXTE : ÉCRIRE · EN-TÊTE : DÉPLACER · L : TECHNIQUE'
+/** Aide de gestes du board `Graphe`, un geste par morceau. */
+const GRAPH_GESTURES = ['CLIC DANS LE TEXTE : ÉCRIRE', ' · EN-TÊTE : DÉPLACER', ' · L : TECHNIQUE'] as const
+
+/**
+ * Une ligne dont chaque élément se montre entier ou pas du tout : celui qui n'y tient pas passe à la
+ * ligne suivante, hors du cadre. L'élément vide de tête y fait passer aussi le premier.
+ */
+function WholeItems({ children, style }: { children: ReactNode; style?: CSSProperties }) {
+  return (
+    <span style={{ height: '1lh', minWidth: 0, overflow: 'hidden', display: 'flex', flexWrap: 'wrap', ...style }}>
+      <span aria-hidden="true" style={{ height: '100%' }} />
+      {children}
+    </span>
+  )
+}
 
 export interface SceneStatusBarProps {
   hasScene: boolean
@@ -91,9 +107,10 @@ export function SceneStatusBar({
   focusActive = false,
 }: SceneStatusBarProps) {
   const filename = useGraphStore((s) => s.dialogueMetadata?.filename || s.documentId || null)
-  // Même règle que `SceneShell` : sans session écrivain, lecture seule.
-  const isGuest = useAuthStore((s) => !(s.isAuthenticated && s.user && s.user.role !== 'guest'))
+  const isGuest = useAuthStore(selectIsGuest)
 
+  const touch = useSceneTouchTargets()
+  const belowWide = useSceneNarrowerThan(SCENE_WIDE_QUERY)
   const game = usePlayGame(view === 'jouer' ? filename : null)
   const shown = hasScene && Boolean(filename)
   const writer = shown && !isGuest
@@ -132,12 +149,12 @@ export function SceneStatusBar({
       aria-label="État de la scène"
       data-testid="scene-status-bar"
       style={{
-        height: compact ? SCENE_TOUCH_TARGET_PX : 28,
+        height: touch ? SCENE_TOUCH_TARGET_PX : 28,
         flex: 'none',
         boxSizing: 'border-box',
         display: 'flex',
         alignItems: 'center',
-        gap: compact ? 9 : 20,
+        gap: touch ? (compact && view !== 'graphe' ? 0 : 8) : 20,
         padding: compact ? '0 9px 0 14px' : '0 20px',
         borderTop: `1px solid ${redesignHairline.standard}`,
         fontFamily: redesignFont.mono,
@@ -159,7 +176,7 @@ export function SceneStatusBar({
         <>
           {/* ↶ ↷ écrivent encore depuis cette vue : l'état d'enregistrement et le lot restent. */}
           {writer && <GraphSaveStatusIndicator activeDialogueFilename={filename} />}
-          {full && <SceneLotStatus drawerAllowed={writer && lotDrawerAllowed} buttonRef={lotButtonRef} onBeforeToggle={close} />}
+          {writer && full && <SceneLotStatus drawerAllowed={lotDrawerAllowed} buttonRef={lotButtonRef} onBeforeToggle={close} />}
           <span data-testid="scene-graph-phone-notice" style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis' }}>
             {GRAPH_PHONE_STATUS_LABEL}
           </span>
@@ -202,7 +219,7 @@ export function SceneStatusBar({
               view={view}
             />
           )}
-          {!full ? null : shown && !compact && writer && contextDrawerAllowed ? (
+          {!(writer && full && !compact) ? null : contextDrawerAllowed ? (
             <button
               ref={contextButtonRef}
               type="button"
@@ -212,15 +229,7 @@ export function SceneStatusBar({
               aria-haspopup="dialog"
               onClick={toggleContext}
               style={{
-                ...statusBarButtonStyle,
-                height: 20,
-                display: 'flex',
-                alignItems: 'center',
-                gap: 7,
-                margin: '0 -9px',
-                padding: '0 9px',
-                borderRadius: 6,
-                background: contextOpen ? redesignSurface.nodeHeader : 'transparent',
+                ...statusSegmentStyle(contextOpen, touch),
                 color: contextOpen ? redesignText.strong : redesignText.muted,
               }}
             >
@@ -233,9 +242,9 @@ export function SceneStatusBar({
               {contextOpen && <span aria-hidden="true" style={{ color: redesignText.muted }}>▸</span>}
             </button>
           ) : (
-            shown && !compact && <span data-testid="scene-context-count">{formatContextFiches(ficheCount)}</span>
+            <span data-testid="scene-context-count">{formatContextFiches(ficheCount)}</span>
           )}
-          {writer && full && !compact && tokensPerReply !== null && (
+          {writer && full && !belowWide && tokensPerReply !== null && (
             <span data-testid="scene-tokens-per-reply">{formatTokensPerReply(tokensPerReply)}</span>
           )}
           {writer && full && (
@@ -246,24 +255,36 @@ export function SceneStatusBar({
               compact={compact}
             />
           )}
-          {shown && full && (
-            <SceneLotStatus drawerAllowed={writer && lotDrawerAllowed} buttonRef={lotButtonRef} onBeforeToggle={close} />
+          {writer && full && (
+            <SceneLotStatus drawerAllowed={lotDrawerAllowed} buttonRef={lotButtonRef} onBeforeToggle={close} />
           )}
-          {full && !compact && ambianceStatus && (
-            <span data-testid="scene-ambiance-status" style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis' }}>
-              {ambianceStatus}
-            </span>
-          )}
-          <span style={{ flex: 1 }} />
-          {writer && full && !compact && view === 'graphe' && (
-            <span data-testid="scene-gesture-hint" style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis' }}>
-              {GRAPH_GESTURE_HINT}
-            </span>
-          )}
-          {shown && full && !compact && view === 'jouer' && (
-            <span data-testid="scene-play-count">{`PARTIE · ${playCountLabel(countPlayedChoices(game.steps))}`}</span>
-          )}
-          {shown && !compact && <SceneReading />}
+          {/* De largeur nulle au départ : l'information cède sa place avant les libellés des commandes. */}
+          <span style={{ flex: '1 1 0', minWidth: 0, display: 'flex', gap: 20 }}>
+            <WholeItems style={{ flex: '1 1 0' }}>
+              {writer && full && !compact && view === 'graphe' && (
+                <span data-testid="scene-gesture-hint" style={{ display: 'contents', whiteSpace: 'pre' }}>
+                  {GRAPH_GESTURES.map((gesture) => (
+                    <span key={gesture}>{gesture}</span>
+                  ))}
+                </span>
+              )}
+              {full && !compact && ambianceStatus && (
+                <span data-testid="scene-ambiance-status" style={{ marginLeft: view === 'graphe' ? 20 : 0 }}>
+                  {ambianceStatus}
+                </span>
+              )}
+            </WholeItems>
+            {shown && !compact && (
+              <WholeItems>
+                {full && view === 'jouer' && (
+                  <span data-testid="scene-play-count" style={{ marginRight: 20 }}>
+                    {`PARTIE · ${playCountLabel(countPlayedChoices(game.steps))}`}
+                  </span>
+                )}
+                <SceneReading />
+              </WholeItems>
+            )}
+          </span>
           {!shown && homeShown && <span data-testid="scene-home-shown">{homeShown}</span>}
           {/* L'aide se lit aussi en invité ou en lecture seule (story 20.14). */}
           {shown && (

@@ -46,7 +46,7 @@ class ConfigManager:
     """Accès partagé (singleton) aux chemins du GDD."""
     
     _instance: Optional['ConfigManager'] = None
-    _app_config: Optional[AppConfig] = None
+    _app_config: AppConfig
     
     def __new__(cls):
         """Implémente le pattern Singleton.
@@ -56,13 +56,9 @@ class ConfigManager:
         """
         if cls._instance is None:
             cls._instance = super().__new__(cls)
-        return cls._instance
-    
-    def __init__(self):
-        """Initialise le ConfigManager (appelé une seule fois grâce au Singleton)."""
-        if self._app_config is None:
-            self._app_config = AppConfig()
+            cls._instance._app_config = AppConfig()
             logger.info("ConfigManager initialisé avec AppConfig")
+        return cls._instance
     
     def get_gdd_categories_path(self) -> Optional[Path]:
         """Retourne le chemin des catégories GDD.

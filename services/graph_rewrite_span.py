@@ -17,6 +17,7 @@ from typing import Any, Dict, List, Optional, Sequence
 from pydantic import BaseModel, Field
 
 from services.dialogue_path_context import build_ancestor_path_steps, format_path_history_lines
+from services.generation_stream import unusable_answer_message
 from models.llm_usage import REWRITE_SPAN_ENDPOINT
 
 logger = logging.getLogger(__name__)
@@ -35,11 +36,9 @@ SPAN_CLOSE = "⟧"
 REWRITE_USAGE_ENDPOINT = REWRITE_SPAN_ENDPOINT
 """Libellé d'usage des appels de réécriture."""
 
+NO_VARIANT_MESSAGE = "Le modèle n'a rien proposé d'autre que le texte d'origine. Réessayez ou précisez la consigne."
+
 _WRAPPING_QUOTES = (("«", "»"), ('"', '"'), ("“", "”"), ("'", "'"))
-
-
-class RewriteSpanUnusableError(ValueError):
-    """Le modèle n'a rendu aucune proposition utilisable (vide, identique, mal formée)."""
 
 
 class RewriteSpanLLMResponse(BaseModel):
@@ -207,15 +206,17 @@ def variants_of_response(result: Any, original: str) -> List[str]:
     """Propositions d'une réponse du client LLM.
 
     Raises:
-        RewriteSpanUnusableError: Réponse non structurée ou sans proposition utilisable.
+        ValueError: Réponse inutilisable ou sans proposition (phrase pour l'auteur).
     """
     if isinstance(result, RewriteSpanLLMResponse):
         raw: Sequence[Any] = result.variants
     elif isinstance(result, dict) and isinstance(result.get("variants"), list):
         raw = result["variants"]
     else:
-        raise RewriteSpanUnusableError("Réponse du modèle non structurée")
+        logger.error("Réécriture inutilisable (%s) : %.500s", type(result).__name__, result)
+        raise ValueError(unusable_answer_message(result))
     variants = clean_variants(raw, original)
     if not variants:
-        raise RewriteSpanUnusableError("Aucune proposition utilisable")
+        logger.error("Réécriture sans proposition utilisable : %.500s", raw)
+        raise ValueError(NO_VARIANT_MESSAGE)
     return variants

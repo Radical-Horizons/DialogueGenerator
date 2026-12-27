@@ -1,4 +1,6 @@
 """Tests unitaires pour GraphGenerationService."""
+import asyncio
+
 import pytest
 from unittest.mock import AsyncMock, MagicMock
 from typing import Dict, Any
@@ -92,12 +94,10 @@ async def test_generate_nodes_for_all_choices_basic(mock_llm_client, mock_genera
     mock_generation_service.enrich_with_ids.side_effect = mock_enriched_nodes
     
     instructions = "Continue la conversation"
-    context = {}
     
     result = await service.generate_nodes_for_all_choices(
         parent_node=sample_parent_node_with_choices,
         instructions=instructions,
-        context=context,
         llm_client=mock_llm_client,
         system_prompt_override=None,
         max_choices=None
@@ -160,12 +160,10 @@ async def test_generate_nodes_for_all_choices_filters_connected(mock_llm_client,
     mock_generation_service.generate_dialogue_node = AsyncMock(side_effect=[mock_response, mock_response_2])
     
     instructions = "Continue la conversation"
-    context = {}
     
     result = await service.generate_nodes_for_all_choices(
         parent_node=sample_parent_node_with_connected_choices,
         instructions=instructions,
-        context=context,
         llm_client=mock_llm_client,
         system_prompt_override=None,
         max_choices=None
@@ -232,7 +230,6 @@ async def test_generate_nodes_for_all_choices_id_format(mock_llm_client, mock_ge
     result = await service.generate_nodes_for_all_choices(
         parent_node=sample_parent_node_with_choices,
         instructions="Test",
-        context={},
         llm_client=mock_llm_client,
         system_prompt_override=None,
         max_choices=None
@@ -277,7 +274,6 @@ async def test_generate_nodes_for_all_choices_empty_choices(mock_llm_client, moc
     result = await service.generate_nodes_for_all_choices(
         parent_node=parent_node,
         instructions="Test",
-        context={},
         llm_client=mock_llm_client,
         system_prompt_override=None,
         max_choices=None
@@ -345,7 +341,6 @@ async def test_generate_nodes_for_all_choices_partial_failure(
     result = await service.generate_nodes_for_all_choices(
         parent_node=sample_parent_node_with_choices,
         instructions="Test",
-        context={},
         llm_client=mock_llm_client,
         system_prompt_override=None,
         max_choices=None,
@@ -432,7 +427,6 @@ async def test_generate_nodes_for_all_choices_expands_test_choices_to_four_nodes
     result = await service.generate_nodes_for_all_choices(
         parent_node=parent_node,
         instructions="Continue",
-        context={},
         llm_client=mock_llm_client,
         system_prompt_override=None,
         max_choices=None,
@@ -449,3 +443,37 @@ async def test_generate_nodes_for_all_choices_expands_test_choices_to_four_nodes
     choice_conns = [c for c in result["connections"] if c.get("connection_type") == "choice"]
     assert len(choice_conns) == 1
     assert choice_conns[0]["via_choice_index"] == 2
+
+
+@pytest.mark.asyncio
+async def test_cancelled_batch_stops_its_calls(
+    mock_llm_client, mock_generation_service, sample_parent_node_with_choices
+) -> None:
+    """Lot interrompu : ses appels en vol s'arrêtent avec lui au lieu de finir, facturés, sans lecteur."""
+    in_flight = asyncio.Event()
+    cancelled = []
+
+    async def never_answers(**_):
+        in_flight.set()
+        try:
+            await asyncio.Event().wait()
+        except asyncio.CancelledError:
+            cancelled.append(True)
+            raise
+
+    mock_generation_service.generate_dialogue_node = never_answers
+    batch = asyncio.create_task(
+        GraphGenerationService(mock_generation_service).generate_nodes_for_all_choices(
+            parent_node=sample_parent_node_with_choices,
+            instructions="Continue",
+            llm_client=mock_llm_client,
+        )
+    )
+    await in_flight.wait()
+    await asyncio.sleep(0)
+
+    batch.cancel()
+    with pytest.raises(asyncio.CancelledError):
+        await batch
+
+    assert len(cancelled) == 3

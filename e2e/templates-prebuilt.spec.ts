@@ -59,11 +59,11 @@ test.describe('Templates — pré-built [6.4]', () => {
     await deleteScene(request, sceneId)
   })
 
-  test('le catalogue livré compte 10 fiches, dont Confrontation (Skill check)', async ({ request }) => {
+  test('le catalogue livré compte 16 fiches, dont Confrontation (Skill check)', async ({ request }) => {
     const res = await request.get(`${API_BASE}/api/v1/templates/prebuilt`)
     expect(res.ok()).toBe(true)
     const items = (await res.json()) as Array<{ id: string; name: string; gddSystem?: string; configuration: { instructions: string } }>
-    expect(items).toHaveLength(10)
+    expect(items).toHaveLength(16)
     const confrontation = items.find((item) => item.id === 'confrontation')
     expect(confrontation?.gddSystem).toMatch(/Skill check/i)
     expect(confrontation?.configuration.instructions).toMatch(/Ton tendu/i)

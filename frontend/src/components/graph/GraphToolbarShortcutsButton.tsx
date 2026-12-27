@@ -8,11 +8,11 @@ import { GRAPH_SHORTCUT_KEYS } from '../../utils/graphShortcutKeys'
 import {
   GRAPH_SHORTCUTS_TOOLTIP_ESTIMATE_WIDTH_PX,
   GRAPH_SHORTCUTS_TOOLTIP_GAP_PX,
-  GRAPH_SHORTCUTS_TOOLTIP_Z,
 } from './graphToolbarConstants'
 import type { GraphToolbarToolsRowProps } from './graphToolbarTypes'
 import { redesignShadow } from '../../theme/redesignTokens'
 import { graphToolbarChrome } from '../../theme/responsiveChrome'
+import { layer } from '../../theme/layers'
 
 export function GraphToolbarShortcutsButton({
   showShortcutsTooltip,
@@ -126,7 +126,7 @@ export function GraphToolbarShortcutsButton({
               boxShadow: `0 4px 16px ${redesignShadow.a30}`,
               fontSize: '0.8rem',
               color: theme.text.primary,
-              zIndex: GRAPH_SHORTCUTS_TOOLTIP_Z,
+              zIndex: layer.contextMenu,
               lineHeight: 1.6,
               pointerEvents: 'auto',
             }}

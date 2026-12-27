@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+from typing import Any
 from dataclasses import dataclass
+from datetime import datetime, timezone
 from pathlib import Path
 import sqlite3
 
@@ -19,6 +21,18 @@ class DialogueIndexEntry:
     last_modified_by: str | None
     created_at: str
     updated_at: str
+    guest_visible: bool = False
+
+
+def index_timestamp(value: str) -> str:
+    """Date ISO au format de ``datetime('now')``, celui des lignes de l'index."""
+    moment = datetime.fromisoformat(value.replace("Z", "+00:00"))
+    return moment.astimezone(timezone.utc).strftime("%Y-%m-%d %H:%M:%S")
+
+
+_COLUMNS = (
+    "document_id, owner_id, storage_path, last_modified_by, created_at, updated_at, guest_visible"
+)
 
 
 class DialoguesIndexRepository:
@@ -29,7 +43,7 @@ class DialoguesIndexRepository:
         self._database = database
 
     @staticmethod
-    def _from_row(row: tuple[object, ...] | None) -> DialogueIndexEntry | None:
+    def _from_row(row: tuple[Any, ...] | None) -> DialogueIndexEntry | None:
         """Convertit une ligne SQLite en entrée typée."""
         if row is None:
             return None
@@ -40,6 +54,7 @@ class DialoguesIndexRepository:
             last_modified_by=str(row[3]) if row[3] is not None else None,
             created_at=str(row[4]),
             updated_at=str(row[5]),
+            guest_visible=bool(row[6]),
         )
 
     def create(
@@ -65,9 +80,8 @@ class DialoguesIndexRepository:
                     (document_id, owner_id, normalized_path, last_modified_by),
                 )
                 row = connection.execute(
-                    """
-                    SELECT document_id, owner_id, storage_path, last_modified_by,
-                           created_at, updated_at
+                    f"""
+                    SELECT {_COLUMNS}
                     FROM dialogues_index
                     WHERE document_id = ?
                     """,
@@ -87,18 +101,16 @@ class DialoguesIndexRepository:
         """
         with self._database.transaction(immediate=True) as connection:
             connection.execute(
-                """
-                INSERT INTO dialogues_index(
-                    document_id, owner_id, storage_path, last_modified_by,
-                    created_at, updated_at
-                )
-                VALUES (?, ?, ?, ?, ?, ?)
+                f"""
+                INSERT INTO dialogues_index({_COLUMNS})
+                VALUES (?, ?, ?, ?, ?, ?, ?)
                 ON CONFLICT(document_id) DO UPDATE SET
                     owner_id = excluded.owner_id,
                     storage_path = excluded.storage_path,
                     last_modified_by = excluded.last_modified_by,
                     created_at = excluded.created_at,
-                    updated_at = excluded.updated_at
+                    updated_at = excluded.updated_at,
+                    guest_visible = excluded.guest_visible
                 """,
                 (
                     entry.document_id,
@@ -107,15 +119,23 @@ class DialoguesIndexRepository:
                     entry.last_modified_by,
                     entry.created_at,
                     entry.updated_at,
+                    int(entry.guest_visible),
                 ),
+            )
+
+    def set_guest_visible(self, document_id: str, visible: bool) -> None:
+        """Ouvre ou ferme un document indexé aux invités ; ses dates et son auteur ne bougent pas."""
+        with self._database.transaction(immediate=True) as connection:
+            connection.execute(
+                "UPDATE dialogues_index SET guest_visible = ? WHERE document_id = ?",
+                (int(visible), document_id),
             )
 
     def find_by_document_id(self, document_id: str) -> DialogueIndexEntry | None:
         """Retourne l'entrée d'un document, si elle existe."""
         rows = self._database.execute_fetchall(
-            """
-            SELECT document_id, owner_id, storage_path, last_modified_by,
-                   created_at, updated_at
+            f"""
+            SELECT {_COLUMNS}
             FROM dialogues_index
             WHERE document_id = ?
             """,
@@ -135,9 +155,8 @@ class DialoguesIndexRepository:
     def list_for_owner(self, owner_id: str) -> list[DialogueIndexEntry]:
         """Liste les dialogues appartenant à un utilisateur."""
         rows = self._database.execute_fetchall(
-            """
-            SELECT document_id, owner_id, storage_path, last_modified_by,
-                   created_at, updated_at
+            f"""
+            SELECT {_COLUMNS}
             FROM dialogues_index
             WHERE owner_id = ?
             ORDER BY updated_at DESC, document_id ASC
@@ -164,9 +183,8 @@ class DialoguesIndexRepository:
             if cursor.rowcount == 0:
                 return None
             row = connection.execute(
-                """
-                SELECT document_id, owner_id, storage_path, last_modified_by,
-                       created_at, updated_at
+                f"""
+                SELECT {_COLUMNS}
                 FROM dialogues_index
                 WHERE document_id = ?
                 """,

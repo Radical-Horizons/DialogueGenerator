@@ -43,11 +43,6 @@ vi.mock('../hooks/useDialogueLoader', () => ({
   }),
 }))
 
-const getUnityDialogueMock = vi.fn()
-vi.mock('../api/unityDialogues', () => ({
-  getUnityDialogue: (...args: unknown[]) => getUnityDialogueMock(...args),
-}))
-
 const baseGraphStoreState = useGraphStore.getState()
 
 describe('GraphEditor — panneau validation + résumé lore seul', () => {

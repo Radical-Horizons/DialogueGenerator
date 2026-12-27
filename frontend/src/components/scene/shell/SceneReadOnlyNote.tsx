@@ -3,9 +3,9 @@
  * `SceneShell` au-dessus des vues Script et Graphe. Un invité lit « LECTURE SEULE · MODE INVITÉ —
  * Se connecter pour écrire » ; un document seulement non modifiable, « LECTURE SEULE ».
  */
-import { Link } from 'react-router-dom'
 import { useAuthStore } from '../../../store/authStore'
 import { useSceneReadOnly } from '../../../hooks/useSceneReadOnly'
+import { LoginLink } from '../../auth/LoginLink'
 import { redesignAccent, redesignHairline, redesignText } from '../../../theme/redesignTokens'
 import { LockIcon } from '../script/LockIcon'
 import { monoText } from '../script/scriptModel'
@@ -19,13 +19,15 @@ export function SceneReadOnlyNote() {
       role="note"
       data-testid="scene-read-only-note"
       style={{
-        height: 30,
+        // Au téléphone, le bandeau de l'invité passe à la ligne.
+        minHeight: 30,
         flex: 'none',
         boxSizing: 'border-box',
         display: 'flex',
         alignItems: 'center',
-        gap: 9,
-        padding: '0 18px',
+        flexWrap: 'wrap',
+        gap: '0 9px',
+        padding: '5px 18px',
         borderBottom: `1px solid ${redesignHairline.standard}`,
       }}
     >
@@ -38,9 +40,7 @@ export function SceneReadOnlyNote() {
           <span aria-hidden="true" style={{ color: redesignText.label }}>
             —
           </span>
-          <Link to="/login" style={{ fontSize: '12.5px', color: redesignAccent.text, textDecoration: 'none' }}>
-            Se connecter pour écrire
-          </Link>
+          <LoginLink style={{ fontSize: '12.5px', color: redesignAccent.text }}>Se connecter pour écrire</LoginLink>
         </>
       )}
     </div>

@@ -33,6 +33,13 @@ describe('testNodeSync', () => {
       })
     })
 
+    it("coupe sur le dernier « -choice- » : l'id de la réplique peut en contenir un", () => {
+      expect(parseTestNodeId('test-node-node-choice-porte-choice-1')).toEqual({
+        dialogueNodeId: 'node-choice-porte',
+        choiceIndex: 1,
+      })
+    })
+
     it('should return null for invalid format (no prefix)', () => {
       const result = parseTestNodeId('dialogue-123-choice-0')
       expect(result).toBeNull()

@@ -5,7 +5,7 @@ import pytest
 from fastapi.testclient import TestClient
 from unittest.mock import MagicMock
 
-from api.schemas.context_rules import RuleCondition
+from models.context_rules import RuleCondition
 
 
 SAMPLE_RULE_PAYLOAD = {
@@ -211,7 +211,7 @@ class TestSuggestionsWithRules:
     ) -> None:
         """Règle active 'location → character' : seuls les characters GDD liés sont suggérés."""
         client, service = suggestions_client_with_mocks
-        from api.schemas.context_rules import CreateRuleRequest
+        from models.context_rules import CreateRuleRequest
         service.create_rule(CreateRuleRequest(
             name="Lieu → personnage",
             conditions=[RuleCondition(entity_type="location")],
@@ -233,7 +233,7 @@ class TestSuggestionsWithRules:
     def test_suggestions_apply_dialogue_type_specific_rules(self, suggestions_client_with_mocks) -> None:
         """Avec dialogue_type=confrontation, seules les règles de ce type s'appliquent."""
         client, service = suggestions_client_with_mocks
-        from api.schemas.context_rules import CreateRuleRequest
+        from models.context_rules import CreateRuleRequest
 
         service.create_rule(CreateRuleRequest(
             name="Global location -> character",
@@ -260,7 +260,7 @@ class TestSuggestionsWithRules:
     def test_disabled_rule_falls_back_to_default(self, suggestions_client_with_mocks) -> None:
         """Règle désactivée → comportement Story 3.3 préservé."""
         client, service = suggestions_client_with_mocks
-        from api.schemas.context_rules import CreateRuleRequest, UpdateRuleRequest
+        from models.context_rules import CreateRuleRequest, UpdateRuleRequest
         created = service.create_rule(CreateRuleRequest(
             name="Lieu → personnage",
             conditions=[RuleCondition(entity_type="location")],

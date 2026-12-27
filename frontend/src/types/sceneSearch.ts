@@ -41,6 +41,10 @@ export interface SelectedElement extends SentSelectedElement {
   sections: SelectedSection[]
   /** La recherche a pris quelque chose dans la fiche (PASSAGES ou SECTIONS), sinon champs habituels du mode. */
   sections_chosen: boolean
+}
+
+/** Fiche rangée dans la fiche de scène. */
+export interface ChosenElement extends SelectedElement {
   /** Raison en français, figée quand l'auteur garde ou écarte la fiche (story 15.5). */
   reasonLabel?: string
 }

@@ -1,7 +1,7 @@
 /**
  * Guides d'auteur (stories 20.22 et 11.2) : `GET /api/v1/help/guides`, sections comprises, dans
  * l'ordre de lecture. Seuls les guides de la liste blanche `docs/guides/auteur/` sont servis.
- * Lecture ouverte à tous, invité compris.
+ * Compte requis.
  */
 import apiClient from './client'
 

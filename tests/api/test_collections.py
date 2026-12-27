@@ -283,3 +283,70 @@ def test_rename_collection(
     )
     assert updated.status_code == 200
     assert updated.json()["name"] == "Nouveau"
+
+
+def test_an_unknown_dialogue_adds_none_of_the_batch(
+    collections_client: tuple[TestClient, Path],
+) -> None:
+    """Un ajout refusé ne laisse rien derrière lui, même au-delà de la limite SQLite de paramètres."""
+    client, _ = collections_client
+    _create_owned(client, "doc-a")
+    collection_id = client.post("/api/v1/collections", json={"name": "C"}).json()["id"]
+
+    refused = client.post(
+        f"/api/v1/collections/{collection_id}/dialogues",
+        json={"document_ids": ["doc-a", *(f"absent-{i}" for i in range(33_000))]},
+    )
+    assert refused.status_code == 404
+    assert "absent-0" in refused.text
+    assert _members(client, collection_id) == set()
+
+
+def test_a_dialogue_deleted_during_the_add_is_refused_not_an_error(
+    collections_client: tuple[TestClient, Path],
+    isolated_app_database: DatabaseConnection,
+) -> None:
+    """Une autre connexion efface le dialogue juste avant l'écriture : 404, jamais une 500."""
+    client, _ = collections_client
+    _create_owned(client, "doc-a")
+    collection_id = client.post("/api/v1/collections", json={"name": "C"}).json()["id"]
+    other = DatabaseConnection(isolated_app_database.database_path)
+
+    def delete_first(statement: str) -> None:
+        if statement.startswith("BEGIN"):
+            isolated_app_database._connection.set_trace_callback(None)
+            other.execute("DELETE FROM dialogues_index WHERE document_id = 'doc-a'")
+
+    isolated_app_database._connection.set_trace_callback(delete_first)
+    try:
+        response = client.post(
+            f"/api/v1/collections/{collection_id}/dialogues", json={"document_ids": ["doc-a"]}
+        )
+    finally:
+        isolated_app_database._connection.set_trace_callback(None)
+        other.close()
+    assert response.status_code == 404
+    assert _members(client, collection_id) == set()
+
+
+def test_listing_collections_costs_one_query(
+    collections_client: tuple[TestClient, Path],
+    isolated_app_database: DatabaseConnection,
+) -> None:
+    """Le nombre de requêtes ne suit pas le nombre de collections."""
+    client, _ = collections_client
+    _create_owned(client, "doc-a")
+    for name in ("A", "B", "C"):
+        collection_id = client.post("/api/v1/collections", json={"name": name}).json()["id"]
+        client.post(
+            f"/api/v1/collections/{collection_id}/dialogues", json={"document_ids": ["doc-a"]}
+        )
+
+    statements: list[str] = []
+    isolated_app_database._connection.set_trace_callback(statements.append)
+    try:
+        listed = client.get("/api/v1/collections").json()
+    finally:
+        isolated_app_database._connection.set_trace_callback(None)
+    assert [entry["dialogue_ids"] for entry in listed] == [["doc-a"]] * 3
+    assert len([sql for sql in statements if "collection_dialogues" in sql]) == 1

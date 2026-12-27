@@ -199,6 +199,25 @@ describe('appearanceStore', () => {
     expect(putUserSettingsNamespace).not.toHaveBeenCalled()
   })
 
+  it('A+ pendant la lecture du compte : la nouvelle taille reste, à l’écran, en local et au compte', async () => {
+    let answer: (settings: unknown) => void = () => {}
+    getAllUserSettings.mockImplementationOnce(() => new Promise((resolve) => (answer = resolve)))
+    putUserSettingsNamespace.mockResolvedValue({})
+    const { useAppearanceStore, auth, sync } = await loadStore()
+    auth.useAuthStore.setState({ user: writer, isAuthenticated: true })
+    const reading = sync.synchronizeUserSettings(writer)
+    await vi.waitFor(() => expect(getAllUserSettings).toHaveBeenCalled())
+
+    useAppearanceStore.getState().update({ fontSize: 22 })
+    await vi.waitFor(() => expect(useAppearanceStore.getState().saveState.status).toBe('saved'))
+    answer({ interface: { appearance: { ...DEFAULT_APPEARANCE, fontSize: 18 } } })
+    await reading
+
+    expect(useAppearanceStore.getState().appearance.fontSize).toBe(22)
+    expect(JSON.parse(localStorage.getItem(APPEARANCE_STORAGE_KEY) ?? '{}').fontSize).toBe(22)
+    expect(putUserSettingsNamespace.mock.lastCall?.[1].appearance.fontSize).toBe(22)
+  })
+
   it('« Suivre le système » : bascule en direct quand le système passe au clair', async () => {
     installMatchMedia({ '(prefers-color-scheme: light)': false })
     const { useAppearanceStore } = await loadStore()

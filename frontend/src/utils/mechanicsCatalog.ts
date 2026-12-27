@@ -10,7 +10,8 @@
  */
 import type { SkillCheckCatalogEntry } from '../types/skillCheckCatalog'
 import type { TraitCatalogEntry } from '../types/traitCatalog'
-import { normalizeForSearch, rankFuzzyOptions } from './fuzzyMatch'
+import { rankFuzzyOptions } from './fuzzyMatch'
+import { comparableText } from './textFolding'
 
 export type CatalogKind = 'trait' | 'attribute' | 'skill' | 'flag'
 
@@ -30,7 +31,7 @@ interface CatalogName {
   names: string[]
 }
 
-const compact = (text: string) => normalizeForSearch(text).replace(/\s+/g, '')
+const compact = (text: string) => comparableText(text).replace(/\s+/g, '')
 
 /** Distance d'édition (Damerau, transpositions adjacentes) entre deux chaînes normalisées. */
 function editDistance(a: string, b: string): number {

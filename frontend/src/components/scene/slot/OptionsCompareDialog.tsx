@@ -11,7 +11,8 @@ import { ModalFocusTrap } from '../../shared/ModalFocusTrap'
 import { useSceneSheet } from '../../../hooks/useSceneSheet'
 import { useGraphStore } from '../../../store/graphStore'
 import { useGraphViewStore } from '../../../store/graphViewStore'
-import { useWriteSlotStore, type ReplyOptions } from '../../../store/writeSlotStore'
+import { useWriteSlotStore } from '../../../store/writeSlotStore'
+import type { ReplyOptions } from '../../../store/writeSlot/model'
 import {
   redesignBackdrop,
   redesignControl,
@@ -20,6 +21,7 @@ import {
   redesignSurface,
   redesignText,
 } from '../../../theme/redesignTokens'
+import { layer } from '../../../theme/layers'
 import { monoText } from '../script/scriptModel'
 import { optionDiagnosticsOf, useVariantGeneration, variantBlockedReason } from './optionsModel'
 
@@ -64,7 +66,7 @@ export function OptionsCompareDialog({
         style={{
           position: 'fixed',
           inset: 0,
-          zIndex: 10002,
+          zIndex: layer.comparison,
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'center',
@@ -78,6 +80,7 @@ export function OptionsCompareDialog({
           aria-label={`Comparer les ${reply.options.length} options`}
           data-testid="reply-options-compare-dialog"
           tabIndex={-1}
+          className="dg-focus-panel"
           style={{
             width: 'min(1100px, 100%)',
             maxHeight: '100%',
@@ -87,7 +90,6 @@ export function OptionsCompareDialog({
             border: `1px solid ${redesignHairline.strong}`,
             borderRadius: redesignRadius.node,
             background: redesignSurface.panel,
-            outline: 'none',
           }}
         >
           <div style={{ display: 'flex', alignItems: 'center', gap: 9, marginBottom: 14 }}>

@@ -8,7 +8,8 @@ import { useEffect, useRef } from 'react'
 import { useGraphStore } from '../../store/graphStore'
 import { useGraphViewStore, type WriteSlotRequest } from '../../store/graphViewStore'
 import { useEditJournalStore } from '../../store/editJournalStore'
-import { freeOutcomesOf, isGroupTarget, useWriteSlotStore } from '../../store/writeSlotStore'
+import { useWriteSlotStore } from '../../store/writeSlotStore'
+import { freeOutcomesOf, isGroupTarget } from '../../store/writeSlot/targets'
 import { openDialogueId } from '../../store/utils/dialogueOrigin'
 import { selectIsGuest } from '../../store/authSelectors'
 import { useAuthStore } from '../../store/authStore'
@@ -40,9 +41,14 @@ function normalized(request: SlotRequest): WriteSlotRequest {
 export function serveWriteSlotRequest(request: SlotRequest): boolean {
   if (isScenePhoneNow()) return false
   const { nodeId, choiceIndex, outcome } = normalized(request)
-  if (!useGraphStore.getState().nodes.some((node) => node.id === nodeId)) return false
+  const { nodes } = useGraphStore.getState()
+  if (!nodes.some((node) => node.id === nodeId)) return false
   // Barre de test dont les 4 issues sont écrites : le groupe n'aurait rien à lancer.
-  if (choiceIndex !== null && isGroupTarget({ parentNodeId: nodeId, choiceIndex, outcome }) && freeOutcomesOf(nodeId, choiceIndex).length === 0) {
+  if (
+    choiceIndex !== null &&
+    isGroupTarget(nodes, { parentNodeId: nodeId, choiceIndex, outcome }) &&
+    freeOutcomesOf(nodes, nodeId, choiceIndex).length === 0
+  ) {
     return false
   }
   const opened = choiceIndex === null ? openFirstOpenSlot(nodeId) : (openCardWriteSlot(nodeId, choiceIndex, outcome), true)
@@ -85,6 +91,12 @@ export function useSceneWriteSlots({
     if (loading || !dialogueId) return
     // Au montage, le store peut encore porter la scène quittée : attendre celle demandée.
     if (filename && !sameDialogue(filename, dialogueId)) return
+    // Journal, jobs, lots et recherches sont réservés aux comptes : rien ne se lit en invité, et ce que
+    // tenait le compte qui vient de se déconnecter ne part plus.
+    if (isGuest) {
+      useEditJournalStore.getState().stopWriting()
+      return
+    }
     // Journal d'édition (story 20.17) : versions, options et provenance d'un document enregistré.
     if (useGraphStore.getState().documentId === dialogueId) {
       void useEditJournalStore.getState().load(dialogueId, { canWrite: !readOnly })
@@ -92,7 +104,7 @@ export function useSceneWriteSlots({
     useWriteSlotStore.getState().resumeJobs(dialogueId)
     // Lot de la scène (story 20.12 lot B) : son suivi reprend ; ses résultats en attente ne sont
     // posés qu'en écriture (lecture seule : l'avancement seul, dans la barre d'état).
-    void useSceneLotStore.getState().resumeForDialogue(dialogueId, { readOnly, guest: isGuest })
+    void useSceneLotStore.getState().resumeForDialogue(dialogueId, { readOnly })
     // Recherche de fiches (story 15.4) arrivée pendant que la scène était fermée.
     useSceneSearchStore.getState().poseReceived(dialogueId)
   }, [loading, dialogueId, filename, readOnly, isGuest])

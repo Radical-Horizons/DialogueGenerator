@@ -49,7 +49,7 @@ class PaginationParams:
         Returns:
             Offset (0-indexed).
         """
-        if not self.is_enabled:
+        if self.page is None:
             return 0
         return (self.page - 1) * self.page_size
     
@@ -61,6 +61,12 @@ class PaginationParams:
             Nombre d'éléments à retourner.
         """
         return self.page_size
+
+    def page_count(self, total: int) -> Optional[int]:
+        """Nombre de pages pour ``total`` éléments, au moins une ; ``None`` sans pagination."""
+        if not self.is_enabled:
+            return None
+        return max(1, (total + self.page_size - 1) // self.page_size)
 
 
 def paginate_list(

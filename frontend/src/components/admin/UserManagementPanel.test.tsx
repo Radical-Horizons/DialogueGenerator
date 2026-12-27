@@ -1,9 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import axios from 'axios'
 
 import { UserManagementPanel } from './UserManagementPanel'
+import * as costsApi from '../../api/costs'
 import * as usersApi from '../../api/users'
 import type { UserResponse } from '../../types/api'
 
@@ -17,6 +18,7 @@ vi.mock('react-router-dom', async () => {
 })
 
 vi.mock('../../api/users')
+vi.mock('../../api/costs')
 const authMocks = vi.hoisted(() => ({
   state: {
     user: {
@@ -47,6 +49,8 @@ const writer = {
   updated_at: '2026-07-15T00:00:00Z',
 }
 
+const budget = { quota: 10, amount: 3.2, percentage: 32, remaining: 6.8 }
+
 describe('UserManagementPanel', () => {
   beforeEach(() => {
     vi.clearAllMocks()
@@ -59,6 +63,7 @@ describe('UserManagementPanel', () => {
     }
     authMocks.state.fetchCurrentUser.mockResolvedValue(undefined)
     vi.mocked(usersApi.listUsers).mockResolvedValue([writer])
+    vi.mocked(costsApi.listAccountBudgets).mockResolvedValue([{ username: 'writer', ...budget }])
   })
 
   it('liste les comptes et crée un writer', async () => {
@@ -85,6 +90,33 @@ describe('UserManagementPanel', () => {
       })
     })
     expect(await screen.findByText('new-writer')).toBeInTheDocument()
+  })
+
+  it('quota d’un auteur : dépense du mois, enregistré pour son compte, état dit sur place', async () => {
+    vi.mocked(costsApi.updateAccountBudget).mockResolvedValue({ ...budget, quota: 25, percentage: 12.8 })
+    render(<UserManagementPanel />)
+
+    const field = await screen.findByLabelText('Quota mensuel de writer (USD)')
+    expect(field).toHaveValue(10)
+    expect(screen.getByText(/Dépensé ce mois/)).toHaveTextContent(/3,20/)
+    fireEvent.change(field, { target: { value: '25' } })
+    fireEvent.blur(field)
+
+    expect(await screen.findByText(/ENREGISTRÉ · \d{2}:\d{2}/)).toBeInTheDocument()
+    expect(costsApi.updateAccountBudget).toHaveBeenCalledExactlyOnceWith('writer', 25)
+  })
+
+  it('compte inactif : aucun quota ; budgets illisibles : les comptes restent gérables', async () => {
+    vi.mocked(usersApi.listUsers).mockResolvedValue([
+      writer,
+      { ...writer, id: 'parti-id', username: 'parti', is_active: false },
+    ])
+    vi.mocked(costsApi.listAccountBudgets).mockRejectedValueOnce(new Error('offline'))
+    render(<UserManagementPanel />)
+
+    expect(await screen.findByText(/quotas des comptes n’ont pas pu être lus/)).toBeInTheDocument()
+    expect(screen.getByLabelText('Rôle de writer')).toBeEnabled()
+    expect(screen.queryByLabelText(/Quota mensuel/)).toBeNull()
   })
 
   it('confirme promotion admin et désactivation avant mutation', async () => {

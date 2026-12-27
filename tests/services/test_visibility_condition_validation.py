@@ -32,7 +32,7 @@ def _defs(cat: FlagCatalogService) -> dict:
 
 
 def test_bool_ok(catalog):
-    from api.schemas.visibility_conditions import FlagBoolCondition
+    from models.visibility_conditions import FlagBoolCondition
 
     d = _defs(catalog)
     atom = FlagBoolCondition(kind="flag_bool", flagId="VF_BOOL", equals=True)
@@ -40,7 +40,7 @@ def test_bool_ok(catalog):
 
 
 def test_bool_wrong_semantic(catalog):
-    from api.schemas.visibility_conditions import FlagBoolCondition
+    from models.visibility_conditions import FlagBoolCondition
 
     d = _defs(catalog)
     atom = FlagBoolCondition(kind="flag_bool", flagId="VF_INT", equals=True)
@@ -49,7 +49,7 @@ def test_bool_wrong_semantic(catalog):
 
 
 def test_counter_bounds(catalog):
-    from api.schemas.visibility_conditions import FlagCounterCondition
+    from models.visibility_conditions import FlagCounterCondition
 
     d = _defs(catalog)
     ok = FlagCounterCondition(
@@ -65,7 +65,7 @@ def test_counter_bounds(catalog):
 
 
 def test_enum_value(catalog):
-    from api.schemas.visibility_conditions import FlagEnumCondition
+    from models.visibility_conditions import FlagEnumCondition
 
     d = _defs(catalog)
     ok = FlagEnumCondition(

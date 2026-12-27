@@ -5,6 +5,7 @@ import { createElement, type ComponentProps } from 'react'
 import { render } from '@testing-library/react'
 import { onTestFinished } from 'vitest'
 import type { UseGraphToolbarReturn } from '../hooks/useGraphToolbar'
+import { useAuthStore } from '../store/authStore'
 import { useGraphStore } from '../store/graphStore'
 import { GraphEditorHeader } from '../components/graph/GraphEditorHeader'
 import { makeMockGraphToolbar } from '../testFixtures/graphToolbar'
@@ -20,16 +21,24 @@ export function makeMockToolbar(
   })
 }
 
+export function signInAs(role: 'writer' | 'guest') {
+  useAuthStore.setState({ isAuthenticated: true, user: { id: role, username: role, role, is_active: true } })
+}
+
 /**
- * Rend l'en-tête et l'emplacement de la barre de vue où il pose ↶ ↷ et Actions ▾ (`slot`, retiré
- * à la fin du test).
+ * Rend l'en-tête, pour un auteur sauf `signInAs('guest')` avant, et l'emplacement de la barre de vue
+ * où il pose ↶ ↷ et Actions ▾ (`slot`, retiré à la fin du test).
  */
 export function renderGraphEditorHeader(
   options: Partial<ComponentProps<typeof GraphEditorHeader>> = {},
 ) {
+  if (!useAuthStore.getState().user) signInAs('writer')
   const slot = document.createElement('div')
   document.body.appendChild(slot)
-  onTestFinished(() => slot.remove())
+  onTestFinished(() => {
+    slot.remove()
+    useAuthStore.setState({ isAuthenticated: false, user: null })
+  })
   const utils = render(
     createElement(GraphEditorHeader, {
       toolbar: makeMockToolbar(),
@@ -40,7 +49,6 @@ export function renderGraphEditorHeader(
       isBatchGenerating: false,
       handleBatchDeleteSelection: () => {},
       canEditGraph: true,
-      canOpenGraphActions: true,
       onOpenPlayView: () => {},
       viewBarSlot: slot,
       canvasHidden: false,

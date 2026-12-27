@@ -19,7 +19,7 @@ qui partagent le même modèle de possession et de visibilité.
 | | Template | Profil d'auteur |
 |---|---|---|
 | Sur disque | `data/templates/custom/{uuid}.json` | `data/author_profiles/{uuid}.json` |
-| Schéma | `api/schemas/template.py` | `api/schemas/author_profile.py` |
+| Schéma | `models/template.py`, `api/schemas/template.py` | `models/author_profile.py`, `api/schemas/author_profile.py` |
 | Service | `services/template_service.py` | `services/author_profile_service.py` |
 
 Les deux répertoires `data/` sont **gitignorés** (avec un `.gitkeep`) : ce sont des données
@@ -30,15 +30,21 @@ utilisateur, pas du code.
 Trois objets couvraient autrefois la même idée — « une configuration que je réutilise » :
 les **presets** (`data/presets/`, avec leur propre menu « Charger preset »), les **fiches
 livrées** (`config/prebuilt_templates.json`, en lecture seule) et les templates.
-`TemplateConvergenceService` les importe au démarrage comme templates ordinaires, une
+`TemplateConvergenceService` les importe au démarrage comme templates ordinaires, chacun une
 seule fois.
+
+Pour livrer une fiche de plus : l'ajouter à `config/prebuilt_templates.json` avec un identifiant
+et un nom neufs. Elle arrive au démarrage suivant sur toute installation. Modifier une fiche déjà
+livrée n'a d'effet que sur une installation neuve : les autres ont leur copie, peut-être retouchée.
 
 Une fiche livrée n'était pas figée par choix de conception : elle l'était parce qu'elle
 vivait dans un fichier de config. Convergée, elle s'édite comme le reste.
 
 La convergence **copie** : `data/presets/` et le catalogue restent intacts. Le marqueur
 `.convergence-terminee` n'est posé qu'après un passage complet, et la reprise se fait
-par nom — un passage interrompu ne duplique rien. Il est ignoré par git : toute installation
+par nom — un passage interrompu ne duplique rien. Il liste les identifiants livrés : une fiche
+supprimée ou renommée par l'auteur ne revient donc pas (vide, il vaut les dix fiches d'avant le
+2026-12-26). Il est ignoré par git : toute installation
 sans marqueur importe donc ce qui lui manque, même si elle a déjà des templates (l'ancien
 marqueur, versionné, avait empêché l'import partout, production comprise).
 
@@ -106,10 +112,10 @@ implémenté deux fois.
 
 ---
 
-## Invité : lecture seule
+## Invité : écrans fermés
 
-Le mode invité sert à montrer l'application sans créer de compte. Il ne peut **rien écrire**.
-Détail, obligations et pièges : `.claude/rules/guest_first_auth.md`.
+Un invité lit les scènes qu'on lui a ouvertes, et rien d'autre : ni templates, ni voix d'auteur, même
+partagés. Détail, obligations et pièges : `.claude/rules/guest_first_auth.md`.
 
 ---
 
@@ -184,8 +190,7 @@ est relu avant chaque génération (`sceneProfileStore`).
   seul — nom, description, catégorie, icône et instructions à 800 ms et au blur ; configuration,
   règles et Restaurer au changement. Plus de bouton Enregistrer ni Annuler : « Fermer » envoie ce
   qui reste. État mono dans la fenêtre (« ENREGISTRÉ · HH:MM »).
-- **Invité** : listes et textes lisibles, aucun champ ni bouton d'écriture, ni « Lancer » ni
-  « Garder comme scène » dans l'essai A/B ; barre d'état « LECTURE SEULE · INVITÉ ».
+- **Invité** : « Cet écran demande un compte. », rien ne se charge.
 
 ### Migration depuis le navigateur
 
@@ -200,17 +205,15 @@ laisse l'utilisateur exactement où il était.
 ## Dette connue
 
 L'écart avec l'epic est comblé : liste unique, deux statuts, tout éditable. Ce qui reste
-est suivi dans `_bmad-output/initiative-dialoguegenerator/deferred-work.md` — écriture non
-atomique des profils d'auteur, cache de flags GDD jamais invalidé, schémas orphelins du
-marketplace, erreurs non typées dans les deux routeurs.
+est suivi dans `_bmad-output/initiative-dialoguegenerator/deferred-work.md`.
 
 ---
 
 ## Pièges vérifiés — ne pas les refaire
 
 - **Un endpoint sans client n'implique pas un fichier sans lecteur.**
-  `config/scene_instruction_templates.json` a failli être supprimé avec son endpoint : il
-  alimente aussi `scene_instruction_loader`, donc la génération.
+  `config/author_profile_templates.json` n'a plus d'endpoint de catalogue, mais
+  `author_profile_service.list_prebuilt()` le lit toujours.
 - **`model_copy(update=…)` ne revalide pas.** Une valeur hors `Literal` traverse un GET en
   silence, puis fait tomber le premier constructeur Pydantic qui la reçoit. C'est ainsi qu'un
   `relation` désaligné donnait 500 sur les suggestions et rien sur la liste.
@@ -230,7 +233,7 @@ marketplace, erreurs non typées dans les deux routeurs.
 | Sujet | Fichier |
 |---|---|
 | Visibilité et ACL (API) | `tests/api/test_templates_visibility.py`, `tests/api/test_author_profiles.py` |
-| Invité en lecture seule | `tests/api/test_guest_read_only.py` |
+| Fermé à l'invité, lecture et écriture | `tests/api/test_guest_deny_by_default.py`, `tests/api/test_guest_read_only.py` |
 | Câblage du container | `tests/api/test_container_wiring.py` |
 | Suggestions et relation `team` | `tests/api/test_templates_suggestions.py` |
 | A/B | `tests/api/test_templates_ab_test.py` |

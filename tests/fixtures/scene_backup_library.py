@@ -7,12 +7,12 @@ import json
 from pathlib import Path
 from typing import Any
 
-from services.document_persistence_service import (
-    DocumentPersistenceService,
-    scene_companion_paths,
-)
+from services.author_data_backup import AuthorData
+from services.document_persistence_service import DocumentPersistenceService
+from services.scene_files import scene_companion_paths
 from services.repositories.sqlite.connection import DatabaseConnection
 from services.repositories.sqlite.dialogues_index_repository import DialoguesIndexRepository
+from services.scene_backup_heartbeat import SceneBackupHeartbeat
 from services.scene_backup_remote import SceneBackupRemote
 from services.scene_backup_service import SceneBackupService
 from services.scene_version_service import SceneVersionService, scene_versions_dir
@@ -54,6 +54,7 @@ class SceneLibrary:
         self.backups = root / "sauvegardes"
         self.clock = Clock()
         self.database = database
+        self.author_data = AuthorData(root / "application", database.database_path)
         for user in (MARC, LEA):
             database.execute(
                 """
@@ -69,10 +70,20 @@ class SceneLibrary:
         self.persistence = DocumentPersistenceService(self.index, scene_versions=self.versions)
         self.service = self.backup_service()
 
-    def backup_service(self, remote: SceneBackupRemote | None = None) -> SceneBackupService:
+    def backup_service(
+        self,
+        remote: SceneBackupRemote | None = None,
+        heartbeat: SceneBackupHeartbeat | None = None,
+    ) -> SceneBackupService:
         """Service sans mémoire : ce que voit un serveur redémarré."""
         return SceneBackupService(
-            self.persistence, lambda: self.base_dir, self.backups, remote, clock=self.clock
+            self.persistence.recovery,
+            lambda: self.base_dir,
+            self.author_data,
+            self.backups,
+            remote,
+            heartbeat,
+            clock=self.clock,
         )
 
     def write(self, scene_id: str, content: dict[str, Any], user: dict[str, object] = MARC) -> None:
@@ -93,7 +104,7 @@ class SceneLibrary:
         self.persistence.write_layout(
             self.base_dir, self.assets / "Layouts", scene_id, {"nodesLR": {"START": [0, 0]}}, 1, MARC
         )
-        self.persistence.write_edit_journal(
+        self.persistence.journal.write(
             self.base_dir, self.assets / "Journal", scene_id, {"versions": {}}, 1, MARC
         )
         self.database.execute(
@@ -144,3 +155,26 @@ class SceneLibrary:
         """Texte de la première réplique."""
         content = json.loads((self.base_dir / f"{scene_id}.json").read_text(encoding="utf-8"))
         return content["nodes"][0]["line"]
+
+
+def assert_recovered(before: dict[str, bytes], after: dict[str, bytes]) -> None:
+    """Une scène récupérée revient à l'octet ; seuls ses ``.meta`` changent, d'une révision nouvelle.
+
+    Args:
+        before: Fichiers de la scène à la sauvegarde (``SceneLibrary.files``).
+        after: Ses fichiers après la récupération.
+    """
+    metas = {name for name in before if name.endswith(".meta")}
+    assert metas
+    assert {name: content for name, content in after.items() if name not in metas} == {
+        name: content for name, content in before.items() if name not in metas
+    }
+    for name in metas:
+        archived, recovered = json.loads(before[name]), json.loads(after[name])
+        assert recovered == {
+            **archived,
+            "revision": recovered["recovered_revision"],
+            "recovered_revision": recovered["recovered_revision"],
+            "recovered_from_revision": archived["revision"],
+        }
+        assert recovered["revision"] > archived["revision"]

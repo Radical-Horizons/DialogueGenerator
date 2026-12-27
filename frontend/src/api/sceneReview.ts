@@ -2,18 +2,20 @@
  * Relire la scène (story 20.14 lot B) : estimation sans appel LLM, puis une passe de relecture.
  * Notes ancrées en positions UTF-16 du texte brut ; le serveur ne touche pas au document.
  */
+import type { ContextSelection } from '../types/api'
 import apiClient from './client'
-import type { GraphGenerationSettings } from '../types/graph'
+import { API_TIMEOUTS } from '../constants'
+import type { GraphCallSettings } from '../types/graph'
 
 const BASE = '/api/v1/unity-dialogues/graph/scene-review'
 
 export type SceneReviewField = 'line' | 'choice'
 export type SceneReviewKind = 'quality' | 'language' | 'slop'
 
-export interface SceneReviewRequest extends GraphGenerationSettings {
+export interface SceneReviewRequest extends GraphCallSettings {
   dialogue_id: string
   dialogue_nodes: Array<Record<string, unknown>>
-  context_selections?: Record<string, unknown>
+  context_selections?: ContextSelection
   npc_speaker_id?: string | null
   player_character_id?: string | null
   narrative_tags?: string[] | null
@@ -62,7 +64,6 @@ export async function estimateSceneReview(request: SceneReviewRequest): Promise<
 }
 
 export async function reviewScene(request: SceneReviewRequest): Promise<SceneReviewResponse> {
-  // Un seul appel LLM sur toute la scène : plus long qu'une suite.
-  const response = await apiClient.post<SceneReviewResponse>(BASE, request, { timeout: 180000 })
+  const response = await apiClient.post<SceneReviewResponse>(BASE, request, { timeout: API_TIMEOUTS.MODEL_ANSWER })
   return response.data
 }

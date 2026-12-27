@@ -8,6 +8,7 @@ import type { ReactNode } from 'react'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { useKeyboardShortcuts } from '../../../hooks/useKeyboardShortcuts'
 import { graphUndoRedoShortcuts } from '../../../hooks/useGraphToolbar'
+import { useAuthStore } from '../../../store/authStore'
 import { useGraphStore } from '../../../store/graphStore'
 import { useGraphViewStore } from '../../../store/graphViewStore'
 import { documentToGraph } from '../../../utils/documentToGraph'
@@ -20,10 +21,11 @@ import { rowOfAnchor } from './mechanicChipsModel'
 import { skillCheckCatalogResource } from '../../../hooks/useSkillCheckCatalog'
 import { traitCatalogResource } from '../../../hooks/useTraitCatalog'
 import { flagCatalogResource } from '../../../hooks/useFlagCatalog'
+import * as flagsAPI from '../../../api/flags'
 import * as skillCheckCatalogAPI from '../../../api/skillCheckCatalog'
+import * as traitCatalogAPI from '../../../api/traitCatalog'
 
-vi.mock('../../../api/graph', () => ({
-}))
+vi.mock('../../../api/graph', () => ({}))
 vi.mock('../../../api/flags', () => ({ listFlags: vi.fn().mockResolvedValue({ flags: [], total: 0 }) }))
 vi.mock('../../../api/context', () => ({ listCommunities: vi.fn().mockResolvedValue({ communities: [], total: 0 }) }))
 vi.mock('../../../api/skillCheckCatalog', () => ({
@@ -560,6 +562,28 @@ describe('MechanicChips — mécanique tirée des catalogues (story 20.19)', () 
     fireEvent.click(within(dialog).getByRole('button', { name: 'Ajouter : Respect' }))
     fireEvent.change(within(dialog).getByRole('spinbutton', { name: 'Respect' }), { target: { value: '2' } })
     expect(docChoice('c4')).toMatchObject({ respectDelta: 2, traitRequirements: [{ trait: 'Empatique', minValue: 5 }] })
+  })
+
+  it('invité : puces lues sans demander les catalogues, réservés aux comptes', async () => {
+    const { user } = useAuthStore.getState()
+    const catalogs = [traitCatalogResource, skillCheckCatalogResource, flagCatalogResource]
+    const fetchers = [traitCatalogAPI.getTraitCatalog, skillCheckCatalogAPI.getSkillCheckCatalog, flagsAPI.listFlags]
+    useAuthStore.setState({ user: { id: 'g', username: 'guest', role: 'guest', is_active: true } })
+    act(() => catalogs.forEach((catalog) => catalog.reset()))
+    fetchers.forEach((fetcher) => vi.mocked(fetcher).mockClear())
+    try {
+      render(
+        <>
+          <Row choiceKey="c4" num="05" readOnly />
+          <Row choiceKey="c0" num="01" readOnly />
+        </>,
+      )
+      expect(row('c4').getByText('Empatique ≥ 5')).toBeInTheDocument()
+      for (const fetcher of fetchers) expect(fetcher).not.toHaveBeenCalled()
+    } finally {
+      useAuthStore.setState({ user })
+      await act(async () => void (await Promise.all(catalogs.map((catalog) => catalog.ensureLoaded()))))
+    }
   })
 
   it('trait connu : puce sans marque', () => {

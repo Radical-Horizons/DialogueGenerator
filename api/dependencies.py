@@ -5,7 +5,6 @@ Les singletons globaux ont été supprimés pour unifier le système d'injection
 """
 import asyncio
 import logging
-from collections.abc import Mapping
 from pathlib import Path
 from typing import TYPE_CHECKING, Annotated, AsyncIterator, Optional
 
@@ -15,15 +14,12 @@ from api.container import ServiceContainer
 from api.config.security_config import get_security_config
 from api.services.auth_service import AuthService
 from core.context.context_builder import ContextBuilder
-from core.prompt.prompt_engine import PromptEngine
 from services.configuration_service import ConfigurationService
-# InteractionService supprimé - système obsolète
-from services.dialogue_generation_service import DialogueGenerationService
 from services.batch_validation_service import BatchValidationService
-# FileInteractionRepository supprimé - système obsolète
 from services.repositories.cost_budget_repository import FileCostBudgetRepository
 from services.llm_usage_service import LLMUsageService
 from services.export_log_service import ExportLogService
+from services.llm_catalog_service import LLMCatalogService
 from services.llm_pricing_service import LLMPricingService
 from services.token_estimation_service import TokenEstimationService
 from services.cost_governance_service import CostGovernanceService
@@ -46,6 +42,7 @@ from services.repositories.sqlite import (
     UserRepository,
     UserSettingsRepository,
 )
+from services.dialogue_access import is_guest
 from services.document_persistence_service import DocumentPersistenceService
 from services.scene_backup_service import SceneBackupService
 from services.dialogue_sharing_service import DialogueSharingService
@@ -55,8 +52,10 @@ from services.template_suggestion_service import TemplateSuggestionService
 from services.collection_service import CollectionService
 from services.ai_conversation_service import AIConversationService
 from services.dialogue_index_service import DialogueIndexService
+from services.dialogue_listing_service import DialogueListingService
 from services.dialogue_metadata_service import DialogueMetadataService
 from services.audit_log_service import AuditLogService
+from services.flag_catalog_service import FlagCatalogService
 from services.gdd_system_pages import GddSystemPagesReader
 from services.gdd_passage_selector import GddPassageSelector, create_selection_client
 from constants import FilePaths
@@ -66,13 +65,11 @@ if TYPE_CHECKING:
     from services.graph_node_orchestrator import GraphNodeOrchestrator
     from services.graph_prompt_context import GraphPromptContextFactory
     from services.llm_quality_judge_service import LLMQualityJudgeService
-    from services.unity_dialogue_orchestrator import UnityDialogueOrchestrator
 
 logger = logging.getLogger(__name__)
 
 # Chemins par défaut
 DIALOGUE_GENERATOR_DIR = Path(__file__).resolve().parent.parent
-# DEFAULT_INTERACTIONS_STORAGE_DIR supprimé - système obsolète
 
 # Les singletons globaux ont été supprimés.
 # Tous les services sont maintenant gérés par ServiceContainer dans app.state.
@@ -166,6 +163,23 @@ def get_dialogue_metadata_service(request: Request) -> DialogueMetadataService:
     return get_service_container(request).get_dialogue_metadata_service()
 
 
+def get_dialogue_listing_service(
+    persistence_service: Annotated[
+        DocumentPersistenceService, Depends(get_document_persistence_service)
+    ],
+    sharing_service: Annotated[DialogueSharingService, Depends(get_dialogue_sharing_service)],
+    user_repository: Annotated[UserRepository, Depends(get_user_repository)],
+    metadata_service: Annotated[DialogueMetadataService, Depends(get_dialogue_metadata_service)],
+) -> DialogueListingService:
+    """Retourne le service qui liste les scènes visibles par un compte."""
+    return DialogueListingService(
+        persistence_service=persistence_service,
+        sharing_service=sharing_service,
+        user_repository=user_repository,
+        metadata_service=metadata_service,
+    )
+
+
 def get_batch_validation_service(request: Request) -> BatchValidationService:
     """Retourne le service de validation batch FR87."""
     return get_service_container(request).get_batch_validation_service()
@@ -239,11 +253,6 @@ def require_admin(
     )
 
 
-def is_guest(current_user: Mapping[str, object]) -> bool:
-    """Vrai pour une session invitée."""
-    return current_user.get("role") == "guest"
-
-
 def require_non_guest(
     current_user: dict[str, object],
 ) -> dict[str, object]:
@@ -264,9 +273,6 @@ def require_non_guest(
             detail="Mode invité : action non autorisée",
         )
     return current_user
-
-
-# _get_context_builder_singleton() supprimé - utilisez ServiceContainer via get_context_builder()
 
 
 def get_context_builder(request: Request) -> ContextBuilder:
@@ -290,45 +296,6 @@ def get_context_builder(request: Request) -> ContextBuilder:
     """
     container = get_service_container(request)
     return container.get_context_builder()
-
-
-def get_prompt_engine(request: Request) -> PromptEngine:
-    """Retourne le PromptEngine.
-    
-    Utilise le ServiceContainer depuis app.state (système unifié).
-    
-    Args:
-        request: La requête HTTP (injecté automatiquement par FastAPI).
-        
-    Returns:
-        Instance de PromptEngine.
-        
-    Raises:
-        RuntimeError: Si le ServiceContainer n'est pas initialisé dans app.state.
-    """
-    container = get_service_container(request)
-    return container.get_prompt_engine()
-
-
-# get_interaction_repository supprimé - système obsolète
-# get_interaction_service supprimé - système obsolète
-
-# reset_singletons() supprimé - le ServiceContainer gère déjà le reset via container.reset()
-
-
-def get_dialogue_generation_service(
-    request: Request
-) -> DialogueGenerationService:
-    """Retourne le service de génération de dialogues.
-    
-    Args:
-        request: La requête HTTP (injecté par FastAPI).
-        
-    Returns:
-        Instance de DialogueGenerationService.
-    """
-    container = get_service_container(request)
-    return container.get_dialogue_generation_service()
 
 
 def get_cost_budget_repository() -> FileCostBudgetRepository:
@@ -384,9 +351,7 @@ async def get_gdd_passage_selector(
     Le dépôt de fiches est lu à chaque requête : le ``ContextBuilder`` le remplace quand le GDD est
     rechargé.
     """
-    repository = context_builder._element_repository
-    if repository is None:
-        raise RuntimeError("GDD non chargé : appelez load_gdd_files() d'abord.")
+    repository = context_builder.element_repository
     client = await asyncio.to_thread(
         create_selection_client, config_service, usage_service, getattr(request.state, "request_id", None)
     )
@@ -434,26 +399,6 @@ def get_service_container(request: Request) -> ServiceContainer:
             "ServiceContainer not initialized in app.state. Ensure app.state.container is set in lifespan."
         )
     return container
-
-
-def get_unity_dialogue_orchestrator(
-    request: Request,
-    request_id: Annotated[str, Depends(get_request_id)]
-) -> "UnityDialogueOrchestrator":
-    """Retourne l'orchestrateur Unity Dialogue via le container.
-
-    Le ``request_id`` de la requête est injecté pour homogénéiser les
-    métadonnées de logs et faciliter les tests.
-
-    Args:
-        request: La requête HTTP.
-        request_id: Identifiant de la requête.
-
-    Returns:
-        Instance de UnityDialogueOrchestrator.
-    """
-    container = get_service_container(request)
-    return container.get_unity_dialogue_orchestrator(request_id=request_id)
 
 
 def get_graph_prompt_context_factory(request: Request) -> "GraphPromptContextFactory":
@@ -519,7 +464,22 @@ def get_llm_pricing_service(request: Request) -> LLMPricingService:
     return LLMPricingService()
 
 
-# Variables globales _vocab_service et _guides_service supprimées - utilisez ServiceContainer
+def get_llm_catalog_service(
+    config_service: Annotated[ConfigurationService, Depends(get_config_service)],
+    pricing_service: Annotated[LLMPricingService, Depends(get_llm_pricing_service)],
+) -> LLMCatalogService:
+    """Retourne le service qui modifie ensemble le catalogue des modèles et leurs tarifs.
+
+    Args:
+        config_service: Catalogue des modèles.
+        pricing_service: Grille de tarifs.
+
+    Returns:
+        Instance de LLMCatalogService.
+    """
+    return LLMCatalogService(config_service, pricing_service)
+
+
 
 
 def get_vocabulary_service(request: Request) -> VocabularyService:
@@ -678,52 +638,44 @@ def get_gdd_notion_sync_service(request: Request):
     return svc
 
 
-def get_dialogue_flags_service():
+def get_flag_catalog_service(request: Request) -> FlagCatalogService:
+    """Retourne le catalogue des flags, un seul pour l'application."""
+    return get_service_container(request).get_flag_catalog()
+
+
+def get_dialogue_flags_service(flags: Annotated[FlagCatalogService, Depends(get_flag_catalog_service)]):
     """Fabrique un service validation des liaisons flags ↔ document (Story 9.1).
 
     Returns:
-        Instance ``DialogueFlagsService`` avec catalogue CSV injecté.
+        Instance ``DialogueFlagsService`` avec le catalogue injecté.
     """
     from services.dialogue_flags_service import DialogueFlagsService
-    from services.flag_catalog_service import FlagCatalogService
 
-    return DialogueFlagsService(FlagCatalogService())
+    return DialogueFlagsService(flags)
 
 
-def get_visibility_condition_validation_service():
+def get_visibility_condition_validation_service(flags: Annotated[FlagCatalogService, Depends(get_flag_catalog_service)]):
     """Fabrique la validation Story 9.2 (visibilityConditions vs catalogue).
 
     Returns:
-        Instance ``VisibilityConditionValidationService`` avec catalogue CSV injecté.
+        Instance ``VisibilityConditionValidationService`` avec le catalogue injecté.
     """
-    from services.flag_catalog_service import FlagCatalogService
     from services.visibility_condition_validation import VisibilityConditionValidationService
 
-    return VisibilityConditionValidationService(FlagCatalogService())
+    return VisibilityConditionValidationService(flags)
 
 
-def get_choice_effect_validation_service():
+def get_choice_effect_validation_service(flags: Annotated[FlagCatalogService, Depends(get_flag_catalog_service)]):
     """Fabrique la validation Story 9.3 (choiceEffects vs catalogue)."""
     from services.choice_effect_validation import ChoiceEffectValidationService
-    from services.flag_catalog_service import FlagCatalogService
 
-    return ChoiceEffectValidationService(FlagCatalogService())
+    return ChoiceEffectValidationService(flags)
 
 
-def get_dialogue_flag_reference_validation_service():
+def get_dialogue_flag_reference_validation_service(flags: Annotated[FlagCatalogService, Depends(get_flag_catalog_service)]):
     """Fabrique la validation Story 9.5 (références flags vs dialogueFlags)."""
     from services.dialogue_flag_reference_validation_service import (
         DialogueFlagReferenceValidationService,
     )
-    from services.flag_catalog_service import FlagCatalogService
 
-    return DialogueFlagReferenceValidationService(FlagCatalogService())
-
-
-def get_dialogue_preview_service(request: Request):
-    """Retourne DialoguePreviewService (Story 9.4, preview état masque visibilité)."""
-    from services.dialogue_preview_service import DialoguePreviewService
-
-    container = get_service_container(request)
-    svc: DialoguePreviewService = container.get_dialogue_preview_service()
-    return svc
+    return DialogueFlagReferenceValidationService(flags)

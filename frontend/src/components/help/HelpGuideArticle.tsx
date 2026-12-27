@@ -172,12 +172,12 @@ export function HelpGuideArticle({
             key={section.id}
             id={section.id}
             tabIndex={-1}
+            className="dg-focus-panel"
             aria-labelledby={intro ? undefined : `${section.id}-titre`}
             data-testid={`help-section-${section.id}`}
             aria-current={target ? 'location' : undefined}
             style={{
               scrollMarginTop: 14,
-              outline: 'none',
               padding: intro ? '11px 0' : '14px 0 9px',
               borderTop: intro ? 'none' : settingsHairline,
               boxShadow: target ? `inset 2px 0 0 ${redesignAccent.base}` : 'none',

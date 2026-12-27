@@ -35,7 +35,7 @@ export function ResumeCard({
   onResume: () => void
 }) {
   const leftAt = formatSceneLeftAt(resume.at)
-  const data = sceneCover(scene, { level: cover.level, index: cover.index })
+  const data = sceneCover(scene, cover)
   const washes = cover.washesOf(data.tint)
   // Aucune : écran exact du board `Main`, ni point ni libellé teinté (les lavis sont nuls).
   const tint = washes ? data.tint : null

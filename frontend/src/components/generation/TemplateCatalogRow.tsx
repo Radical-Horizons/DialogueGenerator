@@ -27,15 +27,13 @@ type Chrome =
 export interface TemplateCatalogRowProps {
   item: CatalogueItem;
   chrome: Chrome;
-  /** Session sans droit d'écriture (invité) : la liste se consulte, rien de plus. */
-  readOnly: boolean;
   onToggleVisibility: (template: Template) => void;
   onEdit: (template: Template) => void;
   onDelete: (template: Template) => void;
 }
 
 /** Pastille de statut : discrète pour le cas courant, marquée pour un brouillon. */
-function chipStyle(marque: boolean, cliquable: boolean): React.CSSProperties {
+function chipStyle(marque: boolean): React.CSSProperties {
   return {
     appearance: 'none',
     height: 18,
@@ -44,7 +42,7 @@ function chipStyle(marque: boolean, cliquable: boolean): React.CSSProperties {
     fontSize: '10.5px',
     fontFamily: redesignFont.mono,
     letterSpacing: '0.06em',
-    cursor: cliquable ? 'pointer' : 'default',
+    cursor: 'pointer',
     border: `1px solid ${marque ? redesignAccent.ring : redesignHairline.strong}`,
     background: marque ? redesignAccent.selectedBg : 'transparent',
     color: marque ? redesignAccent.light : redesignText.muted,
@@ -85,7 +83,6 @@ function derniereModification(template: Template): string | undefined {
 export function TemplateCatalogRow({
   item,
   chrome,
-  readOnly,
   onToggleVisibility,
   onEdit,
   onDelete,
@@ -119,26 +116,20 @@ export function TemplateCatalogRow({
           <span style={{ fontWeight: 600, color: theme.text.primary }}>{item.name}</span>
 
           {/* Le statut se bascule depuis la pastille, sur n'importe quelle ligne. */}
-          {readOnly ? (
-            <span data-testid="catalogue-badge" style={chipStyle(false, false)}>
-              {item.badge}
-            </span>
-          ) : (
-            <button
-              type="button"
-              data-testid="template-visibility-toggle"
-              data-visibility={item.visibility}
-              onClick={() => onToggleVisibility(item.template)}
-              title={
-                item.visibility === 'private'
-                  ? 'Brouillon visible de vous seul — cliquer pour partager'
-                  : "Visible de l'équipe — cliquer pour repasser en brouillon"
-              }
-              style={chipStyle(item.visibility === 'private', true)}
-            >
-              {item.badge}
-            </button>
-          )}
+          <button
+            type="button"
+            data-testid="template-visibility-toggle"
+            data-visibility={item.visibility}
+            onClick={() => onToggleVisibility(item.template)}
+            title={
+              item.visibility === 'private'
+                ? 'Brouillon visible de vous seul — cliquer pour partager'
+                : "Visible de l'équipe — cliquer pour repasser en brouillon"
+            }
+            style={chipStyle(item.visibility === 'private')}
+          >
+            {item.badge}
+          </button>
         </div>
 
         {item.description && <div style={secondaire}>{item.description}</div>}
@@ -154,26 +145,24 @@ export function TemplateCatalogRow({
           {locations.length > 0 ? ` · ${locations.join(', ')}` : ''}
         </div>
 
-        {!readOnly && (
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.35rem', marginTop: '0.5rem' }}>
-            <button
-              type="button"
-              data-testid="template-item-edit-btn"
-              onClick={() => onEdit(item.template)}
-              style={boutonStyle(chrome)}
-            >
-              Éditer
-            </button>
-            <button
-              type="button"
-              data-testid="template-item-delete-btn"
-              onClick={() => onDelete(item.template)}
-              style={boutonStyle(chrome, theme.state.error.color)}
-            >
-              Supprimer
-            </button>
-          </div>
-        )}
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.35rem', marginTop: '0.5rem' }}>
+          <button
+            type="button"
+            data-testid="template-item-edit-btn"
+            onClick={() => onEdit(item.template)}
+            style={boutonStyle(chrome)}
+          >
+            Éditer
+          </button>
+          <button
+            type="button"
+            data-testid="template-item-delete-btn"
+            onClick={() => onDelete(item.template)}
+            style={boutonStyle(chrome, theme.state.error.color)}
+          >
+            Supprimer
+          </button>
+        </div>
       </div>
     </div>
   );

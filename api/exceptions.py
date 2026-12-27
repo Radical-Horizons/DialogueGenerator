@@ -3,26 +3,12 @@ import logging
 from typing import Optional, Dict, Any
 from fastapi import HTTPException, status
 
-from constants import is_production_environment
+from core.errors import AuthorFacingError
 
 logger = logging.getLogger(__name__)
 
-#: Texte montré à la place de celui d'une erreur interne, en production.
-INTERNAL_ERROR_MESSAGE = "Une erreur interne s'est produite"
 
-
-def public_error_message(exc: Exception) -> str:
-    """Texte d'erreur montrable à l'auteur, pour un flux qui ne passe pas par les handlers de l'API.
-
-    Une ``APIException`` porte un message destiné à l'interface ; toute autre exception reste au
-    journal en production.
-    """
-    if isinstance(exc, APIException) and exc.code != "INTERNAL_ERROR":
-        return str(exc.detail)
-    return INTERNAL_ERROR_MESSAGE if is_production_environment() else str(exc)
-
-
-class APIException(HTTPException):
+class APIException(HTTPException, AuthorFacingError):
     """Exception de base pour l'API.
     
     Toutes les exceptions API héritent de cette classe pour une gestion
@@ -84,7 +70,7 @@ class ValidationException(APIException):
             message: Message d'erreur.
             details: Détails des erreurs de validation (champs, messages).
             request_id: ID de la requête.
-            code: Code d'erreur (ex. "missing_choice_id" pour document v1.1.0 sans choiceId).
+            code: Code d'erreur.
         """
         super().__init__(
             status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
@@ -151,19 +137,18 @@ class NotFoundException(APIException):
         """Initialise une exception de ressource non trouvée.
         
         Args:
-            resource_type: Type de ressource (ex: "Dialogue", "Personnage").
+            resource_type: Type de ressource, nommé comme l'interface le nomme ("Scène", "Lieu").
             resource_id: ID de la ressource non trouvée.
             request_id: ID de la requête.
         """
-        message = f"{resource_type} non trouvé"
+        message = f"{resource_type} introuvable"
         if resource_id:
-            message += f" (ID: {resource_id})"
+            message += f" (ID : {resource_id})"
         
         super().__init__(
             status_code=status.HTTP_404_NOT_FOUND,
             code="NOT_FOUND",
             message=message,
-            details={"resource_type": resource_type, "resource_id": resource_id},
             request_id=request_id
         )
 
@@ -190,20 +175,4 @@ class InternalServerException(APIException):
             message=message,
             details=details,
             request_id=request_id
-        )
-
-
-class AllLLMProvidersUnavailableError(APIException):
-    """Tous les providers LLM de la chaîne ont échoué (Story 1.16)."""
-
-    def __init__(
-        self,
-        message: str = "Tous les providers LLM sont indisponibles",
-        request_id: Optional[str] = None,
-    ):
-        super().__init__(
-            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            code="ALL_LLM_PROVIDERS_UNAVAILABLE",
-            message=message,
-            request_id=request_id,
         )

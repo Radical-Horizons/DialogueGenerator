@@ -135,6 +135,11 @@ Données : `tests/fixtures/help_published_anchors.json` (67 ancres relevées ava
 ## Plan Change Log
 
 - 2026-12-25 : plan, maquette et ton approuvés par l'auteur (« Oui, approuve »), avec trois vérifications ajoutées ci-dessous (« Vérifications demandées à l'accord »).
+- 2026-12-27 : fusion de `main` (PR 268 à 273, 276). Trois écarts avec le plan, venus de la PR 273 :
+  - **Invité sans aide.** `main` réserve désormais l'Aide aux comptes (l'invité ne lit que les scènes ouvertes). Décision plus récente que cette story : elle l'emporte sur la règle « l'invité lit et cherche ». Plus aucun lien vers l'aide pour l'invité ; `/aide` répond « Cet écran demande un compte. ». Le `verify` du ticket, écrit « en invité », se joue avec un compte.
+  - **Bandeaux.** `main` montre lui-même « Télécharger » et « Reprendre / Écarter » dans les trois vues (`sceneNoticeSlot`, `OpenScene`) : sa version remplace celle de la story, le test par vue reste. Ajout gardé : le bandeau d'export se ferme au changement de scène.
+  - **Ancienne palette** (`CommandPalette`) supprimée dans `main` : « Ouvrir l'aide » ne vit plus que dans `ScenePalette`.
+  - Guides recontrôlés phrase par phrase contre le code fusionné, dix-neuf corrections ; « compte requis » retiré partout, l'aide elle-même en demandant un.
 
 ## Review Triage Log
 

@@ -10,7 +10,7 @@ pas. Les affirmations sur le code citent leur source ; ce qui reste à vérifier
 ## 1. Ce qui ne change pas
 
 - **Le document canonique Unity JSON reste la source de vérité** (ADR-008, Epic 16) : `GET/PUT /api/v1/documents/{id}`,
-  `revision`, 409 adopté puis une relance, `choiceId` stables, layout en artefact distinct.
+  `revision`, 409 réuni par fusion à trois puis relancé (A11), `choiceId` stables, layout en artefact distinct.
 - **L'export Unity reste octet pour octet identique** pour un document qui ne change pas.
 - **La génération** garde sa construction : `GraphPromptContextFactory` (`services/graph_prompt_context.py`) résout le
   contexte GDD une fois par requête, `PromptEngine` enveloppe chaque appel ; structured output inchangé.
@@ -74,11 +74,11 @@ PNJ et le PJ à partir du graphe.
   dialogue » de la PR #103 (`docs/architecture/conversations-ia.md`).
 - Toute génération (premier nœud, suite, lot, réécriture) lit la fiche. Aucun appel de génération ne lit de sélection globale.
 - **Export : `scene` est retirée.** Vérifié le 2026-11-20 sur le contrat publié
-  (`docs/JsonDocUnity/Documentation/dialogue-format.schema.json`) : la racine n'a pas d'`additionalProperties`, donc
+  (`docs/resources/dialogue-format.schema.json`) : la racine n'a pas d'`additionalProperties`, donc
   une clé de tête en plus y est permise, alors que tous les objets imbriqués l'interdisent. Le chargeur C# n'est pas
   dans ce dépôt ; plutôt que de parier sur lui, l'export retire `scene` comme il retire déjà les métadonnées éditeur
-  des nœuds, par ses trois chemins (front `graphToDocument`, invité `useUnityExport.ts`, Python `save-and-write` et
-  lot). Coût nul, export identique (fixtures 20.1).
+  des nœuds, dans son seul rendu (`services/unity_export_rendering.py`, depuis le 2026-12-26 ; trois chemins
+  auparavant). Coût nul, export identique (fixtures 20.1).
 - **Sur disque : `scene` vit dans un fichier compagnon, pas dans le document.** Vérifié le 2026-11-20 :
   `PUT /api/v1/documents/{id}` (`api/routers/documents.py`, `resolve_document_base`) écrit par
   `DocumentPersistenceService.write_document` dans `get_unity_dialogues_path()`, qui vaut toujours
@@ -128,8 +128,7 @@ préfixes « (Test d'intimidation DD9) ». Le correctif v1.10.1 (« `* [Vous …
   texte ;
 - test aller-retour `serialize(parse(x)) === x` exécuté **en CI** sur des fixtures committées
   (`tests/fixtures/unity_dialogues/`, à créer en story 20.1 : 4 dialogues copiés de `Assets/Dialogue/`, dont l'import
-  Notion de Voknir pour ses conventions hors modèle, plus `data/interactions/rencontre_dans_la_nef_centrale_unity.json`
-  déjà versionné), et en contrôle supplémentaire local sur les 36 dialogues de `Assets/Dialogue/` (dossier ignoré par
+  Notion de Voknir pour ses conventions hors modèle, plus la Nef centrale, `inputs/nef-centrale.json`), et en contrôle supplémentaire local sur les 36 dialogues de `Assets/Dialogue/` (dossier ignoré par
   git, présent seulement sur le poste de l'auteur).
 
 ### A4 — La vue Script est une projection, pas une donnée
@@ -143,12 +142,12 @@ vides) se dérivent du document en une passe.
 | Point d'entrée | Endpoint | Existant ? |
 |---|---|---|
 | Emplacement à écrire (suite) | `POST /api/v1/unity-dialogues/graph/generate-node` | oui |
-| Régénérer une réplique, variante | `POST /api/v1/unity-dialogues/graph/generate-node/jobs` (`variant`) | oui |
+| Régénérer une réplique, variante | `POST /api/v1/unity-dialogues/graph/generate-node/jobs` (`variant_of`) | oui |
 | CTRL+K sur une sélection (réécrire un passage) | `POST /api/v1/unity-dialogues/graph/rewrite-span` (nouveau) | **non** — même `GraphPromptContextFactory`, sortie = un passage, pas un nœud |
-| Réplique d'ouverture d'une scène vide (premier emplacement, board `Fiche`) | `POST /api/v1/dialogues/generate/unity-dialogue` | oui, mais à compléter : `generate-node` exige un `parent_node_id` ; cet endpoint, celui de la page Générer, doit lire la fiche de scène et rattacher le nœud créé à son appel (`capture_llm_calls`, `annotate_generated_nodes`), ce qu'il ne fait pas aujourd'hui (story 20.11) |
+| Réplique d'ouverture d'une scène vide (premier emplacement, board `Fiche`) | `POST /api/v1/unity-dialogues/graph/opening/jobs` | oui : même job diffusé que `generate-node`, sans `parent_node_id` (story 20.11, chaîne unique depuis le 2026-12-26) |
 
 Toutes passent par l'estimation (`…/graph/estimate-cost`) avant l'appel et affichent le coût engagé pendant. La connexion
-parent → nouveau nœud reste faite par le front (`connectNodes` dans `generationSlice`), jamais déléguée à l'API.
+parent → nouveau nœud reste faite par le front (`placeReplies`, `utils/receivedReplies.ts`), jamais déléguée à l'API.
 
 Ajouts décidés le 2026-11-28 : dans l'emplacement, le texte tapé est la réplique et la consigne a un champ distinct ;
 `generate-node` sait n'écrire qu'une issue d'une réponse à test (20.8 lot B) ; le graphe diffuse texte et trace en direct,
@@ -253,8 +252,12 @@ aucun aller-retour de plus, révision du document inchangée, échec journalisé
 
 - Une version au plus par 10 minutes d'écriture ; toujours une avant une suppression, si la dernière version ne contient
   pas la réplique retirée avec ce texte. Un état identique au dernier gardé n'en crée pas. 50 sans nom, les nommées toutes.
+- Après un 409 (A11), l'état remplacé se garde aussi : `conflict` à chaque fois, sans délai, si le même champ a été écrit
+  des deux côtés ; `merge` au rythme des 10 minutes sinon. À deux dans la même réplique il y a un conflit par frappe : un
+  conflit de moins de 10 minutes dont le suivant, du même auteur, porte tout le texte est remplacé par lui. Les conflits
+  ont leur propre plafond de 50 : une rafale ne chasse ni l'historique, ni le texte d'une autre réplique.
 - Le serveur ne distingue pas une pose de lot d'une frappe : le front enregistre ce qui attend (`savePendingEdits`), revoit
-  sa cible, marque à la première pose réelle (`markVersionOrigin`), et l'enregistrement suivant porte `versionOrigin` (`lot`, `rename`, `restore`). Un lot déjà entamé ne le porte plus.
+  sa cible, marque à la première pose réelle (`markVersionOrigin`), et l'enregistrement suivant porte `versionOrigin` (`lot`, `rename`, `restore`, ou `conflict` et `merge` après un 409). Un lot déjà entamé ne le porte plus.
 - Restaurer passe par la scène ouverte (`restoreSceneVersionInScene`) : une étape d'annulation, puis l'enregistrement
   ordinaire ; aucune écriture serveur. Cette étape porte aussi titre, fiche et boucles voulues (`GraphSnapshot.header`),
   qu'une étape ordinaire ne fait jamais revenir.
@@ -299,8 +302,8 @@ B, C de 18.3.
 enfichables (`dialogue_node` d'abord), instantané de la génération (contexte, sortie, résumé de réflexion quand OpenAI
 le fournit), nœud tel qu'il est aujourd'hui, budget, 40 messages, tours en série ; un invité ne peut ni ouvrir ni
 lire une discussion (`require_non_guest`, discussions privées à leur auteur), et ouvrir une discussion exige le droit
-de modifier le dialogue (403 sinon) : le tiroir rend ces deux cas verrouillés (états `invite` et `lecture` du board
-`Discussion.dc.html`). Limite
+de modifier le dialogue (403 sinon) : le tiroir rend ce cas verrouillé (état `lecture` du board
+`Discussion.dc.html`) ; l'invité n'a pas d'entrée vers lui. Limite
 mesurée : l'IA ne relit pas son raisonnement brut ; une explication après coup est une reconstruction.
 
 **Décision front.** Une seule surface, le **tiroir Discussion** (tiroir temporaire de 380 px, même famille que
@@ -357,6 +360,16 @@ Détail : `docs/architecture/conversations-ia.md` § Notes d'intention.
 Gains : sauvegarde, annulation par auteur, hors ligne et co-édition sans 409. Coût : refonte de la persistance. **Ne
 se justifie que si plusieurs auteurs écrivent la même scène en même temps** ; à rouvrir après la tranche 2 si la
 co-édition actuelle (partage, permissions) montre ce besoin.
+
+**État au 2026-12-26 : non retenu, le besoin de sûreté est couvert sans Yjs.** Au 409, le front réunit les deux
+versions (fusion à trois sur la base du dernier état acquitté : répliques par id puis par champ, réponses par
+`choiceId`, positions par carte ; `frontend/src/utils/sceneMerge.ts`) et l'annulation ne reprend que les gestes de
+l'auteur. Si les deux côtés ont écrit le même champ, la saisie locale reste et le serveur garde l'autre état comme
+version de la scène (« Avant un conflit »). Détail : `.claude/rules/scene_saving.md`.
+
+Ce qui manquerait encore, et rouvrirait ce pari : voir l'autre écrire en direct (sa version n'arrive qu'à
+l'enregistrement suivant d'ici), savoir qui est présent, fusionner deux retouches **dans** une même réplique (le champ
+est l'unité), réunir deux saisies hors ligne de plusieurs jours sans relire les versions.
 
 ## 3. Ordre et dépendances
 

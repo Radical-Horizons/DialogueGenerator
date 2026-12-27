@@ -84,13 +84,6 @@ class LoggingMiddleware(BaseHTTPMiddleware):
         start_time = time.time()
         path = request.url.path
         
-        # Log de debug uniquement si DEBUG_MIDDLEWARE=true
-        if os.getenv("DEBUG_MIDDLEWARE", "false").lower() in ("true", "1", "yes") and "/estimate-tokens" in path:
-            import sys
-            uvicorn_log = logging.getLogger("uvicorn.error")
-            uvicorn_log.warning(f"=== LoggingMiddleware HIT: {request.method} {path} request_id={request_id} ===")
-            print(f"=== LoggingMiddleware HIT: {request.method} {path} request_id={request_id} ===", file=sys.stderr, flush=True)
-        
         request_logger = logging.getLogger("api.middleware")
         
         # Niveaux et filtres (réduction de bruit en dev)

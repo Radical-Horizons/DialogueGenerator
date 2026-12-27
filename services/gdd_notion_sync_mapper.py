@@ -50,103 +50,91 @@ def _plain_from_rich_text(items: Sequence[Mapping[str, Any]]) -> str:
     return "".join(parts).strip()
 
 
+def _text(value: Any) -> str:
+    """Valeur scalaire en texte, vide si absente."""
+    return str(value or "").strip()
+
+
+def _named(value: Any) -> str:
+    """Nom d'une option ou d'un statut."""
+    return _text(value.get("name")) if isinstance(value, dict) else ""
+
+
+def _joined(items: Any, key: str) -> str:
+    """Champ ``key`` de chaque élément qui le porte, séparés par des virgules."""
+    return ", ".join(str(item[key]) for item in items or [] if isinstance(item, dict) and item.get(key))
+
+
+def _date_text(value: Any) -> str:
+    if not isinstance(value, dict):
+        return ""
+    start = value.get("start", "")
+    return f"{start} → {value['end']}" if value.get("end") else str(start or "")
+
+
+def _formula_text(value: Any) -> str:
+    formula = value if isinstance(value, dict) else {}
+    results = (formula.get(key) for key in ("string", "number", "boolean", "date"))
+    return next((str(result) for result in results if result is not None), "")
+
+
+def _rollup_text(value: Any) -> str:
+    rollup = value if isinstance(value, dict) else {}
+    if rollup.get("type") == "array":
+        return "; ".join(
+            _format_property_value(item) for item in rollup.get("array") or [] if isinstance(item, dict)
+        )
+    return str(rollup.get("number", rollup.get("date", rollup.get("string", ""))) or "")
+
+
+def _files_text(value: Any) -> str:
+    urls = (
+        (file.get(file["type"]) or {}).get("url")
+        for file in value or []
+        if isinstance(file, dict) and file.get("type") in ("external", "file")
+    )
+    return ", ".join(str(url) for url in urls if url)
+
+
+def _unique_id_text(value: Any) -> str:
+    if not isinstance(value, dict):
+        return ""
+    number = value.get("number")
+    return f"{value.get('prefix') or ''}{'' if number is None else number}"
+
+
+_PROPERTY_FORMATTERS: Mapping[str, Callable[[Any], str]] = {
+    "title": lambda value: _plain_from_rich_text(value or []),
+    "rich_text": lambda value: _plain_from_rich_text(value or []),
+    "number": lambda value: "" if value is None else str(value),
+    "select": _named,
+    "multi_select": lambda value: _joined(value, "name"),
+    "status": _named,
+    "date": _date_text,
+    "checkbox": lambda value: "oui" if value else "non",
+    "url": _text,
+    "email": _text,
+    "phone_number": _text,
+    "people": lambda value: _joined(value, "name"),
+    "relation": lambda value: _joined(value, "id"),
+    "formula": _formula_text,
+    "rollup": _rollup_text,
+    "files": _files_text,
+    "created_time": lambda value: str(value or ""),
+    "last_edited_time": lambda value: str(value or ""),
+    "created_by": lambda value: str(value["name"]) if isinstance(value, dict) and value.get("name") else "",
+    "last_edited_by": lambda value: str(value["name"]) if isinstance(value, dict) and value.get("name") else "",
+    "unique_id": _unique_id_text,
+}
+
+
 def _format_property_value(prop: Mapping[str, Any]) -> str:
     """Convertit une propriété Notion API en texte lisible (une ligne ou court bloc)."""
     if not isinstance(prop, dict):
         return ""
     ptype = prop.get("type")
-    if ptype == "title":
-        return _plain_from_rich_text(prop.get("title") or [])
-    if ptype == "rich_text":
-        return _plain_from_rich_text(prop.get("rich_text") or [])
-    if ptype == "number":
-        v = prop.get("number")
-        return "" if v is None else str(v)
-    if ptype == "select":
-        sel = prop.get("select")
-        if isinstance(sel, dict):
-            return str(sel.get("name", "") or "").strip()
-        return ""
-    if ptype == "multi_select":
-        opts = prop.get("multi_select") or []
-        names = [o.get("name", "") for o in opts if isinstance(o, dict)]
-        return ", ".join(n for n in names if n)
-    if ptype == "status":
-        st = prop.get("status")
-        if isinstance(st, dict):
-            return str(st.get("name", "") or "").strip()
-        return ""
-    if ptype == "date":
-        d = prop.get("date")
-        if not isinstance(d, dict):
-            return ""
-        start = d.get("start", "")
-        end = d.get("end", "")
-        if end:
-            return f"{start} → {end}"
-        return str(start or "")
-    if ptype == "checkbox":
-        return "oui" if prop.get("checkbox") else "non"
-    if ptype == "url":
-        return str(prop.get("url", "") or "").strip()
-    if ptype == "email":
-        return str(prop.get("email", "") or "").strip()
-    if ptype == "phone_number":
-        return str(prop.get("phone_number", "") or "").strip()
-    if ptype == "people":
-        people = prop.get("people") or []
-        names: List[str] = []
-        for person in people:
-            if isinstance(person, dict) and person.get("name"):
-                names.append(str(person["name"]))
-        return ", ".join(names)
-    if ptype == "relation":
-        rel = prop.get("relation") or []
-        return ", ".join(str(r.get("id", "")) for r in rel if isinstance(r, dict) and r.get("id"))
-    if ptype == "formula":
-        f = prop.get("formula") or {}
-        if not isinstance(f, dict):
-            return ""
-        for key in ("string", "number", "boolean", "date"):
-            if key in f and f[key] is not None:
-                return str(f[key])
-        return ""
-    if ptype == "rollup":
-        r = prop.get("rollup") or {}
-        if not isinstance(r, dict):
-            return ""
-        if r.get("type") == "array":
-            arr = r.get("array") or []
-            return "; ".join(_format_property_value(x) for x in arr if isinstance(x, dict))
-        return str(r.get("number", r.get("date", r.get("string", ""))) or "")
-    if ptype == "files":
-        files = prop.get("files") or []
-        bits: List[str] = []
-        for f in files:
-            if not isinstance(f, dict):
-                continue
-            if f.get("type") == "external":
-                ext = f.get("external") or {}
-                bits.append(str(ext.get("url", "") or ""))
-            elif f.get("type") == "file":
-                fi = f.get("file") or {}
-                bits.append(str(fi.get("url", "") or ""))
-        return ", ".join(b for b in bits if b)
-    if ptype in ("created_time", "last_edited_time"):
-        return str(prop.get(ptype, "") or "")
-    if ptype in ("created_by", "last_edited_by"):
-        inner = prop.get(ptype) or {}
-        if isinstance(inner, dict) and inner.get("name"):
-            return str(inner["name"])
-        return ""
-    if ptype == "unique_id":
-        uid = prop.get("unique_id") or {}
-        if isinstance(uid, dict):
-            prefix = str(uid.get("prefix", "") or "")
-            num = uid.get("number")
-            return f"{prefix}{num}" if num is not None else prefix
-        return ""
-    return ""
+    formatter = _PROPERTY_FORMATTERS.get(ptype) if isinstance(ptype, str) else None
+    return formatter(prop.get(ptype)) if formatter else ""
 
 
 def rich_text_properties_as_markdown_sections(

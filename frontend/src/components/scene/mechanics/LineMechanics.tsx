@@ -1,4 +1,5 @@
 import type { CSSProperties } from 'react'
+import { useAuthStore } from '../../../store/authStore'
 import { useGraphStore } from '../../../store/graphStore'
 import { redesignFont, redesignHairline, redesignRadius, redesignState, redesignText } from '../../../theme/redesignTokens'
 import { isKnownFlag, outOfCatalogTitle } from '../../../utils/mechanicsCatalog'
@@ -56,8 +57,9 @@ export function LineMechanicsFooter({
 }) {
   const entry = condition || LINE_ENTRY_ALWAYS
   // Catalogue des flags chargé dès la vue technique (cache de module) : le popover qui s'ouvre
-  // vérifie la première frappe au lieu de la tenir en attente (story 20.19).
-  const { flags, status } = useFlagCatalog()
+  // vérifie la première frappe au lieu de la tenir en attente (story 20.19). Fermé à l'invité.
+  const isGuest = useAuthStore((s) => s.user?.role === 'guest')
+  const { flags, status } = useFlagCatalog(!isGuest)
   const declared = useGraphStore((state) => state.dialogueFlagBindings)
   // Comme les puces de trait et de test : signalé au rendu, jamais réécrit (story 20.19).
   const flagOutside =

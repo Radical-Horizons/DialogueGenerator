@@ -7,15 +7,10 @@ import threading
 from collections import OrderedDict, defaultdict
 from typing import Any, List, Dict, Mapping, Optional
 
-logger = logging.getLogger(__name__)
+from models.prompt_structure import ContextItem, ItemSection
+from services.context_serializer.deduplicator import FieldDeduplicator
 
-# Import des modèles de structure JSON
-try:
-    from models.prompt_structure import ContextItem, ItemSection
-except ImportError:
-    # Fallback si les modèles ne sont pas encore disponibles
-    ContextItem = None
-    ItemSection = None
+logger = logging.getLogger(__name__)
 
 _ORGANIZE_JSON_CACHE: "OrderedDict[tuple, ContextItem]" = OrderedDict()
 _ORGANIZE_JSON_CACHE_MAX = 128
@@ -116,12 +111,7 @@ class ContextOrganizer:
                 Si ``None``, les UUID restent tels quels dans le prompt.
         """
         self._relation_index: Optional[Mapping[str, str]] = relation_index
-        try:
-            from services.context_serializer.deduplicator import FieldDeduplicator
-            self.deduplicator = FieldDeduplicator()
-        except ImportError:
-            logger.warning("FieldDeduplicator non disponible, déduplication désactivée")
-            self.deduplicator = None
+        self.deduplicator = FieldDeduplicator()
     
     def _extract_field_value(self, data: Dict, path: str) -> Optional[Any]:
         """Extrait la valeur d'un champ, nettoyée du balisage Notion (None si plus rien d'utile)."""
@@ -229,7 +219,7 @@ class ContextOrganizer:
             return None
         
         # Dédupliquer les champs AVANT l'organisation
-        if self.deduplicator and fields_to_include:
+        if fields_to_include:
             deduplicated_fields = self.deduplicator.deduplicate_fields(fields_to_include, element_data)
             if len(deduplicated_fields) < len(fields_to_include) and logger.isEnabledFor(logging.DEBUG):
                 logger.debug(
@@ -315,7 +305,7 @@ class ContextOrganizer:
         Le contenu sera affiché directement dans l'item parent.
         """
         sections = []
-        section_content = {}
+        section_content: Dict[str, Any] = {}
         
         for field_path in fields_to_include:
             value = self._extract_field_value(element_data, field_path)
@@ -360,7 +350,7 @@ class ContextOrganizer:
                 section_fields = fields_by_category[section_key]
                 
                 # Collecter les valeurs structurées
-                section_content = {}
+                section_content: Dict[str, Any] = {}
                 for field_path in section_fields:
                     value = self._extract_field_value(element_data, field_path)
                     if value is None:

@@ -266,7 +266,7 @@ test.describe('Graph Node Generation (Story 0.5.5)', () => {
     await expect(graphNode(page, 'node-e2e-gen-2')).toBeVisible({ timeout: E2E_MS.graphFlow })
     expect(jobs.requests).toHaveLength(2)
 
-    // La sauvegarde relance la validation serveur (`persistenceSlice` → POST /graph/validate).
+    // La sauvegarde relance la validation serveur (`performSave` → POST /graph/validate).
     const validateAfterSave = page.waitForResponse(
       (r) =>
         r.url().includes('/api/v1/unity-dialogues/graph/validate') &&

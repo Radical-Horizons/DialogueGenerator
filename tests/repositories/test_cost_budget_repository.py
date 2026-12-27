@@ -51,49 +51,33 @@ def test_get_stored_budget_not_existing(budget_repository):
     assert budget is None
 
 
-def test_update_budget_new_user(budget_repository, temp_storage_file):
-    """Teste update_budget pour un nouvel utilisateur."""
-    budget_repository.update_budget("user_1", "2026-01", 50.0, 100.0)
-    
-    # Vérifier que le fichier a été créé
-    assert temp_storage_file.exists()
-    
-    # Vérifier le contenu
-    data = json.loads(temp_storage_file.read_text(encoding='utf-8'))
-    user_budget = data["budgets"]["user_1"]
-    assert user_budget["month"] == "2026-01"
-    assert user_budget["amount"] == 50.0
-    assert user_budget["quota"] == 100.0
+def _seed(repository, user_id, month, amount, quota):
+    """Range un quota et une dépense par les deux seules écritures du repository."""
+    repository.set_quota(user_id, month, quota)
+    repository.add_cost(user_id, month, amount, quota)
 
 
-def test_update_budget_existing_user(budget_repository, temp_storage_file):
-    """Teste update_budget pour un utilisateur existant."""
-    # Setup: créer un budget existant
-    data = {
-        "budgets": {
-            "user_1": {
-                "month": "2026-01",
-                "amount": 50.0,
-                "quota": 100.0,
-                "updated_at": datetime.now().isoformat()
-            }
-        }
-    }
-    temp_storage_file.write_text(json.dumps(data, indent=2), encoding='utf-8')
-    
-    # Mettre à jour le budget
-    budget_repository.update_budget("user_1", "2026-01", 75.0, 100.0)
-    
-    # Vérifier le contenu mis à jour
-    data = json.loads(temp_storage_file.read_text(encoding='utf-8'))
-    user_budget = data["budgets"]["user_1"]
-    assert user_budget["amount"] == 75.0
-    assert user_budget["quota"] == 100.0
+def test_first_spending_creates_the_budget(budget_repository, temp_storage_file):
+    """La première dépense d'un compte crée le fichier, avec le quota proposé."""
+    assert budget_repository.add_cost("user_1", "2026-01", 50.0, quota=100.0) == 50.0
+
+    stored = json.loads(temp_storage_file.read_text(encoding='utf-8'))["budgets"]["user_1"]
+    assert (stored["month"], stored["amount"], stored["quota"]) == ("2026-01", 50.0, 100.0)
+
+
+def test_spending_adds_up_and_keeps_the_quota(budget_repository):
+    """Une dépense s'ajoute à celle du mois ; le quota proposé ne remplace pas celui du compte."""
+    _seed(budget_repository, "user_1", "2026-01", 50.0, 100.0)
+
+    assert budget_repository.add_cost("user_1", "2026-01", 25.0, quota=10.0) == 75.0
+
+    stored = budget_repository.get_stored_budget("user_1")
+    assert (stored["amount"], stored["quota"]) == (75.0, 100.0)
 
 
 def test_get_stored_budget_ignores_the_month(budget_repository):
     """Le budget rangé reste lisible une fois son mois passé : c'est lui qui porte le quota."""
-    budget_repository.update_budget("user_1", "2025-12", 90.0, 100.0)
+    _seed(budget_repository, "user_1", "2025-12", 90.0, 100.0)
 
     stored = budget_repository.get_stored_budget("user_1")
 
@@ -105,7 +89,7 @@ def test_get_stored_budget_ignores_the_month(budget_repository):
 @pytest.mark.parametrize("quota", [100.0, 0.0])
 def test_add_cost_in_a_new_month_keeps_the_quota(budget_repository, quota):
     """Un nouveau mois repart de zéro avec le quota choisi, 0 (sans plafond) compris."""
-    budget_repository.update_budget("user_1", "2025-12", 90.0, quota)
+    _seed(budget_repository, "user_1", "2025-12", 90.0, quota)
 
     total = budget_repository.add_cost("user_1", "2026-01", 1.5, quota=10.0)
 
@@ -137,7 +121,7 @@ def test_unreadable_file_is_refused_and_left_in_place(
 
     for operation in (
         lambda: budget_repository.get_stored_budget("user_1"),
-        lambda: budget_repository.update_budget("user_2", "2026-01", 0.0, 10.0),
+        lambda: budget_repository.set_quota("user_2", "2026-01", 10.0),
         lambda: budget_repository.add_cost("user_2", "2026-01", 1.0, quota=10.0),
     ):
         with pytest.raises(CostBudgetUnreadableError):
@@ -150,7 +134,7 @@ def test_unreadable_file_is_refused_and_left_in_place(
 
 def test_failed_write_keeps_every_budget(budget_repository, temp_storage_file, monkeypatch):
     """Une écriture qui échoue laisse le fichier d'avant, entier."""
-    budget_repository.update_budget("user_1", "2026-01", 50.0, 100.0)
+    _seed(budget_repository, "user_1", "2026-01", 50.0, 100.0)
     before = temp_storage_file.read_bytes()
 
     def _disk_full(_source, _target):
@@ -164,84 +148,32 @@ def test_failed_write_keeps_every_budget(budget_repository, temp_storage_file, m
     assert temp_storage_file.read_bytes() == before
 
 
-def test_update_budget_concurrent_requests(budget_repository, temp_storage_file):
-    """Teste update_budget avec requêtes concurrentes (protection race condition)."""
-    from datetime import datetime
-    
-    month = datetime.now().strftime("%Y-%m")
-    
-    # Setup: créer un budget initial
-    budget_repository.update_budget("user_1", month, 50.0, 100.0)
-    
-    # Simuler 10 requêtes concurrentes qui ajoutent chacune 1€
-    results = []
-    errors = []
-    
-    def update_budget_thread(thread_id: int):
-        """Thread qui met à jour le budget."""
-        try:
-            # Opération atomique (read-modify-write sous lock)
-            budget_repository.add_cost("user_1", month, 1.0, 100.0)
-            results.append(thread_id)
-        except Exception as e:
-            errors.append((thread_id, str(e)))
-    
-    # Créer et lancer 10 threads concurrents
-    threads = []
-    for i in range(10):
-        thread = threading.Thread(target=update_budget_thread, args=(i,))
-        threads.append(thread)
+def test_concurrent_spending_of_one_account(budget_repository):
+    """Dix dépenses simultanées d'un compte comptent toutes les dix."""
+    _seed(budget_repository, "user_1", "2026-01", 50.0, 100.0)
+    threads = [
+        threading.Thread(target=budget_repository.add_cost, args=("user_1", "2026-01", 1.0, 100.0))
+        for _ in range(10)
+    ]
+    for thread in threads:
         thread.start()
-    
-    # Attendre que tous les threads se terminent
     for thread in threads:
         thread.join()
-    
-    # Vérifier qu'il n'y a pas eu d'erreurs
-    assert len(errors) == 0, f"Erreurs lors des updates concurrents: {errors}"
-    
-    # Vérifier que le montant final est correct (50 + 10 = 60€)
-    final_budget = budget_repository.get_stored_budget("user_1")
-    assert final_budget is not None
-    # Le montant devrait être 50 + 10 = 60€ (toutes les updates ont été appliquées)
-    # Note: Avec le lock, toutes les updates sont sérialisées, donc le résultat devrait être exact
-    assert final_budget["amount"] == pytest.approx(60.0, rel=1e-2)
-    assert len(results) == 10  # Tous les threads ont réussi
+
+    assert budget_repository.get_stored_budget("user_1")["amount"] == pytest.approx(60.0)
 
 
-def test_update_budget_concurrent_users(budget_repository, temp_storage_file):
-    """Teste update_budget avec plusieurs utilisateurs concurrents."""
-    from datetime import datetime
-    
-    month = datetime.now().strftime("%Y-%m")
-    
-    # Créer des budgets pour 3 utilisateurs différents
+def test_concurrent_spending_of_several_accounts(budget_repository):
+    """Des dépenses simultanées de comptes différents ne s'effacent pas l'une l'autre."""
     users = ["user_1", "user_2", "user_3"]
-    for user_id in users:
-        budget_repository.update_budget(user_id, month, 0.0, 100.0)
-    
-    # Simuler des updates concurrents pour chaque utilisateur
-    def update_user_budget(user_id: str, amount: float):
-        """Mise à jour du budget d'un utilisateur."""
-        try:
-            budget_repository.update_budget(user_id, month, amount, 100.0)
-        except Exception as e:
-            return str(e)
-        return None
-    
-    # Lancer des updates concurrents
-    threads = []
-    for user_id in users:
-        thread = threading.Thread(target=update_user_budget, args=(user_id, 25.0))
-        threads.append(thread)
+    threads = [
+        threading.Thread(target=budget_repository.add_cost, args=(user_id, "2026-01", 25.0, 100.0))
+        for user_id in users
+        for _ in range(4)
+    ]
+    for thread in threads:
         thread.start()
-    
-    # Attendre que tous les threads se terminent
     for thread in threads:
         thread.join()
-    
-    # Vérifier que tous les budgets ont été mis à jour correctement
-    for user_id in users:
-        budget = budget_repository.get_stored_budget(user_id)
-        assert budget is not None
-        assert budget["amount"] == 25.0
+
+    assert [budget_repository.get_stored_budget(user_id)["amount"] for user_id in users] == [100.0] * 3

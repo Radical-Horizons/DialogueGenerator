@@ -18,7 +18,8 @@ from openai.types.responses.response_usage import InputTokensDetails, OutputToke
 from core.llm.fallback_client import FallbackLLMClient
 from core.llm.llm_client import DummyLLMClient, ILLMClient
 from core.llm.openai.client import OpenAIClient
-from core.llm.tool_calling import ToolCall, ToolCallingUnsupportedError, ToolTurn, ToolTurnError, ToolTurnUsage
+from core.llm.answers import CallUsage
+from core.llm.tool_calling import ToolCall, ToolCallingUnsupportedError, ToolTurn, ToolTurnError
 from models.llm_usage import SELECT_CONTEXT_ENDPOINT
 from services.llm_usage_service import LLMUsageService
 from services.repositories.llm_usage_repository import FileLLMUsageRepository
@@ -85,11 +86,11 @@ async def test_turn_returns_parallel_calls_and_replayable_items(client: OpenAICl
         "type": "function_call", "id": "fc_1", "call_id": "c1", "name": "count", "arguments": "{}",
     }
     assert turn.text == "Je cherche."
-    assert turn.usage == ToolTurnUsage(1000, 50, 1050)
+    assert turn.usage == CallUsage(1000, 50, 1050)
     params = create.call_args.kwargs
     assert params["model"] == "gpt-6-luna" and params["parallel_tool_calls"] is True
     assert params["reasoning"]["effort"] == "low" and params["max_output_tokens"] == 2000
-    assert "temperature" not in params and "top_p" not in params
+    assert "temperature" not in params
 
 
 async def test_turn_is_recorded_out_of_node_generation(client: OpenAIClient, usage: LLMUsageService) -> None:
@@ -200,7 +201,7 @@ async def test_truncated_response_is_an_error_that_keeps_its_usage(
         with pytest.raises(ToolTurnError, match="max_output_tokens") as error:
             await run(client)
 
-    assert error.value.usage == ToolTurnUsage(1000, 50, 1050)
+    assert error.value.usage == CallUsage(1000, 50, 1050)
     assert error.value.output_limit_reached is True
     assert usage.repository.get_all()[0].total_tokens == 1050
 

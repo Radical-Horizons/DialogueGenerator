@@ -4,10 +4,7 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest'
 import { screen, act } from '@testing-library/react'
 import { useGraphStore } from '../store/graphStore'
-import {
-  GRAPH_TOOLBAR_DROPDOWN_Z_INDEX,
-  GRAPH_TOOL_FLOATING_PANEL_Z_INDEX,
-} from '../components/graph/graphToolbarConstants'
+import { layer } from '../theme/layers'
 import { makeMockToolbar, renderGraphEditorHeader } from './graphEditorHeaderTestUtils'
 
 describe('GraphEditorHeader - Undo/Redo (Story 2.14)', () => {
@@ -66,9 +63,9 @@ describe('GraphEditorHeader - Undo/Redo (Story 2.14)', () => {
       }),
     })
 
-    expect(GRAPH_TOOLBAR_DROPDOWN_Z_INDEX).toBeGreaterThan(GRAPH_TOOL_FLOATING_PANEL_Z_INDEX)
+    expect(layer.toolMenu).toBeGreaterThan(layer.toolPanel)
     expect(screen.getByRole('menu')).toHaveStyle({
-      zIndex: String(GRAPH_TOOLBAR_DROPDOWN_Z_INDEX),
+      zIndex: String(layer.toolMenu),
     })
   })
 

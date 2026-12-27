@@ -6,13 +6,17 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import type { Node } from 'reactflow'
+import { listFlags } from '../../../api/flags'
 import { getTraitAxes } from '../../../api/gddFiches'
+import { flagCatalogResource } from '../../../hooks/useFlagCatalog'
+import { useAuthStore } from '../../../store/authStore'
 import { useGraphStore } from '../../../store/graphStore'
 import { useGraphViewStore } from '../../../store/graphViewStore'
 import { usePlayStore } from '../../../store/playStore'
 import { useScriptPathStore } from '../../../store/scriptPathStore'
 import { useCommandPaletteStore } from '../../../store/commandPaletteStore'
 import { redesignText } from '../../../theme/redesignTokens'
+import { mockViewportWidth, type ViewportMock } from '../../../test/mockViewportWidth'
 import { PlayView } from './PlayView'
 
 const flagCatalog = vi.hoisted(() => ({ flags: [] as unknown[] }))
@@ -99,7 +103,14 @@ function setScores(attributes: Record<string, number>, skills: Record<string, nu
 
 const onOpenInGraph = vi.fn()
 
-function renderPlay({ compact = false }: { compact?: boolean } = {}) {
+let viewport: ViewportMock | null = null
+afterEach(() => {
+  viewport?.restore()
+  viewport = null
+})
+
+function renderPlay({ width = 1440 }: { width?: number } = {}) {
+  viewport = mockViewportWidth(width)
   const crumb = document.createElement('div')
   const tools = document.createElement('div')
   document.body.append(crumb, tools)
@@ -114,7 +125,7 @@ function renderPlay({ compact = false }: { compact?: boolean } = {}) {
         toolsSlot={tools}
         onOpenInScript={onOpenInScript}
         onOpenInGraph={onOpenInGraph}
-        compact={compact}
+        compact={width < 768}
       />
     </QueryClientProvider>,
   )
@@ -126,6 +137,7 @@ const press = (key: string, code?: string) => fireEvent.keyDown(document.body, {
 
 describe('PlayView (story 20.24, lot A)', () => {
   beforeEach(() => {
+    flagCatalogResource.reset()
     usePlayStore.getState().reset()
     useScriptPathStore.getState().reset()
     useCommandPaletteStore.getState().close()
@@ -219,6 +231,18 @@ describe('PlayView (story 20.24, lot A)', () => {
     expect(usePlayStore.getState().games.forgeron.steps).toEqual([{ kind: 'choice', choiceIndex: 1 }, { kind: 'continue' }])
     expect(useScriptPathStore.getState().paths.forgeron).toEqual([{ choiceIndex: 1 }])
     expect(within(screen.getByTestId('play-current')).getByText('Merci.')).toBeInTheDocument()
+  })
+
+  it('partie qui repasse par l’ouverture : le chemin du Script dit que c’est là qu’elle a rejoué', () => {
+    setGraph(NODES.map((node) => (node.id === 'n-caravane' ? { ...node, data: { ...node.data, nextNode: 'START' } } : node)))
+    renderPlay()
+    press('2', 'Digit2')
+    press('Enter')
+    press('1', 'Digit1')
+    expect(useScriptPathStore.getState().paths.forgeron).toEqual([
+      { choiceIndex: 1 },
+      { choiceIndex: 0, outcome: 2, revisits: 'START' },
+    ])
   })
 
   it('suite manquante (END) puis fin voulue', () => {
@@ -395,6 +419,7 @@ const NODES_B: Node[] = [
 
 describe('PlayView — moteur (story 20.24, lot B)', () => {
   beforeEach(() => {
+    flagCatalogResource.reset()
     usePlayStore.getState().reset()
     useScriptPathStore.getState().reset()
     useCommandPaletteStore.getState().close()
@@ -534,6 +559,7 @@ describe('PlayView — moteur (story 20.24, lot B)', () => {
 
 describe('PlayView — parité avec l’aperçu, J/G, téléphone (story 20.24, lot C)', () => {
   beforeEach(() => {
+    flagCatalogResource.reset()
     usePlayStore.getState().reset()
     useScriptPathStore.getState().reset()
     useCommandPaletteStore.getState().close()
@@ -596,6 +622,19 @@ describe('PlayView — parité avec l’aperçu, J/G, téléphone (story 20.24, 
     fireEvent.change(field, { target: { value: '9' } })
     expect(game().flagOverrides[0]).toEqual({ Visites: 3 })
     expect(field).toHaveValue(3)
+  })
+
+  it('invité : la partie se joue sans demander le catalogue des flags, réservé aux comptes', async () => {
+    const { user } = useAuthStore.getState()
+    useAuthStore.setState({ user: { id: 'g', username: 'guest', role: 'guest', is_active: true } })
+    try {
+      renderPlay()
+      press('1', 'Digit1')
+      expect(await screen.findByTestId('play-current')).toBeInTheDocument()
+      expect(listFlags).not.toHaveBeenCalled()
+    } finally {
+      useAuthStore.setState({ user })
+    }
   })
 
   it('historique : Effacer masque les lignes ; revenir avant l’effacement les rend', () => {
@@ -682,7 +721,7 @@ describe('PlayView — parité avec l’aperçu, J/G, téléphone (story 20.24, 
   })
 
   it('téléphone : ni rail ni outils de barre, puces et ↶ ↺ de 44 px, choix épinglés en bas', () => {
-    const { tools } = renderPlay({ compact: true })
+    const { tools } = renderPlay({ width: 375 })
     expect(screen.queryByTestId('play-rail')).toBeNull()
     expect(tools).toBeEmptyDOMElement()
     const pinned = screen.getByTestId('play-pinned')
@@ -760,16 +799,43 @@ describe('PlayView — parité avec l’aperçu, J/G, téléphone (story 20.24, 
 
   it('téléphone : départ de J supprimé, l\'avis dit quoi faire sans parler de J (20.18 lot C)', () => {
     usePlayStore.getState().jumpTo(SCENE, [{ kind: 'choice', choiceIndex: 0 }], 'n-disparue')
-    renderPlay({ compact: true })
+    renderPlay({ width: 375 })
     expect(screen.getByTestId('play-start-lost')).toHaveTextContent(
       "La réplique choisie comme début de la partie a été supprimée : la partie repart de l'ouverture. Choisissez une réponse pour continuer.",
     )
   })
 
   it('téléphone : les pastilles « FORCER L’ISSUE » font 44 px de haut', () => {
-    renderPlay({ compact: true })
+    renderPlay({ width: 375 })
     press('1', 'Digit1')
     expect(screen.getAllByRole('button', { name: /Forcer l'issue/ })[0]).toHaveStyle({ height: '44px' })
+  })
+
+  it('entre 768 et 1024 px : outils de la barre, rail et issues à 44 px ; 24 à 30 au-dessus', () => {
+    setGraph([
+      dialogue('START', {
+        consequences: { flag: 'MetGrish' },
+        choices: [{ choiceId: 'c-1', text: 'Suturer.', test: 'Raison+Artisanat:12', traitRequirements: [{ trait: 'Empathique', minValue: 0 }] }],
+      }),
+    ])
+    const { tools } = renderPlay({ width: 820 })
+    const rail = screen.getByTestId('play-rail')
+    const heights = () => [
+      ...within(tools).getAllByRole('button'),
+      within(rail).getByRole('button', { name: "Replier l'état de la partie" }),
+      ...within(rail).getAllByRole('spinbutton'),
+      within(rail).getByTestId('play-forced-issue'),
+    ].map((control) => control.style.height)
+    const minHeights = () => [
+      within(rail).getByRole('checkbox').closest('label')!,
+      within(rail).getByTestId('play-untested'),
+      within(rail).getByRole('button', { name: /J · ALLER/ }),
+      within(rail).getByRole('button', { name: /G · OUVRIR/ }),
+    ].map((control) => control.style.minHeight)
+    expect(new Set([...heights(), ...minHeights()])).toEqual(new Set(['44px']))
+
+    act(() => viewport?.setWidth(1440))
+    expect(new Set([...heights(), ...minHeights()])).toEqual(new Set(['28px', '24px']))
   })
 
   it('réponse verrouillée : atteignable au TAB, sa raison liée', () => {

@@ -8,6 +8,7 @@ import { getErrorMessage } from '../../types/errors'
 import { theme } from '../../theme'
 import { PasswordInput } from '../shared/PasswordInput'
 import { SCENE_HOME_HREF } from '../scene/shell/legacyRoutes'
+import { useLoginDestination } from './loginReturn'
 
 export function LoginForm() {
   const [username, setUsername] = useState('')
@@ -24,6 +25,7 @@ export function LoginForm() {
     initialize,
   } = useAuthStore()
   const navigate = useNavigate()
+  const destination = useLoginDestination()
 
   // /login est hors ProtectedRoute : garantir le boot guest / clear isLoading
   useEffect(() => {
@@ -32,12 +34,12 @@ export function LoginForm() {
     })
   }, [initialize])
 
-  // Rediriger seulement si compte writer/admin (guest doit pouvoir ouvrir /login), vers les scènes
+  // Rediriger seulement si compte writer/admin (guest doit pouvoir ouvrir /login)
   useEffect(() => {
     if (isAuthenticated && user && user.role !== 'guest') {
-      navigate(SCENE_HOME_HREF, { replace: true })
+      navigate(destination, { replace: true })
     }
-  }, [isAuthenticated, user, navigate])
+  }, [isAuthenticated, user, navigate, destination])
 
   useEffect(() => {
     return () => {
@@ -51,8 +53,7 @@ export function LoginForm() {
 
     try {
       await login(username, password)
-      // Redirection après connexion réussie
-      navigate(SCENE_HOME_HREF, { replace: true })
+      navigate(destination, { replace: true })
     } catch (err) {
       setError(getErrorMessage(err))
     }
@@ -118,17 +119,11 @@ export function LoginForm() {
           />
         </label>
       </div>
-      <button 
-        type="submit" 
-        disabled={isLoading} 
-        style={{ 
-          width: '100%', 
-          padding: '0.75rem',
-          backgroundColor: theme.button.primary.background,
-          color: theme.button.primary.color,
-          border: 'none',
-          fontWeight: 600,
-          }}
+      <button
+        type="submit"
+        disabled={isLoading}
+        className="dg-btn-primary"
+        style={{ width: '100%', padding: '0.75rem' }}
       >
         {isLoading ? 'Connexion...' : 'Se connecter'}
       </button>
@@ -157,7 +152,7 @@ export function LoginForm() {
           textAlign: 'center',
         }}
       >
-        Mode lecture seule — idéal pour découvrir l&apos;appli sans compte.
+        Un invité lit les scènes ouvertes à tous, sans compte.
       </p>
     </form>
   )

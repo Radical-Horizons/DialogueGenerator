@@ -87,6 +87,13 @@ class GddNotionPreviewDatabaseRequest(BaseModel):
     category_file: str = Field(..., description="Ex. Dialogues.json — doit exister en source database")
 
 
+class GddNotionDataSourceEntry(BaseModel):
+    """Source de données d'une base Notion."""
+
+    id: str
+    name: str
+
+
 class GddNotionPreviewDatabaseResponse(BaseModel):
     """Résultat prévisualisation : métadonnées Notion + enregistrement mappé comme en sync."""
 
@@ -95,7 +102,7 @@ class GddNotionPreviewDatabaseResponse(BaseModel):
     category_file: str = ""
     notion_database_id: str = ""
     data_sources_count: int = 0
-    data_source_entries: List[Dict[str, str]] = Field(default_factory=list)
+    data_source_entries: List[GddNotionDataSourceEntry] = Field(default_factory=list)
     query_total_rows: int = 0
     first_page_id: str = ""
     property_keys_from_query_row: List[str] = Field(default_factory=list)

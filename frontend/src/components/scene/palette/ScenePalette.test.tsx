@@ -8,13 +8,14 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import type { Node } from 'reactflow'
 import * as unityDialoguesAPI from '../../../api/unityDialogues'
 import * as gddFichesAPI from '../../../api/gddFiches'
+import { useAuthStore } from '../../../store/authStore'
 import { useCommandPaletteStore, type PaletteCommand } from '../../../store/commandPaletteStore'
 import { useGraphStore } from '../../../store/graphStore'
 import type { UnityDialogueMetadata } from '../../../types/api'
 import type { GddFichesSearchResponse } from '../../../types/gddFiches'
 import { GENERAL_SHORTCUTS } from '../../../utils/generalShortcuts'
 import { GRAPH_SHORTCUT_KEYS } from '../../../utils/graphShortcutKeys'
-import { ScenePalette } from './ScenePalette'
+import { SCENE_PALETTE_GUEST_PLACEHOLDER, ScenePalette } from './ScenePalette'
 import { GRAPH_JUMP_PALETTE_ID, paletteShortcutLabel } from './paletteCommands'
 
 vi.mock('../../../api/unityDialogues', () => ({ listUnityDialogues: vi.fn() }))
@@ -106,6 +107,7 @@ const selectedOption = () => screen.getAllByRole('option').find((o) => o.getAttr
 
 describe('ScenePalette (story 20.25, lot C)', () => {
   beforeEach(() => {
+    useAuthStore.setState({ user: { id: 'w', username: 'marc', role: 'writer', is_active: true }, isAuthenticated: true })
     vi.mocked(unityDialoguesAPI.listUnityDialogues).mockResolvedValue({ dialogues: SCENES, total: 3 })
     vi.mocked(gddFichesAPI.searchGddFiches).mockResolvedValue(FICHES)
     useGraphStore.getState().resetGraph()
@@ -400,6 +402,23 @@ describe('ScenePalette (story 20.25, lot C)', () => {
     expect(useCommandPaletteStore.getState().isOpen).toBe(false)
   })
 
+  it('clavier logiciel ouvert (story 17.4) : la fenêtre s’arrête au-dessus de lui', () => {
+    const originalHeight = window.innerHeight
+    try {
+      Object.defineProperty(window, 'innerHeight', { value: 640, configurable: true, writable: true })
+      Object.defineProperty(window, 'visualViewport', {
+        value: Object.assign(new EventTarget(), { offsetTop: 0, height: 340 }),
+        configurable: true,
+      })
+      renderPalette()
+      openWithFocusOn('avant')
+      expect(screen.getByRole('dialog').style.maxHeight).toBe('calc(100vh - 372px)')
+    } finally {
+      Reflect.deleteProperty(window, 'visualViewport')
+      Object.defineProperty(window, 'innerHeight', { value: originalHeight, configurable: true, writable: true })
+    }
+  })
+
   it('rangées de 44 px sous 1024 px, hauteurs du board au-dessus', () => {
     const original = window.matchMedia
     const stubWidth = (wide: boolean) => {
@@ -429,6 +448,20 @@ describe('ScenePalette (story 20.25, lot C)', () => {
     } finally {
       window.matchMedia = original
     }
+  })
+
+  it('invité : scènes et répliques, sans recherche de fiches ni question au modèle', async () => {
+    useAuthStore.setState({ user: { id: 'g', username: 'guest', role: 'guest', is_active: true } })
+    renderPalette()
+    openWithFocusOn('avant')
+    expect(screen.getByRole('dialog', { name: 'Chercher, aller à' })).toBeInTheDocument()
+    expect(input()).toHaveAttribute('placeholder', SCENE_PALETTE_GUEST_PLACEHOLDER)
+    type('cicat')
+    await waitFor(() => expect(groupLabels()).toContain('SCÈNES'))
+    // Passé le délai de frappe, la recherche de fiches serait partie.
+    await act(() => new Promise((resolve) => setTimeout(resolve, 400)))
+    expect(groupLabels()).toEqual(['SCÈNES', 'RÉPLIQUES DE CETTE SCÈNE', 'COMMANDES'])
+    expect(gddFichesAPI.searchGddFiches).not.toHaveBeenCalled()
   })
 
   it('chaque raccourci de commande figure dans `generalShortcuts.ts`', () => {

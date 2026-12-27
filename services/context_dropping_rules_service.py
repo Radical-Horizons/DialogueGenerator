@@ -13,7 +13,7 @@ import threading
 from pathlib import Path
 from typing import Any, Dict
 
-from api.schemas.validation_rules import ContextDroppingRulesSchema
+from models.validation_rules import ContextDroppingRulesSchema
 from services.atomic_io import write_text_atomic
 from services.context_dropping_constants import DEFAULT_RULES_PROFILE
 

@@ -1,13 +1,10 @@
 /**
  * API client pour les endpoints de gestion de graphes.
  */
+import { API_TIMEOUTS } from '../constants'
 import apiClient from './client'
 import { buildCostEstimateHeaders, type CostEstimateHeadersInput } from './costEstimateHeaders'
-import { API_TIMEOUTS } from '../constants'
 import type {
-  SaveGraphRequest,
-  SaveGraphResponse,
-  ExportPreviewResponse,
   GenerateNodeRequest,
   GenerateNodeResponse,
   EstimateCostRequest,
@@ -16,8 +13,6 @@ import type {
   NodePromptResponse,
   ValidateGraphRequest,
   ValidateGraphResponse,
-  ValidateSchemaRequest,
-  ValidateSchemaResponse,
   SimulateFlowRequest,
   SimulateFlowResponse,
   ValidateLoreExplicitRequest,
@@ -30,32 +25,7 @@ import type {
   DetectContextDroppingResponse,
   ContextDroppingRules,
 } from '../types/graph'
-
-/**
- * Sauvegarde un graphe et écrit le fichier sur disque (conversion + validation + écriture en un appel).
- */
-export async function saveGraphAndWrite(request: SaveGraphRequest): Promise<SaveGraphResponse> {
-  const response = await apiClient.post<SaveGraphResponse>(
-    `/api/v1/unity-dialogues/graph/save-and-write`,
-    request,
-    { timeout: API_TIMEOUTS.DOCUMENT_IO }
-  )
-  return response.data
-}
-
-/**
- * Preview export graphe sans écriture disque (Story 5.5 / FR53).
- */
-export async function previewGraphExport(
-  request: SaveGraphRequest,
-): Promise<ExportPreviewResponse> {
-  const response = await apiClient.post<ExportPreviewResponse>(
-    `/api/v1/unity-dialogues/graph/preview-export`,
-    request,
-    { timeout: API_TIMEOUTS.DOCUMENT_IO },
-  )
-  return response.data
-}
+import type { GenerateUnityDialogueRequest } from '../types/api'
 
 /**
  * Estime le coût LLM avant génération (pas d'appel LLM).
@@ -65,6 +35,19 @@ export async function estimateCost(
 ): Promise<EstimateCostResponse> {
   const response = await apiClient.post<EstimateCostResponse>(
     `/api/v1/unity-dialogues/graph/estimate-cost`,
+    request
+  )
+  return response.data
+}
+
+/**
+ * Estime le coût de la première réplique d'une scène : montant que son job oppose au budget.
+ */
+export async function estimateOpeningCost(
+  request: GenerateUnityDialogueRequest
+): Promise<EstimateCostResponse> {
+  const response = await apiClient.post<EstimateCostResponse>(
+    `/api/v1/unity-dialogues/graph/opening/estimate-cost`,
     request
   )
   return response.data
@@ -96,13 +79,11 @@ export async function generateNode(
   request: GenerateNodeRequest,
   costEstimate?: CostEstimateHeadersInput
 ): Promise<GenerateNodeResponse> {
-  // Timeout adaptatif : 5 min pour batch ou TestNode (plusieurs appels LLM), 2 min pour single
-  const longTimeout = 300000
-  const shortTimeout = 120000
+  // Plusieurs appels du modèle pour un lot de réponses ou un test : tout ce que le proxy laisse.
   const timeout =
     request.generate_all_choices || isTestNodeGeneration(request.parent_node_id)
-      ? longTimeout
-      : shortTimeout
+      ? API_TIMEOUTS.LLM_GENERATION
+      : API_TIMEOUTS.MODEL_ANSWER
   const hdr = buildCostEstimateHeaders(costEstimate)
   const response = await apiClient.post<GenerateNodeResponse>(
     `/api/v1/unity-dialogues/graph/generate-node`,
@@ -147,7 +128,7 @@ export async function evaluateDialogueQuality(
   const response = await apiClient.post<EvaluateDialogueQualityResponse>(
     `/api/v1/unity-dialogues/graph/evaluate-dialogue-quality`,
     request,
-    { timeout: 120000 }
+    { timeout: API_TIMEOUTS.MODEL_ANSWER }
   )
   return response.data
 }
@@ -200,18 +181,6 @@ export async function putContextDroppingRules(rules: ContextDroppingRules): Prom
 }
 
 /**
- * Valide la conformité du graphe courant contre le schéma JSON Unity (FR48).
- */
-export async function validateSchema(request: ValidateSchemaRequest): Promise<ValidateSchemaResponse> {
-  const response = await apiClient.post<ValidateSchemaResponse>(
-    `/api/v1/unity-dialogues/graph/validate-schema`,
-    request,
-    { timeout: 30000 }
-  )
-  return response.data
-}
-
-/**
  * Simule le flux de dialogue pour détecter dead ends + cul-de-sacs (FR46).
  */
 export async function simulateFlow(request: SimulateFlowRequest): Promise<SimulateFlowResponse> {
@@ -221,32 +190,6 @@ export async function simulateFlow(request: SimulateFlowRequest): Promise<Simula
     { timeout: 30000 }
   )
   return response.data
-}
-
-/**
- * Accepte un nœud généré (passe de "pending" à "accepted").
- */
-export async function acceptNode(
-  dialogueId: string,
-  nodeId: string
-): Promise<void> {
-  await apiClient.post(
-    `/api/v1/unity-dialogues/graph/nodes/${nodeId}/accept`,
-    { dialogue_id: dialogueId }
-  )
-}
-
-/**
- * Rejette un nœud généré (supprime le nœud).
- */
-export async function rejectNode(
-  dialogueId: string,
-  nodeId: string
-): Promise<void> {
-  await apiClient.post(
-    `/api/v1/unity-dialogues/graph/nodes/${nodeId}/reject`,
-    { dialogue_id: dialogueId }
-  )
 }
 
 /**

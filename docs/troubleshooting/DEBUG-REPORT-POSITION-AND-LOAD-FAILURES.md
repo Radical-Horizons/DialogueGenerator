@@ -2,7 +2,8 @@
 
 **Date** : 2026-03-14  
 **Contexte** : Correction du bug « position des nœuds non persistée au changement d’onglet » et ouverture des dialogues lorsque l’API documents renvoie 404.  
-**Demande** : Rapport factuel des échecs, sans proposition de solution. Demande d’aide d’un dev senior.
+**Demande** : Rapport factuel des échecs, sans proposition de solution. Demande d’aide d’un dev senior.  
+**Depuis** : la voie « raw » décrite ici a été retirée le 2026-12-26 ; une scène s’ouvre par `GET /documents/{id}` seulement.
 
 ---
 

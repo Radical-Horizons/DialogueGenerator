@@ -1,8 +1,7 @@
 /**
- * Palette CTRL+K de la scène et de l'écran Fiches (story 20.25, lot C ; board `Palette`) :
+ * Palette CTRL+K de toute l'app (story 20.25, lot C ; board `Palette`) :
  * SCÈNES, RÉPLIQUES DE CETTE SCÈNE, FICHES DU GDD, COMMANDES, et DEMANDER en tête dès qu'une
  * question est tapée (story 20.22) : ↵ ouvre le tiroir « Demander », sans aucun appel au modèle.
- * L'ancienne palette (`shared/CommandPalette`) reste celle des pages Usage et Admin.
  */
 import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent } from 'react'
 import { useNavigate } from 'react-router-dom'
@@ -11,6 +10,7 @@ import type { Node } from 'reactflow'
 import type { UiHelpScreen } from '../../../api/aiConversations'
 import * as unityDialoguesAPI from '../../../api/unityDialogues'
 import { useAskStore } from '../../../store/askStore'
+import { selectIsGuest } from '../../../store/authSelectors'
 import { useAuthStore } from '../../../store/authStore'
 import { useCommandPaletteStore, type PaletteCommand } from '../../../store/commandPaletteStore'
 import { useDrawerStore } from '../../../store/drawerStore'
@@ -26,8 +26,10 @@ import {
   redesignSurface,
   redesignText,
 } from '../../../theme/redesignTokens'
+import { layer } from '../../../theme/layers'
 import { useMediaQuery } from '../../../hooks/useMediaQuery'
 import { useOpenHelp } from '../../../hooks/useOpenHelp'
+import { useVisualViewportBottomInsetPx } from '../../../hooks/useVisualViewportBottomInsetPx'
 import { fichesHref } from '../../fiches/gddFichesModel'
 import { ASK_LABELS } from '../discussion/askLabels'
 import { SCENE_TOUCH_TARGET_PX } from '../shell/binderStyles'
@@ -40,6 +42,7 @@ import { buildPaletteModel, parsePaletteQuery, type PaletteLine, type PaletteRow
 import { useGddFicheSearch } from './useGddFicheSearch'
 
 export const SCENE_PALETTE_PLACEHOLDER = 'Chercher une scène, une réplique, une fiche, ou taper > pour une commande'
+export const SCENE_PALETTE_GUEST_PLACEHOLDER = 'Chercher une scène, une réplique, ou taper > pour une commande'
 
 export interface ScenePaletteProps {
   /** Scène ouverte et chargée dans le graphe (ses répliques se cherchent) ; `null` ailleurs. */
@@ -83,8 +86,8 @@ export function ScenePalette({
   askScreen = null,
 }: ScenePaletteProps) {
   const isOpen = useCommandPaletteStore((s) => s.isOpen)
-  // L'état ouvert est partagé avec l'ancienne palette : un démontage sans fermeture
-  // (retour arrière vers une page MainLayout) la ferait surgir là-bas.
+  // L'état ouvert est commun à tous les écrans : un démontage sans fermeture (retour arrière)
+  // la ferait surgir sur le suivant.
   useEffect(
     () => () => {
       if (useCommandPaletteStore.getState().isOpen) useCommandPaletteStore.getState().close()
@@ -144,19 +147,20 @@ function ScenePaletteDialog({
   const lines = useMemo(() => (openSceneId ? graphLines(nodes) : NO_LINES), [openSceneId, nodes])
 
   const { commandOnly, text } = parsePaletteQuery(query)
-  const gdd = useGddFicheSearch(commandOnly ? null : text)
+  // L'invité ne lit pas les fiches et ne pose pas de question au modèle.
+  const guest = useAuthStore(selectIsGuest)
+  const gdd = useGddFicheSearch(commandOnly || guest ? null : text)
 
   const allCommands = useMemo(() => {
     const published = Object.values(sources).flat()
     const jump = published.filter((c) => c.id === GRAPH_JUMP_PALETTE_ID)
     const rest = published.filter((c) => c.id !== GRAPH_JUMP_PALETTE_ID)
     const help: PaletteCommand = { id: 'nav.help', label: "Ouvrir l'aide", sub: 'Guides et recherche', run: () => openHelp() }
-    return [...jump, ...commands, ...rest, ...trailingCommands, help]
-  }, [sources, commands, trailingCommands, openHelp])
+    return [...jump, ...commands, ...rest, ...trailingCommands, ...(guest ? [] : [help])]
+  }, [sources, commands, trailingCommands, openHelp, guest])
 
-  // DEMANDER : écrivain seul, tiroir possible (hôte monté, hors téléphone).
+  // DEMANDER : compte, tiroir possible (hôte monté, hors téléphone).
   const askDrawerAllowed = useDrawerStore((s) => s.allowed.ask)
-  const guest = useAuthStore((s) => !(s.isAuthenticated && s.user && s.user.role !== 'guest'))
   const askEnabled = askDrawerAllowed && askScreen !== null && !guest
 
   const model = useMemo(
@@ -180,6 +184,8 @@ function ScenePaletteDialog({
     if (row) setSelectedKey(row.key)
   }
   const wide = useMediaQuery(SCENE_MEDIUM_QUERY)
+  // Clavier logiciel : les résultats s'arrêtent au-dessus de lui (story 17.4).
+  const keyboardInsetPx = useVisualViewportBottomInsetPx(!wide)
   const optionId = (index: number) => `${baseId}-option-${index}`
 
   useEffect(() => {
@@ -206,7 +212,7 @@ function ScenePaletteDialog({
           target.command.run()
           break
         case 'ask':
-          if (askScreen) useAskStore.getState().open({ mode: target.mode, text: target.text, screen: askScreen }, 'writer')
+          if (askScreen) useAskStore.getState().open({ mode: target.mode, text: target.text, screen: askScreen })
           break
       }
     },
@@ -239,12 +245,12 @@ function ScenePaletteDialog({
   let rowIndex = 0
 
   return (
-    <div data-testid="scene-palette" style={{ position: 'fixed', inset: 0, zIndex: 10100 }}>
+    <div data-testid="scene-palette" style={{ position: 'fixed', inset: 0, zIndex: layer.palette }}>
       <div aria-hidden="true" onClick={close} style={{ position: 'absolute', inset: 0, background: redesignPalette.scrim }} />
       <div
         role="dialog"
         aria-modal="true"
-        aria-label="Chercher, aller à, demander"
+        aria-label={guest ? 'Chercher, aller à' : 'Chercher, aller à, demander'}
         onKeyDown={onKeyDown}
         style={{
           position: 'absolute',
@@ -252,7 +258,7 @@ function ScenePaletteDialog({
           left: '50%',
           transform: 'translateX(-50%)',
           width: 'min(680px, calc(100vw - 32px))',
-          maxHeight: 'calc(100vh - 72px)',
+          maxHeight: `calc(100vh - ${72 + keyboardInsetPx}px)`,
           boxSizing: 'border-box',
           display: 'flex',
           flexDirection: 'column',
@@ -286,7 +292,7 @@ function ScenePaletteDialog({
             aria-expanded="true"
             aria-controls={`${baseId}-results`}
             aria-activedescendant={model.rows.length ? optionId(selectedIndex) : undefined}
-            aria-label="Chercher, aller à ou demander"
+            aria-label={guest ? 'Chercher ou aller à' : 'Chercher, aller à ou demander'}
             spellCheck={false}
             autoComplete="off"
             value={query}
@@ -294,13 +300,13 @@ function ScenePaletteDialog({
               setQuery(e.target.value)
               setSelectedKey(null)
             }}
-            placeholder={SCENE_PALETTE_PLACEHOLDER}
+            placeholder={guest ? SCENE_PALETTE_GUEST_PLACEHOLDER : SCENE_PALETTE_PLACEHOLDER}
+            className="dg-bare-field"
             style={{
               flex: 1,
               minWidth: 0,
               height: '100%',
               border: 'none',
-              outline: 'none',
               background: 'transparent',
               color: redesignText.strong,
               fontFamily: 'inherit',
@@ -337,7 +343,7 @@ function ScenePaletteDialog({
               data-testid="scene-palette-empty"
               style={{ margin: 0, padding: '34px 20px', fontSize: '13.5px', lineHeight: 1.55, color: redesignText.secondary }}
             >
-              Aucune scène, réplique ni fiche ne contient « {query.trim()} ». Les commandes restent disponibles avec{' '}
+              {guest ? 'Aucune scène ni réplique' : 'Aucune scène, réplique ni fiche'} ne contient « {query.trim()} ». Les commandes restent disponibles avec{' '}
               <span style={{ fontFamily: redesignFont.mono, fontSize: '11px', color: redesignText.body }}>&gt;</span>.
             </p>
           )}

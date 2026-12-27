@@ -1,7 +1,7 @@
 """Configuration Sentry pour le tracking d'erreurs."""
 import os
 import logging
-from typing import Optional
+from typing import Any
 
 from constants import current_environment
 
@@ -12,9 +12,9 @@ _sentry_initialized = False
 # Import optionnel au niveau module pour permettre le patching en tests
 # (ex: patch("api.utils.sentry_config.sentry_sdk")).
 try:
-    import sentry_sdk  # type: ignore
-    from sentry_sdk.integrations.fastapi import FastApiIntegration  # type: ignore
-    from sentry_sdk.integrations.asyncio import AsyncioIntegration  # type: ignore
+    import sentry_sdk
+    from sentry_sdk.integrations.fastapi import FastApiIntegration
+    from sentry_sdk.integrations.asyncio import AsyncioIntegration
 except ImportError:  # pragma: no cover
     sentry_sdk = None  # type: ignore
     FastApiIntegration = None  # type: ignore
@@ -82,7 +82,7 @@ def init_sentry() -> bool:
         return False
 
 
-def filter_sensitive_data(event: dict) -> Optional[dict]:
+def filter_sensitive_data(event: Any) -> Any:
     """Filtre les données sensibles de l'événement Sentry.
     
     Args:

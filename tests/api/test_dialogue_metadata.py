@@ -24,11 +24,8 @@ from services.dialogue_metadata_service import (
     DialogueMetadata,
     DialogueMetadataService,
 )
-from services.document_persistence_service import (
-    DialogueAccessDeniedError,
-    DialogueCapabilities,
-    DialogueListingIndexFields,
-)
+from services.dialogue_access import DialogueAccessDeniedError, DialogueCapabilities
+from services.document_persistence_service import DialogueListingIndexFields
 from services.repositories.sqlite.dialogues_index_repository import DialogueIndexEntry
 
 
@@ -68,7 +65,7 @@ def metadata_client(tmp_path: Path) -> Iterator[tuple[TestClient, MagicMock, Mag
     config = MagicMock()
     config.get_unity_dialogues_path.return_value = dialogue_dir
     persistence = MagicMock()
-    persistence.require_access.return_value = DialogueCapabilities(
+    persistence.access.require_access.return_value = DialogueCapabilities(
         can_read=True,
         can_edit=True,
         can_delete=True,
@@ -104,18 +101,6 @@ def test_metadata_ok_returns_complete_payload(
     assert "storage_path" not in payload
 
 
-def test_metadata_guest_gets_no_cost(
-    metadata_client: tuple[TestClient, MagicMock, MagicMock],
-) -> None:
-    """Un invité lit le détail d'une scène, jamais ce qu'elle a coûté (story 13.1)."""
-    client, _, _ = metadata_client
-    app.dependency_overrides[get_current_user] = lambda: _user("invite", role="guest")
-    payload = client.get("/api/v1/dialogues/scene/metadata").json()
-    assert payload["name"] == "Rencontre"
-    assert payload["total_cost_eur"] is None
-    assert payload["cost_per_node_eur"] is None
-
-
 def test_metadata_zero_cost_when_no_usage(
     metadata_client: tuple[TestClient, MagicMock, MagicMock],
 ) -> None:
@@ -148,20 +133,10 @@ def test_private_metadata_is_hidden(
 ) -> None:
     """Un refus RBAC est masqué en 404 et le service d'agrégation n'est pas appelé."""
     client, persistence, metadata_service = metadata_client
-    persistence.require_access.side_effect = DialogueAccessDeniedError("privé")
+    persistence.access.require_access.side_effect = DialogueAccessDeniedError("privé")
     response = client.get("/api/v1/dialogues/scene/metadata")
     assert response.status_code == 404
     metadata_service.get_dialogue_metadata.assert_not_called()
-
-
-def test_guest_can_read_accessible_metadata(
-    metadata_client: tuple[TestClient, MagicMock, MagicMock],
-) -> None:
-    """Un invité conserve la lecture quand l'autorité RBAC l'autorise."""
-    client, _, _ = metadata_client
-    app.dependency_overrides[get_current_user] = lambda: _user("guest", "guest")
-    response = client.get("/api/v1/dialogues/scene/metadata")
-    assert response.status_code == 200
 
 
 @pytest.mark.parametrize(
@@ -276,12 +251,12 @@ def test_unity_listing_contains_cost_and_last_editor(
     )
     config = app.dependency_overrides[get_config_service]()
     config.get_unity_dialogues_path.return_value = dialogue_dir
-    persistence.can_list.return_value = True
+    persistence.access.can_list.return_value = True
     persistence.get_listing_index_fields.return_value = DialogueListingIndexFields(
         created_at="2026-08-01 10:00:00",
         owner_id="owner-1",
     )
-    persistence.capabilities.return_value = DialogueCapabilities(
+    persistence.access.capabilities.return_value = DialogueCapabilities(
         can_read=True,
         can_edit=True,
         can_delete=True,
@@ -312,3 +287,28 @@ def test_unity_listing_contains_cost_and_last_editor(
     app.dependency_overrides[get_current_user] = lambda: _user("invite", role="guest")
     guest_item = client.get("/api/v1/unity-dialogues").json()["dialogues"][0]
     assert guest_item["total_cost_eur"] is None
+    assert guest_item["last_modified_by"] is None
+
+
+@pytest.mark.parametrize("content", [b"{ pas du JSON", b"\xff\xfe\x00", None])
+def test_an_unreadable_scene_is_not_a_missing_one(
+    metadata_client: tuple[TestClient, MagicMock, MagicMock],
+    content: bytes | None,
+) -> None:
+    """Fichier abîmé : 422 qui le dit ; fichier absent : 404."""
+    client, _, _ = metadata_client
+    app.dependency_overrides.pop(get_dialogue_metadata_service)
+    dialogue_dir = app.dependency_overrides[get_config_service]().get_unity_dialogues_path()
+    app.state.container.get_config_service().get_unity_dialogues_path = lambda: dialogue_dir
+    if content is not None:
+        (dialogue_dir / "scene.json").write_bytes(content)
+
+    response = client.get("/api/v1/dialogues/scene/metadata")
+
+    error = response.json()["error"]
+    if content is None:
+        assert (response.status_code, error["code"]) == (404, "NOT_FOUND")
+    else:
+        assert (response.status_code, error["code"]) == (422, "VALIDATION_ERROR")
+        assert error["message"] == "Le fichier de cette scène est illisible."
+        assert error["details"] == {}, "l'interface recopie les détails sous le message"

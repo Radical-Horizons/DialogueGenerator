@@ -8,6 +8,7 @@ import {
   archivedSceneState,
   backupAlert,
   filterArchivedScenes,
+  homeBackupAlert,
   remoteStatus,
   serverStatus,
   statusDate,
@@ -22,6 +23,7 @@ const archive = (over: Partial<SceneArchive> = {}): SceneArchive => ({
   readable: true,
   scene_count: 35,
   unreadable_scene_count: 0,
+  has_author_data: true,
   kept_as: 'daily',
   ...over,
 })
@@ -100,6 +102,24 @@ describe('alerte et états', () => {
     expect(serverStatus(backups({ archives: [broken, before] }), false, NOW).label).toBe('HIER, 04:00')
   })
 
+  it('Accueil : retard et envoi en échec, jamais une installation neuve', () => {
+    expect(homeBackupAlert(backups())).toBeNull()
+    expect(homeBackupAlert(backups({ archives: [], late: true, late_days: null }))).toBeNull()
+    expect(homeBackupAlert(backups({ archives: [], late: true, late_days: null, failure: 'disque du serveur plein' }))).toEqual({
+      title: 'Aucune sauvegarde',
+      text: 'Dernier essai en échec : disque du serveur plein.',
+    })
+    expect(homeBackupAlert(backups({ late: true, late_days: 3 }))).toEqual({
+      title: 'Dernière sauvegarde il y a 3 jours',
+      text: 'Rien n’a été gardé depuis.',
+    })
+    const failed = { status: 'failed', at: null, reason: 'Accès refusé' } as const
+    expect(homeBackupAlert(backups({ remote: failed }))).toEqual({
+      title: 'La copie hors du serveur ne part plus',
+      text: 'Accès refusé. Les archives restent sur le serveur seulement.',
+    })
+  })
+
   it('copie hors du serveur : tous les états', () => {
     const at = '2026-12-24T03:01:00Z'
     expect(remoteStatus({ status: 'off', at: null, reason: null }, NOW).label).toBe('PAS ENCORE RÉGLÉE')
@@ -119,6 +139,8 @@ describe('archives et scènes', () => {
   it('étiquettes et tailles', () => {
     expect(archiveTag(archive())).toBeNull()
     expect(archiveTag(archive({ kept_as: 'monthly' }))?.label).toBe('1RE DU MOIS')
+    expect(archiveTag(archive({ has_author_data: false }))?.label).toBe('SCÈNES SEULES')
+    expect(archiveTag(archive({ kept_as: 'monthly', has_author_data: false }))?.label).toBe('1RE DU MOIS · SCÈNES SEULES')
     expect(archiveTag(archive({ readable: false, kept_as: null }))?.label).toBe('▲ ARCHIVE ILLISIBLE')
     expect(archiveTag(archive({ unreadable_scene_count: 1 }))?.label).toBe('▲ 1 SCÈNE ABÎMÉE')
     expect([archiveSize(10), archiveSize(412 * 1024), archiveSize(1024 * 1024 * 2.5)]).toEqual(['1 Ko', '412 Ko', '2,5 Mo'])

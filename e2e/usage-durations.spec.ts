@@ -45,7 +45,10 @@ function seedUsage(sceneId: string) {
   const records = [
     ...Array.from({ length: 59 }, (_, index) => call(index)),
     call(59, { duration_ms: LONGEST_MS, dialogue_id: sceneId, node_id: 'N1' }),
-    call(60, { duration_ms: LONGEST_MS - 500, action: 'variant', dialogue_id: sceneId, node_id: 'N2' }),
+    // Variante gardée : sans rang, elle passerait pour une option écartée, absente de la scène.
+    call(60, {
+      duration_ms: LONGEST_MS - 500, action: 'variant', dialogue_id: sceneId, node_id: 'N2', option_rank: 2, option_count: 2,
+    }),
     call(61, { duration_ms: 400, action: 'lot', success: false, interrupted: true }),
     call(62, { duration_ms: 300, action: null, success: false, error_message: 'délai dépassé' }),
   ]
@@ -166,18 +169,21 @@ test.describe('Usage et coûts — durées', () => {
 test.describe('Usage et coûts — invité', () => {
   test.use({ storageState: { cookies: [], origins: [] } })
 
-  test('ni entrée ni lecture ; par l’URL, « réservé aux comptes »', async ({ page }) => {
+  test('ni entrée ni lecture ; par l’URL, « Cet écran demande un compte. »', async ({ page }) => {
     const reads: string[] = []
     page.on('request', (request) => {
       if (/\/api\/v1\/(llm-usage|costs)\//.test(request.url())) reads.push(request.url())
     })
     await page.goto('/scene')
     await expect(page.getByTestId('scene-home')).toBeVisible({ timeout: E2E_MS.graphLoad })
-    await expect(page.getByRole('link', { name: "Profils d'auteur" })).toBeVisible()
-    await expect(page.getByRole('link', { name: 'Usage et coûts' })).toHaveCount(0)
+    // Le pied du classeur porte ces entrées pour un compte : la connexion prend leur place.
+    await expect(page.getByRole('link', { name: 'Connexion' }).first()).toBeVisible()
+    for (const entry of ["Profils d'auteur", 'Usage et coûts']) {
+      await expect(page.getByRole('link', { name: entry })).toHaveCount(0)
+    }
 
     await page.goto('/usage')
-    await expect(page.getByTestId('usage-guest')).toContainText("réservé aux comptes", { timeout: E2E_MS.ui })
+    await expect(page.getByRole('heading', { name: 'Cet écran demande un compte.' })).toBeVisible({ timeout: E2E_MS.ui })
     expect(reads).toEqual([])
   })
 })

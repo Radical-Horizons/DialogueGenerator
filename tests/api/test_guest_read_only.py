@@ -1,7 +1,7 @@
-"""Un invité n'a que des droits de lecture sur les templates et les profils d'auteur.
+"""Un invité n'écrit ni template, ni profil d'auteur, ni image, ni nom de version.
 
-Le mode invité existe pour montrer l'application à quelqu'un sans lui créer de compte.
-Il ne doit donc rien pouvoir écrire sur le serveur.
+Ici la session est surchargée, donc la garde d'application ne joue pas : c'est la seconde barrière,
+celle de chaque route d'écriture, qui répond.
 
 Régression : seule la route A/B était fermée, parce qu'elle dépense du budget LLM. Le
 reste des mutations acceptait une session anonyme — un invité pouvait créer un template
@@ -102,12 +102,3 @@ def test_un_invite_ne_peut_pas_se_declarer_partage(client_invite):
     )
 
     assert reponse.status_code == 403
-
-
-@pytest.mark.p0
-def test_un_invite_garde_ses_droits_de_lecture(client_invite):
-    """La lecture reste ouverte : le mode invité sert à montrer l'application."""
-    assert client_invite.get("/api/v1/templates").status_code == 200
-    assert client_invite.get("/api/v1/templates/prebuilt").status_code == 200
-    assert client_invite.get("/api/v1/author-profiles").status_code == 200
-    assert client_invite.get("/api/v1/author-profiles/prebuilt").status_code == 200

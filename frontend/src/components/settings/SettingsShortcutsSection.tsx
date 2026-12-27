@@ -1,5 +1,5 @@
 /**
- * Réglages › Raccourcis (story 20.27) : la table `GENERAL_SHORTCUTS`, en CTRL. Lisible par l'invité.
+ * Réglages › Raccourcis (story 20.27) : la table `GENERAL_SHORTCUTS`, en CTRL.
  */
 import { TOUCH_TARGET_MIN_PX } from '../../constants'
 import { GENERAL_SHORTCUTS, formatShortcutLabel } from '../../utils/generalShortcuts'
