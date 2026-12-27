@@ -23,6 +23,14 @@ npm run api:invoke -- -Method POST -Path /api/v1/gdd-notion-sync/sync -QueryStri
 npm run api:invoke -- -Method GET -Path /api/v1/gdd-notion-sync/status
 ```
 
+### Retirer du GDD les fiches supprimées dans Notion
+
+La sync d'une base (ci-dessus) n'ajoute et ne remplace que des fiches. Seule une sync complète en retire ; limitée à une base, elle ne touche pas aux autres.
+
+```powershell
+pwsh -File scripts/Invoke-DialogueApi.ps1 -Method POST -Path /api/v1/gdd-notion-sync/sync -QueryString "full=true&category_file=Flags.json"
+```
+
 ### Sync complète GDD (lourd)
 
 ```powershell

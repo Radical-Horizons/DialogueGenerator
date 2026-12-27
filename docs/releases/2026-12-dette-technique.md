@@ -72,7 +72,7 @@ Routes retirées, sans appelant dans l'interface : `GET /unity-dialogues/{filena
 
 | Sujet | Pourquoi |
 |---|---|
-| Synchro des Flags | Notion n'a plus qu'une page par flag depuis le 2026-12-27, mais `Flags.json` porte encore les doublons : relancer la synchro de cette base depuis Réglages › Notion et GDD |
+| Synchro des Flags | Notion n'a plus qu'une page par flag depuis le 2026-12-27, mais `Flags.json` porte encore les doublons. Une synchro ordinaire ne les retire pas : en local, synchro complète limitée à cette base (commande ci-dessous), puis PR et déploiement |
 | Catalogue CSV de Unity | Non régénéré : `python -m scripts.generate_unity_catalogs_from_gdd --flags` |
 | Fluidité du glisser à 500 répliques | Demande une machine avec carte graphique : `PERF_STRICT=1 npm run test:perf:graph` |
 | openai 3, mistralai 3, sentry-sdk 3 | Versions majeures écartées, sans gain pour l'application |
@@ -82,6 +82,10 @@ Dans Notion, 30 pages en double sont à la corbeille, leur contenu réuni dans l
 ont repris leur nom : `Flag_perso_laios_arc_outcome` (il portait celui du Premier) et
 `Flag_quete_textes_effaces_arc_outcome` (celui du Glossaire). Jusqu'à la synchro, l'application garde, pour chaque
 nom en double, la fiche « Défini » au plus grand numéro.
+
+```powershell
+pwsh -File scripts/Invoke-DialogueApi.ps1 -Method POST -Path /api/v1/gdd-notion-sync/sync -QueryString "full=true&category_file=Flags.json"
+```
 
 Limites connues, sans correctif prévu :
 
