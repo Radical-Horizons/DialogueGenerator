@@ -20,8 +20,7 @@ L'archive complète reste sur le serveur, dans un dossier que seul le compte du 
 | Copie | Contenu |
 |---|---|
 | Dépôt privé | Tout, mais chaque compte n'y garde que son identifiant technique et son rôle : ni nom, ni adresse, ni mot de passe ; le journal d'audit est vidé |
-| Téléchargement par l'administrateur | Le même contenu |
-| Téléchargement par un autre compte | Les scènes seules |
+| Téléchargement, réservé à l'administrateur | Le même contenu |
 
 Au-delà de 50 Mo, la base sort en morceaux (`data/app.db.001`, `.002`…), car GitHub refuse un fichier de plus de 100 Mo, et les scènes avec lui. L'application et `restore_author_data.py` les rassemblent ; à la main : `cat data/app.db.* > app.db`.
 

@@ -145,14 +145,6 @@ def test_every_table_is_either_reduced_or_known_to_leave(
     }
 
 
-def test_scenes_alone_for_who_does_not_administer(library: SceneLibrary) -> None:
-    """Le manifeste réduit ne parle pas des données retirées, et l'archive reste lisible."""
-    archive = library.service.create()
-    tree = read_outside_tree(archive.path, author_data=False)
-    assert set(tree) == {MANIFEST_NAME, *library.files()}
-    assert "author_files" not in json.loads(tree[MANIFEST_NAME])
-
-
 def test_archive_from_before_author_data_is_still_read(tmp_path: Path) -> None:
     """Les archives déjà sur le serveur n'annoncent que des scènes."""
     path = tmp_path / "scenes.zip"

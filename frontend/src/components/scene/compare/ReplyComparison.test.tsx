@@ -12,6 +12,7 @@ import { ToastContainer } from '../../shared/Toast'
 import { SceneToastRegion } from '../shell/SceneToastRegion'
 import { ReplyComparisonWindow } from '../shell/sceneParts'
 import { ReplyComparisonHost } from './ReplyComparisonHost'
+import { loadScene } from '../../../testFixtures/loadScene'
 
 vi.mock('../../../utils/replyComparison', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../../../utils/replyComparison')>()
@@ -19,7 +20,7 @@ vi.mock('../../../utils/replyComparison', async (importOriginal) => {
 })
 vi.mock('../../../api/documents', () => ({
   getDocument: vi.fn(),
-  getLayout: vi.fn().mockRejectedValue(new Error('pas de layout')),
+  getLayout: vi.fn(),
   putDocument: vi.fn(),
   putLayout: vi.fn(),
   putDocumentKeepalive: vi.fn(),
@@ -96,9 +97,7 @@ describe('Comparer deux répliques', () => {
   beforeEach(async () => {
     vi.clearAllMocks()
     useGraphStore.getState().resetGraph()
-    await act(async () => {
-      await useGraphStore.getState().loadDialogueFromRawJson(JSON.stringify(DOC), 'forge')
-    })
+    await loadScene(DOC, 'forge')
   })
 
   afterEach(() => act(() => comparison().close()))
@@ -278,9 +277,7 @@ describe('Comparer deux répliques', () => {
 
   it('autre scène, ou plus permis (moins de 768 px) : fermée sans message', async () => {
     const { rerender } = await open()
-    await act(async () => {
-      await useGraphStore.getState().loadDialogueFromRawJson(JSON.stringify(DOC), 'autre')
-    })
+    await loadScene(DOC, 'autre')
     expect(comparison().firstId).toBeNull()
     act(() => comparison().openPair('START', 'node-b'))
     expect(await screen.findByRole('dialog')).toBeInTheDocument()

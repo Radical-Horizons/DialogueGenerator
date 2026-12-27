@@ -140,9 +140,9 @@ describe('écrit pendant l’envoi', () => {
     state().setDialogueFlagBindings(flag(false) as never)
     answer({ revision: 4 })
     await saved
-    expect(state()).toMatchObject({ flagsDirty: true, hasUnsavedChanges: true })
+    expect(state()).toMatchObject({ dialogueFlagBindings: flag(false), hasUnsavedChanges: true })
     await state().saveDialogue()
-    expect(state()).toMatchObject({ flagsDirty: false, hasUnsavedChanges: false })
+    expect(state()).toMatchObject({ dialogueFlagBindings: flag(false), hasUnsavedChanges: false })
   })
 
   it('autre état du serveur à garder, demandé pendant l’envoi : sa marque attend le suivant', async () => {
@@ -223,16 +223,6 @@ describe('disposition en échec après l’accord du document', () => {
     await expect(state().saveDialogue()).rejects.toThrow()
     expect(state().document).toEqual(puts()[0].document)
     expect(state()).toMatchObject({ documentRevision: 4, hasUnsavedChanges: true, syncStatus: 'error' })
-  })
-})
-
-describe('scène ouverte depuis son fichier, jamais enregistrée', () => {
-  it('une fois créée au serveur, elle ne se recrée plus : supprimée ailleurs, l’envoi est refusé', async () => {
-    state().incrementLoadSeq()
-    await state().loadDialogueFromRawJson(JSON.stringify(documentOf('Assieds-toi.')), DOC_ID)
-    await state().saveDialogue()
-    await state().saveDialogue()
-    expect(puts().map(({ mustExist }) => mustExist)).toEqual([undefined, true])
   })
 })
 

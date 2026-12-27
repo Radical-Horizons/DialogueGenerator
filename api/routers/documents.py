@@ -196,6 +196,12 @@ def get_document(
         )
     except AuthorFacingError:
         raise
+    except ValueError as e:
+        raise ValidationException(
+            message=f"Scène illisible (ID : {document_id}) : son fichier n'est pas un dialogue JSON",
+            details={"error": str(e)},
+            request_id=request_id,
+        ) from e
     except Exception as e:
         logger.exception(f"Erreur GET document {document_id} (request_id: {request_id})")
         raise InternalServerException(

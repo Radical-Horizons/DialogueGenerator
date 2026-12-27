@@ -45,7 +45,6 @@ export function createSceneVersions(
         sceneDirty: true,
         titleDirty: true,
         dialogueFlagBindings: parseBindingsFromDocument(document),
-        flagsDirty: true,
         documentFieldErrors: [],
         highlightedNodeIds: [],
         highlightedCycleNodes: [],

@@ -160,7 +160,6 @@ export const LOT_LABELS = {
   bannerRunning: 'Les nouvelles répliques rejoignent la file au fil du lot.',
   bannerResume: 'Reprendre le lot',
   keepFailed: 'Réplique non validée : elle reste À VALIDER.',
-  rejectFailed: 'Réplique non retirée : elle reste À VALIDER.',
   threadKeysSlot: 'TAB · SUITE VIDE SUIVANTE',
   threadKeysPending: 'TAB · À VALIDER SUIVANTE',
 } as const

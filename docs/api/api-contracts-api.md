@@ -398,14 +398,8 @@ Storage: `data/logs/exports/YYYY-MM-DD.json` via `ExportLogService`.
 ## Graph Editor Endpoints (`/api/v1/unity-dialogues/graph`)
 
 JWT exigé partout. Schémas : `api/schemas/graph.py`, `models/dialogue_quality.py`. Les routes sont
-réparties entre `api/routers/graph_io.py`, `graph_generation.py`, `graph_cost.py`, `graph_validation.py`,
+réparties entre `api/routers/graph_generation.py`, `graph_cost.py`, `graph_validation.py`,
 `graph_quality.py`, `graph_flow.py`, `graph_node_history.py`. Client : `frontend/src/api/graph.ts`.
-
-### Persistance et I/O
-
-| Méthode | Chemin | Rôle |
-|--------|--------|------|
-| `POST` | `/unity-dialogues/graph/load` | Convertir un JSON Unity en graphe |
 
 ### Validation et flux
 
@@ -775,7 +769,8 @@ d'écrire, `404` document absent (ou scène fermée, pour un invité), `409` ave
 
 ### GET `/documents/{document_id}`
 Charge le document JSON persisté et sa révision. Un ancien fichier est rendu à la forme
-canonique (version courante, `choiceId` partout) sans être réécrit.
+canonique (version courante, `choiceId` partout) sans être réécrit. Fichier absent : `404` ;
+fichier abîmé ou qui n'est pas un dialogue : `422`.
 
 **Response:** `DocumentGetResponse` — `document`, `schemaVersion`, `revision`, `saveId` (nom donné par le
 client à l'enregistrement qui a écrit cette révision, `null` sinon), `capabilities`
@@ -887,7 +882,7 @@ contenu d'une scène présente.
   demandes. `507` disque plein, `500` autre échec (`SCENE_BACKUP_FAILED`), sans archive partielle.
 - **GET `/scene-backups/{archive_id}/scenes`** → `{ scenes: [{ document_id, title, reply_count, version_count,
   readable, updated_at, on_server }] }`.
-- **GET `/scene-backups/{archive_id}/download`** → le fichier zip.
+- **GET `/scene-backups/{archive_id}/download`** → le fichier zip, sans compte ni mot de passe. Administrateur seulement, sinon `403`.
 - **POST `/scene-backups/{archive_id}/scenes/{document_id}/recover`** → `{ outcome, version_name, owner_kept,
   can_open }`, `outcome` ∈ `recreated|version_added`, décidé au moment de l'écriture. `owner_kept: false` :
   propriétaire inconnu du serveur, la scène va au compte qui récupère.
@@ -1021,10 +1016,7 @@ est agrégé en une requête batch. Un invité reçoit les scènes ouvertes, san
 
 **Response:** Dialogue file list
 
-### GET `/unity-dialogues/{filename}`
-Façade de lecture compatible, protégée par la même autorité owner/admin.
-
-**Response:** Dialogue file content
+Le contenu d'un dialogue se lit par `GET /documents/{document_id}`.
 
 L'expansion persistée (`graph/expand-tree`) peut créer un nouveau document
 indexé mais répond `409 canonical_revision_required` si le fichier existe déjà.

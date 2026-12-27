@@ -8,10 +8,6 @@ import { useDialogueLoader } from '../hooks/useDialogueLoader'
 import { useGraphStore } from '../store/graphStore'
 import { useTemplateSessionStore } from '../store/templateSessionStore'
 
-vi.mock('../api/unityDialogues', () => ({
-  getUnityDialogue: vi.fn(),
-}))
-
 const toastMock = vi.fn()
 
 type SaveDialogue = ReturnType<typeof useGraphStore.getState>['saveDialogue']
@@ -133,8 +129,7 @@ describe('useDialogueLoader — autosave fiable', () => {
       validateGraph: vi.fn().mockResolvedValue(undefined),
     })
 
-    const routeTarget = { normalizedDialogueId: 'autre', decodedDialogueId: 'autre' }
-    renderHook(() => useDialogueLoader(toastMock, routeTarget))
+    renderHook(() => useDialogueLoader(toastMock, 'autre'))
 
     // Le PUT en vol finit d'abord (story 20.27 lot B) : la saisie faite pendant lui part ensuite.
     await act(async () => {

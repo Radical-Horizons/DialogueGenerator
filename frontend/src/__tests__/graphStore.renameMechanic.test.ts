@@ -64,7 +64,6 @@ function load(edit?: (document: typeof DOCUMENT) => void) {
     document,
     layout,
     dialogueFlagBindings: parseBindingsFromDocument(document),
-    flagsDirty: false,
     undoStack: [],
     redoStack: [],
     hasUnsavedChanges: false,
@@ -120,7 +119,7 @@ describe('graphStore — renommer une mécanique (story 20.19 lot B)', () => {
     expect(document.nodes[0].choices![0].choiceEffects![0].flagId).toBe('CADRAN_EMPORTE')
     expect(document.dialogueFlags.map((flag) => flag.flagId)).toEqual(['CADRAN_EMPORTE', 'AUTRE'])
     expect(state().undoStack).toHaveLength(1)
-    expect(state().flagsDirty).toBe(true)
+    expect(state().hasUnsavedChanges).toBe(true)
 
     state().undo()
     expect(JSON.stringify(saved())).toBe(before)

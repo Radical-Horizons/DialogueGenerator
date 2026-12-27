@@ -1,109 +1,70 @@
-/** Réplique reçue À VALIDER : la garder ou la rejeter, dans la scène où l'auteur l'a demandé. */
+/** Réplique reçue À VALIDER : la garder ou la rejeter est un geste local, que l'enregistrement suit. */
 import type { StateCreator } from 'zustand'
-import * as graphAPI from '../../api/graph'
-import { markNodeDeleted } from '../../api/llmUsage'
-import { syncDocAndLayout } from '../../utils/syncDocLayout'
 import { toastManager } from '../toastStore'
 import type { GraphState } from '../types/graphState'
-import { captureDialogueOrigin, isOriginStillOpen } from '../utils/dialogueOrigin'
-
-/** Annonce sur une scène quittée : le temps de lire laquelle. */
-const showToast = (message: string, type: 'warning' | 'error') => toastManager.show(message, type, 8000)
-
-function withStatus(state: GraphState, nodeId: string, status: 'accepted' | 'pending') {
-  const nodes = state.nodes.map((n) => (n.id === nodeId ? { ...n, data: { ...n.data, status } } : n))
-  return { nodes, ...syncDocAndLayout(nodes, state.edges, state.layout, state.document) }
-}
+import { captureDialogueOrigin, isOriginStillOpen, openDialogueId } from '../utils/dialogueOrigin'
+import { runGraphTransaction } from '../utils/runGraphTransaction'
 
 export type PendingReplySlice = Pick<GraphState, 'acceptNode' | 'rejectNode'>
 
-export const createPendingReplySlice: StateCreator<GraphState, [], [], PendingReplySlice> = (set, get) => ({
-  acceptNode: async (nodeId: string) => {
-    const state = get()
-    const node = state.nodes.find((n) => n.id === nodeId)
+export const createPendingReplySlice: StateCreator<GraphState, [], [], PendingReplySlice> = (set, get) => {
+  const nodeNamed = (nodeId: string) => {
+    const node = get().nodes.find((n) => n.id === nodeId)
     if (!node) throw new Error(`Nœud ${nodeId} introuvable`)
-    if (node.data.status === 'accepted') return
-    const origin = captureDialogueOrigin(state)
+    return node
+  }
 
-    set((current) => withStatus(current, nodeId, 'accepted'))
+  const setStatus = (nodeId: string, status: 'accepted' | 'pending') =>
+    runGraphTransaction(
+      get,
+      set,
+      ({ nodes }) => ({ nodes: nodes.map((n) => (n.id === nodeId ? { ...n, data: { ...n.data, status } } : n)) }),
+      { skipUndo: true },
+    )
 
-    try {
-      const dialogueId = get().dialogueMetadata.filename || 'current'
-      await graphAPI.acceptNode(dialogueId, nodeId)
-      if (!isOriginStillOpen(origin, get())) {
-        showToast(
-          `Vous avez changé de dialogue pendant l’acceptation : vérifiez le nœud ${nodeId} dans « ${origin.label} ».`,
-          'warning',
-        )
-        return
-      }
-      await get().saveDialogue()
-      if (isOriginStillOpen(origin, get())) get().markDirty()
-    } catch (err) {
-      if (!isOriginStillOpen(origin, get())) {
-        showToast(
-          `L’acceptation du nœud ${nodeId} dans « ${origin.label} » n’a pas pu être enregistrée.`,
-          'error',
-        )
+  return {
+    acceptNode: async (nodeId) => {
+      if (nodeNamed(nodeId).data.status === 'accepted') return
+      const origin = captureDialogueOrigin(get())
+      setStatus(nodeId, 'accepted')
+      try {
+        await get().saveDialogue()
+      } catch (err) {
+        if (isOriginStillOpen(origin, get())) {
+          setStatus(nodeId, 'pending')
+          toastManager.show('Impossible de sauvegarder l’acceptation. Réessayez.', 'error', 5000)
+        } else {
+          // Scène quittée pendant l'envoi : la réplique de même id de l'autre scène n'est pas en cause.
+          toastManager.show(
+            `L’acceptation du nœud ${nodeId} dans « ${origin.label} » n’a pas pu être enregistrée.`,
+            'error',
+            8000,
+          )
+        }
         throw err
       }
-      set((current) => withStatus(current, nodeId, 'pending'))
-      toastManager.show(
-        'Impossible de sauvegarder l\u2019acceptation. Réessayez.',
-        'error',
-        5000
-      )
-      throw err
-    }
-  },
+    },
 
-  rejectNode: async (nodeId: string) => {
-    const state = get()
-    const node = state.nodes.find((n) => n.id === nodeId)
-    if (!node) throw new Error(`Nœud ${nodeId} introuvable`)
-
-    const dialogueId = state.dialogueMetadata.filename || 'current'
-    const origin = captureDialogueOrigin(state)
-    try {
-      await graphAPI.rejectNode(dialogueId, nodeId)
-      if (!isOriginStillOpen(origin, get())) {
-        showToast(
-          `Vous avez changé de dialogue : le rejet n’a pas été appliqué, le nœud ${nodeId} est toujours dans « ${origin.label} ».`,
-          'warning',
-        )
-        return
-      }
-      // Marquer le nœud comme supprimé dans l'historique des coûts (AC#5)
-      markNodeDeleted(nodeId, dialogueId).catch((err) => {
-        console.warn('mark-node-deleted non-critique:', err)
-      })
-    } catch (err) {
-      console.error('Erreur lors du rejet du nœud:', err)
-      toastManager.show(
-        isOriginStillOpen(origin, get())
-          ? 'Impossible de rejeter le nœud. Réessayez.'
-          : `Impossible de rejeter le nœud ${nodeId} de « ${origin.label} ».`,
-        'error',
-        5000,
-      )
-      throw err
-    }
-
-    try {
+    rejectNode: async (nodeId) => {
+      nodeNamed(nodeId)
+      const dialogueId = openDialogueId(get())
       // `deleteNode` défait aussi les liens, dans la même étape : CTRL+Z rend la réplique reliée.
       get().deleteNode(nodeId)
-      await get().saveDialogue()
-
+      if (dialogueId) {
+        set(({ rejectedNodeIds }) => ({
+          rejectedNodeIds: {
+            ...rejectedNodeIds,
+            [dialogueId]: [...new Set([...(rejectedNodeIds[dialogueId] ?? []), nodeId])],
+          },
+        }))
+      }
       toastManager.show('Nœud rejeté', 'info', 3000)
-      if (isOriginStillOpen(origin, get())) get().markDirty()
-    } catch (err) {
-      console.error('Erreur après rejet (sauvegarde):', err)
-      toastManager.show(
-        'Nœud retiré du graphe mais la sauvegarde a échoué. Réessayez de sauvegarder.',
-        'error',
-        5000
-      )
-      throw err
-    }
-  },
-})
+      try {
+        await get().saveDialogue()
+      } catch (err) {
+        // Comme toute suppression : l'indicateur dit l'échec, l'autosave relance.
+        console.error('Rejet encore à enregistrer :', err)
+      }
+    },
+  }
+}

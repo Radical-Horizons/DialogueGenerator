@@ -48,7 +48,6 @@ const reply = (id: string, choices: unknown[]): Node => ({
 function open(nodes: Node[]): void {
   useGraphStore.setState({
     documentId: 'dette',
-    documentPersisted: true,
     canEditDocument: true,
     nodes,
     edges: [],

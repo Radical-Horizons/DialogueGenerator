@@ -103,8 +103,8 @@ export function aheadOfRecovery(
   return { from: revision, isWorkedOn: server.revision > recoveredRevision }
 }
 
-/** Toute la scène repart, fiche, titre et flags compris : ceux du serveur sont ceux de la sauvegarde. */
-const WHOLE_SCENE = { sceneDirty: true, titleDirty: true, flagsDirty: true } as const
+/** Toute la scène repart, fiche et titre compris : ceux du serveur sont ceux de la sauvegarde. */
+const WHOLE_SCENE = { sceneDirty: true, titleDirty: true } as const
 
 /**
  * 409 : ce qui repart à la place de `save`, depuis la version du serveur. La saisie s'y réunit ; face à

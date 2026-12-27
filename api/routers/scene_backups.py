@@ -1,8 +1,8 @@
 """Router — sauvegardes des scènes et des données d'auteur (story 10.3, R4).
 
-Tout compte non invité liste, crée, télécharge et récupère ; l'invité reçoit 403 partout. Un
-téléchargement ne porte jamais de compte ni de mot de passe, et les données d'auteur (conversations,
-templates privés) ne vont qu'à l'administrateur : l'archive complète ne quitte pas le serveur.
+Tout compte non invité liste, crée et récupère ; l'invité reçoit 403 partout. Seul l'administrateur
+télécharge : une archive porte les scènes et les données de tous les auteurs. Le fichier ne contient
+ni compte ni mot de passe : l'archive complète ne quitte pas le serveur.
 Récupérer ne remplace jamais une scène présente : le serveur répond ce qu'il a fait.
 """
 
@@ -16,7 +16,7 @@ from urllib.parse import quote
 from fastapi import APIRouter, Depends, status
 from fastapi.responses import StreamingResponse
 
-from api.authz import require_non_guest_user
+from api.authz import require_admin_user, require_non_guest_user
 from api.dependencies import get_scene_backup_service
 from api.exceptions import APIException, NotFoundException, ValidationException
 from api.schemas.scene_backups import (
@@ -138,17 +138,15 @@ async def list_archived_scenes(archive_id: str, service: Service) -> ArchivedSce
     )
 
 
-@router.get("/{archive_id}/download", response_class=StreamingResponse)
-async def download_scene_backup(
-    archive_id: str,
-    service: Service,
-    current_user: Annotated[dict[str, object], Depends(require_non_guest_user)],
-) -> StreamingResponse:
-    """Zip d'une archive, sans compte ; les données d'auteur, pour l'administrateur seulement."""
+@router.get(
+    "/{archive_id}/download",
+    response_class=StreamingResponse,
+    dependencies=[Depends(require_admin_user)],
+)
+async def download_scene_backup(archive_id: str, service: Service) -> StreamingResponse:
+    """Zip d'une archive, sans compte ni mot de passe."""
     try:
-        copy = await asyncio.to_thread(
-            service.outside_copy, archive_id, author_data=current_user.get("role") == "admin"
-        )
+        copy = await asyncio.to_thread(service.outside_copy, archive_id)
     except SceneArchiveNotFoundError as exc:
         raise NotFoundException("Archive") from exc
     except SceneArchiveUnreadableError as exc:

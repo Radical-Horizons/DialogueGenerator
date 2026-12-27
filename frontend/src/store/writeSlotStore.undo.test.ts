@@ -13,6 +13,7 @@ import { renameMechanicInStore } from './utils/renameMechanic'
 import { restoreSceneVersionInScene } from './utils/restoreSceneVersion'
 import { FakeEventSource, lastStream } from '../testFixtures/generationJobs'
 import type { SceneVersionContent } from '../types/sceneVersions'
+import { loadScene } from '../testFixtures/loadScene'
 
 vi.mock('../api/graphGenerationJobs', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../api/graphGenerationJobs')>()),
@@ -24,7 +25,7 @@ vi.mock('../api/costs', () => ({
 }))
 vi.mock('../api/documents', () => ({
   getDocument: vi.fn(),
-  getLayout: vi.fn().mockRejectedValue(new Error('pas de layout')),
+  getLayout: vi.fn(),
   putDocument: vi.fn().mockResolvedValue({ revision: 2 }),
   putLayout: vi.fn().mockResolvedValue({ revision: 2 }),
   putDocumentKeepalive: vi.fn(),
@@ -124,9 +125,7 @@ beforeEach(async () => {
   })
   slots().reset()
   graph().resetGraph()
-  await act(async () => {
-    await graph().loadDialogueFromRawJson(JSON.stringify(DOC), SCENE)
-  })
+  await loadScene(DOC, SCENE)
 })
 
 afterEach(() => {

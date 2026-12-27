@@ -13,6 +13,7 @@ import { cancelGenerateNodeJob, createGenerateNodeJob } from '../api/graphGenera
 import { FakeEventSource, lastStream } from '../testFixtures/generationJobs'
 import { noteGraphEditorMounted, noteGraphEditorUnmounted } from './utils/dialogueOrigin'
 import { readPersistedResults } from './writeSlot/persistence'
+import { loadScene } from '../testFixtures/loadScene'
 
 vi.mock('../api/graphGenerationJobs', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../api/graphGenerationJobs')>()),
@@ -24,7 +25,7 @@ vi.mock('../api/costs', () => ({
 }))
 vi.mock('../api/documents', () => ({
   getDocument: vi.fn(),
-  getLayout: vi.fn().mockRejectedValue(new Error('pas de layout')),
+  getLayout: vi.fn(),
   putDocument: vi.fn().mockResolvedValue({ revision: 2 }),
   putLayout: vi.fn().mockResolvedValue({ revision: 2 }),
   putDocumentKeepalive: vi.fn(),
@@ -54,11 +55,7 @@ const slots = () => useWriteSlotStore.getState()
 const lines = () => graph().nodes.filter((n) => n.type === 'dialogueNode').map((n) => n.data?.line)
 const flush = () => act(async () => new Promise<void>((resolve) => setTimeout(resolve, 0)))
 
-async function load(document: unknown, id = SCENE) {
-  await act(async () => {
-    await graph().loadDialogueFromRawJson(JSON.stringify(document), id)
-  })
-}
+const load = (document: object, id = SCENE) => loadScene(document, id)
 
 const generate = () => act(async () => void (await slots().generate(TARGET, { expectedTokens: 4000 })))
 

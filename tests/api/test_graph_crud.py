@@ -1,11 +1,9 @@
-"""Tests API complets pour les opérations de graphe (P0/P1).
+"""Tests API complets pour les opérations de graphe (P1).
 
 Suite de tests pour valider les endpoints graph:
-- POST /api/v1/unity-dialogues/graph/load - Charge un graphe depuis Unity JSON
 - POST /api/v1/unity-dialogues/graph/validate - Valide un graphe
 """
 import pytest
-import json
 from fastapi.testclient import TestClient
 
 from api.main import app
@@ -19,30 +17,6 @@ _SAMPLE_NODE_B = "node-b2c3d4e5f678901234567890abcdef12"
 def client():
     """Client de test."""
     yield TestClient(app)
-
-
-@pytest.fixture
-def sample_unity_json():
-    """Dialogue Unity JSON de test."""
-    return [
-        {
-            "id": "START",
-            "speaker": "PNJ",
-            "line": "Bonjour !",
-            "choices": [
-                {
-                    "text": "Réponse 1",
-                    "targetNode": "NODE_1"
-                }
-            ]
-        },
-        {
-            "id": "NODE_1",
-            "speaker": "PNJ",
-            "line": "Suite du dialogue",
-            "nextNode": "END"
-        }
-    ]
 
 
 @pytest.fixture
@@ -86,73 +60,6 @@ def sample_graph_nodes_edges():
             }
         ],
     )
-
-
-@pytest.mark.api
-@pytest.mark.p0
-class TestGraphLoad:
-    """Tests pour POST /api/v1/unity-dialogues/graph/load - Charge un graphe [P0]."""
-
-    def test_load_graph_success(self, client: TestClient, sample_unity_json):
-        """GIVEN un Unity JSON valide
-        WHEN je charge le graphe
-        THEN je reçois des nœuds et edges ReactFlow"""
-        # GIVEN
-        request_data = {
-            "json_content": json.dumps(sample_unity_json, ensure_ascii=False)
-        }
-        
-        # WHEN
-        response = client.post("/api/v1/unity-dialogues/graph/load", json=request_data)
-        
-        # THEN
-        assert response.status_code == 200
-        data = response.json()
-        assert "nodes" in data
-        assert "edges" in data
-        assert "metadata" in data
-        
-        assert len(data["nodes"]) == 2
-        # START a un choix (1 edge) + NODE_1 a nextNode (1 edge) = 2 edges
-        assert len(data["edges"]) == 2
-        assert data["metadata"]["node_count"] == 2
-        assert data["metadata"]["edge_count"] == 2
-    
-    def test_load_graph_invalid_json(self, client: TestClient):
-        """GIVEN un JSON invalide
-        WHEN je charge le graphe
-        THEN je reçois une erreur de validation"""
-        # GIVEN
-        request_data = {
-            "json_content": "{ invalid json }"
-        }
-        
-        # WHEN
-        response = client.post("/api/v1/unity-dialogues/graph/load", json=request_data)
-        
-        # THEN
-        assert response.status_code == 422
-        error_data = response.json()
-        message = error_data.get("error", {}).get("message", "") if isinstance(error_data.get("error"), dict) else str(error_data.get("message", ""))
-        assert "error" in message.lower() or "invalide" in message.lower() or "json" in message.lower()
-    
-    def test_load_graph_empty_json(self, client: TestClient):
-        """GIVEN un JSON vide (tableau vide)
-        WHEN je charge le graphe
-        THEN je reçois un graphe vide"""
-        # GIVEN
-        request_data = {
-            "json_content": "[]"
-        }
-        
-        # WHEN
-        response = client.post("/api/v1/unity-dialogues/graph/load", json=request_data)
-        
-        # THEN
-        assert response.status_code == 200
-        data = response.json()
-        assert len(data["nodes"]) == 0
-        assert len(data["edges"]) == 0
 
 
 @pytest.mark.api

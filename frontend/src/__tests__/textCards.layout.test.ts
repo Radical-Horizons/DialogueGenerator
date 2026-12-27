@@ -481,10 +481,10 @@ describe('cartes de texte — ouverture et enregistrement', () => {
     expect(again.nodes).toEqual(topToBottom)
   })
 
-  it('repli JSON brut sans layout : la disposition LR ne prend pas la place des positions TB', async () => {
+  it('scène sans layout (404) : la disposition LR ne prend pas la place des positions TB', async () => {
+    serve({})
     vi.mocked(documentsAPI.getLayout).mockRejectedValue({ response: { status: 404 } })
-    await useGraphStore.getState().loadDialogueFromRawJson(JSON.stringify(document), 'doc')
-    await useGraphStore.getState().saveDialogue()
+    await open()
 
     const saved = vi.mocked(documentsAPI.putLayout).mock.calls.at(-1)?.[1].layout as {
       nodes: unknown

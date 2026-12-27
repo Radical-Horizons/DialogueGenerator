@@ -1,5 +1,5 @@
 // Généré par `npm run api:contract` ; ne pas éditer.
-// Schéma : 4f1623c70212332f
+// Schéma : bd7c0f4509c11c0c
 
 import type { components } from './schema'
 import type * as M0 from '@/types/template'
@@ -25,13 +25,12 @@ import type * as M19 from '@/api/gddContextStale'
 import type * as M20 from '@/types/gddFiches'
 import type * as M21 from '@/api/gddImages'
 import type * as M22 from '@/api/graphGenerationJobs'
-import type * as M23 from '@/store/types/graphState'
-import type * as M24 from '@/api/mechanicsRename'
-import type * as M25 from '@/api/vocabulary'
-import type * as M26 from '@/api/sceneLots'
-import type * as M27 from '@/api/sceneReview'
-import type * as M28 from '@/types/sceneVersions'
-import type * as M29 from '@/api/userSettings'
+import type * as M23 from '@/api/mechanicsRename'
+import type * as M24 from '@/api/vocabulary'
+import type * as M25 from '@/api/sceneLots'
+import type * as M26 from '@/api/sceneReview'
+import type * as M27 from '@/types/sceneVersions'
+import type * as M28 from '@/api/userSettings'
 
 type Api = components['schemas']
 /** Champs de l'interface que l'API ne connaît pas : il ne doit y en avoir aucun. */
@@ -139,7 +138,6 @@ export type Contract = [
   Received<M22.GenerationDraft, Api['GenerationDraft'], Unknown<M22.GenerationDraft, Api['GenerationDraft']>>,
   Received<M3.GenerationLogEntry, Api['GenerationLogEntry'], Unknown<M3.GenerationLogEntry, Api['GenerationLogEntry']>>,
   Received<M3.GenerationLogsResponse, Api['GenerationLogsResponse'], Unknown<M3.GenerationLogsResponse, Api['GenerationLogsResponse']>>,
-  Received<M23.GraphMetadata, Api['GraphMetadata'], Unknown<M23.GraphMetadata, Api['GraphMetadata']>>,
   Received<M4.ItemListResponse, Api['ItemListResponse'], Unknown<M4.ItemListResponse, Api['ItemListResponse']>>,
   Received<M4.ItemResponse, Api['ItemResponse'], Unknown<M4.ItemResponse, Api['ItemResponse']>>,
   Received<M13.LayoutGetResponse, Api['LayoutGetResponse'], Unknown<M13.LayoutGetResponse, Api['LayoutGetResponse']>>,
@@ -149,11 +147,11 @@ export type Contract = [
   Received<M4.LocationListResponse, Api['LocationListResponse'], Unknown<M4.LocationListResponse, Api['LocationListResponse']>>,
   Received<M4.LocationResponse, Api['LocationResponse'], Unknown<M4.LocationResponse, Api['LocationResponse']>>,
   Sent<M4.LoginRequest, Api['LoginRequest'], Unknown<M4.LoginRequest, Api['LoginRequest']>>,
-  Received<M24.MechanicRenameDocumentPreview, Api['MechanicRenameDocumentPreview'], Unknown<M24.MechanicRenameDocumentPreview, Api['MechanicRenameDocumentPreview']>>,
-  Sent<M24.MechanicRenameRequest, Api['MechanicRenameRequest'], Unknown<M24.MechanicRenameRequest, Api['MechanicRenameRequest']>>,
+  Received<M23.MechanicRenameDocumentPreview, Api['MechanicRenameDocumentPreview'], Unknown<M23.MechanicRenameDocumentPreview, Api['MechanicRenameDocumentPreview']>>,
+  Sent<M23.MechanicRenameRequest, Api['MechanicRenameRequest'], Unknown<M23.MechanicRenameRequest, Api['MechanicRenameRequest']>>,
   Received<M4.NarrativeContextListResponse, Api['NarrativeContextListResponse'], Unknown<M4.NarrativeContextListResponse, Api['NarrativeContextListResponse']>>,
   Received<M4.NarrativeContextResponse, Api['NarrativeContextResponse'], Unknown<M4.NarrativeContextResponse, Api['NarrativeContextResponse']>>,
-  Received<M25.NarrativeGuidesSyncResponse, Api['NarrativeGuidesSyncResponse'], Unknown<M25.NarrativeGuidesSyncResponse, Api['NarrativeGuidesSyncResponse']>>,
+  Received<M24.NarrativeGuidesSyncResponse, Api['NarrativeGuidesSyncResponse'], Unknown<M24.NarrativeGuidesSyncResponse, Api['NarrativeGuidesSyncResponse']>>,
   Received<M3.NodeCostEntry, Api['NodeCostEntry'], Unknown<M3.NodeCostEntry, Api['NodeCostEntry']>>,
   Received<M2.NodePromptResponse, Api['NodePromptResponse'], Unknown<M2.NodePromptResponse, Api['NodePromptResponse']>>,
   Received<M4.OptimizeContextChange, Api['OptimizeContextChange'], Unknown<M4.OptimizeContextChange, Api['OptimizeContextChange']>>,
@@ -181,23 +179,23 @@ export type Contract = [
   Received<M4.RuleCondition, Api['RuleCondition-Output'], Unknown<M4.RuleCondition, Api['RuleCondition-Output']>>,
   Received<M17.RuntimeSourceStatus, Api['RuntimeSourceStatus'], Unknown<M17.RuntimeSourceStatus, Api['RuntimeSourceStatus']>>,
   Received<M4.SceneCastMember, Api['SceneCastMember'], Unknown<M4.SceneCastMember, Api['SceneCastMember']>>,
-  Sent<M26.SceneLotCreateRequest, Api['SceneLotCreateRequest'], Unknown<M26.SceneLotCreateRequest, Api['SceneLotCreateRequest']>>,
-  Sent<M26.SceneLotFilters, Api['SceneLotFilters'], Unknown<M26.SceneLotFilters, Api['SceneLotFilters']>>,
-  Received<M26.SceneLotParentEstimate, Api['SceneLotParentEstimate'], Unknown<M26.SceneLotParentEstimate, Api['SceneLotParentEstimate']>>,
-  Sent<M26.SceneLotPreviewRequest, Api['SceneLotPreviewRequest'], Unknown<M26.SceneLotPreviewRequest, Api['SceneLotPreviewRequest']>>,
-  Received<M26.SceneLotPreviewResponse, Api['SceneLotPreviewResponse'], Unknown<M26.SceneLotPreviewResponse, Api['SceneLotPreviewResponse']>>,
-  Received<M26.SceneLotScopeCounts, Api['SceneLotScopeCounts'], Unknown<M26.SceneLotScopeCounts, Api['SceneLotScopeCounts']>>,
-  Sent<M26.SceneLotSlotRef, Api['SceneLotSlotRef'], Unknown<M26.SceneLotSlotRef, Api['SceneLotSlotRef']>>,
-  Received<M26.SceneLotSlotResult, Api['SceneLotSlotResult'], Unknown<M26.SceneLotSlotResult, Api['SceneLotSlotResult']>>,
-  Received<M27.SceneReviewEstimate, Api['SceneReviewEstimate'], Unknown<M27.SceneReviewEstimate, Api['SceneReviewEstimate']>>,
-  Received<M27.SceneReviewNote, Api['SceneReviewNote'], Unknown<M27.SceneReviewNote, Api['SceneReviewNote']>>,
-  Received<M27.SceneReviewPassage, Api['SceneReviewPassage'], Unknown<M27.SceneReviewPassage, Api['SceneReviewPassage']>>,
-  Sent<M27.SceneReviewRequest, Api['SceneReviewRequest'], Unknown<M27.SceneReviewRequest, Api['SceneReviewRequest']>>,
-  Received<M27.SceneReviewResponse, Api['SceneReviewResponse'], Unknown<M27.SceneReviewResponse, Api['SceneReviewResponse']>>,
-  Received<M26.SceneSlotPayload, Api['SceneSlotPayload'], Unknown<M26.SceneSlotPayload, Api['SceneSlotPayload']>>,
-  Received<M28.SceneVersionItem, Api['SceneVersionItem'], Unknown<M28.SceneVersionItem, Api['SceneVersionItem']>>,
-  Received<M28.SceneVersionResponse, Api['SceneVersionResponse'], Unknown<M28.SceneVersionResponse, Api['SceneVersionResponse']>>,
-  Received<M28.SceneVersionStamp, Api['SceneVersionStamp'], Unknown<M28.SceneVersionStamp, Api['SceneVersionStamp']>>,
+  Sent<M25.SceneLotCreateRequest, Api['SceneLotCreateRequest'], Unknown<M25.SceneLotCreateRequest, Api['SceneLotCreateRequest']>>,
+  Sent<M25.SceneLotFilters, Api['SceneLotFilters'], Unknown<M25.SceneLotFilters, Api['SceneLotFilters']>>,
+  Received<M25.SceneLotParentEstimate, Api['SceneLotParentEstimate'], Unknown<M25.SceneLotParentEstimate, Api['SceneLotParentEstimate']>>,
+  Sent<M25.SceneLotPreviewRequest, Api['SceneLotPreviewRequest'], Unknown<M25.SceneLotPreviewRequest, Api['SceneLotPreviewRequest']>>,
+  Received<M25.SceneLotPreviewResponse, Api['SceneLotPreviewResponse'], Unknown<M25.SceneLotPreviewResponse, Api['SceneLotPreviewResponse']>>,
+  Received<M25.SceneLotScopeCounts, Api['SceneLotScopeCounts'], Unknown<M25.SceneLotScopeCounts, Api['SceneLotScopeCounts']>>,
+  Sent<M25.SceneLotSlotRef, Api['SceneLotSlotRef'], Unknown<M25.SceneLotSlotRef, Api['SceneLotSlotRef']>>,
+  Received<M25.SceneLotSlotResult, Api['SceneLotSlotResult'], Unknown<M25.SceneLotSlotResult, Api['SceneLotSlotResult']>>,
+  Received<M26.SceneReviewEstimate, Api['SceneReviewEstimate'], Unknown<M26.SceneReviewEstimate, Api['SceneReviewEstimate']>>,
+  Received<M26.SceneReviewNote, Api['SceneReviewNote'], Unknown<M26.SceneReviewNote, Api['SceneReviewNote']>>,
+  Received<M26.SceneReviewPassage, Api['SceneReviewPassage'], Unknown<M26.SceneReviewPassage, Api['SceneReviewPassage']>>,
+  Sent<M26.SceneReviewRequest, Api['SceneReviewRequest'], Unknown<M26.SceneReviewRequest, Api['SceneReviewRequest']>>,
+  Received<M26.SceneReviewResponse, Api['SceneReviewResponse'], Unknown<M26.SceneReviewResponse, Api['SceneReviewResponse']>>,
+  Received<M25.SceneSlotPayload, Api['SceneSlotPayload'], Unknown<M25.SceneSlotPayload, Api['SceneSlotPayload']>>,
+  Received<M27.SceneVersionItem, Api['SceneVersionItem'], Unknown<M27.SceneVersionItem, Api['SceneVersionItem']>>,
+  Received<M27.SceneVersionResponse, Api['SceneVersionResponse'], Unknown<M27.SceneVersionResponse, Api['SceneVersionResponse']>>,
+  Received<M27.SceneVersionStamp, Api['SceneVersionStamp'], Unknown<M27.SceneVersionStamp, Api['SceneVersionStamp']>>,
   Sent<M10.SectionFilters, Api['SectionFilters-Input'], Unknown<M10.SectionFilters, Api['SectionFilters-Input']>>,
   Received<M10.SectionFilters, Api['SectionFilters-Output'], Unknown<M10.SectionFilters, Api['SectionFilters-Output']>>,
   Sent<M10.SelectContextRequest, Api['SelectContextRequest'], Unknown<M10.SelectContextRequest, Api['SelectContextRequest']>>,
@@ -229,19 +227,18 @@ export type Contract = [
   Received<M1.UiHelpSubject, Api['UiHelpSubject-Output'], Unknown<M1.UiHelpSubject, Api['UiHelpSubject-Output']>>,
   Received<M4.UnityDialogueListResponse, Api['UnityDialogueListResponse'], Unknown<M4.UnityDialogueListResponse, Api['UnityDialogueListResponse']>>,
   Received<M4.UnityDialogueMetadata, Api['UnityDialogueMetadata'], Unknown<M4.UnityDialogueMetadata, Api['UnityDialogueMetadata']>>,
-  Received<M4.UnityDialogueReadResponse, Api['UnityDialogueReadResponse'], Unknown<M4.UnityDialogueReadResponse, Api['UnityDialogueReadResponse']>>,
   Received<M2.UnitySchemaReferenceResponse, Api['UnitySchemaReferenceResponse'], Unknown<M2.UnitySchemaReferenceResponse, Api['UnitySchemaReferenceResponse']>>,
   Received<M2.UnitySchemaSectionSummary, Api['UnitySchemaSectionSummary'], Unknown<M2.UnitySchemaSectionSummary, Api['UnitySchemaSectionSummary']>>,
   Sent<M4.UpdateRuleRequest, Api['UpdateRuleRequest'], Unknown<M4.UpdateRuleRequest, Api['UpdateRuleRequest']>>,
   Received<M3.UsagePreviousPeriod, Api['UsagePreviousPeriod'], Unknown<M3.UsagePreviousPeriod, Api['UsagePreviousPeriod']>>,
-  Sent<M29.UserSettingsMap, Api['UserSettingsMap'], Unknown<M29.UserSettingsMap, Api['UserSettingsMap']>>,
-  Received<M29.UserSettingsMap, Api['UserSettingsMap'], Unknown<M29.UserSettingsMap, Api['UserSettingsMap']>>,
+  Sent<M28.UserSettingsMap, Api['UserSettingsMap'], Unknown<M28.UserSettingsMap, Api['UserSettingsMap']>>,
+  Received<M28.UserSettingsMap, Api['UserSettingsMap'], Unknown<M28.UserSettingsMap, Api['UserSettingsMap']>>,
   Sent<M2.ValidateGraphRequest, Api['ValidateGraphRequest'], Unknown<M2.ValidateGraphRequest, Api['ValidateGraphRequest']>>,
   Received<M2.ValidateGraphResponse, Api['ValidateGraphResponse'], Unknown<M2.ValidateGraphResponse, Api['ValidateGraphResponse']>>,
   Sent<M2.ValidateLoreExplicitRequest, Api['ValidateLoreExplicitRequest'], Unknown<M2.ValidateLoreExplicitRequest, Api['ValidateLoreExplicitRequest']>>,
   Received<M2.ValidateLoreExplicitResponse, Api['ValidateLoreExplicitResponse'], Unknown<M2.ValidateLoreExplicitResponse, Api['ValidateLoreExplicitResponse']>>,
   Received<M2.ValidateSchemaResponse, Api['ValidateSchemaResponse'], Unknown<M2.ValidateSchemaResponse, Api['ValidateSchemaResponse']>>,
   Received<M2.ValidationErrorDetail, Api['ValidationErrorDetail'], Unknown<M2.ValidationErrorDetail, Api['ValidationErrorDetail']>>,
-  Received<M25.VocabularyStatsResponse, Api['VocabularyStatsResponse'], Unknown<M25.VocabularyStatsResponse, Api['VocabularyStatsResponse']>>,
-  Received<M25.VocabularySyncResponse, Api['VocabularySyncResponse'], Unknown<M25.VocabularySyncResponse, Api['VocabularySyncResponse']>>,
+  Received<M24.VocabularyStatsResponse, Api['VocabularyStatsResponse'], Unknown<M24.VocabularyStatsResponse, Api['VocabularyStatsResponse']>>,
+  Received<M24.VocabularySyncResponse, Api['VocabularySyncResponse'], Unknown<M24.VocabularySyncResponse, Api['VocabularySyncResponse']>>,
 ]

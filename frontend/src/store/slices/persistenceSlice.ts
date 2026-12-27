@@ -14,7 +14,6 @@ import { isSceneReadOnly } from '../utils/sceneAccess'
 export type PersistenceSlice = Pick<
   GraphState,
   | 'loadDialogueByDocumentId'
-  | 'loadDialogueFromRawJson'
   | 'saveDialogue'
   | 'incrementLoadSeq'
   | 'applyLoadResult'

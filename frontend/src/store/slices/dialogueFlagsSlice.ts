@@ -22,7 +22,7 @@ export const createDialogueFlagsSlice: StateCreator<
   dialogueFlagBindings: [],
 
   setDialogueFlagBindings: (bindings: DialogueFlagBinding[]) => {
-    set({ dialogueFlagBindings: [...bindings], flagsDirty: true })
+    set({ dialogueFlagBindings: [...bindings] })
     get().markDirty()
   },
 
@@ -31,15 +31,12 @@ export const createDialogueFlagsSlice: StateCreator<
     const i = cur.findIndex((b) => b.flagId === binding.flagId)
     if (i >= 0) cur[i] = binding
     else cur.push(binding)
-    set({ dialogueFlagBindings: cur, flagsDirty: true })
+    set({ dialogueFlagBindings: cur })
     get().markDirty()
   },
 
   removeDialogueFlagBinding: (flagId: string) => {
-    set({
-      dialogueFlagBindings: get().dialogueFlagBindings.filter((b) => b.flagId !== flagId),
-      flagsDirty: true,
-    })
+    set({ dialogueFlagBindings: get().dialogueFlagBindings.filter((b) => b.flagId !== flagId) })
     get().markDirty()
   },
 })

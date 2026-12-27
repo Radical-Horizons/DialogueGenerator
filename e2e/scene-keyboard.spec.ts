@@ -126,10 +126,11 @@ test.describe('Graphe de la scène — clavier (story 18.9)', () => {
       timeout: E2E_MS.ui,
     })
 
+    // Fin du chargement : la première réplique est sélectionnée (`useDialogueLoader`).
+    await expect.poll(() => selectedIds(page)).toEqual(['START'])
     // Recevoir le focus ne change rien (WCAG 3.2.1).
-    const before = await selectedIds(page)
     await card(page, 'node-a').focus()
-    expect(await selectedIds(page)).toEqual(before)
+    expect(await selectedIds(page)).toEqual(['START'])
 
     // ENTRÉE : vue à 100 %, carte seule sélectionnée, curseur en fin de réplique.
     await page.keyboard.press('Enter')

@@ -310,16 +310,16 @@ def test_listing_survit_a_des_fichiers_compagnons_abimes(dialogues_dir: Path) ->
 
 
 def test_date_de_modification_avec_fuseau(dialogues_dir: Path) -> None:
-    """``modified_time`` porte son décalage UTC, au listing comme à la lecture : le navigateur
-    prendrait une date sans fuseau pour son heure locale."""
+    """``modified_time`` porte son décalage UTC : le navigateur prendrait une date sans fuseau pour
+    son heure locale."""
     path = dialogues_dir / "datee.json"
     path.write_text(json.dumps(SCENE_DOCUMENT), encoding="utf-8")
     os.utime(path, (1_766_000_000, 1_766_000_000))
-    read = TestClient(app).get("/api/v1/unity-dialogues/datee.json").json()
 
-    for value in (_listed("datee.json")["modified_time"], read["modified_time"]):
-        assert datetime.fromisoformat(value) == datetime.fromtimestamp(1_766_000_000, tz=timezone.utc)
-        assert datetime.fromisoformat(value).utcoffset() == timedelta(0)
+    modified = datetime.fromisoformat(_listed("datee.json")["modified_time"])
+
+    assert modified == datetime.fromtimestamp(1_766_000_000, tz=timezone.utc)
+    assert modified.utcoffset() == timedelta(0)
 
 
 def test_listing_suit_l_enregistrement(dialogues_dir: Path) -> None:

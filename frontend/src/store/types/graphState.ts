@@ -209,8 +209,6 @@ export interface GraphState {
   sheetArrivals: SheetChange[]
   /** Compte qui a lu la scène ouverte : ses droits sont les siens, un autre la relit. */
   loadedByUserId: string | null
-  /** Le document existe sur le serveur (lu ou déjà écrit) : l'autosave ne doit jamais le recréer. */
-  documentPersisted: boolean
 
   /** Fiche de scène enregistrée, hors de `document` ; `null` : à déduire du dialogue. */
   scene: SceneSheet | null
@@ -224,8 +222,6 @@ export interface GraphState {
   isDocumentOwner: boolean
   /** Le titre a été écrit ici : il prime sur celui du serveur à la sauvegarde. */
   titleDirty: boolean
-  /** Les flags ont changé : une scène sans réplique doit quand même s'enregistrer. */
-  flagsDirty: boolean
   /** Suppression en cours : l'autosave attend, le fichier ne doit plus être écrit. */
   isDeletingDocument: boolean
   setDeletingDocument: (deleting: boolean) => void
@@ -234,6 +230,11 @@ export interface GraphState {
    * elle survit à un échec et à un changement de dialogue. Un objet par marque, comparé par identité.
    */
   pendingVersionOrigins: Record<string, VersionMark>
+  /**
+   * Répliques rejetées dont le coût reste à marquer, par dialogue. L'enregistrement qui porte la
+   * scène sans elles s'en charge, même relancé par l'autosave ou parti en quittant la scène.
+   */
+  rejectedNodeIds: Record<string, string[]>
   /** Le prochain enregistrement du dialogue ouvert remplace un état à garder comme version. */
   markVersionOrigin: (origin: VersionOrigin) => void
   /**
@@ -276,8 +277,6 @@ export interface GraphState {
 
   // Actions CRUD
   loadDialogueByDocumentId: (documentId: string) => Promise<void>
-  /** Charge depuis le JSON brut (projection frontend uniquement). Utilisé quand l’API documents renvoie 404. */
-  loadDialogueFromRawJson: (jsonContent: string, documentId: string) => Promise<void>
   /** Incrémente la séquence de chargement pour annulation des requêtes obsolètes. */
   incrementLoadSeq: () => number
   /** Applique les résultats d'un chargement si la séquence correspond. */
@@ -290,14 +289,13 @@ export interface GraphState {
     documentId: string
     documentRevision: number
     layoutRevision: number
-    acknowledgedLayout?: Record<string, unknown> | null
-    acknowledgedScene?: StoredScene | null
+    acknowledgedLayout: Record<string, unknown> | null
+    acknowledgedScene: StoredScene | null
     loadSeq: number
-    documentPersisted?: boolean
-    scene?: SceneSheet | null
-    canEditDocument?: boolean
-    canDeleteDocument?: boolean
-    isDocumentOwner?: boolean
+    scene: SceneSheet | null
+    canEditDocument: boolean
+    canDeleteDocument: boolean
+    isDocumentOwner: boolean
   }) => boolean
   addNode: (node: Node) => void
   /** Crée un nœud vide (sans LLM). Story 1.6 - FR6. */
@@ -586,7 +584,6 @@ export const freshSceneSession = {
   sheetArrivals: [] as SheetChange[],
   sceneDirty: false,
   titleDirty: false,
-  flagsDirty: false,
   isDeletingDocument: false,
   graphFilters: {} as GraphFilters,
   undoStack: [] as GraphSnapshot[],
@@ -623,12 +620,12 @@ export const initialState = {
   acknowledgedLayout: null as Record<string, unknown> | null,
   acknowledgedScene: null as StoredScene | null,
   loadedByUserId: null as string | null,
-  documentPersisted: false,
   scene: null as SceneSheet | null,
   canEditDocument: true,
   canDeleteDocument: false,
   isDocumentOwner: false,
   pendingVersionOrigins: {} as Record<string, VersionMark>,
+  rejectedNodeIds: {} as Record<string, string[]>,
   dialogueFlagBindings: [] as DialogueFlagBinding[],
   layoutSpacingMode: 'normal' as GraphLayoutSpacingMode,
 }

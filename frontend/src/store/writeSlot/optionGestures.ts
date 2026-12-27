@@ -123,15 +123,6 @@ export function createOptionGestures(store: SlotStore, received: ReplyOptionsMod
       .then((accepted) => accepted && openDialogueId(useGraphStore.getState()) === dialogueId)
   }
 
-  /** Retire du graphe une réplique À VALIDER ; un refus du serveur la laisse en place. */
-  const rejectNode = async (nodeId: string): Promise<void> => {
-    try {
-      await useGraphStore.getState().rejectNode(nodeId)
-    } catch (error) {
-      console.error('Réplique non retirée :', error)
-    }
-  }
-
   /** Clés de cette réplique dans le dialogue ouvert. */
   const keysOf = (nodeId: string): { gk: string; vk: string } | null => {
     const dialogueId = openDialogueId(useGraphStore.getState())
@@ -210,7 +201,7 @@ export function createOptionGestures(store: SlotStore, received: ReplyOptionsMod
       try {
         await graph.acceptNode(nodeId)
       } catch (error) {
-        // Validation refusée : les options restent, l'auteur peut réessayer.
+        // Enregistrement en échec : les options restent, l'auteur peut réessayer.
         console.error('Réplique non validée :', error)
         return
       }
@@ -251,8 +242,8 @@ export function createOptionGestures(store: SlotStore, received: ReplyOptionsMod
         })
         return
       }
-      const node = useGraphStore.getState().nodes.find((n) => n.id === nodeId)
-      const pending = node?.data?.status === 'pending'
+      const graph = useGraphStore.getState()
+      const pending = graph.nodes.find((n) => n.id === nodeId)?.data?.status === 'pending'
       if (keys) {
         jobs.discard(keys.vk)
         dropKey(store, 'instructions', keys.vk)
@@ -260,19 +251,16 @@ export function createOptionGestures(store: SlotStore, received: ReplyOptionsMod
         // Réplique déjà validée : elle reste ; seule la teinte posée par une variante s'en va.
         if (pending || !opened?.options[opened.reply.shown]?.seed) dropKey(store, 'generated', keys.gk)
       }
-      if (pending) await rejectNode(nodeId)
+      if (pending) await graph.rejectNode(nodeId)
     },
 
     rejectReply: async (nodeId) => {
       const keys = keysOf(nodeId)
-      await rejectNode(nodeId)
-      // Refus du serveur : rien n'est retiré, options et variante restent.
-      if (useGraphStore.getState().nodes.some((n) => n.id === nodeId)) return false
       if (keys) {
         jobs.discard(keys.vk)
         forgetReply(nodeId)
       }
-      return true
+      await useGraphStore.getState().rejectNode(nodeId)
     },
 
     fold: (nodeId) => setFolded(nodeId, true),

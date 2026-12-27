@@ -2,10 +2,7 @@
 import type { GraphState } from '../store/types/graphState'
 import type { SavePayload } from './graphSavePayload'
 
-type SceneHeader = Pick<
-  GraphState,
-  'document' | 'titleDirty' | 'dialogueFlagBindings' | 'flagsDirty' | 'scene' | 'sceneDirty'
->
+type SceneHeader = Pick<GraphState, 'document' | 'titleDirty' | 'scene' | 'sceneDirty'>
 
 /**
  * Titre ou répliques écrits pendant le PUT : la copie envoyée ne doit pas les écraser dans le
@@ -24,14 +21,13 @@ export function savedDocument(
   return next
 }
 
-/** Titre, fiche et flags envoyés ici et inchangés depuis : ils ne sont plus en attente. */
+/** Titre et fiche envoyés ici et inchangés depuis : ils ne sont plus en attente. */
 export function settledHeader(
-  current: Omit<SceneHeader, 'titleDirty' | 'flagsDirty' | 'sceneDirty'>,
+  current: Omit<SceneHeader, 'titleDirty' | 'sceneDirty'>,
   snap: SceneHeader,
-): Partial<Pick<GraphState, 'titleDirty' | 'flagsDirty' | 'sceneDirty'>> {
+): Partial<Pick<GraphState, 'titleDirty' | 'sceneDirty'>> {
   return {
     ...(snap.titleDirty && current.document?.title === snap.document?.title ? { titleDirty: false } : {}),
-    ...(snap.flagsDirty && current.dialogueFlagBindings === snap.dialogueFlagBindings ? { flagsDirty: false } : {}),
     ...(snap.sceneDirty && current.scene === snap.scene ? { sceneDirty: false } : {}),
   }
 }

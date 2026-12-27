@@ -42,6 +42,12 @@ function load(document: Record<string, unknown>) {
     documentId: 'voknir',
     documentRevision: 1,
     layoutRevision: 1,
+    acknowledgedLayout: null,
+    acknowledgedScene: null,
+    scene: null,
+    canEditDocument: true,
+    canDeleteDocument: false,
+    isDocumentOwner: false,
     loadSeq: state().activeLoadSeq,
   })
 }

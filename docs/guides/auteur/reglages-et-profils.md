@@ -31,7 +31,7 @@ La connexion à Notion, la synchronisation des fiches et les règles de contexte
 
 Toutes les scènes sont sauvegardées chaque nuit, à 4 h, sans rien faire. Réglages › Sauvegardes montre la dernière archive, l'état de la copie hors du serveur et la liste des archives gardées : les 14 derniers jours, et la première de chacun des 6 derniers mois. Un invité n'y a pas accès.
 
-« Sauvegarder maintenant » fait une archive tout de suite ; l'écriture continue pendant ce temps. « Télécharger » donne le fichier.
+« Sauvegarder maintenant » fait une archive tout de suite ; l'écriture continue pendant ce temps. « Télécharger », réservé à l'administrateur, donne le fichier : il contient les scènes de tous les auteurs.
 
 Pour retrouver une scène supprimée ou un état ancien, ouvrir « Récupérer une scène » sur l'archive voulue :
 

@@ -91,17 +91,13 @@ export function useLotReview() {
     if (!row || row.status !== 'pending' || latest.current.busy) return
     setBusy(true)
     setError(null)
-    let removed: boolean
+    // Marquée d'abord : pendant l'enregistrement, la ligne reste dans la file, REJETÉE.
+    useSceneLotStore.getState().markReviewRejected(row.slot.key)
     try {
-      removed = await useWriteSlotStore.getState().rejectReply(row.nodeId)
+      await useWriteSlotStore.getState().rejectReply(row.nodeId)
     } finally {
       setBusy(false)
     }
-    if (!removed) {
-      setError(LOT_LABELS.rejectFailed)
-      return
-    }
-    useSceneLotStore.getState().markReviewRejected(row.slot.key)
     advanceFrom(index)
   }, [advanceFrom])
 

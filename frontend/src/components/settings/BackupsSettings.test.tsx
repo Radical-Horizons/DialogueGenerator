@@ -1,5 +1,5 @@
 /** Réglages › Sauvegardes (story 10.3, R4) : ce que l'auteur voit et déclenche. */
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { QueryClient, QueryClientProvider, useQuery } from '@tanstack/react-query'
@@ -25,6 +25,7 @@ import {
   type SceneArchive,
   type SceneBackups,
 } from '../../api/sceneBackups'
+import { useAuthStore } from '../../store/authStore'
 import { triggerBlobDownload } from '../../utils/downloadBlob'
 import { SCENE_BINDER_QUERY_KEY } from '../../utils/sceneBinderQuery'
 import { BackupsSettings } from './BackupsSettings'
@@ -80,8 +81,14 @@ function renderSection(stacked = false) {
 const refusal = (message: string) =>
   Object.assign(new Error(message), { response: { data: { error: { code: 'X', message } } } })
 
+const signIn = (role: 'admin' | 'writer') =>
+  useAuthStore.setState({ user: { id: 'u', username: 'marc', role, is_active: true } as never, isAuthenticated: true })
+
+afterEach(() => useAuthStore.setState({ user: null, isAuthenticated: false }))
+
 beforeEach(() => {
   vi.clearAllMocks()
+  signIn('admin')
   vi.mocked(getSceneBackups).mockResolvedValue(backups())
   vi.mocked(getArchivedScenes).mockResolvedValue(SCENES)
 })
@@ -205,6 +212,15 @@ describe('BackupsSettings', () => {
     await waitFor(() =>
       expect(triggerBlobDownload).toHaveBeenCalledWith(expect.objectContaining({ filename: 'a1.zip' })),
     )
+  })
+
+  it('auteur sans administration : récupère une scène, sans télécharger celles des autres', async () => {
+    signIn('writer')
+    renderSection()
+    const row = await screen.findByTestId('backup-archive-a1')
+    expect(within(row).getAllByRole('button').map((button) => button.textContent)).toEqual([
+      expect.stringContaining('Récupérer une scène'),
+    ])
   })
 
   it('au téléphone, chaque cible fait 44 px', async () => {

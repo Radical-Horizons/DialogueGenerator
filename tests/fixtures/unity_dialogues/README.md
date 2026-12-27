@@ -38,7 +38,7 @@ les attendus figent ce qu'il rend, avant et après un passage par l'éditeur :
 | Chemin | Test | Code exercé |
 |---|---|---|
 | `export-fichier` | pytest | `render_persisted_export` et `render_deliverable_export` sur le fichier tel quel : aperçu, validation, export par lot, téléchargement et archive rendent ce texte. Refusé par le schéma : `.error.txt` |
-| `front-canonique` | Vitest | le document que l'éditeur envoie au `PUT` après ouverture, sans rien toucher : `loadDialogueFromRawJson` (layout en 404) puis `buildSavePayload` |
+| `front-canonique` | Vitest | le document que l'éditeur envoie au `PUT` après ouverture, sans rien toucher : `loadDialogueByDocumentId` (scène sans layout) puis `buildSavePayload` |
 | `export-apres-edition` | pytest | `front-canonique` passé par le vrai `PUT /documents/{id}`, puis `GET /dialogues/{id}/download` : ce que reçoit le jeu d'une scène ouverte dans l'éditeur |
 
 `<fixture>.json` contient la sortie telle quelle ; si le rendu refuse l'entrée,

@@ -4,6 +4,9 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest'
 import type { Node } from 'reactflow'
 import { useGraphStore } from '../store/graphStore'
+import { loadScene } from '../testFixtures/loadScene'
+
+vi.mock('../api/documents')
 
 vi.mock('../api/graph', () => ({}))
 
@@ -182,7 +185,7 @@ describe('graphStore - undo/redo', () => {
 
   describe('clear on load/reset', () => {
     it('after a load, undoStack and redoStack are empty', async () => {
-      const { addNode, loadDialogueFromRawJson, canUndo, canRedo } = useGraphStore.getState()
+      const { addNode, canUndo, canRedo } = useGraphStore.getState()
       addNode({
         id: 'n1',
         type: 'dialogueNode',
@@ -190,7 +193,7 @@ describe('graphStore - undo/redo', () => {
         data: { id: 'n1', speaker: '', line: '', choices: [] },
       })
       expect(canUndo()).toBe(true)
-      await loadDialogueFromRawJson('{"nodes":[]}', 'doc')
+      await loadScene({ nodes: [] }, 'doc')
       expect(canUndo()).toBe(false)
       expect(canRedo()).toBe(false)
       expect(useGraphStore.getState().undoStack).toHaveLength(0)

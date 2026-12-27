@@ -33,27 +33,24 @@ describe('settledHeader', () => {
   const header = {
     document: opened,
     titleDirty: true,
-    dialogueFlagBindings: [],
-    flagsDirty: true,
     scene: { lieu: 'forge' },
     sceneDirty: true,
   }
   const settled = (current: Record<string, unknown>, snap: Record<string, unknown> = {}) =>
     settledHeader({ ...header, ...current } as never, { ...header, ...snap } as never)
 
-  it('titre, flags et fiche envoyés et inchangés depuis : plus rien en attente', () => {
-    expect(settled({ document: sent })).toEqual({ titleDirty: false, flagsDirty: false, sceneDirty: false })
+  it('titre et fiche envoyés et inchangés depuis : plus rien en attente', () => {
+    expect(settled({ document: sent })).toEqual({ titleDirty: false, sceneDirty: false })
   })
 
   it.each([
-    ['titre', { document: { ...opened, title: 'Forge' } }, { flagsDirty: false, sceneDirty: false }],
-    ['flags', { dialogueFlagBindings: [{ flagId: 'porte' }] }, { titleDirty: false, sceneDirty: false }],
-    ['fiche', { scene: { lieu: 'cour' } }, { titleDirty: false, flagsDirty: false }],
+    ['titre', { document: { ...opened, title: 'Forge' } }, { sceneDirty: false }],
+    ['fiche', { scene: { lieu: 'cour' } }, { titleDirty: false }],
   ])('%s changé pendant l’envoi : lui seul reste en attente', (_name, current, expected) => {
     expect(settled(current)).toEqual(expected)
   })
 
   it('ce qui n’était pas en attente au départ n’est pas soldé : il a pu être écrit depuis', () => {
-    expect(settled({}, { titleDirty: false, flagsDirty: false, sceneDirty: false })).toEqual({})
+    expect(settled({}, { titleDirty: false, sceneDirty: false })).toEqual({})
   })
 })

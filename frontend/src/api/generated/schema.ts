@@ -1,5 +1,5 @@
 // Généré par `npm run api:contract` ; ne pas éditer.
-// Schéma : 4f1623c70212332f
+// Schéma : bd7c0f4509c11c0c
 
 export type paths = Record<string, never>;
 export type webhooks = Record<string, never>;
@@ -1589,12 +1589,6 @@ export interface components {
             total_count: number;
             total_cost_eur: number;
         };
-        GraphMetadata: {
-            title: string;
-            node_count: number;
-            edge_count: number;
-            filename: string | null;
-        };
         GuestVisibilityRequest: {
             visible: boolean;
         };
@@ -1719,14 +1713,6 @@ export interface components {
         LayoutGetResponse: {
             layout: any;
             revision: number;
-        };
-        LoadGraphRequest: {
-            json_content: string;
-        };
-        LoadGraphResponse: {
-            nodes: any[];
-            edges: any[];
-            metadata: components["schemas"]["GraphMetadata"];
         };
         LocationListResponse: {
             locations: components["schemas"]["LocationResponse"][];
@@ -2861,14 +2847,6 @@ export interface components {
             share_count: number;
             /** @default false */
             guest_visible: boolean;
-            capabilities: components["schemas"]["DialogueCapabilitiesResponse"] | null;
-        };
-        UnityDialogueReadResponse: {
-            filename: string;
-            json_content: string;
-            title: string | null;
-            size_bytes: number;
-            modified_time: string;
             capabilities: components["schemas"]["DialogueCapabilitiesResponse"] | null;
         };
         UnitySchemaReferenceResponse: {

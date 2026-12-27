@@ -1,7 +1,7 @@
 /**
  * Première réplique d'une scène vide, sur le **vrai serveur** et son client LLM factice : job créé, texte
- * posé en `START` ; interruption, reprise après un rechargement ; refus quand le quota ne couvre pas son
- * vrai prompt.
+ * posé en `START` ; interruption, reprise après un rechargement ; rejet pendant une panne ; refus quand
+ * le quota ne couvre pas son vrai prompt.
  */
 import { test, expect, type Locator, type Page } from '@playwright/test'
 
@@ -79,6 +79,34 @@ test.describe('Première réplique', () => {
     await expect(start(page)).toBeVisible({ timeout: E2E_MS.documentLoad })
     await expect(slotOf(page)).toHaveCount(0)
     expect(created).toHaveLength(1)
+  })
+
+  test('rejetée pendant une panne du serveur : la scène vidée s’enregistre à la relance', async ({ page, request }) => {
+    const documentUrl = `${API_BASE}/api/v1/documents/${encodeURIComponent(id)}`
+    const savedNodes = async () => {
+      const { document } = (await (await request.get(documentUrl)).json()) as { document: { nodes: unknown[] } }
+      return document.nodes.length
+    }
+    await gotoSceneGraphAndWaitForDocument(page, id)
+    await generate(page)
+    await expect(start(page)).toBeVisible({ timeout: E2E_MS.graphField })
+    await expect.poll(savedNodes, { timeout: E2E_MS.savePut }).toBe(1)
+
+    let refused = 0
+    await page.route(`**/api/v1/documents/${encodeURIComponent(id)}`, (route) => {
+      if (route.request().method() !== 'PUT' || refused > 0) return route.fallback()
+      refused += 1
+      return route.fulfill({ status: 500, json: { detail: 'panne' } })
+    })
+    await start(page).hover({ force: true })
+    await start(page).getByRole('button', { name: /Rejeter/ }).click()
+    await expect(slotOf(page)).toBeVisible({ timeout: E2E_MS.ui })
+    await expect.poll(savedNodes, { timeout: E2E_MS.savePut }).toBe(0)
+    expect(refused).toBe(1)
+
+    await page.reload()
+    await expect(slotOf(page)).toBeVisible({ timeout: E2E_MS.documentLoad })
+    await expect(start(page)).toHaveCount(0)
   })
 
   test('coût annoncé au-delà du budget restant : l’alerte s’affiche avant tout appel', async ({ page, request }) => {
