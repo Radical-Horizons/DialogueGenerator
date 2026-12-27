@@ -32,7 +32,9 @@ _CODE_CITE = re.compile(
     r"/[^`\s<>{}…:#]+)`"
 )
 #: Dossiers que l'application ou l'outillage crée : absents d'un dépôt fraîchement cloné.
-_CREES_A_L_USAGE = frozenset({"frontend/dist", "frontend/dist.next", ".claude/worktrees"})
+_CREES_A_L_USAGE = frozenset(
+    {"frontend/dist", "frontend/dist.next", "frontend/node_modules", ".claude/worktrees"}
+)
 #: Skills écrits pour ce dépôt ; les autres viennent d'une installation (BMAD, WDS).
 _SKILLS = ("api-runbook", "cloud-agent-runbook", "dialogue-frontend", "llm-model-update", "loop-stories", "prod-release", "test-runbook")
 
