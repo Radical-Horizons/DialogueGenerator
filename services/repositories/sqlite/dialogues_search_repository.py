@@ -95,10 +95,12 @@ class DialoguesSearchRepository:
         )
         return int(value or 0)
 
-    def clear_all(self) -> None:
-        """Vide l'index FTS (rebuild)."""
-        with self._database.transaction(immediate=True) as connection:
-            connection.execute("DELETE FROM dialogues_search_fts")
+    def list_document_ids(self) -> list[str]:
+        """Identifiants présents dans l'index."""
+        rows = self._database.execute_fetchall(
+            "SELECT document_id FROM dialogues_search_fts"
+        )
+        return [str(row[0]) for row in rows]
 
     def get_stats(self) -> DialogueSearchStats:
         """Lit la ligne unique de métadonnées + count live."""

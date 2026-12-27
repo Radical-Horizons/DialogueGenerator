@@ -147,7 +147,7 @@ export interface EstimateCostRequest extends GraphGenerationSettings {
 export interface PromptPreviewItem {
   name: string
   tokens: number
-  role?: 'PNJ' | 'PJ' | 'LIEU' | 'LIÉE' | 'FIGURANT' | null
+  role?: 'PNJ' | 'PJ' | 'LIEU' | 'LIÉE' | null
   category?: string | null
   mode?: 'full' | 'excerpt' | null
   tag?: string | null
@@ -178,7 +178,7 @@ export interface PromptPreviewResponse {
   reasoning_effort?: string | null
   raw_prompt: string
   structured_prompt?: Record<string, unknown> | null
-  /** Fiches coupées par le budget, nommées ; absents sans recherche. */
+  /** Fiches coupées par le budget, nommées. */
   abridged_fiches?: string[]
   removed_fiches?: string[]
 }

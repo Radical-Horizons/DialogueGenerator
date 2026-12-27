@@ -1,0 +1,12 @@
+---
+description: "Scène au téléphone et au doigt — seuil, cibles de 44 px, lecture seule du graphe, clavier virtuel"
+paths:
+  - "frontend/src/components/scene/**"
+  - "frontend/src/hooks/useSceneBinderLayout.ts"
+  - "frontend/src/components/graph/GraphEditorHeader.tsx"
+  - "frontend/src/components/graph/nodes/**"
+  - "e2e/scene-mobile.spec.ts"
+---
+# Scène au téléphone et au doigt
+
+- **Scène au téléphone** (story 20.18 lot A, < 768 px, board `Mobile`) : une seule source du seuil, `useScenePhone()` (`hooks/useSceneBinderLayout.ts`, faux sans `matchMedia` : jsdom nu rend le bureau ; tests par `mockViewportWidth(375)`). En-tête ‹ « Toutes les scènes » · titre · recherche · ⋯ « Plus d'actions » (classeur), onglets en grille de 42 px, seconde rangée de 44 px pour ↶ ↷, Actions ▾, outils et ÉDITER ; barre d'état de 44 px (santé et modèle en points de suspension, `ShrinkableLabel`, pour que « ? » tienne), vue Graphe « GRAPHE · LECTURE AU TÉLÉPHONE ». Script et emplacement : toute cible à 44 px depuis `SCENE_TOUCH_TARGET_PX`, état de la réponse sous son texte avec les puces, « Générer la suite » pleine largeur avec l'estimation dedans (absente si elle échoue), sans CTRL+↵ ni ÉCHAP. Graphe d'une scène : lecture seule (`TextCardCanvasReadOnlyContext` posé par `GraphCanvas`, lu par `TextCardNode` comme `useSceneReadOnly`), ni glisser, lien, Suppr, menus, Disposer, Nouveau ni Générer (`graphWritable` de `GraphEditorHeader`) ; repassé à 768 px, tout revient sans rechargement. Le Script garde l'écriture ; CTRL+K reste fermé. Lot B, au doigt (`(pointer: coarse)`, `useTouchDensity` de `choiceRowGestures.ts`, à toute largeur) : carte et bloc en rangée tactile (× sans survol, « ■ Fin », puces, « + », « + Réponse » à 44 px, 8 px) ; le texte écrit sur place (`dg-in-situ-read`, `dg-in-situ-field`) est exempté de l'appui long du canvas (`isLongPressExempt`, le nœud React Flow porte lui-même `role="button"`) et ne remonte pas un `contextmenu` venu d'un toucher ; un champ ouvert au doigt (`lastInteractionWasTouch`) montre « Terminé » (`InSituDoneButton`, `mousedown` empêché) et se garde au-dessus du clavier (`useKeepFieldAboveKeyboard` : défilement du Script, `graphViewStore.panCanvasBy` dans le canvas). La hauteur estimée des cartes (`estimateTextCardHeight`, donc dagre et les placements) suit aussi le pointeur, lu à l'appel (`textCardTouchDensity`) : la disposition ne lit jamais le DOM. E2E : `e2e/scene-mobile.spec.ts` (375 et 768 `hasTouch`).

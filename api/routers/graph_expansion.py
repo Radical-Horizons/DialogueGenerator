@@ -40,7 +40,7 @@ from api.schemas.graph import (
     SchemaValidationIssueDetail,
 )
 from api.utils.document_paths import resolve_document_base
-from api.utils.graph_estimation import representative_prompt_for_estimate
+from api.utils.graph_estimation import REPRESENTATIVE_PARENT, representative_prompt_for_estimate
 from constants import PlayableCharacters
 from core.context.context_builder import ContextBuilder
 from services.configuration_service import ConfigurationService
@@ -61,7 +61,7 @@ from services.llm_call_provenance import collect_node_provenance
 from services.llm_pricing_service import LLMPricingService
 from services.llm_usage_action import usage_action
 from services.llm_usage_service import LLMUsageService
-from services.token_estimation_service import TokenEstimationService
+from services.token_estimation_service import TokenEstimationService, capped_completion_tokens
 from services.unity_dialogue_orchestrator import UnityDialogueOrchestrator
 from services.unity_export_validation_service import validate_unity_export_document
 from services.json_renderer.unity_json_renderer import UnityJsonRenderer
@@ -101,7 +101,7 @@ def _estimate_tree_cost_usd(
     """
     model_id = request_data.llm_model_identifier
     representative_prompt = representative_prompt_for_estimate(
-        {"speaker": "PNJ", "line": "Ligne représentative pour estimation."},
+        REPRESENTATIVE_PARENT,
         request_data.user_instructions,
         request_data.context_selections.model_dump(),
         player_choice_label=(
@@ -112,6 +112,7 @@ def _estimate_tree_cost_usd(
         npc_speaker_id=request_data.npc_speaker_id,
         model_id=model_id,
         max_choices=request_data.max_choices,
+        max_context_tokens=request_data.max_context_tokens,
         system_prompt_override=request_data.system_prompt_override,
         game_rules=request_data.game_rules,
     )
@@ -119,7 +120,9 @@ def _estimate_tree_cost_usd(
         representative_prompt,
         model_id,
     )
-    completion_tokens_per_node = request_data.max_completion_tokens or completion_tokens_per_node
+    completion_tokens_per_node = capped_completion_tokens(
+        completion_tokens_per_node, request_data.max_completion_tokens
+    )
     total_calls = estimate_tree_llm_calls(request_data.max_depth, request_data.max_choices)
     return pricing_service.calculate_cost(
         model_id,

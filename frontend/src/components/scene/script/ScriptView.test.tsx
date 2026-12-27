@@ -27,6 +27,7 @@ import { mockViewportWidth, type ViewportMock } from '../../../test/mockViewport
 import { useAppearanceStore } from '../../../store/appearanceStore'
 import { DEFAULT_APPEARANCE } from '../../../utils/appearance'
 import { useGddImageStore } from '../../../store/gddImageStore'
+import { redesignDim } from '../../../theme/redesignTokens'
 
 const gddImageApi = vi.hoisted(() => ({
   getGddImageIndex: vi.fn(),
@@ -1872,22 +1873,22 @@ describe('ScriptView en mode Focus (story 20.16)', () => {
 
   const slotWrapper = () => screen.getByRole('region', { name: 'Suite à écrire' }).parentElement as HTMLElement
 
-  it('fil masqué ; la suite vide en cours à 1, les blocs hors focus à 0,5', async () => {
+  it('fil masqué ; la suite vide en cours à 1, les blocs hors focus atténués', async () => {
     await loadDoc()
     renderScript('wide', { focusActive: true })
     expect(screen.queryByRole('complementary', { name: 'Fil de la lecture' })).toBeNull()
-    expect(block('Réplique Ouverture de Grish')).toHaveStyle({ opacity: '0.5' })
-    expect(block('Réplique Réussite de Grish')).toHaveStyle({ opacity: '0.5' })
+    expect(block('Réplique Ouverture de Grish').style.opacity).toBe(redesignDim.focusBlock)
+    expect(block('Réplique Réussite de Grish').style.opacity).toBe(redesignDim.focusBlock)
     expect(slotWrapper()).toHaveStyle({ opacity: '1' })
   })
 
-  it('clic dans un bloc atténué : ce bloc revient à 1, les autres restent à 0,5', async () => {
+  it('clic dans un bloc atténué : ce bloc revient à 1, les autres restent atténués', async () => {
     await loadDoc()
     renderScript('wide', { focusActive: true })
     fireEvent.pointerDown(within(block('Réplique Ouverture de Grish')).getByText('PJ — 3 RÉPONSES'))
     expect(block('Réplique Ouverture de Grish')).toHaveStyle({ opacity: '1' })
-    expect(block('Réplique Réussite de Grish')).toHaveStyle({ opacity: '0.5' })
-    expect(slotWrapper()).toHaveStyle({ opacity: '0.5' })
+    expect(block('Réplique Réussite de Grish').style.opacity).toBe(redesignDim.focusBlock)
+    expect(slotWrapper().style.opacity).toBe(redesignDim.focusBlock)
   })
 
   it('focus clavier dans un bloc : ce bloc devient le bloc en focus', async () => {
@@ -1896,7 +1897,7 @@ describe('ScriptView en mode Focus (story 20.16)', () => {
     const success = block('Réplique Réussite de Grish')
     act(() => within(success).getAllByRole('button')[0].focus())
     expect(success).toHaveStyle({ opacity: '1' })
-    expect(block('Réplique Ouverture de Grish')).toHaveStyle({ opacity: '0.5' })
+    expect(block('Réplique Ouverture de Grish').style.opacity).toBe(redesignDim.focusBlock)
   })
 
   it('hors Focus : aucun bloc atténué, le fil revient', async () => {

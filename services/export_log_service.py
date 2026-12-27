@@ -93,7 +93,7 @@ def build_export_log_metadata(
     cost_eur: Optional[float] = None
     if llm_usage_service is not None:
         costs = llm_usage_service.get_dialogue_costs(dialogue_id)
-        if costs.get("node_count", 0) > 0:
+        if costs.get("node_count", 0) > 0 or costs.get("total_cost_eur", 0.0) > 0:
             cost_eur = float(costs["total_cost_eur"])
 
     return {

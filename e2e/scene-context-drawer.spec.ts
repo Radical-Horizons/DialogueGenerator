@@ -75,8 +75,8 @@ test.describe('Tiroir Contexte (story 20.25)', () => {
       { timeout: E2E_MS.graphLoad },
     )
     await drawer.getByTestId('context-drawer-budget').selectOption('20000')
-    await expect(drawer.getByTestId('context-drawer-budget-sentence')).toContainText('Plafond 20')
     await budgeted
+    await expect(drawer.getByTestId('context-drawer-budget-sentence')).toContainText(/^20.000 :/, { timeout: E2E_MS.graphLoad })
 
     await page.keyboard.press('Escape')
     await expect(drawer).toBeHidden()

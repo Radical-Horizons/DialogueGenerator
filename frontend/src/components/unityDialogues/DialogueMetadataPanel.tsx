@@ -29,8 +29,8 @@ export interface DialogueMetadataPanelProps {
 }
 
 /**
- * Étiquette mono capitales. Sur la surface élevée de la modale (#1f1f26), `label`
- * (#84848f) passe sous 4,5:1 : on prend `muted`.
+ * Étiquette mono capitales, en `muted` plutôt qu'en `label` : un peu plus contrasté sur la surface
+ * élevée de la modale.
  */
 const monoLabelStyle: CSSProperties = {
   ...redesignMonoLabelStyle,

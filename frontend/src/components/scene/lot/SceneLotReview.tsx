@@ -15,6 +15,7 @@ import { useSceneSheet } from '../../../hooks/useSceneSheet'
 import {
   redesignAccent,
   redesignControl,
+  redesignDim,
   redesignFont,
   redesignHairline,
   redesignState,
@@ -485,7 +486,7 @@ export function SceneLotReview({ onClose }: SceneLotReviewProps) {
                 }}
               >
                 {LOT_LABELS.keep}
-                <span style={{ ...monoText(10, '0.05em'), fontWeight: 400, opacity: 0.85 }}>G</span>
+                <span style={{ ...monoText(10, '0.05em'), fontWeight: 400, opacity: redesignDim.onFill }}>G</span>
               </button>
               <button
                 type="button"
@@ -757,7 +758,7 @@ function ReviewItem({
         </span>
       </div>
 
-      <div style={{ opacity: row.status === 'rejected' ? 0.45 : 1 }}>
+      <div style={{ opacity: row.status === 'rejected' ? redesignDim.rejected : 1 }}>
         {live ? (
           <DialogueLineField
             nodeId={row.nodeId}
@@ -771,7 +772,7 @@ function ReviewItem({
           </p>
         )}
         <div style={{ marginTop: 14 }}>
-          <span style={{ display: 'block', marginBottom: 7, ...monoText(10, '0.12em'), color: redesignText.label }}>
+          <span style={{ display: 'block', marginBottom: 7, ...monoText(10, '0.12em'), color: row.status === 'rejected' ? redesignText.secondary : redesignText.label }}>
             {choices.length > 0 ? LOT_LABELS.responsesProposed(playerName, choices.length) : LOT_LABELS.noResponses}
           </span>
           {choices.length > 0 && (

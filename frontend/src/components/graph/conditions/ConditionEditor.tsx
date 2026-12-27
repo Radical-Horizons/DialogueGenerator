@@ -250,7 +250,7 @@ export const ConditionEditor = memo(function ConditionEditor({
                           backgroundColor: theme.background.tertiary,
                           color: theme.text.primary,
                           borderRadius: 4,
-                          border: `1px solid ${theme.border.primary}`,
+                          border: `1px solid ${theme.input.border}`,
                           fontSize: '0.75rem',
                         }}
                       >
@@ -320,7 +320,7 @@ export const ConditionEditor = memo(function ConditionEditor({
                 fontSize: '0.75rem',
                 backgroundColor: theme.background.tertiary,
                 color: theme.text.primary,
-                border: `1px solid ${theme.border.primary}`,
+                border: `1px solid ${theme.input.border}`,
                 borderRadius: 4,
               }}
               onChange={(e) => {
@@ -347,7 +347,7 @@ export const ConditionEditor = memo(function ConditionEditor({
                 fontSize: '0.75rem',
                 backgroundColor: theme.background.tertiary,
                 color: theme.text.primary,
-                border: `1px solid ${theme.border.primary}`,
+                border: `1px solid ${theme.input.border}`,
                 borderRadius: 4,
               }}
               onChange={(e) => {

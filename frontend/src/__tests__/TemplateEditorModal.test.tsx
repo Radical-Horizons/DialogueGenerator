@@ -46,6 +46,7 @@ vi.mock('../theme', () => ({
     background: { primary: '#000', secondary: '#111', panel: '#222' },
     text: { primary: '#fff', secondary: '#ccc' },
     border: { primary: '#444', secondary: '#333' },
+    input: { border: '#444' },
     button: {
       default: { background: '#333', color: '#fff' },
       primary: { background: '#007bff', color: '#fff' },
@@ -218,6 +219,18 @@ describe('TemplateEditorModal', () => {
     await waitFor(() =>
       expect(mockToast).toHaveBeenCalledWith('Template non enregistré : Serveur indisponible', 'error')
     )
+  })
+
+  it('nom absent du GDD : l’avertissement ne revient pas à chaque enregistrement', async () => {
+    mockUpdateTemplate.mockResolvedValue({ warnings: ["Character 'Le passeur' not found in GDD"] })
+    render(<TemplateEditorModal isOpen template={sampleTemplate} onClose={mockOnClose} />)
+    for (const [index, brief] of ['Un', 'Deux'].entries()) {
+      fireEvent.change(screen.getByTestId('template-edit-instructions'), { target: { value: brief } })
+      fireEvent.blur(screen.getByTestId('template-edit-instructions'))
+      await waitFor(() => expect(mockUpdateTemplate).toHaveBeenCalledTimes(index + 1))
+      await screen.findByText(/ENREGISTRÉ/)
+    }
+    expect(mockToast.mock.calls.filter(([, kind]) => kind === 'warning')).toHaveLength(1)
   })
 
   it('frappe puis fenêtre démontée avant les 800 ms : la saisie part', async () => {

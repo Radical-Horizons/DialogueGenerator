@@ -39,7 +39,6 @@ const emptyRequest = {
   sceneType: '',
   characters: [] as string[],
   locations: [] as string[],
-  rencontreInitialeByCharacter: {},
 }
 
 describe('TemplateSuggestionsModal', () => {

@@ -495,6 +495,7 @@ class ServiceContainer:
             if self._template_suggestion_service is None:
                 self._template_suggestion_service = TemplateSuggestionService(
                     access_service=self.get_item_access_service(),
+                    character_loader=lambda name: self.get_context_builder().get_character_details_by_name(name),
                 )
                 logger.info("TemplateSuggestionService initialisé dans le container.")
             return self._template_suggestion_service

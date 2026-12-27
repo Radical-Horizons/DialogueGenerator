@@ -2,7 +2,11 @@
 import os
 import pytest
 from unittest.mock import patch, MagicMock
-from factories.llm_factory import LLMClientFactory
+from factories.llm_factory import (
+    LLMClientFactory,
+    UnknownLLMModelError,
+    create_llm_client_with_configured_fallback,
+)
 from core.llm.llm_client import DummyLLMClient
 
 
@@ -401,3 +405,28 @@ class TestLLMClientFactory:
                     available_models=available_models,
                 )
 
+
+class TestUnknownModel:
+    """Un modèle retiré du catalogue est refusé, jamais remplacé par du texte factice."""
+
+    @staticmethod
+    def _config(models):
+        config = MagicMock()
+        config.get_llm_fallback_chain.return_value = []
+        config.get_llm_config.return_value = {"api_key_env_var": "OPENAI_API_KEY"}
+        config.get_available_llm_models.return_value = models
+        return config
+
+    def test_refused_when_absent_from_catalog(self):
+        """Modèle inconnu : erreur qui le nomme."""
+        config = self._config([{"api_identifier": "gpt-6-luna"}])
+        with pytest.raises(UnknownLLMModelError, match="modele-retire"):
+            create_llm_client_with_configured_fallback("modele-retire", config, None, None)
+
+    @pytest.mark.parametrize("model_id", ["dummy", "gpt-6-luna"])
+    def test_known_models_pass(self, model_id):
+        """Le modèle factice explicite et ceux du catalogue passent."""
+        config = self._config([{"api_identifier": "gpt-6-luna"}])
+        with patch.dict(os.environ, {"OPENAI_API_KEY": ""}):
+            client = create_llm_client_with_configured_fallback(model_id, config, None, None)
+        assert isinstance(client, DummyLLMClient)

@@ -37,3 +37,7 @@ paths:
 - **État UI** : `GET .../full-sync-checkpoint` (`checkpoint_status`, `orphan_staging_runs`, message explicite).
 - **Pause / reprise / annulation coopératives** : `POST .../full-sync/pause`, `.../unpause`, `.../cancel` (la sync en cours tient le verrou asyncio : le planificateur auto-sync attend la fin). Un `progress.cooperative_point()` précède chaque fiche lue, l'écriture d'une base et la promotion.
 - **Jeton refusé (401)** : `stop_if_token_refused` arrête le run à la première réponse, message « jeton Notion refusé », rien d'écrit, checkpoint gardé. Une fiche interdite (403) ou absente (404) reste un avertissement. Tout nouveau `except SYNC_RECOVERABLE_ERRORS` autour d'une lecture Notion l'appelle en premier.
+
+## Mettre à jour le GDD en production
+
+Le serveur n'a pas de token Notion, et un déploiement remet `data/GDD_categories/` dans l'état du dépôt : une sync lancée depuis le site ne tient pas. Marche à suivre : sync complète en local (`POST /api/v1/gdd-notion-sync/sync?full=true`), PR, déploiement, puis `scp` des nouvelles images (`data/gdd_images/`, hors de git). Ne pas renvoyer l'utilisateur sur le bouton « Sync complète » du site (vécu le 2026-12-25).

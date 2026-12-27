@@ -12,6 +12,7 @@ import { useGraphViewStore } from '../../../store/graphViewStore'
 import { usePlayStore } from '../../../store/playStore'
 import { useScriptPathStore } from '../../../store/scriptPathStore'
 import { useCommandPaletteStore } from '../../../store/commandPaletteStore'
+import { redesignText } from '../../../theme/redesignTokens'
 import { PlayView } from './PlayView'
 
 const flagCatalog = vi.hoisted(() => ({ flags: [] as unknown[] }))
@@ -198,6 +199,16 @@ describe('PlayView (story 20.24, lot A)', () => {
     renderPlay()
     fireEvent.click(within(choices()[3]).getByRole('button'))
     expect(onOpenInScript).toHaveBeenCalledWith('START')
+  })
+
+  it('réplique passée : pâlie par ses couleurs, sans opacité, la courante garde les siennes (story 14.3)', () => {
+    renderPlay()
+    press('2', 'Digit2')
+    const past = screen.getByTestId('play-past-line')
+    expect(past.style.opacity).toBe('')
+    expect(past.style.getPropertyValue('--dg-text-dialogue')).toBe(redesignText.past)
+    expect(within(past).queryByTestId('play-current')).toBeNull()
+    expect(screen.getByTestId('play-current').closest('[data-testid="play-past-line"]')).toBeNull()
   })
 
   it('réplique sans réponse : « Continuer » (ENTRÉE), hors chemin du Script', () => {

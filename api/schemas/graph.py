@@ -127,7 +127,7 @@ class PromptPreviewItem(BaseModel):
 
     name: str = Field(..., description="Nom de la fiche ou du locuteur")
     tokens: int = Field(..., description="Tokens de cette ligne dans le prompt")
-    role: Optional[Literal["PNJ", "PJ", "LIEU", "LIÉE", "FIGURANT"]] = Field(
+    role: Optional[Literal["PNJ", "PJ", "LIEU", "LIÉE"]] = Field(
         None, description="Rôle de la fiche dans la scène (fiches liées)"
     )
     category: Optional[str] = Field(None, description="Catégorie de sélection (characters…)")
@@ -171,12 +171,12 @@ class PromptPreviewResponse(BaseModel):
     )
     abridged_fiches: Optional[List[str]] = Field(
         None,
-        description="Fiches raccourcies pour tenir dans le budget (scène avec recherche seulement)",
+        description="Fiches raccourcies pour tenir dans le budget",
         exclude_if=lambda value: value is None,
     )
     removed_fiches: Optional[List[str]] = Field(
         None,
-        description="Fiches retirées faute de budget (scène avec recherche seulement)",
+        description="Fiches retirées faute de budget",
         exclude_if=lambda value: value is None,
     )
 

@@ -113,13 +113,6 @@ def is_first_meeting(scene_type_hint: str, name: str, category: str) -> bool:
     return "premiere" in tokens and "rencontre" in tokens
 
 
-def has_rencontre_initiale_text(mapping: dict[str, str] | None) -> bool:
-    """True si au moins une section ``rencontre_initiale`` non vide."""
-    if not mapping:
-        return False
-    return any(str(value).strip() for value in mapping.values())
-
-
 _FLAG_GENERIC_TOKENS = frozenset(
     {
         "flag",

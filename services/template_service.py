@@ -422,19 +422,10 @@ class TemplateService:
                 }
             )
 
-        if not validation.valid and validation.obsoleteRefs:
-            template.configuration.characters = [
-                c
-                for c in template.configuration.characters
-                if c not in validation.obsoleteRefs
-            ]
-            template.configuration.locations = [
-                loc
-                for loc in template.configuration.locations
-                if loc not in validation.obsoleteRefs
-            ]
+        # Un nom absent du GDD reste : une scène accepte un PNJ ou un lieu en nom libre.
+        if validation.obsoleteRefs:
             logger.info(
-                "Template avec %s référence(s) obsolète(s) (warnings, pas d'erreur)",
+                "Template avec %s référence(s) absente(s) du GDD (gardées, avertissement)",
                 len(validation.obsoleteRefs),
             )
 

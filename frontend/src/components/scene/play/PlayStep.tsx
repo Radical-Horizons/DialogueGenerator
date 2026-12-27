@@ -1,11 +1,11 @@
 /**
  * Une réplique de la partie (board `Jouer`) : pastille et nom du locuteur dans sa couleur, titre à
- * droite, réplique en serif par `DialogueLineText`, sans aucun champ. Un pas passé s'estompe à 0,55,
+ * droite, réplique en serif par `DialogueLineText`, sans aucun champ. Un pas passé pâlit,
  * suivi du bloc « PJ · RÉPONSE n » et, pour un test, de sa résolution. CTRL+CLIC ouvre la réplique
  * dans le Script. Au-dessus d'une réplique (lot B) : « FLAG X POSÉ » quand elle pose un flag et
  * « ▲ CONDITION D'ENTRÉE NON REMPLIE — … » quand sa condition échoue à l'arrivée.
  */
-import type { ReactNode, Ref } from 'react'
+import type { CSSProperties, ReactNode, Ref } from 'react'
 import { DialogueLineText } from '../../shared/DialogueLineText'
 import { redesignFont, redesignHairline, redesignState, redesignSurface, redesignText } from '../../../theme/redesignTokens'
 import type { PlayEntry, PlayNodeView, ReplayedStep } from '../../../utils/playthroughReplay'
@@ -15,6 +15,20 @@ import { avatarStyle, speakerInitials } from './playModel'
 import { PlayResolution } from './PlayResolution'
 
 const NO_SPEAKER = 'Locuteur à préciser'
+
+/**
+ * Pas déjà joué : plus pâle que la réplique courante, par ses couleurs et non par une opacité, qui
+ * ferait tomber noms et étiquettes sous 4,5:1 (story 14.3).
+ */
+const quieter = (line: string): CSSProperties =>
+  ({
+    '--dg-text-dialogue': line,
+    '--dg-text-body': line,
+    '--dg-text-secondary': redesignText.label,
+    '--dg-text-muted': redesignText.label,
+  }) as CSSProperties
+const PAST_LINE = quieter(redesignText.past)
+const PAST_ANSWER = quieter(redesignText.pastAnswer)
 
 /**
  * Ligne mono du board : « DÉBUT DE LA SCÈNE · FLAG MetGrish POSÉ » à l'ouverture, « FLAG X POSÉ »
@@ -114,7 +128,7 @@ export function PlayNodeLine({
 
 export function PlayAnswer({ playerName, number, text }: { playerName: string; number: number; text: string }) {
   return (
-    <div style={{ opacity: 0.8, marginTop: 20, display: 'grid', gridTemplateColumns: '34px minmax(0, 1fr)', columnGap: 14 }}>
+    <div style={{ ...PAST_ANSWER, marginTop: 20, display: 'grid', gridTemplateColumns: '34px minmax(0, 1fr)', columnGap: 14 }}>
       <span aria-hidden="true" style={{ ...avatarStyle(26, redesignSurface.nodeHeader), color: redesignText.body, margin: '2px 0 0 4px' }}>
         {speakerInitials(playerName) || 'PJ'}
       </span>
@@ -189,7 +203,7 @@ export function PlayStep({
       onOpenInScript={onOpenInScript}
     >
       <PlayEntryLines entry={step.entry} opening={step.index === 0} />
-      <div style={{ opacity: 0.55 }}>
+      <div data-testid="play-past-line" style={PAST_LINE}>
         <PlayNodeLine node={step.node} color={color} place={place} />
       </div>
       {step.kind === 'choice' && (

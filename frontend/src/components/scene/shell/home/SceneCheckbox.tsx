@@ -3,7 +3,7 @@ import { theme } from '../../../../theme'
 import { redesignAccent, redesignControl, redesignFocus, redesignSurface } from '../../../../theme/redesignTokens'
 import { lastInteractionWasKeyboard } from '../../../../utils/inputModality'
 
-/** Case de 16 px (`control.border`) ; cochée, elle porte aussi un ✓ : jamais la couleur seule. */
+/** Case de 16 px (`control.inputBorder`) ; cochée, elle porte aussi un ✓ : jamais la couleur seule. */
 export function SceneCheckbox({
   checked,
   title,
@@ -55,7 +55,7 @@ export function SceneCheckbox({
           alignItems: 'center',
           justifyContent: 'center',
           borderRadius: 4,
-          border: `1px solid ${checked ? redesignAccent.fill : redesignControl.border}`,
+          border: `1px solid ${checked ? redesignAccent.fill : redesignControl.inputBorder}`,
           background: checked ? redesignAccent.fill : card ? redesignSurface.base : 'transparent',
           color: theme.button.primary.color,
           fontSize: '11px',

@@ -45,6 +45,7 @@ import {
 import { maxChoicesOf } from '../../../utils/stableChoiceId'
 import {
   redesignAccent,
+  redesignDim,
   redesignHairline,
   redesignState,
   redesignText,
@@ -415,7 +416,7 @@ export function ScriptBlock({
         scrollMarginTop: 34,
         outline: 'none',
         position: 'relative',
-        opacity: dimmed ? 0.5 : 1,
+        opacity: dimmed ? redesignDim.focusBlock : 1,
         transition: 'opacity var(--dg-motion-base, 160ms) ease-out',
         ...(margin && { display: 'grid', gridTemplateColumns: SCRIPT_MARGIN_COLUMNS, columnGap: SCRIPT_MARGIN_GAP }),
       }}

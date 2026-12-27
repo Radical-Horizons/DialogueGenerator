@@ -11,6 +11,7 @@ import { useCommandPaletteStore } from '../../../store/commandPaletteStore'
 import {
   redesignAccent,
   redesignControl,
+  redesignDim,
   redesignFont,
   redesignHairline,
   redesignRadius,
@@ -234,7 +235,7 @@ export function SceneHeader({
         gap: compact ? 9 : 20,
         padding: compact ? '0 14px' : '0 20px',
         borderBottom: `1px solid ${redesignHairline.standard}`,
-        opacity: dimmed ? 0.4 : 1,
+        opacity: dimmed ? redesignDim.focusHeader : 1,
         transition: 'opacity var(--dg-motion-slow, 240ms) ease-out',
       }}
     >

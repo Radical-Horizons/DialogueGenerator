@@ -165,4 +165,40 @@ test.describe('Réglages (story 20.27)', () => {
       expect(restored.ok()).toBe(true)
     }
   })
+
+  test('sync Notion : l’échec vient à l’écran ; sans token, la raison est à côté des boutons inactifs', async ({
+    page,
+  }) => {
+    let tokenConfigured = true
+    await page.route('**/api/v1/gdd-notion-sync/config', async (route) => {
+      const response = await route.fetch()
+      const body = (await response.json()) as { config: Record<string, unknown> }
+      await route.fulfill({ response, json: { config: { ...body.config, token_configured: tokenConfigured } } })
+    })
+    await page.route('**/api/v1/gdd-notion-sync/sync?*', (route) =>
+      route.fulfill({
+        json: { success: false, message: 'Sync Notion échouée — réseau', updated_entities: 0, partial_errors: [] },
+      }),
+    )
+    await page.setViewportSize({ width: 1440, height: 860 })
+    await page.goto('/reglages?section=notion')
+    const full = page.getByRole('button', { name: 'Sync complète', exact: true })
+    await expect(full).toBeEnabled({ timeout: E2E_MS.graphLoad })
+    await full.click()
+    await expect(page.getByText('Sync Notion échouée — réseau')).toBeInViewport({ timeout: E2E_MS.ui })
+    if (process.env.E2E_CAPTURE_DIR) {
+      await page.screenshot({ path: `${process.env.E2E_CAPTURE_DIR}/sync-echec.png` })
+    }
+
+    tokenConfigured = false
+    await page.reload()
+    const reason = page.getByText('Synchronisation impossible : aucun token Notion sur ce serveur.')
+    await expect(reason).toBeVisible({ timeout: E2E_MS.graphLoad })
+    await expect(full).toBeDisabled()
+    await reason.scrollIntoViewIfNeeded()
+    await expect(full).toBeInViewport()
+    if (process.env.E2E_CAPTURE_DIR) {
+      await page.screenshot({ path: `${process.env.E2E_CAPTURE_DIR}/sync-sans-token.png` })
+    }
+  })
 })

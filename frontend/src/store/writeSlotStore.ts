@@ -32,6 +32,7 @@
  * `busySlotRefs` les sort des lots, et `registerLotSlotGuard` refuse celles qu'un lot doit écrire.
  */
 import { create } from 'zustand'
+import { useDetachWarningStore } from './detachWarningStore'
 import { useGraphStore } from './graphStore'
 import { useGraphViewStore } from './graphViewStore'
 import { useLLMStore } from './llmStore'
@@ -121,6 +122,7 @@ import {
   freeOutcomesOf,
   isGroupTarget,
   lastInstructionsOf,
+  linkedContinuations,
   nodeContentOf,
   resolveTargetIndex,
   restorableContent,
@@ -474,6 +476,15 @@ export const useWriteSlotStore = create<WriteSlotState>((set, get) => {
     })
   }
 
+  /** Réponses déjà nommées : dans le nœud, dans ses options, et sous une suite en cours d'écriture. */
+  const takenChoiceKeys = (nodeId: string, reply: ReplyOptions, current: ReplyContent): Set<string> =>
+    new Set([
+      ...[current, ...reply.options].flatMap(({ choices }) => choices.map(choiceKeyOf)),
+      ...Object.values(get().generations)
+        .filter(({ target }) => target.parentNodeId === nodeId)
+        .flatMap(({ choiceKey }) => (choiceKey === null ? [] : [choiceKey])),
+    ])
+
   /**
    * Option reçue d'une variante, dialogue ouvert : ajoutée (ou à la place de celle que Réessayer
    * vise) puis affichée, l'option quittée gardant le nœud tel qu'il est.
@@ -481,7 +492,7 @@ export const useWriteSlotStore = create<WriteSlotState>((set, get) => {
   const applyVariant = (
     key: string,
     generation: WriteSlotGeneration,
-    content: ReplyContent,
+    raw: Record<string, unknown> | null,
     meta: JobMeta,
   ): 'applied' | 'gone' | 'target' | 'full' => {
     const nodeId = generation.nodeId as string
@@ -489,10 +500,11 @@ export const useWriteSlotStore = create<WriteSlotState>((set, get) => {
     const reply = get().replies[gk]
     if (!reply) return 'gone'
     const model = generation.model ?? useLLMStore.getState().model
-    const option: ReplyOption = { ...content, instructions: generation.instructions, ...meta, model, received: receivedOf(content) }
     const graph = useGraphStore.getState()
     const current = nodeContentOf(nodeId)
     if (!current) return 'gone'
+    const content = receivedContent(nodeId, raw, takenChoiceKeys(nodeId, reply, current))
+    const option: ReplyOption = { ...content, instructions: generation.instructions, ...meta, model, received: receivedOf(content) }
     const { source } = reply
     if (
       source.kind === 'continuation' &&
@@ -551,11 +563,16 @@ export const useWriteSlotStore = create<WriteSlotState>((set, get) => {
   const proposeWaitingOption = (generation: WriteSlotGeneration): 'applied' | UnappliedOutcome => {
     const nodeId = generation.nodeId as string
     const result = generation.result
-    if (!result || !nodeContentOf(nodeId) || !seedReply(generation.dialogueId, nodeId)) return 'gone'
+    const current = nodeContentOf(nodeId)
+    if (!result || !current || !seedReply(generation.dialogueId, nodeId)) return 'gone'
     const gk = generatedKey(generation.dialogueId, nodeId)
     const reply = get().replies[gk]
     if (reply.options.length >= MAX_REPLY_OPTIONS) return 'full'
-    const content = receivedContent(nodeId, resultNodeOf(generation, result.response))
+    const content = receivedContent(
+      nodeId,
+      resultNodeOf(generation, result.response),
+      takenChoiceKeys(nodeId, reply, current),
+    )
     const option: ReplyOption = {
       ...content,
       instructions: generation.instructions,
@@ -688,7 +705,7 @@ export const useWriteSlotStore = create<WriteSlotState>((set, get) => {
     if (generation.kind === 'variant') {
       const nodeId = generation.nodeId as string
       if (!isDialogueOpen({ documentId: generation.dialogueId, label: '' }, graph)) return { outcome: 'closed', nodeId: null }
-      return { outcome: applyVariant(key, generation, receivedContent(nodeId, resultNodeOf(generation, response)), meta), nodeId }
+      return { outcome: applyVariant(key, generation, resultNodeOf(generation, response), meta), nodeId }
     }
     if (!open) return { outcome: 'closed', nodeId: null }
     if (generation.kind === 'opening') {
@@ -1120,6 +1137,25 @@ export const useWriteSlotStore = create<WriteSlotState>((set, get) => {
     )
   }
 
+  /**
+   * Question à poser avant de détacher les suites de la réplique ; `null` si aucune n'est reliée,
+   * ou si la génération serait refusée de toute façon.
+   */
+  const detachQuestion = (nodeId: string, replaces: boolean): Promise<boolean> | null => {
+    const dialogueId = currentDialogueId()
+    if (!dialogueId || get().reachedBudget) return null
+    const running = get().generations[variantKey(dialogueId, nodeId)]
+    if (running && ACTIVE_STATUSES.has(running.status)) return null
+    const reply = get().replies[generatedKey(dialogueId, nodeId)]
+    if (reply ? !replaces && reply.options.length >= MAX_REPLY_OPTIONS : !sourceOfNode(nodeId)) return null
+    const { count, reversible } = linkedContinuations(nodeId)
+    if (count === 0) return null
+    return useDetachWarningStore
+      .getState()
+      .ask({ count, reversible: reversible && !replaces })
+      .then((accepted) => accepted && currentDialogueId() === dialogueId)
+  }
+
   /** Option affichée remplacée par `index` dans le nœud ; l'option quittée garde le nœud tel qu'il est. */
   const showIndex = (gk: string, reply: ReplyOptions, options: ReplyOption[], index: number) => {
     const option = options[index]
@@ -1373,6 +1409,11 @@ export const useWriteSlotStore = create<WriteSlotState>((set, get) => {
         blockSlot(key, refusal)
         return false
       }
+      // Réponse partie ou déjà reliée : l'appel serait payé pour un texte sans place.
+      if (resolveTargetIndex(target.parentNodeId, choiceKey, target.outcome) === undefined) {
+        blockSlot(key, TARGET_CHANGED_MESSAGE)
+        return false
+      }
       return launch(
         key,
         {
@@ -1484,7 +1525,7 @@ export const useWriteSlotStore = create<WriteSlotState>((set, get) => {
       }
       const draftNode = { title: draft.title, line: draft.line, choices: choices.map((text) => ({ text })) }
       if (generation.kind === 'variant') {
-        const outcome = applyVariant(key, generation, receivedContent(generation.nodeId as string, draftNode), meta)
+        const outcome = applyVariant(key, generation, draftNode, meta)
         if (outcome !== 'applied') {
           unplace(key, generation, outcome, draft, waitingMeta)
           return null
@@ -1562,12 +1603,18 @@ export const useWriteSlotStore = create<WriteSlotState>((set, get) => {
       showIndex(gk, reply, options, index)
     },
 
-    variant: (nodeId, options = {}) => startVariant(nodeId, null, options),
+    variant: async (nodeId, options = {}) => {
+      const question = detachQuestion(nodeId, false)
+      if (question && !(await question)) return false
+      return startVariant(nodeId, null, options)
+    },
 
-    retryOption: (nodeId, options = {}) => {
+    retryOption: async (nodeId, options = {}) => {
+      const question = detachQuestion(nodeId, true)
+      if (question && !(await question)) return false
       const dialogueId = currentDialogueId()
       const reply = dialogueId ? get().replies[generatedKey(dialogueId, nodeId)] : undefined
-      return reply ? startVariant(nodeId, reply.shown, options) : Promise.resolve(false)
+      return reply ? startVariant(nodeId, reply.shown, options) : false
     },
 
     keepOption: async (nodeId) => {
@@ -1671,6 +1718,8 @@ export const useWriteSlotStore = create<WriteSlotState>((set, get) => {
     },
 
     regenerate: async (nodeId, options = {}) => {
+      const question = detachQuestion(nodeId, false)
+      if (question && !(await question)) return false
       const dialogueId = currentDialogueId()
       if (!dialogueId) return false
       const gk = generatedKey(dialogueId, nodeId)

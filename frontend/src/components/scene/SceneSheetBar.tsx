@@ -1004,8 +1004,7 @@ function SceneSheetFields({
         ))}
         {sheet.linkedEntries.length === 0 ? (
           <span style={{ fontSize: '12.5px', color: redesignText.muted }}>
-            Aucune fiche ajoutée. Celles du PNJ, du PJ et du lieu partent avec la scène ; le
-            serveur peut joindre un figurant.
+            Aucune fiche ajoutée. Celles du PNJ, du PJ et du lieu partent avec la scène.
             {!readOnly && ' Pour en ajouter une : @ dans le brief, ou le tiroir Contexte.'}
           </span>
         ) : null}

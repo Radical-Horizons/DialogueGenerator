@@ -1,7 +1,6 @@
 """Rôles PJ/PNJ et enrichissement du contexte GDD pour la génération de dialogues."""
 from __future__ import annotations
 
-import random
 import unicodedata
 from dataclasses import dataclass
 from typing import Any, Dict, List, Optional, Sequence, Tuple
@@ -249,21 +248,15 @@ def enrich_context_selections_for_scene(
     context: Any,
     dramatis: SceneDramatis,
     *,
-    character_catalog: Optional[Sequence[str]] = None,
-    random_excerpt_count: int = 1,
-    rng: Optional[random.Random] = None,
     context_builder: Any = None,
 ) -> Any:
-    """Injecte PJ/PNJ/lieu dans le contexte et ajoute des fiches excerpt aléatoires.
+    """Injecte PJ/PNJ/lieu dans le contexte ; aucun personnage que la scène ne nomme pas.
 
     Une scène qui porte une recherche (``gdd_search``) reçoit la région de son lieu dans toutes les
-    générations, ouverture comprise, et jamais de fiche tirée au hasard. Des fiches seulement gardées
-    laissent le tirage d'une scène sans recherche ; un personnage gardé n'en sort pas, son extrait
-    remplacerait les sections gardées.
+    générations, ouverture comprise.
     """
     from api.schemas.dialogue import ContextSelection
 
-    rng = rng or random.Random()
     if isinstance(context, ContextSelection):
         data = context.model_copy(deep=True)
     elif isinstance(context, dict):
@@ -271,7 +264,6 @@ def enrich_context_selections_for_scene(
     else:
         raise TypeError("context doit être ContextSelection ou dict")
     if data.gdd_search is not None and data.gdd_search.searched:
-        random_excerpt_count = 0
         data = ContextSelection.model_validate(place_scene_selections(data.model_dump(), context_builder))
 
     protagonists = {
@@ -347,28 +339,9 @@ def enrich_context_selections_for_scene(
                 data.locations_full = locs
         data.scene_location = scene_loc
 
-    if character_catalog and random_excerpt_count > 0:
-        reserved = full_set | excerpt_set | {dramatis.player_character_id, dramatis.npc_speaker_id}
-        pool = [
-            name
-            for name in character_catalog
-            if name not in reserved and not is_forbidden_npc(name)
-        ]
-        rng.shuffle(pool)
-        kept = _kept_character_keys(data.gdd_search)
-        drawn = [name for name in pool if normalize_character_name(name) not in kept] if kept else pool
-        for extra in drawn[:random_excerpt_count]:
-            excerpt_set.add(extra)
-
     data.characters_full = order_scene_character_names(sorted(full_set), dramatis)
     data.characters_excerpt = order_scene_character_names(sorted(excerpt_set), dramatis)
     return data
-
-
-def _kept_character_keys(search: Any) -> set[str]:
-    """Noms comparables des personnages joints à la scène par la recherche ou gardés par l'auteur."""
-    group = search.selected_elements.get("characters", {}) if search is not None else {}
-    return {normalize_character_name(element.name or key) for key, element in group.items()}
 
 
 def _with_region_excerpt(context_selections: Dict[str, Any], region: str) -> Dict[str, Any]:

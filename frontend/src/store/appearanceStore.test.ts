@@ -56,7 +56,7 @@ beforeEach(() => {
 })
 
 afterEach(() => {
-  for (const name of ['data-theme', 'data-motion', 'data-density', 'data-ambiance']) root.removeAttribute(name)
+  for (const name of ['data-theme', 'data-contrast', 'data-motion', 'data-density', 'data-ambiance']) root.removeAttribute(name)
   root.removeAttribute('style')
 })
 
@@ -102,6 +102,25 @@ describe('appearanceStore', () => {
     expect(reloaded.useAppearanceStore.getState().appearance.ambiance).toBe('aucune')
   })
 
+  it('Contraste Élevé (story 14.3) : posé sur <html>, gardé en local, envoyé au compte, relu au rechargement', async () => {
+    putUserSettingsNamespace.mockResolvedValue({})
+    const first = await loadStore()
+    first.auth.useAuthStore.setState({ user: writer, isAuthenticated: true })
+
+    first.useAppearanceStore.getState().update({ contrast: 'eleve' })
+
+    expect(root.getAttribute('data-contrast')).toBe('eleve')
+    await vi.waitFor(() => expect(first.useAppearanceStore.getState().saveState.status).toBe('saved'))
+    expect(putUserSettingsNamespace).toHaveBeenCalledWith('interface', {
+      appearance: { ...DEFAULT_APPEARANCE, contrast: 'eleve' },
+    })
+
+    root.removeAttribute('data-contrast')
+    const reloaded = await loadStore()
+    reloaded.applyInitialAppearance()
+    expect(root.getAttribute('data-contrast')).toBe('eleve')
+  })
+
   it('PUT en échec : réglage gardé, « NON ENREGISTRÉ »', async () => {
     putUserSettingsNamespace.mockRejectedValue(new Error('500'))
     const { useAppearanceStore, auth } = await loadStore()
@@ -136,7 +155,10 @@ describe('appearanceStore', () => {
     const { useAppearanceStore, auth } = await loadStore()
     auth.useAuthStore.setState({ user: { ...(writer as object), role: 'guest' } as never, isAuthenticated: true })
     useAppearanceStore.getState().update({ theme: 'papier' })
+    useAppearanceStore.getState().update({ contrast: 'eleve' })
     expect(root.getAttribute('data-theme')).toBe('papier')
+    expect(root.getAttribute('data-contrast')).toBe('eleve')
+    expect(JSON.parse(localStorage.getItem(APPEARANCE_STORAGE_KEY) ?? '{}').contrast).toBe('eleve')
     expect(putUserSettingsNamespace).not.toHaveBeenCalled()
   })
 
@@ -186,6 +208,48 @@ describe('appearanceStore', () => {
     setSystem('(prefers-color-scheme: light)', true)
     expect(root.getAttribute('data-theme')).toBe('papier')
     expect(useAppearanceStore.getState().systemDark).toBe(false)
+  })
+
+  it('contraste du système : « Suivre le système » bascule en direct, un choix explicite ne bouge pas', async () => {
+    installMatchMedia({ '(prefers-contrast: more)': true })
+    const { applyInitialAppearance, useAppearanceStore } = await loadStore()
+    applyInitialAppearance()
+    expect(root.getAttribute('data-contrast')).toBe('eleve')
+
+    setSystem('(prefers-contrast: more)', false)
+    expect(root.getAttribute('data-contrast')).toBe('normal')
+
+    useAppearanceStore.getState().update({ contrast: 'normal' })
+    setSystem('(prefers-contrast: more)', true)
+    expect(root.getAttribute('data-contrast')).toBe('normal')
+    useAppearanceStore.getState().update({ contrast: 'eleve' })
+    setSystem('(prefers-contrast: more)', false)
+    expect(root.getAttribute('data-contrast')).toBe('eleve')
+  })
+
+  it('changer le thème du système ne touche pas au contraste, et inversement', async () => {
+    installMatchMedia({ '(prefers-contrast: more)': true, '(prefers-color-scheme: light)': false })
+    const { useAppearanceStore } = await loadStore()
+    useAppearanceStore.getState().update({ theme: 'systeme' })
+    setSystem('(prefers-color-scheme: light)', true)
+    expect(root.getAttribute('data-theme')).toBe('papier')
+    expect(root.getAttribute('data-contrast')).toBe('eleve')
+  })
+
+  it('préférence de contraste inconnue du navigateur, ou stockage illisible : système, normal par défaut', async () => {
+    localStorage.setItem(APPEARANCE_STORAGE_KEY, '{pas du json')
+    const { applyInitialAppearance } = await loadStore()
+    applyInitialAppearance()
+    expect(root.getAttribute('data-contrast')).toBe('normal')
+  })
+
+  it('contraste du compte ≠ local : celui du compte s’applique', async () => {
+    localStorage.setItem(APPEARANCE_STORAGE_KEY, JSON.stringify({ ...DEFAULT_APPEARANCE, contrast: 'normal' }))
+    const { useAppearanceStore, sync } = await loadStore()
+    getAllUserSettings.mockResolvedValueOnce({ interface: { appearance: { ...DEFAULT_APPEARANCE, contrast: 'eleve' } } })
+    await sync.synchronizeUserSettings(writer)
+    expect(useAppearanceStore.getState().appearance.contrast).toBe('eleve')
+    expect(root.getAttribute('data-contrast')).toBe('eleve')
   })
 
   it('mouvement réduit du système suivi pour l’affichage', async () => {

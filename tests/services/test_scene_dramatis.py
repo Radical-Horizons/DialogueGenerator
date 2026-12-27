@@ -1,8 +1,6 @@
 """Tests PJ/PNJ et enrichissement contexte scène."""
 from __future__ import annotations
 
-import random
-
 from api.schemas.dialogue import ContextSelection
 from constants import PlayableCharacters
 from services.scene_dramatis import (
@@ -97,8 +95,6 @@ class TestEnrichContextSelections:
         enriched = enrich_context_selections_for_scene(
             ctx,
             dramatis,
-            character_catalog=["Akthar-Neth", "Vethraak"],
-            rng=random.Random(0),
         )
         assert enriched.scene_protagonists == {
             "personnage_a": PlayableCharacters.ETHEEREE,
@@ -107,19 +103,12 @@ class TestEnrichContextSelections:
         assert "Merid" in (enriched.locations_full or []) or "Sanctuaire" in (enriched.locations_full or [])
         assert enriched.characters_full or enriched.characters_excerpt
 
-    def test_random_excerpt_from_catalog(self) -> None:
+    def test_only_the_characters_of_the_scene(self) -> None:
+        """Aucun personnage que la scène ne nomme pas n'entre dans le contexte."""
         dramatis = resolve_scene_dramatis(
             player_character_id=PlayableCharacters.URESAIR,
-            npc_speaker_id="PNJ",
+            npc_speaker_id="Voknir",
         )
-        ctx = ContextSelection()
-        enriched = enrich_context_selections_for_scene(
-            ctx,
-            dramatis,
-            character_catalog=["Akthar-Neth", "Seigneuresse Uresaïr"],
-            random_excerpt_count=1,
-            rng=random.Random(42),
-        )
-        assert "Akthar-Neth" in (enriched.characters_excerpt or []) or "Seigneuresse Uresaïr" in (
-            enriched.characters_excerpt or []
-        )
+        enriched = enrich_context_selections_for_scene(ContextSelection(), dramatis)
+        named = {*(enriched.characters_full or []), *(enriched.characters_excerpt or [])}
+        assert named == {PlayableCharacters.URESAIR, "Voknir"}

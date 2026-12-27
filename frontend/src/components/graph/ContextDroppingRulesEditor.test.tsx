@@ -64,10 +64,10 @@ describe('ContextDroppingRulesEditor', () => {
     const locked = [
       ...screen.getAllByRole('combobox'),
       ...screen.getAllByRole('textbox'),
-      ...screen.getAllByRole('spinbutton'),
       ...screen.getAllByRole('button').filter((button) => button.textContent !== 'Fermer'),
     ]
     expect(locked).toContain(save)
+    expect(screen.queryByRole('spinbutton')).not.toBeInTheDocument()
     for (const control of locked) expect(control).toBeDisabled()
     await userEvent.click(save)
     expect(graphAPI.putContextDroppingRules).not.toHaveBeenCalled()

@@ -11,6 +11,7 @@ import type { SceneLotScope } from '../../../api/sceneLots'
 import {
   redesignAccent,
   redesignControl,
+  redesignDim,
   redesignFont,
   redesignHairline,
   redesignState,
@@ -263,7 +264,7 @@ function SetupBody({ titleOf }: { titleOf: (id: string) => string }) {
           ).map(([key, name, sub, removed]) => {
             const on = settings[key]
             return (
-              <label key={key} data-testid={`lot-filter-${key}`} style={{ ...optionRow, opacity: removed ? 1 : 0.55 }}>
+              <label key={key} data-testid={`lot-filter-${key}`} style={{ ...optionRow, opacity: removed ? 1 : redesignDim.idleFilter }}>
                 <input
                   type="checkbox"
                   checked={on}
@@ -412,7 +413,7 @@ function SetupBody({ titleOf }: { titleOf: (id: string) => string }) {
             style={{ ...fillButton, opacity: launching || previewLoading || previewError !== null ? 0.7 : 1 }}
           >
             <span>{LOT_LABELS.generate(n)}</span>
-            <span style={{ fontFamily: redesignFont.mono, fontSize: '10px', fontWeight: 400, letterSpacing: '0.05em', opacity: 0.85 }}>
+            <span style={{ fontFamily: redesignFont.mono, fontSize: '10px', fontWeight: 400, letterSpacing: '0.05em', opacity: redesignDim.onFill }}>
               CTRL+↵
             </span>
           </button>
@@ -583,7 +584,7 @@ function LotBody({ titleOf }: { titleOf: (id: string) => string }) {
             style={{ ...fillButton, opacity: launching || busy ? 0.7 : 1 }}
           >
             <span>{LOT_LABELS.resume(rest)}</span>
-            <span style={{ fontFamily: redesignFont.mono, fontSize: '10px', fontWeight: 400, letterSpacing: '0.05em', opacity: 0.85 }}>
+            <span style={{ fontFamily: redesignFont.mono, fontSize: '10px', fontWeight: 400, letterSpacing: '0.05em', opacity: redesignDim.onFill }}>
               CTRL+↵
             </span>
           </button>

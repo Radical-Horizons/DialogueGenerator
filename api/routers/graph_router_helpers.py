@@ -3,18 +3,16 @@
 from __future__ import annotations
 
 import asyncio
-import hashlib
 import json
 import logging
-import random
 from typing import Any, Iterable, Mapping, Optional
 
 from fastapi import status
 
-from api.exceptions import APIException
+from api.exceptions import APIException, ValidationException
 from api.middleware.billable_user_context import get_billable_user_id
 from core.context.context_builder import ContextBuilder
-from factories.llm_factory import create_llm_client_with_configured_fallback
+from factories.llm_factory import UnknownLLMModelError, create_llm_client_with_configured_fallback
 from services.configuration_service import ConfigurationService
 from services.cost_governance_service import CostGovernanceService
 from services.document_id_validation import validate_document_id
@@ -140,33 +138,19 @@ def resolve_and_enrich_graph_context(
 
     Le lieu de la fiche est rangé en région + sous-lieu (:func:`~services.scene_dramatis.place_scene_selections`).
 
-    La fiche figurante tirée au hasard dépend de la scène (sélection, PNJ, PJ) et non plus
-    de l'appel : tous les nœuds d'un dialogue partagent le même contexte, donc le même
-    début de prompt, que le cache du fournisseur relit au lieu de le refacturer. Les fiches gardées
-    par l'auteur n'entrent pas dans ce tirage : les garder ne change pas le figurant.
+    Tous les nœuds d'un dialogue partagent le même contexte, donc le même début de prompt, que le
+    cache du fournisseur relit au lieu de le refacturer.
     """
-    character_catalog = None
     if context_builder is not None:
-        character_catalog = context_builder.get_characters_names()
         context_selections = place_scene_selections(context_selections, context_builder)
     dramatis = resolve_scene_dramatis(
         player_character_id=player_character_id,
         npc_speaker_id=npc_speaker_id,
         context_selections=context_selections,
     )
-    drawn_from = {key: value for key, value in context_selections.items() if key != "gdd_search"}
-    scene_key = json.dumps(
-        [drawn_from, dramatis.npc_speaker_id, dramatis.player_character_id],
-        sort_keys=True,
-        ensure_ascii=False,
-        default=str,
-    )
     enriched = enrich_context_selections_for_scene(
         context_selections,
         dramatis,
-        character_catalog=character_catalog,
-        random_excerpt_count=1,
-        rng=random.Random(hashlib.sha256(scene_key.encode("utf-8")).hexdigest()),
     )
     enriched_dict = enriched.model_dump() if hasattr(enriched, "model_dump") else dict(enriched)
     return dramatis, enriched_dict
@@ -212,14 +196,24 @@ def create_llm_client_for_router(
 
     Returns:
         Client LLM prêt à l'emploi (avec ou sans fallback).
+
+    Raises:
+        ValidationException: Modèle retiré du catalogue (422 ``LLM_MODEL_UNKNOWN``).
     """
-    return create_llm_client_with_configured_fallback(
-        model_identifier,
-        config_service,
-        usage_service,
-        request_id,
-        endpoint=endpoint,
-    )
+    try:
+        return create_llm_client_with_configured_fallback(
+            model_identifier,
+            config_service,
+            usage_service,
+            request_id,
+            endpoint=endpoint,
+        )
+    except UnknownLLMModelError as exc:
+        raise ValidationException(
+            message=str(exc),
+            request_id=request_id,
+            code="LLM_MODEL_UNKNOWN",
+        ) from exc
 
 
 def apply_max_completion_tokens(llm_client: Any, max_completion_tokens: Optional[int]) -> None:

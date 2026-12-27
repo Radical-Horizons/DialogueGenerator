@@ -17,7 +17,7 @@ import {
   redesignHairline,
   redesignText,
 } from '../../../theme/redesignTokens'
-import { modelHasReasoning } from '../../../utils/graphGenerationSettings'
+import { GRAPH_AUTO_CONTEXT_TOKENS, modelHasReasoning } from '../../../utils/graphGenerationSettings'
 import {
   SCENE_CONTEXT_BUDGETS,
   sceneContextBudget,
@@ -62,9 +62,11 @@ function sentFiches(data: PromptPreviewResponse): PromptPreviewItem[] {
   return data.sections.filter((section) => section.key === 'linked').flatMap((section) => section.items)
 }
 
-/** Le serveur nomme ce que le budget a coupé sous une recherche ou des fiches gardées ; sinon `null`. */
-function cutSentence(data: PromptPreviewResponse | null): string | null {
-  if (!data?.abridged_fiches && !data?.removed_fiches) return null
+const budgetTokens = (budget: SceneContextBudget): number => (budget === 'auto' ? GRAPH_AUTO_CONTEXT_TOKENS : budget)
+
+/** Ce que ce budget a coupé, nommé par le serveur ; `null` tant que son aperçu n'est pas là. */
+function cutSentence(data: PromptPreviewResponse | null, budget: SceneContextBudget): string | null {
+  if (data?.max_context_tokens !== budgetTokens(budget)) return null
   const parts: string[] = []
   if (data.abridged_fiches?.length) parts.push(namedFiches(data.abridged_fiches, 'abrégée'))
   if (data.removed_fiches?.length) parts.push(namedFiches(data.removed_fiches, 'retirée'))
@@ -72,31 +74,13 @@ function cutSentence(data: PromptPreviewResponse | null): string | null {
 }
 
 function budgetSentence(budget: SceneContextBudget, cuts: string | null): JSX.Element {
-  if (cuts !== null) {
-    return (
-      <>
-        <span style={{ fontFamily: redesignFont.mono, fontSize: '10.5px', letterSpacing: '0.06em' }}>
-          {budget === 'auto' ? 'AUTO' : formatTokens(budget)}
-        </span>{' '}
-        : {cuts}
-      </>
-    )
-  }
-  if (budget === 'auto') {
-    return (
-      <>
-        <span style={{ fontFamily: redesignFont.mono, fontSize: '10.5px', letterSpacing: '0.06em' }}>AUTO</span> :
-        tout passe tel quel.
-      </>
-    )
-  }
+  const limit = formatTokens(budgetTokens(budget))
   return (
     <>
-      Plafond{' '}
       <span style={{ fontFamily: redesignFont.mono, fontSize: '10.5px', letterSpacing: '0.06em' }}>
-        {formatTokens(budget)}
+        {budget === 'auto' ? 'AUTO' : cuts === null ? 'PLAFOND' : limit}
       </span>{' '}
-      tokens : les fiches les moins utiles sont abrégées.
+      : {cuts ?? `${limit} tokens de fiches au plus.`}
     </>
   )
 }
@@ -258,7 +242,7 @@ export function SceneContextDrawer({ onClose, returnFocusRef, inertRootRef }: Sc
           </div>
           {data && !unavailable && <SectionBar sections={data.sections} />}
           <p data-testid="context-drawer-budget-sentence" style={{ margin: data && !unavailable ? 0 : '9px 0 0', fontSize: '12px', lineHeight: 1.45, color: redesignText.secondary }}>
-            {budgetSentence(budget, generation.contextSelections.gdd_search && !unavailable ? cutSentence(data) : null)}
+            {budgetSentence(budget, unavailable ? null : cutSentence(data, budget))}
           </p>
           <SceneContextSearch
             sheet={sheet}

@@ -1,0 +1,20 @@
+---
+description: "Conversations avec l'IA — Discussion d'une réplique et Demander depuis la palette"
+paths:
+  - "services/{ai_conversation_service,ai_conversation_subjects,help_guides}.py"
+  - "api/routers/{ai_conversations,help}.py"
+  - "frontend/src/store/{discussionStore,askStore}.ts"
+  - "frontend/src/store/utils/conversationErrors.ts"
+  - "frontend/src/components/scene/{discussion,palette}/**"
+  - "frontend/src/components/help/**"
+  - "frontend/src/hooks/useDiscussionAvailability.ts"
+  - "frontend/src/api/{aiConversations,help}.ts"
+  - "docs/guides/auteur/**"
+  - "docs/architecture/conversations-ia.md"
+  - "e2e/scene-{discussion,ask,palette}.spec.ts"
+  - "e2e/helpers/{ask,discussion}.ts"
+---
+# Conversations avec l'IA
+
+- **Discussion avec l'IA** (story 20.21, `store/discussionStore.ts`, `components/scene/discussion/`, client `api/aiConversations.ts`) : tiroir de 380 px (un seul tiroir à la fois, classeur sous 1024 px compris, `store/drawerStore.ts` : `openDrawer` remplace l'autre dans un seul `set`, sinon le tiroir qui part retire l'`inert` posé par `useModalDrawer` pour le nouveau ; un droit par sorte, tenu par `useDrawerHost` ; jamais au téléphone ni sans scène chargée). Entrées : « Pourquoi ? » après le titre d'un bloc du Script, dans la rangée de « + Réponse » d'une carte au palier « écrire » (hors de l'ordre de TAB de la page, arrêt de la chaîne de la carte comme « + Réponse » ; absent canvas masqué), palette « Pourquoi cette réplique ? » (sélection, sinon dernière réplique lue). Actif si `GET /llm-usage/dialogue/{id}/costs` cite la réplique par un appel qui l'a écrite (`node_generation`, faux pour `rewrite-span`), relu à chaque `writeSlotStore.arrivals` et 500 ms après l'apparition d'une réplique sans génération connue (lot de sélection, anciennes voies) — `useDiscussionAvailabilityLoader`, grisé sinon (`aria-disabled`, raison en note au clic) ; invité et lecteur : tiroir verrouillé, aucun appel. Ouvrir ne crée rien : dernière discussion de la réplique, sinon `POST /ai-conversations/preview` (trace + estimation) ; la conversation naît au premier envoi. Estimation du tour par `POST /ai-conversations/{id}/estimate` 400 ms après la frappe, euros convertis par le serveur. Diff génération → réplique actuelle par `LineDiff` (`lineDiffCounts` dans `utils/wordDiff.ts`). Erreurs : 403 ⇒ lecture seule, 404 trace ⇒ introuvable, 409 ⇒ plein (« Nouvelle discussion »), 429 `QUOTA_EXCEEDED` ⇒ `BudgetReachedNotice` (un autre 429 est un échec réessayable), autre ⇒ « Réessayer », question remise ; un tour parti survit à la fermeture du tiroir (`turnsInFlight`) : rouvert, le champ reste verrouillé et la réponse s'y pose. E2E sur client factice : `e2e/helpers/discussion.ts`, `e2e/scene-discussion.spec.ts`.
+- **Demander depuis la palette** (story 20.22, `store/askStore.ts`, `components/scene/discussion/AskDrawer*.tsx`, `components/help/`) : groupe DEMANDER en tête de la palette dès 2 caractères (jamais avec `>`, ni sans hôte : `askScreen` de `ScenePalette`, ni au téléphone : droit `ask` de `drawerStore`, tenu par `AskDrawerHost`, monté par la scène, Fiches, Réglages et Profils). ↵ = `askStore.open`, qui remplace le tiroir ouvert : tiroir prérempli, `preview` seul, conversation créée au premier envoi. Sujets serveur `gdd_query` (fiches par `GddFichesService.find_for_question`, extraits = texte de l'écran Fiches, **pas** `ContextBuilder` : une source citée doit ouvrir le texte lu) et `ui_help` (écran en id fermé, guides de la liste blanche `docs/guides/auteur/*.md` seulement, `services/help_guides.py`) dans `services/ai_conversation_subjects.py`. La réponse finit par `SOURCES : n, m`, retirée à la lecture par `split_cited_sources` (le contenu stocké la garde) ; `sources[]` du message → puces vers `/fiches?cat=…&fiche=…` ou `/aide?guide=…#section` (`GET /api/v1/help/guides/{id}`, invité compris, 404 hors liste). Erreurs d'un tour partagées avec la Discussion : `store/utils/conversationErrors.ts`. Un tiroir se ferme quand son hôte se démonte (puce vers un autre écran). E2E sur client factice : `e2e/scene-ask.spec.ts`, `e2e/helpers/ask.ts`.

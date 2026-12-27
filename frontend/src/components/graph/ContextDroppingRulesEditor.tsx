@@ -90,14 +90,6 @@ export function ContextDroppingRulesEditor({
   const setProfile = (p: 'strict' | 'light') =>
     setRules({ ...rules, rules_profile: p })
 
-  const setTolerance = (v: string) => {
-    const parsed = parseFloat(v)
-    setRules({
-      ...rules,
-      tolerance: isNaN(parsed) ? null : Math.min(1, Math.max(0, parsed)),
-    })
-  }
-
   const addMandatoryInfo = (label: string) => {
     const trimmed = label.trim()
     if (!trimmed) return
@@ -209,42 +201,6 @@ export function ContextDroppingRulesEditor({
         </select>
       </div>
 
-      {/* ── Tolérance ──────────────────────────────────────────────────────── */}
-      <div style={{ marginBottom: 12 }}>
-        <label
-          htmlFor="cd-rules-tolerance"
-          style={{ display: 'block', fontSize: 12, color: theme.text.secondary, marginBottom: 4 }}
-        >
-          Tolérance [0–1] (facultatif)
-        </label>
-        <input
-          id="cd-rules-tolerance"
-          type="number"
-          min={0}
-          max={1}
-          step={0.05}
-          value={rules.tolerance ?? ''}
-          onChange={(e) => setTolerance(e.target.value)}
-          aria-label="Tolérance"
-          placeholder="Par défaut du profil"
-          disabled={fieldsDisabled}
-          style={{
-            width: '100%',
-            padding: '4px 8px',
-            fontSize: 12,
-            boxSizing: 'border-box',
-            background: theme.input.background,
-            color: theme.text.primary,
-            border: `1px solid ${theme.input.border}`,
-            borderRadius: 4,
-          }}
-        />
-        <p style={{ fontSize: 11, color: theme.text.tertiary, margin: '6px 0 0' }}>
-          La détection compare chaque mention multi-mots aux lignes et choix : un seul mot assez long
-          suffit. Ce champ reste enregistré pour compatibilité mais ne modifie plus ce comportement.
-        </p>
-      </div>
-
       {/* ── Informations obligatoires ──────────────────────────────────────── */}
       <MandatoryInfoSection
         items={rules.mandatory_info}
@@ -310,16 +266,11 @@ function DialogueTypeOverridesSection({
 }: DialogueTypeOverridesSectionProps) {
   const [draftType, setDraftType] = useState('')
   const [draftProfile, setDraftProfile] = useState<'strict' | 'light'>('strict')
-  const [draftTolerance, setDraftTolerance] = useState('')
 
   const handleAdd = () => {
     if (!draftType.trim()) return
-    const override: DialogueTypeRuleOverride = { rules_profile: draftProfile }
-    const t = parseFloat(draftTolerance)
-    if (!isNaN(t)) override.tolerance = Math.min(1, Math.max(0, t))
-    onAdd(draftType, override)
+    onAdd(draftType, { rules_profile: draftProfile })
     setDraftType('')
-    setDraftTolerance('')
   }
 
   const entries = Object.entries(overrides)
@@ -346,7 +297,6 @@ function DialogueTypeOverridesSection({
               <strong>{typeKey}</strong>
               {' — '}
               {override.rules_profile ?? '(profil global)'}
-              {override.tolerance != null ? ` · tol. ${override.tolerance}` : ''}
             </span>
             <button
               onClick={() => onRemove(typeKey)}
@@ -395,26 +345,6 @@ function DialogueTypeOverridesSection({
           <option value="strict">Strict</option>
           <option value="light">Léger</option>
         </select>
-        <input
-          type="number"
-          min={0}
-          max={1}
-          step={0.05}
-          value={draftTolerance}
-          onChange={(e) => setDraftTolerance(e.target.value)}
-          aria-label="Tolérance pour ce type"
-          placeholder="Tol."
-          disabled={disabled}
-          style={{
-            width: 60,
-            fontSize: 12,
-            padding: '3px 6px',
-            background: theme.input.background,
-            color: theme.text.primary,
-            border: `1px solid ${theme.input.border}`,
-            borderRadius: 4,
-          }}
-        />
         <button
           onClick={handleAdd}
           disabled={disabled || !draftType.trim()}

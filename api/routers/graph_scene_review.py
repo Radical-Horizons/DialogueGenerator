@@ -30,7 +30,7 @@ from api.dependencies import (
     get_request_id,
     get_token_estimation_service,
 )
-from api.exceptions import APIException
+from api.exceptions import APIException, ValidationException
 from api.routers.graph_router_helpers import (
     apply_reasoning_effort,
     create_llm_client_for_router,
@@ -252,6 +252,8 @@ async def review_scene(
                 user_system_prompt_override=built.system_prompt,
             )
         llm_notes = notes_of_response(results[0] if results else None, built.fields)
+    except ValidationException:
+        raise
     except SceneReviewUnusableError as exc:
         logger.error("scene-review : réponse inutilisable (request_id=%s) : %s", request_id, exc)
         raise APIException(

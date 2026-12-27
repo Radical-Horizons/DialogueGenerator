@@ -11,6 +11,36 @@ from constants import ModelNames
 
 logger = logging.getLogger(__name__)
 
+
+class UnknownLLMModelError(ValueError):
+    """Le modèle demandé n'est pas, ou plus, au catalogue."""
+
+
+def require_known_model(model_id: str, available_models: Any) -> None:
+    """Refuse un modèle absent du catalogue.
+
+    Sans ce refus, ``create_client`` rendrait un ``DummyLLMClient`` et l'auteur recevrait du
+    texte factice sans le savoir. Un catalogue vide ne permet pas de trancher : rien n'est refusé.
+
+    Args:
+        model_id: Modèle demandé.
+        available_models: Catalogue de ``llm_config.json``.
+
+    Raises:
+        UnknownLLMModelError: Modèle absent du catalogue.
+    """
+    if model_id == "dummy" or not isinstance(available_models, list) or not available_models:
+        return
+    wanted = ModelNames.normalize_model_id(model_id)
+    if not any(
+        wanted in (model.get("api_identifier"), model.get("model_identifier"))
+        for model in available_models
+    ):
+        raise UnknownLLMModelError(
+            f"Le modèle « {model_id} » n'est plus au catalogue. Choisissez-en un autre."
+        )
+
+
 # Valeur utilisée en CI (`.github/workflows/ci.yml`, `docs/deployment/CI.md`) pour satisfaire
 # les checks « clé présente » sans appeler l'API OpenAI.
 _KNOWN_PLACEHOLDER_API_KEYS: frozenset[str] = frozenset({"sk-dummy"})
@@ -256,7 +286,11 @@ def create_llm_client_with_configured_fallback(
 
     Returns:
         ``FallbackLLMClient`` si ``fallback_chain`` commence par ce modèle, sinon un client simple.
+
+    Raises:
+        UnknownLLMModelError: Modèle absent du catalogue.
     """
+    require_known_model(model_identifier, config_service.get_available_llm_models())
     fallback_chain = config_service.get_llm_fallback_chain()
     if not isinstance(fallback_chain, list):
         fallback_chain = []

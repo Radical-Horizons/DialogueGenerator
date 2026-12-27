@@ -4,7 +4,7 @@
  * La logique vit dans les hooks `useGddNotionSync*` ; ce composant compose leur état
  * et rend le panneau.
  */
-import { useCallback } from 'react'
+import { useCallback, useEffect, useRef } from 'react'
 import {
   deleteGddFullSyncCheckpoint,
   postGddFullSyncCancel,
@@ -38,6 +38,7 @@ import {
   redesignRadius,
   redesignText,
 } from '../../theme/redesignTokens'
+import { scrollBehavior } from '../../utils/appearance'
 import { isGddNotionSyncSecondaryDatabase } from '../../constants/gddNotionSyncSecondaryDatabases'
 import { PasswordInput } from '../shared/PasswordInput'
 import { getErrorMessage } from '../../types/errors'
@@ -170,6 +171,17 @@ export function GddNotionSyncSection({ onCheckpointDiskChanged }: GddNotionSyncS
   }, [saveSettings, refreshArchives])
 
   const busy = phase === 'loading' || perimeterSaving
+  const tokenMissing = config?.token_configured === false
+  const syncDisabled = busy || !config || tokenMissing
+
+  // Les boutons de sync sont loin sous le bandeau de résultat : sans défilement, il s'affiche hors de l'écran.
+  const outcomeRef = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (outcomeTone) {
+      outcomeRef.current?.scrollIntoView?.({ block: 'center', behavior: scrollBehavior() })
+    }
+  }, [outcomeTone, userMessage])
+
   return (
     <div
       style={{
@@ -196,6 +208,7 @@ export function GddNotionSyncSection({ onCheckpointDiskChanged }: GddNotionSyncS
           const pal = gddSyncOutcomeBannerPalette(outcomeTone)
           return (
             <div
+              ref={outcomeRef}
               role="status"
               aria-live="polite"
               style={{
@@ -594,18 +607,18 @@ export function GddNotionSyncSection({ onCheckpointDiskChanged }: GddNotionSyncS
                           <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.35rem' }}>
                             <button
                               type="button"
-                              disabled={!config || saving || busy || previewLoading}
+                              disabled={syncDisabled || saving || previewLoading}
                               onClick={() => void runPreviewOneRow(s.category_file)}
-                              style={buttonStyle(saving || busy || previewLoading)}
+                              style={buttonStyle(syncDisabled || saving || previewLoading)}
                               title="Récupère la première ligne Notion et le JSON mappé (comme la sync)"
                             >
                               Tester 1 ligne
                             </button>
                             <button
                               type="button"
-                              disabled={!config || saving || busy}
+                              disabled={syncDisabled || saving}
                               onClick={() => runGddSync(true, { categoryFiles: [s.category_file] })}
-                              style={buttonStyle(saving || busy)}
+                              style={buttonStyle(syncDisabled || saving)}
                               title="Sync complète miroir pour cette base seule ; n’efface pas les autres bases du disque"
                             >
                               Sync cette base
@@ -673,6 +686,23 @@ export function GddNotionSyncSection({ onCheckpointDiskChanged }: GddNotionSyncS
           </div>
         </div>
 
+        {tokenMissing ? (
+          <p
+            role="note"
+            style={{
+              margin: '0 0 0.65rem 0',
+              padding: '0.55rem 0.65rem',
+              borderRadius: '6px',
+              border: `1px solid ${theme.state.warning.color}`,
+              color: theme.text.primary,
+              fontSize: '0.88rem',
+              lineHeight: 1.45,
+            }}
+          >
+            Synchronisation impossible : aucun token Notion sur ce serveur. Collez-le dans « Nouveau token
+            Notion » ci-dessus, puis cliquez sur « Sauver sans sync ».
+          </p>
+        ) : null}
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem', marginBottom: '0.35rem', alignItems: 'flex-start' }}>
           <button
             type="button"
@@ -689,9 +719,9 @@ export function GddNotionSyncSection({ onCheckpointDiskChanged }: GddNotionSyncS
           </button>
           <button
             type="button"
-            disabled={busy || !config}
+            disabled={syncDisabled}
             onClick={() => runGddSync(false)}
-            style={buttonStyle(busy || !config)}
+            style={buttonStyle(syncDisabled)}
             title={
               config
                 ? undefined
@@ -704,9 +734,9 @@ export function GddNotionSyncSection({ onCheckpointDiskChanged }: GddNotionSyncS
             <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '0.4rem' }}>
               <button
                 type="button"
-                disabled={busy || !config}
+                disabled={syncDisabled}
                 onClick={() => runGddSync(true)}
-                style={buttonStyle(busy || !config)}
+                style={buttonStyle(syncDisabled)}
                 title={
                   !config
                     ? 'Périmètre en cours de chargement — patientez pour ne pas lancer une sync sur toutes les sources.'
@@ -866,9 +896,9 @@ export function GddNotionSyncSection({ onCheckpointDiskChanged }: GddNotionSyncS
                   <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.45rem' }}>
                     <button
                       type="button"
-                      disabled={busy}
+                      disabled={syncDisabled}
                       onClick={() => runGddSync(true, { applyStagingDespiteErrors: true })}
-                      style={buttonStyle(busy)}
+                      style={buttonStyle(syncDisabled)}
                     >
                       Appliquer le miroir malgré tout
                     </button>
@@ -878,17 +908,17 @@ export function GddNotionSyncSection({ onCheckpointDiskChanged }: GddNotionSyncS
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.45rem' }}>
                 <button
                   type="button"
-                  disabled={busy}
+                  disabled={syncDisabled}
                   onClick={() => runGddSync(true, { resume: true })}
-                  style={buttonStyle(busy)}
+                  style={buttonStyle(syncDisabled)}
                 >
                   Reprendre la sync
                 </button>
                 <button
                   type="button"
-                  disabled={busy}
+                  disabled={syncDisabled}
                   onClick={() => runGddSync(true, { fresh: true })}
-                  style={buttonStyle(busy)}
+                  style={buttonStyle(syncDisabled)}
                 >
                   Tout recommencer
                 </button>
@@ -923,9 +953,9 @@ export function GddNotionSyncSection({ onCheckpointDiskChanged }: GddNotionSyncS
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.45rem' }}>
               <button
                 type="button"
-                disabled={busy}
+                disabled={syncDisabled}
                 onClick={() => runGddSync(true, { fresh: true })}
-                style={buttonStyle(busy)}
+                style={buttonStyle(syncDisabled)}
               >
                 Tout recommencer
               </button>

@@ -42,7 +42,7 @@ from services.json_renderer.unity_json_renderer import UnityJsonRenderer
 from services.unity_node_validation_service import infer_choices_mode
 from api.schemas.dialogue import GenerateUnityDialogueRequest, GenerateUnityDialogueResponse
 from api.exceptions import InternalServerException, ValidationException
-from factories.llm_factory import LLMClientFactory
+from factories.llm_factory import LLMClientFactory, require_known_model
 from models.dialogue_structure.unity_dialogue_node import UnityDialogueGenerationResponse
 
 logger = logging.getLogger(__name__)
@@ -151,7 +151,7 @@ class UnityDialogueOrchestrator:
         Raises:
             ValidationException: Aucun personnage n'est sélectionné.
         """
-        # 1. Résoudre PJ/PNJ et enrichir le contexte GDD (fiches + aléatoire excerpt)
+        # 1. Résoudre PJ/PNJ et enrichir le contexte GDD (fiches PJ, PNJ et lieu)
         context_builder = self.dialogue_service.context_builder
         character_catalog = context_builder.get_characters_names()
         dramatis = resolve_scene_dramatis(
@@ -163,8 +163,6 @@ class UnityDialogueOrchestrator:
         enriched_context = enrich_context_selections_for_scene(
             request_data.context_selections,
             dramatis,
-            character_catalog=character_catalog,
-            random_excerpt_count=1,
             context_builder=context_builder,
         )
         context_selections_dict = enriched_context.to_service_dict()
@@ -285,6 +283,10 @@ class UnityDialogueOrchestrator:
             if not isinstance(fallback_chain, list):
                 fallback_chain = []
             try:
+                require_known_model(
+                    request_data.llm_model_identifier,
+                    self.config_service.get_available_llm_models(),
+                )
                 if len(fallback_chain) >= 2 and fallback_chain[0] == request_data.llm_model_identifier:
                     llm_client = LLMClientFactory.create_client_with_fallback(
                         primary_model_id=request_data.llm_model_identifier,

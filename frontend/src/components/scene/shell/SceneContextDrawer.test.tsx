@@ -79,7 +79,7 @@ const PREVIEW: PromptPreviewResponse = {
         { name: 'Grish', tokens: 3150, role: 'PNJ', category: 'characters', mode: 'full' },
         { name: 'Uresaïr', tokens: 1880, role: 'PJ', category: 'characters', mode: 'excerpt' },
         { name: 'Ama', tokens: 800, role: 'LIÉE', category: 'characters', mode: 'full' },
-        { name: 'Korga', tokens: 200, role: 'FIGURANT', category: 'characters', mode: 'excerpt' },
+        { name: 'Korga', tokens: 200, role: 'LIEU', category: 'locations', mode: 'excerpt' },
       ],
     },
     {
@@ -100,6 +100,8 @@ const PREVIEW: PromptPreviewResponse = {
   reasoning_effort: null,
   raw_prompt: '<prompt>…</prompt>',
   structured_prompt: null,
+  abridged_fiches: [],
+  removed_fiches: [],
 }
 
 function setScene(sheet: SceneSheet = SHEET) {
@@ -228,6 +230,22 @@ describe('SceneContextDrawer (story 20.25, lot A)', () => {
     )
   })
 
+  it('sans recherche, AUTO nomme les fiches coupées ; avant l’aperçu, il ne dit que son plafond', async () => {
+    let arrive!: (preview: PromptPreviewResponse) => void
+    vi.mocked(graphAPI.previewPrompt).mockReturnValue(new Promise((resolve) => (arrive = resolve)))
+    render(<Harness />)
+    const drawer = await openDrawer()
+    const sentence = () =>
+      within(drawer).getByTestId('context-drawer-budget-sentence').textContent?.replace(/\s/g, ' ')
+    expect(sentence()).toBe('AUTO : 40 000 tokens de fiches au plus.')
+    elapseDebounce()
+    await waitFor(() => expect(graphAPI.previewPrompt).toHaveBeenCalled())
+    arrive({ ...PREVIEW, abridged_fiches: ['Ama', 'Grish'], removed_fiches: ['Korga'] })
+    await waitFor(() =>
+      expect(sentence()).toBe('AUTO : 2 fiches abrégées, Ama et Grish ; 1 fiche retirée, Korga.'),
+    )
+  })
+
   it('charge la configuration des champs : « OPTIMISER » la lit', async () => {
     const loadDefaultConfig = vi.fn().mockResolvedValue(undefined)
     useContextConfigStore.setState({ loadDefaultConfig })
@@ -287,7 +305,7 @@ describe('SceneContextDrawer (story 20.25, lot A)', () => {
     fireEvent.change(within(drawer).getByTestId('context-drawer-budget'), { target: { value: '20000' } })
     expect(useGraphStore.getState().scene?.contextBudget).toBe(20000)
     expect(within(drawer).getByTestId('context-drawer-budget-sentence')).toHaveTextContent(
-      'Plafond 20 000 tokens : les fiches les moins utiles sont abrégées.',
+      'PLAFOND : 20 000 tokens de fiches au plus.',
     )
     elapseDebounce()
     await waitFor(() => expect(lastPreviewRequest()?.max_context_tokens).toBe(20000))
@@ -317,7 +335,7 @@ describe('SceneContextDrawer (story 20.25, lot A)', () => {
     expect(lastPreviewRequest()?.reasoning_effort).toBeUndefined()
   })
 
-  it('fiche liée : passer en extrait puis retirer modifie la fiche ; PNJ, PJ en verrou, figurant sans action', async () => {
+  it('fiche liée : passer en extrait puis retirer modifie la fiche ; PNJ, PJ et lieu en verrou', async () => {
     render(<Harness />)
     const drawer = await openDrawer()
     await waitFor(() => expect(within(drawer).getByText('Ama')).toBeInTheDocument())

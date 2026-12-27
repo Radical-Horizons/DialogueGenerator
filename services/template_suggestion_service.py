@@ -6,7 +6,7 @@ import json
 import logging
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Callable, List, Mapping, Optional, Sequence
+from typing import Any, Callable, List, Mapping, Optional, Sequence
 
 from api.schemas.template import (
     PrebuiltTemplate,
@@ -14,6 +14,7 @@ from api.schemas.template import (
     TemplateSuggestionItem,
 )
 from api.utils.job_ownership import template_owner_key
+from services.scene_instruction_loader import extract_rencontre_initiale
 from services.template_service import TemplateService
 from services.owned_item_access import OwnedItemAccessService
 from services.template_suggestion_score import (
@@ -22,7 +23,6 @@ from services.template_suggestion_score import (
     SuggestionQuery,
     SuggestionScore,
     has_first_meeting_flag,
-    has_rencontre_initiale_text,
     score_candidate,
 )
 
@@ -31,6 +31,8 @@ _GDD_FLAGS_PATH = (
     Path(__file__).resolve().parent.parent / "data" / "GDD_categories" / "Flags.json"
 )
 FlagNamesLoader = Callable[[], Sequence[str]]
+#: Fiche GDD d'un personnage, par son nom.
+CharacterLoader = Callable[[str], Optional[dict[str, Any]]]
 
 
 _FLAG_NOMS_CACHE: list[str] | None = None
@@ -97,10 +99,12 @@ class TemplateSuggestionService:
         self,
         *,
         access_service: OwnedItemAccessService,
+        character_loader: CharacterLoader,
         flag_names_loader: FlagNamesLoader | None = None,
     ) -> None:
-        """Injecte le service d'accès et la lecture du catalogue de flags GDD."""
+        """Injecte le service d'accès, la lecture des fiches et du catalogue de flags GDD."""
         self._sharing = access_service
+        self._character_loader = character_loader
         self._flag_names_loader = flag_names_loader or load_gdd_flag_noms
 
     def suggest(
@@ -112,7 +116,6 @@ class TemplateSuggestionService:
         scene_type: str,
         characters: List[str],
         locations: List[str],
-        rencontre_initiale_by_character: dict[str, str],
     ) -> List[TemplateSuggestionItem]:
         """Classe les templates visibles (accès + pré-built, dédup)."""
         query = SuggestionQuery(
@@ -121,7 +124,10 @@ class TemplateSuggestionService:
             characters=tuple(characters or ()),
             locations=tuple(locations or ()),
             has_rencontre_initiale=(
-                has_rencontre_initiale_text(rencontre_initiale_by_character)
+                any(
+                    extract_rencontre_initiale(self._character_loader(name))
+                    for name in characters or ()
+                )
                 or has_first_meeting_flag(characters or (), self._flag_names_loader())
             ),
         )

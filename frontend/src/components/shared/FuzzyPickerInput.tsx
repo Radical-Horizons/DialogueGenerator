@@ -112,7 +112,7 @@ export const FuzzyPickerInput = memo(function FuzzyPickerInput({
   )
 
   const inputStyle: CSSProperties = {
-    border: `1px solid ${fieldErrorBorder(hasError, theme.border.primary)}`,
+    border: `1px solid ${fieldErrorBorder(hasError, theme.input.border)}`,
     backgroundColor: theme.background.tertiary,
     color: theme.text.primary,
   }

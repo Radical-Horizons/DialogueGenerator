@@ -12,10 +12,13 @@ from fastapi.testclient import TestClient
 from api.dependencies import (
     get_cost_governance_service,
     get_dialogue_tree_expansion_service,
+    get_graph_prompt_context_factory,
+    get_llm_pricing_service,
     get_llm_quality_judge_service,
     get_template_ab_test_job_manager,
     get_template_ab_testing_service,
     get_template_service,
+    get_token_estimation_service,
 )
 from api.exceptions import INTERNAL_ERROR_MESSAGE
 from api.main import app
@@ -292,6 +295,48 @@ def test_ab_test_budget_epuise_refuse_lancement_et_relance(ab_client: TestClient
     # Deux arbres d'un niveau à 3 réponses (4 appels chacun), puis deux notes du juge.
     assert refuses[0].json()["error"]["details"]["llm_calls"] == 10
     assert len(ab_client.get("/api/v1/templates/ab-test").json()) == 1
+
+
+def test_ab_test_budget_compte_les_fiches_de_chaque_template(ab_client: TestClient) -> None:
+    """Chaque réplique d'un arbre porte les fiches de son template : le budget compte ce prompt."""
+    ids = {
+        "templateAId": _create_custom(ab_client, name="Fiches A"),
+        "templateBId": _create_custom(ab_client, name="Fiches B"),
+    }
+    selections: list[dict[str, Any]] = []
+    factory = Mock()
+    factory.default_system_prompt.return_value = "Système."
+
+    def build(context_selections: dict[str, Any], **_: Any) -> Mock:
+        selections.append(context_selections)
+        return Mock(render_built=lambda *_args: Mock(raw_prompt="Prompt avec fiches."))
+
+    factory.build.side_effect = build
+    tokens = Mock()
+    tokens.estimate_tokens.return_value = (40_000, 350)
+    pricing = Mock()
+    pricing.calculate_cost.return_value = 0.0
+    overrides = {
+        get_graph_prompt_context_factory: lambda: factory,
+        get_token_estimation_service: lambda: tokens,
+        get_llm_pricing_service: lambda: pricing,
+    }
+    app.dependency_overrides.update(overrides)
+    try:
+        lancement = ab_client.post(
+            "/api/v1/templates/ab-test", json={**ids, "generationsPerTemplate": 2, "maxDepth": 1}
+        )
+    finally:
+        for dependency in overrides:
+            app.dependency_overrides.pop(dependency, None)
+
+    assert lancement.status_code == 202, lancement.text
+    assert len(selections) == 2
+    for selection in selections:
+        assert "char-alpha" in selection["characters_full"] and "loc-alpha" in selection["locations_full"]
+    # Un niveau à 3 réponses = 4 appels par arbre, deux arbres par template.
+    generations = [call.args[1:] for call in pricing.calculate_cost.call_args_list if call.args[1] == 40_000 * 8]
+    assert generations == [(320_000, 2_800)] * 2
 
 
 def test_ab_test_guest_is_refused(ab_client: TestClient) -> None:

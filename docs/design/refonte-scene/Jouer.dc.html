@@ -17,7 +17,7 @@
 .pill:hover{border-color:rgba(255,255,255,0.3)!important}
 .vide:hover{border-color:rgba(255,255,255,0.3)!important}
 .rail{transition:width 200ms ease-out}
-.fade{transition:opacity 200ms ease-out}
+.fade{transition:color 200ms ease-out}
 @media (prefers-reduced-motion: reduce){.rail,.fade{transition:none}}input[type=number]{-moz-appearance:textfield;appearance:textfield}input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}</style>
 </helmet>
 <div style="width: 1440px; height: 900px; display: flex; flex-direction: column; overflow: hidden; background: {{t.app}}; color: {{t.body}}; font-family: 'Instrument Sans', system-ui, sans-serif">
@@ -125,7 +125,7 @@
               <section data-step="{{s.key}}" aria-label="{{s.aria}}" style="margin-bottom: {{s.mb}}">
 
                 <sc-if value="{{s.isNode}}" hint-placeholder-val="{{true}}">
-                  <div class="fade" style="opacity: {{s.op}}">
+                  <div class="fade">
                     <div style="display: flex; align-items: center; gap: 14px; margin-bottom: 14px">
                       <span aria-hidden="true" style="width: 34px; height: 34px; flex: none; border-radius: 99px; background: {{t.spk}}; color: {{t.onSpk}}; display: flex; align-items: center; justify-content: center; font-family: 'IBM Plex Mono', monospace; font-size: 11.5px; letter-spacing: 0.04em">GT</span>
                       <span style="display: flex; flex-direction: column; gap: 3px">
@@ -133,14 +133,14 @@
                         <span style="font-family: 'IBM Plex Mono', monospace; font-size: 10px; letter-spacing: 0.08em; color: {{t.label}}">MORIBANDON · CARAVANE-ATELIER</span>
                       </span>
                       <span style="flex: 1"></span>
-                      <span style="font-size: 12px; color: {{t.muted}}">{{s.title}}</span>
+                      <span style="font-size: 12px; color: {{s.quiet}}">{{s.title}}</span>
                     </div>
                     <sc-for list="{{s.paras}}" as="p" hint-placeholder-count="1">
                       <sc-if value="{{p.dir}}" hint-placeholder-val="{{false}}">
-                        <p style="margin: 0 0 14px; font-size: 15px; line-height: 1.6; font-style: italic; color: {{t.sec}}">{{p.text}}</p>
+                        <p style="margin: 0 0 14px; font-size: 15px; line-height: 1.6; font-style: italic; color: {{s.sec}}">{{p.text}}</p>
                       </sc-if>
                       <sc-if value="{{p.say}}" hint-placeholder-val="{{true}}">
-                        <p style="margin: 0 0 14px; font-family: 'Instrument Serif', Georgia, serif; font-size: 19px; line-height: 1.55; color: {{t.dia}}"><sc-for list="{{p.segs}}" as="g" hint-placeholder-count="1"><sc-if value="{{g.it}}" hint-placeholder-val="{{false}}"><span style="display: block; font-family: 'Instrument Sans', system-ui, sans-serif; font-style: italic; font-size: 15px; color: {{t.sec}}">{{g.t}}</span></sc-if><sc-if value="{{g.rm}}" hint-placeholder-val="{{true}}"><span>{{g.t}}</span></sc-if></sc-for></p>
+                        <p style="margin: 0 0 14px; font-family: 'Instrument Serif', Georgia, serif; font-size: 19px; line-height: 1.55; color: {{s.dia}}"><sc-for list="{{p.segs}}" as="g" hint-placeholder-count="1"><sc-if value="{{g.it}}" hint-placeholder-val="{{false}}"><span style="display: block; font-family: 'Instrument Sans', system-ui, sans-serif; font-style: italic; font-size: 15px; color: {{s.sec}}">{{g.t}}</span></sc-if><sc-if value="{{g.rm}}" hint-placeholder-val="{{true}}"><span>{{g.t}}</span></sc-if></sc-for></p>
                       </sc-if>
                     </sc-for>
                   </div>
@@ -196,11 +196,11 @@
                 </sc-if>
 
                 <sc-if value="{{s.isPast}}" hint-placeholder-val="{{false}}">
-                  <div class="fade" style="opacity: {{s.ansOp}}; margin-top: 20px; display: grid; grid-template-columns: 34px minmax(0, 1fr); column-gap: 14px">
-                    <span aria-hidden="true" style="width: 26px; height: 26px; margin: 2px 0 0 4px; border-radius: 99px; background: {{t.raised}}; color: {{t.body}}; display: flex; align-items: center; justify-content: center; font-family: 'IBM Plex Mono', monospace; font-size: 10px">U</span>
+                  <div class="fade" style="margin-top: 20px; display: grid; grid-template-columns: 34px minmax(0, 1fr); column-gap: 14px">
+                    <span aria-hidden="true" style="width: 26px; height: 26px; margin: 2px 0 0 4px; border-radius: 99px; background: {{t.raised}}; color: {{t.pastAns}}; display: flex; align-items: center; justify-content: center; font-family: 'IBM Plex Mono', monospace; font-size: 10px">U</span>
                     <div style="display: flex; flex-direction: column; gap: 5px">
-                      <span style="font-family: 'IBM Plex Mono', monospace; font-size: 10px; letter-spacing: 0.1em; color: {{t.sec}}">URESAÏR · RÉPONSE {{s.answerNum}}</span>
-                      <p style="margin: 0; font-size: 15.5px; line-height: 1.5; color: {{t.body}}"><sc-for list="{{s.answerSegs}}" as="g" hint-placeholder-count="1"><sc-if value="{{g.it}}" hint-placeholder-val="{{false}}"><span style="display: block; font-style: italic; color: {{t.sec}}">{{g.t}}</span></sc-if><sc-if value="{{g.rm}}" hint-placeholder-val="{{true}}"><span>{{g.t}}</span></sc-if></sc-for></p>
+                      <span style="font-family: 'IBM Plex Mono', monospace; font-size: 10px; letter-spacing: 0.1em; color: {{t.label}}">URESAÏR · RÉPONSE {{s.answerNum}}</span>
+                      <p style="margin: 0; font-size: 15.5px; line-height: 1.5; color: {{t.pastAns}}"><sc-for list="{{s.answerSegs}}" as="g" hint-placeholder-count="1"><sc-if value="{{g.it}}" hint-placeholder-val="{{false}}"><span style="display: block; font-style: italic; color: {{t.label}}">{{g.t}}</span></sc-if><sc-if value="{{g.rm}}" hint-placeholder-val="{{true}}"><span>{{g.t}}</span></sc-if></sc-for></p>
                     </div>
                   </div>
                 </sc-if>
@@ -357,7 +357,7 @@ class Component extends DCLogic {
     this.T = {
       app: '#17171b', input: '#1c1c22', raised: '#2a2a33', hair: 'rgba(255,255,255,0.06)', hair2: 'rgba(255,255,255,0.09)',
       chip: 'rgba(255,255,255,0.12)', chip2: 'rgba(255,255,255,0.22)', strong: '#f2f2f5', body: '#dcdce4', row: '#d5d5dd',
-      dia: '#f0efe9', sec: '#9a9aa4', muted: '#8a8a95', label: '#84848f', accent: '#4f7fff', accText: '#8fb0ff',
+      dia: '#f0efe9', sec: '#9a9aa4', muted: '#9696a1', label: '#92929d', past: '#a6a6a2', pastAns: '#b4b4bc', accent: '#4f7fff', accText: '#8fb0ff',
       accLight: '#a9c3ff', selBg: 'rgba(79,127,255,0.08)', fill: '#3d6ae8', ok: '#27ae60', pend: '#f5a623',
       err: '#ff6b6b', ctrl: '#2e2e36', spk: '#5fb8ac', onSpk: '#101013', rcrit: '#3d9bff'
     };
@@ -506,7 +506,7 @@ class Component extends DCLogic {
     for (let d = 0; d <= path.length; d += 1) {
       const n = this.D[id];
       const sel = path[d];
-      const base = { key: 'step' + d, aria: 'Réplique de Grish — ' + n.title, isNode: true, title: n.title, paras: this.paras(n.line), isCurrent: false, isPast: false, hasRes: false, isEnd: false, forced: false, op: 1, mb: '34px' };
+      const base = { key: 'step' + d, aria: 'Réplique de Grish — ' + n.title, isNode: true, title: n.title, paras: this.paras(n.line), isCurrent: false, isPast: false, hasRes: false, isEnd: false, forced: false, dia: t.dia, sec: t.sec, quiet: t.muted, mb: '34px' };
       if (!sel) {
         const choices = n.ch.map((c, i) => {
           const lock = c.t ? this.lockOf(c) : '';
@@ -533,7 +533,8 @@ class Component extends DCLogic {
       const num = String(sel.c + 1);
       crumbs.push(num.padStart(2, '0'));
       const tp = this.testParts(c.test);
-      const step = Object.assign(base, { mb: '20px', isPast: true, op: 0.55, ansOp: 0.8, answerNum: num, answerSegs: this.segs(c.t) });
+      // Un pas passé pâlit par ses couleurs, jamais par une opacité : tout y garde 4,5:1 (story 14.3).
+      const step = Object.assign(base, { mb: '20px', isPast: true, dia: t.past, sec: t.label, quiet: t.label, answerNum: num, answerSegs: this.segs(c.t) });
       let sub = 'RÉPONSE ' + num;
       if (tp) {
         const score = sel.a + sel.b;
@@ -565,7 +566,7 @@ class Component extends DCLogic {
       steps.push(step);
       trace.push({ n: String(d + 1).padStart(2, '0'), name: n.title, sub: sub, tcolor: t.body, scolor: step.forced ? t.accText : t.muted });
       if (!c.out) {
-        steps.push({ key: 'end', aria: 'Fin de ce qui est écrit', isNode: false, isCurrent: false, isPast: false, hasRes: false, isEnd: true, forced: false, op: 1, mb: '20px', endLabel: 'SUITE DE LA RÉPONSE ' + num + ' — À ÉCRIRE' });
+        steps.push({ key: 'end', aria: 'Fin de ce qui est écrit', isNode: false, isCurrent: false, isPast: false, hasRes: false, isEnd: true, forced: false, mb: '20px', endLabel: 'SUITE DE LA RÉPONSE ' + num + ' — À ÉCRIRE' });
         trace.push({ n: String(d + 2).padStart(2, '0'), name: 'Suite à écrire', sub: 'FIN DE CE QUI EST ÉCRIT', tcolor: t.sec, scolor: t.label });
         break;
       }
