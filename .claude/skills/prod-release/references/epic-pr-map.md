@@ -40,10 +40,11 @@
 | `v1.14.7` | 1.14.7 | branche `hotfix/1.14.7`, puis PR vers `main` | patch de sécurité — invité refusé par défaut (`api/authz.py`), budget et plafond des routes payantes, journaux réservés à l'admin, regex du slop retirées, worker gunicorn jamais recyclé, déploiement avec sauvegarde | déployée depuis le tag `v1.14.6` par `-GitRemoteBranch hotfix/1.14.7` | 2026-12-24 |
 | `v1.15.0` | 1.15.0 | PR #266 | ancien éditeur retiré, app plus légère, chaîne LLM et données fiabilisées | merge de `release/v1.15.0` (`9656d1017`) | 2026-12-25 |
 | `v1.16.0` | 1.16.0 | #267–#276 | chantier dette technique (PR #273) : conflits réunis sans perte de texte, coûts comptés une fois, scènes fermées aux invités par défaut, export Unity non conforme refusé, une seule chaîne de génération ; flags sans doublon ; Python 3.13 | merge de `release/v1.16.0` | 2026-12-27 |
+| `v1.16.1` | 1.16.1 | #278–#282 | GDD à jour depuis Notion, aide depuis tous les écrans (story 11.2), illustration d'en-tête fondue, CTRL+↵ gardé pendant la lecture d'un lot, coût d'un essai A/B au jour UTC | merge de `data/synchro-gdd-2026-12-27` (`0706be8a8`) | 2026-12-27 |
 
 Baseline : `v1.0.0` → `fe9c3374`. Doc complète : `docs/releases/semver-and-tags.md`.
 
-Prochaine mineure → **1.17.0**. Patches entre deux mineures → **1.16.1**, **1.16.2**, …
+Prochaine mineure → **1.17.0**. Patches entre deux mineures → **1.16.2**, **1.16.3**, …
 
 ```powershell
 git log --oneline --merges --grep="Epic" -20
