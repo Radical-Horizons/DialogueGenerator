@@ -5,7 +5,7 @@ from __future__ import annotations
 import json
 import logging
 import time
-from datetime import date, datetime, timezone
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Callable, Dict, Iterator, List, Optional, Tuple
 from uuid import UUID, uuid4
@@ -696,12 +696,13 @@ class TemplateABTestingService:
         usage_service: Optional[LLMUsageService],
         started_at: datetime,
     ) -> float:
-        """Somme USD des usages A/B depuis ``started_at`` (endpoint dédié)."""
+        """Somme USD des usages A/B depuis ``started_at`` (endpoint dédié), rangés au jour UTC."""
         if usage_service is None:
             return 0.0
-        today = date.today()
         try:
-            records = usage_service.repository.get_by_date_range(today, today)
+            records = usage_service.repository.get_by_date_range(
+                started_at.astimezone(timezone.utc).date(), datetime.now(timezone.utc).date()
+            )
         except Exception as exc:  # noqa: BLE001
             logger.warning("Lecture usage A/B impossible: %s", exc)
             return 0.0
