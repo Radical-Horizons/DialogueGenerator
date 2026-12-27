@@ -54,7 +54,7 @@ export function SceneRow({
   const title = getDialogueDisplayTitle(scene)
   const menuShown = compact || hover || focusWithin || menu?.open
   const card = cover !== undefined
-  const coverData = cover ? sceneCover(scene, { level: cover.level, index: cover.index }) : null
+  const coverData = cover ? sceneCover(scene, cover) : null
   const hasCover = coverData !== null && coverData.kind !== 'none'
   return (
     <li

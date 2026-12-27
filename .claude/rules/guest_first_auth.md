@@ -60,7 +60,9 @@ rend que ce que montrent les scènes ouvertes ; jamais retirer la garde.
 **À l'écran, aucun appel refusé** : `selectIsGuest` (`store/authSelectors.ts`, vrai aussi sans session) ne
 rend pas ce qui est fermé — entrées du classeur et de la palette, tiroirs, Actions ▾, menus d'une carte, liens
 vers une fiche — et les chargements de catalogues, notes, coûts ou journal ne partent pas. Un `403` depuis
-un écran d'invité est un défaut : `refusedCalls` (`e2e/auth.spec.ts`) le cherche.
+un écran d'invité est un défaut : `refusedCalls` (`e2e/auth.spec.ts`) le cherche. Une consigne d'auteur non plus ne
+s'affiche pas : sans lieu, la couverture de l'Accueil dit « LIEU ET PORTRAIT À RENSEIGNER » à un compte, rien
+à l'invité (`sceneCoverModel.ts`).
 
 - **Écran réservé aux comptes** : route sous `AccountRoute` (`App.tsx`), qui rend `AccountRequiredPage`
   (« Cet écran demande un compte. ») sans monter ni télécharger l'écran. Une route nouvelle y entre, sauf si

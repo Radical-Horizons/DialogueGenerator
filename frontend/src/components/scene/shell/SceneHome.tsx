@@ -98,7 +98,7 @@ export function SceneHome({
   const couvertures = view === 'couvertures'
 
   const { shown, searchPending, collections, refreshCollections, filterOptions } = useShownScenes(scenes, canWrite)
-  const covers = useCoverContext(scenes, couvertures)
+  const covers = useCoverContext(scenes, couvertures, canWrite)
   const { resumeScene, offered } = useSceneToResume(scenes, homeRef, onResumeScene)
   const { menu, openMenu, closeMenu, refocusOnNextList } = useSceneMenu(scenes, homeRef)
 
@@ -151,7 +151,7 @@ export function SceneHome({
     )
   }
 
-  const resumeTint = couvertures && resumeScene ? sceneCover(resumeScene, { level: covers.level, index: null }).tint : null
+  const resumeTint = couvertures && resumeScene ? sceneCover(resumeScene, { ...covers, index: null }).tint : null
   // Lavis de page de la vue Couvertures : la teinte de la scène à reprendre, sinon aucun.
   const homeWash = covers.washesOf(resumeTint)?.home
 

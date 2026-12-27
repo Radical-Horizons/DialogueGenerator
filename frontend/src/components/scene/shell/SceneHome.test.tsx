@@ -1295,6 +1295,13 @@ describe('SceneHome — vue Couvertures (20.20 lot C)', () => {
     }
   })
 
+  it('Invité, scène sans lieu ni portrait : la couverture ne lui dit pas ce qu’il reste à renseigner', () => {
+    withAmbiance('pleine')
+    renderHome({ ...AS_GUEST, scenes: [SCENES[0]] })
+    expect(screen.getByTestId('scene-cover')).toHaveAttribute('data-kind', 'initials')
+    expect(screen.queryByTestId('scene-cover-label')).toBeNull()
+  })
+
   it('Réduite : teinte et initiales, aucune requête d’image', () => {
     withAmbiance('reduite')
     renderHome({ scenes: [ILLUSTRATED] })

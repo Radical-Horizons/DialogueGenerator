@@ -23,7 +23,7 @@ export interface SceneCover {
   entryId: string | null
   /** Teinte du lieu ; `null` sans lieu. */
   tint: TintKey | null
-  /** Bas à gauche de la couverture : lieu en capitales, sinon ce qui manque. */
+  /** Bas à gauche de la couverture : lieu en capitales, sinon ce qui manque ; vide pour qui ne peut pas l'écrire. */
   label: string
   /** Initiales du premier PNJ (repli de l'image tant qu'elle n'est pas là). */
   initials: string
@@ -37,6 +37,8 @@ export interface SceneCoverOptions {
   level: AppearanceAmbiance
   /** Index des images (Pleine seulement ; `null` sinon ou tant qu'il n'est pas chargé). */
   index: Record<string, GddImageEntry> | null
+  /** Un invité ne lit pas ce qu'il reste à renseigner. */
+  canWrite: boolean
 }
 
 function illustrated(entryId: string | null | undefined, index: Record<string, GddImageEntry> | null): boolean {
@@ -44,16 +46,17 @@ function illustrated(entryId: string | null | undefined, index: Record<string, G
   return Boolean(key && index?.[key])
 }
 
-export function sceneCover(scene: UnityDialogueMetadata, { level, index }: SceneCoverOptions): SceneCover {
+export function sceneCover(scene: UnityDialogueMetadata, { level, index, canWrite }: SceneCoverOptions): SceneCover {
   const placeName = typeof scene.place_name === 'string' && scene.place_name.trim() ? scene.place_name.trim() : null
   const tint = placeTint({ name: placeName, tint: scene.place_tint })
   const cast = sceneCast(scene)
   const npcs = cast.filter((member) => member.role === 'npc')
   const lead = npcs[0] ?? cast[0] ?? null
+  const labelWithout = (missing: string) => (placeName ? placeName.toLocaleUpperCase('fr') : canWrite ? missing : '')
   const base = {
     tint,
     initials: lead?.initials || '?',
-    label: placeName ? placeName.toLocaleUpperCase('fr') : COVER_NO_PLACE_LABEL,
+    label: labelWithout(COVER_NO_PLACE_LABEL),
     dashed: placeName === null,
   }
   if (level === 'aucune') return { ...base, kind: 'none', entryId: null, alt: '' }
@@ -75,7 +78,7 @@ export function sceneCover(scene: UnityDialogueMetadata, { level, index }: Scene
         entryId: portrait.entryId,
         initials: portrait.initials || base.initials,
         alt: portrait.name,
-        label: placeName ? base.label : COVER_PORTRAIT_NO_PLACE_LABEL,
+        label: labelWithout(COVER_PORTRAIT_NO_PLACE_LABEL),
       }
     }
   }

@@ -138,8 +138,8 @@ export function DialogueSharingModal({
           Partager
         </h2>
         <p style={{ color: theme.text.secondary, fontSize: '0.9rem' }}>
-          Invitez un writer existant par nom d&apos;utilisateur. Il pourra éditer
-          ce dialogue, pas le supprimer.
+          Invitez un autre auteur par son nom d&apos;utilisateur. Il pourra modifier la
+          scène, pas la supprimer.
         </p>
 
         <form onSubmit={handleInvite} style={{ display: 'flex', gap: '0.5rem' }}>
@@ -148,7 +148,7 @@ export function DialogueSharingModal({
             data-testid="dialogue-share-username"
             value={username}
             onChange={(event) => setUsername(event.target.value)}
-            placeholder="username"
+            placeholder="Nom d'utilisateur"
             style={{
               flex: 1,
               padding: '0.5rem 0.75rem',

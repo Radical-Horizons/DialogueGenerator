@@ -9,7 +9,11 @@ import { sceneCoverWantsIndex } from '../sceneCoverModel'
 import type { CoverContext } from './homeTypes'
 
 /** Ce que les couvertures ont en commun : ambiance, index des images, lavis par teinte. */
-export function useCoverContext(scenes: UnityDialogueMetadata[] | null, couvertures: boolean): CoverContext {
+export function useCoverContext(
+  scenes: UnityDialogueMetadata[] | null,
+  couvertures: boolean,
+  canWrite: boolean,
+): CoverContext {
   const { level } = useAmbianceLevel()
   const theme = useAppearanceStore((s) => effectiveTheme(s))
   // Index des images : en Pleine seulement (le hook ne demande rien sinon), et s'il y a une fiche.
@@ -20,6 +24,7 @@ export function useCoverContext(scenes: UnityDialogueMetadata[] | null, couvertu
     return {
       level,
       index,
+      canWrite,
       washesOf: (tint) => {
         if (!tint || level === 'aucune') return null
         let washes = cache.get(tint)
@@ -30,5 +35,5 @@ export function useCoverContext(scenes: UnityDialogueMetadata[] | null, couvertu
         return washes
       },
     }
-  }, [level, index, theme])
+  }, [level, index, canWrite, theme])
 }
