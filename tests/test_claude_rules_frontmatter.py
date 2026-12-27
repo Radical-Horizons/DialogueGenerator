@@ -312,6 +312,7 @@ RENVOIS: dict[str, frozenset[str]] = {
             "frontend/src/components/scene/shell/SceneStatusBar.tsx",
         }
     ),
+    "scene_keyboard.md": frozenset({"frontend/src/components/graph/nodes/TextCardNode.tsx"}),
     "scene_lots.md": frozenset(
         {
             "frontend/src/components/graph/sceneWriteSlots.ts",
@@ -323,6 +324,7 @@ RENVOIS: dict[str, frozenset[str]] = {
     ),
     "scene_mechanics.md": frozenset(
         {
+            "frontend/src/components/graph/nodes/TextCardNode.tsx",
             "frontend/src/components/scene/InSituTextField.tsx",
             "frontend/src/components/scene/intendedEnd.tsx",
             "frontend/src/components/scene/shell/useSceneShortcuts.ts",

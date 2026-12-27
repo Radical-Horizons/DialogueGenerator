@@ -11,6 +11,6 @@ Ce que tu y trouveras :
 - La grille de tests T0–T3 et l'obligation d'exécuter les tests plutôt que de les suggérer.
 - Le protocole d'appel de l'API REST (ne pas réimplémenter la logique backend dans des scripts).
 - Les subagents disponibles et le protocole de revue globale.
-- BMAD 7 : arbre de tickets, `bmad-build`, boucle `/loop-stories`.
+- BMAD 7 : arbre de tickets, `bmad-agent-dev`, boucle `/loop-stories`.
 - Les caveats non évidents (`.env`, auth guest-first, Windows-first, SDK mistralai…).
 - Les préférences utilisateur. Les faits techniques vivent dans la règle de leur thème.

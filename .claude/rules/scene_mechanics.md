@@ -3,11 +3,10 @@ description: "Mécaniques d'une réponse et d'une réplique — puces, popovers,
 paths:
   - "frontend/src/components/scene/mechanics/**"
   - "frontend/src/components/graph/SceneLensToggle.tsx"
-  - "frontend/src/components/graph/nodes/textCard/{ChoiceRow,CardLine,TechnicalIdRow,WriteBody}.tsx"
+  - "frontend/src/components/graph/nodes/textCard/{ChoiceRow,TechnicalIdRow,PendingFooter}.tsx"
   - "frontend/src/store/slices/nodeMechanicsSlice.ts"
   - "frontend/src/utils/{graphMechanicPatches,lineMechanics,attributeSkillTest}.ts"
   - "frontend/src/components/graph/AttributeSkillTestEditor.tsx"
-  - "frontend/src/components/graph/nodes/TextCardNode.tsx"
   - "frontend/src/hooks/useGddStaleIndicator.ts"
 ---
 # Mécaniques : écriture et lentille

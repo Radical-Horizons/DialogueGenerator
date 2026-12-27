@@ -1,0 +1,15 @@
+# Surcharge projet DialogueGenerator pour bmad-agent-dev (BMAD 7.3, plugin bmad-method), le skill qui code une
+# story ; il remplace bmad-build, déprécié. Ses faits vivent sous [agent], pas sous [workflow].
+#
+# Il sert aussi à déboguer, simplifier ou répondre à une revue : les documents de la refonte « Scène » ne se lisent
+# donc que pour un travail qui la touche. Sans eux, une story de scène tirerait son contexte UX de
+# ux-design-specification/ (trois colonnes, Ctrl+S), remplacée (readiness du 2026-11-20, constat B3).
+# Les consignes elles-mêmes sont dans .claude/rules/ui_refonte_scene.md (« Coder une story »).
+
+[agent]
+
+persistent_facts = [
+  "Écrire en français les réponses, les specs et les fichiers de résultat (`*-result.md`).",
+  "Les règles du dépôt sont dans CLAUDE.md et .claude/rules/ : elles priment sur ce workflow. Avant de modifier un fichier, le lire avec l'outil Read, ce qui charge les règles de son thème.",
+  "Si le travail touche un écran, un composant ou un comportement de la scène (Script, Graphe, Jouer, tiroirs, barre d'état, ambiance), lire en entier avant d'écrire du code : {project-root}/.claude/rules/ui_refonte_scene.md, {project-root}/docs/design/refonte-scene/README.md et {project-root}/docs/architecture/refonte-scene-architecture.md.",
+]
