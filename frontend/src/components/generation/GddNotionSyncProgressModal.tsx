@@ -9,6 +9,7 @@ import { redesignBackdrop, redesignShadow, redesignText } from '../../theme/rede
 import { ModalFocusTrap } from '../shared/ModalFocusTrap'
 import { useNarrowInlineSize } from '../../hooks/useNarrowInlineSize'
 import { modalTypography } from '../../theme/responsiveChrome'
+import { layer } from '../../theme/layers'
 
 export interface GddNotionSyncProgressModalProps {
   open: boolean
@@ -59,6 +60,7 @@ export function GddNotionSyncProgressModal({
         aria-modal="true"
         aria-labelledby="gdd-notion-sync-progress-title"
         tabIndex={-1}
+        className="dg-focus-panel"
         style={overlayStyle}
       >
         <div
@@ -192,7 +194,8 @@ export function GddNotionSyncProgressModal({
                 <button
                   type="button"
                   onClick={onUnpause}
-                  style={modalButtonStylePrimary}
+                  className="dg-btn-primary"
+                  style={modalButtonBox}
                 >
                   Continuer
                 </button>
@@ -212,23 +215,19 @@ export function GddNotionSyncProgressModal({
   )
 }
 
-const modalButtonStyle: CSSProperties = {
+const modalButtonBox: CSSProperties = {
   padding: '0.45rem 0.85rem',
   borderRadius: '6px',
+  fontSize: remSize('body'),
+}
+
+const modalButtonStyle: CSSProperties = {
+  ...modalButtonBox,
   border: `1px solid ${theme.button.default.border}`,
   backgroundColor: 'transparent',
   color: redesignText.body,
   cursor: 'pointer',
-  fontSize: remSize('body'),
   fontWeight: 500,
-}
-
-const modalButtonStylePrimary: CSSProperties = {
-  ...modalButtonStyle,
-  borderColor: theme.button.primary.background,
-  backgroundColor: theme.button.primary.background,
-  color: theme.button.primary.color,
-  fontWeight: 600,
 }
 
 const modalButtonStyleDanger: CSSProperties = {
@@ -238,10 +237,9 @@ const modalButtonStyleDanger: CSSProperties = {
 }
 
 const overlayStyle: CSSProperties = {
-  outline: 'none',
   position: 'fixed',
   inset: 0,
-  zIndex: 2000,
+  zIndex: layer.modal,
   backgroundColor: redesignBackdrop.a65,
   display: 'flex',
   alignItems: 'center',

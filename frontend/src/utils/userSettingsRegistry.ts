@@ -29,7 +29,6 @@ export interface UserSettingEntry {
 /** Accès au store du contexte, qui range lui-même sa copie locale (`persist` de Zustand). */
 export interface ContextSettingsAdapter {
   hydrate: (value: unknown) => void
-  waitForLocalRehydrate?: () => Promise<void>
 }
 
 let contextAdapter: ContextSettingsAdapter | null = null
@@ -46,10 +45,6 @@ export function attachContextSettingsAdapter(adapter: ContextSettingsAdapter): u
 
 export function forgetPendingContextHydration(): void {
   pendingContextHydration = undefined
-}
-
-export async function waitForContextRehydrate(): Promise<void> {
-  await contextAdapter?.waitForLocalRehydrate?.()
 }
 
 function isPlainObject(value: unknown): value is Record<string, unknown> {

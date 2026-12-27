@@ -15,18 +15,11 @@ logger = logging.getLogger(__name__)
 
 
 def _find_monolith_file(categories_path: Path, category_key: str) -> Optional[Path]:
-    """Retourne le chemin du monolithe (``_full`` prioritaire) ou ``None``."""
+    """Retourne le chemin du monolithe ou ``None``."""
     if not categories_path.is_dir():
         return None
-    for name in (f"{category_key}_full.json", f"{category_key}.json"):
-        candidate = categories_path / name
-        if candidate.is_file():
-            return candidate
-        lower = name.lower()
-        for child in categories_path.iterdir():
-            if child.is_file() and child.name.lower() == lower:
-                return child
-    return None
+    wanted = f"{category_key}.json".lower()
+    return next((p for p in categories_path.iterdir() if p.is_file() and p.name.lower() == wanted), None)
 
 
 def _extract_list(payload: Any, json_key: str) -> List[Dict[str, Any]]:
@@ -75,23 +68,18 @@ def split_category_to_shards(
         Nombre de fichiers écrits (ou qui seraient écrits en dry-run).
 
     Raises:
-        ValueError: Catégorie inconnue ou non-liste.
+        ValueError: Catégorie inconnue.
         FileNotFoundError: Monolithe absent.
     """
     if category_key not in GDDLoader.CATEGORIES_CONFIG:
         raise ValueError(f"Catégorie inconnue: {category_key}")
-    cfg = GDDLoader.CATEGORIES_CONFIG[category_key]
-    if cfg["type"] is not list:
-        raise ValueError(f"Catégorie non-liste (shards non supportés): {category_key}")
 
     monolith = _find_monolith_file(categories_path, category_key)
     if monolith is None:
-        raise FileNotFoundError(
-            f"Aucun fichier {category_key}.json (ou _full) dans {categories_path}"
-        )
+        raise FileNotFoundError(f"Aucun fichier {category_key}.json dans {categories_path}")
 
     raw = json.loads(monolith.read_text(encoding="utf-8"))
-    items = _extract_list(raw, cfg["key"])
+    items = _extract_list(raw, category_key)
     if not items:
         logger.warning("Aucun enregistrement dict trouvé dans %s", monolith)
         return 0

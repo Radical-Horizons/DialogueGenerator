@@ -9,33 +9,9 @@ from uuid import uuid4
 
 from services.repositories.sqlite.collections_repository import (
     CollectionEntry,
+    CollectionNotFoundError,
     CollectionsRepository,
 )
-from services.repositories.sqlite.dialogues_index_repository import (
-    DialoguesIndexRepository,
-)
-
-
-class CollectionNotFoundError(LookupError):
-    """Collection absente ou hors périmètre du demandeur."""
-
-
-class CollectionDocumentNotFoundError(LookupError):
-    """Un ``document_id`` n'existe pas dans ``dialogues_index``."""
-
-
-@dataclass(frozen=True)
-class CollectionView:
-    """Vue API d'une collection avec ses membres."""
-
-    id: str
-    name: str
-    description: str | None
-    icon: str | None
-    owner_id: str
-    created_at: str
-    updated_at: str
-    dialogue_ids: list[str]
 
 
 @dataclass(frozen=True)
@@ -62,28 +38,9 @@ def _actor_id(current_user: Mapping[str, object]) -> str:
 class CollectionService:
     """CRUD collections + membership, scopé au propriétaire."""
 
-    def __init__(
-        self,
-        *,
-        collections_repository: CollectionsRepository,
-        dialogues_index_repository: DialoguesIndexRepository,
-    ) -> None:
-        """Injecte les repositories SQLite."""
+    def __init__(self, collections_repository: CollectionsRepository) -> None:
+        """Injecte le repository SQLite."""
         self._collections = collections_repository
-        self._index = dialogues_index_repository
-
-    def _to_view(self, entry: CollectionEntry) -> CollectionView:
-        """Enrichit une entrée avec ses ``dialogue_ids``."""
-        return CollectionView(
-            id=entry.id,
-            name=entry.name,
-            description=entry.description,
-            icon=entry.icon,
-            owner_id=entry.owner_id,
-            created_at=entry.created_at,
-            updated_at=entry.updated_at,
-            dialogue_ids=self._collections.list_document_ids(entry.id),
-        )
 
     def _require_owned(
         self,
@@ -103,10 +60,10 @@ class CollectionService:
         name: str,
         description: str | None = None,
         icon: str | None = None,
-    ) -> CollectionView:
+    ) -> CollectionEntry:
         """Crée une collection vide pour l'utilisateur courant."""
         now = _utc_now_iso()
-        entry = self._collections.create(
+        return self._collections.create(
             collection_id=str(uuid4()),
             name=name.strip(),
             description=description,
@@ -115,20 +72,10 @@ class CollectionService:
             created_at=now,
             updated_at=now,
         )
-        return self._to_view(entry)
 
-    def list_for_user(self, current_user: Mapping[str, object]) -> list[CollectionView]:
+    def list_for_user(self, current_user: Mapping[str, object]) -> list[CollectionEntry]:
         """Liste les collections du propriétaire courant."""
-        entries = self._collections.list_for_owner(_actor_id(current_user))
-        return [self._to_view(entry) for entry in entries]
-
-    def get(
-        self,
-        collection_id: str,
-        current_user: Mapping[str, object],
-    ) -> CollectionView:
-        """Retourne une collection possédée."""
-        return self._to_view(self._require_owned(collection_id, current_user))
+        return self._collections.list_for_owner(_actor_id(current_user))
 
     def update(
         self,
@@ -140,7 +87,7 @@ class CollectionService:
         icon: str | None = None,
         clear_description: bool = False,
         clear_icon: bool = False,
-    ) -> CollectionView:
+    ) -> CollectionEntry:
         """Met à jour nom / description / icône d'une collection possédée."""
         entry = self._require_owned(collection_id, current_user)
         new_name = name.strip() if name is not None else entry.name
@@ -163,7 +110,7 @@ class CollectionService:
         )
         if updated is None:
             raise CollectionNotFoundError("Collection introuvable")
-        return self._to_view(updated)
+        return updated
 
     def delete(
         self,
@@ -180,23 +127,17 @@ class CollectionService:
             removed_dialogue_count=removed,
         )
 
-    def _ensure_documents_exist(self, document_ids: list[str]) -> None:
-        """Vérifie que chaque document existe dans l'index."""
-        for document_id in document_ids:
-            if self._index.find_by_document_id(document_id) is None:
-                raise CollectionDocumentNotFoundError(
-                    f"Dialogue introuvable: {document_id}"
-                )
-
     def add_dialogues(
         self,
         collection_id: str,
         current_user: Mapping[str, object],
         document_ids: list[str],
-    ) -> CollectionView:
-        """Ajoute des dialogues (idempotent) à une collection possédée."""
-        self._require_owned(collection_id, current_user)
-        unique_ids = list(dict.fromkeys(document_ids))
-        self._ensure_documents_exist(unique_ids)
-        self._collections.add_documents(collection_id, unique_ids)
-        return self.get(collection_id, current_user)
+    ) -> CollectionEntry:
+        """Ajoute des dialogues (idempotent) à une collection possédée.
+
+        Raises:
+            CollectionNotFoundError: Collection absente ou d'un autre auteur.
+            CollectionDocumentNotFoundError: Un des dialogues n'existe pas.
+        """
+        self._collections.add_documents(collection_id, _actor_id(current_user), document_ids)
+        return self._require_owned(collection_id, current_user)

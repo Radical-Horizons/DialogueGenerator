@@ -85,7 +85,7 @@ describe('askStore (story 20.22)', () => {
   })
 
   it('ouvrir : question préremplie, aperçu du sujet, aucune conversation ni message', async () => {
-    useAskStore.getState().open({ mode: 'gdd', text: 'Qui est la Forgeronne ?', screen: 'accueil' }, 'writer')
+    useAskStore.getState().open({ mode: 'gdd', text: 'Qui est la Forgeronne ?', screen: 'accueil' })
     expect(useAskStore.getState()).toMatchObject({ draft: 'Qui est la Forgeronne ?', mode: 'gdd' })
     expect(useDrawerStore.getState().open).toEqual({ kind: 'ask' })
     await flush()
@@ -104,7 +104,7 @@ describe('askStore (story 20.22)', () => {
   })
 
   it('frappe : l’aperçu n’est relu qu’une fois, 400 ms après la dernière touche', async () => {
-    useAskStore.getState().open({ mode: 'gdd', text: 'Qui', screen: 'accueil' }, 'writer')
+    useAskStore.getState().open({ mode: 'gdd', text: 'Qui', screen: 'accueil' })
     await flush()
     vi.mocked(api.previewAIConversation).mockClear()
     vi.useFakeTimers()
@@ -123,7 +123,7 @@ describe('askStore (story 20.22)', () => {
       user_message: message(0, 'user', 'Qui est la Forgeronne ?'),
       assistant_message: message(1, 'assistant', 'Une artisane [1].'),
     } as never)
-    useAskStore.getState().open({ mode: 'gdd', text: 'Qui est la Forgeronne ?', screen: 'accueil' }, 'writer')
+    useAskStore.getState().open({ mode: 'gdd', text: 'Qui est la Forgeronne ?', screen: 'accueil' })
     await flush()
     await useAskStore.getState().send()
     expect(api.createAIConversation).toHaveBeenCalledWith({ kind: 'gdd_query', question: 'Qui est la Forgeronne ?' })
@@ -135,7 +135,7 @@ describe('askStore (story 20.22)', () => {
 
   it('envoi refusé tant que l’aperçu n’est pas prêt', async () => {
     vi.mocked(api.previewAIConversation).mockReturnValue(new Promise(() => {}))
-    useAskStore.getState().open({ mode: 'gdd', text: 'Qui ?', screen: 'accueil' }, 'writer')
+    useAskStore.getState().open({ mode: 'gdd', text: 'Qui ?', screen: 'accueil' })
     await useAskStore.getState().send()
     expect(api.createAIConversation).not.toHaveBeenCalled()
   })
@@ -146,7 +146,7 @@ describe('askStore (story 20.22)', () => {
       user_message: message(0, 'user', 'Qui est le Cartographe ?'),
       assistant_message: message(1, 'assistant', 'Un savant [1].'),
     } as never)
-    useAskStore.getState().open({ mode: 'gdd', text: 'Qui est la Forgeronne ?', screen: 'accueil' }, 'writer')
+    useAskStore.getState().open({ mode: 'gdd', text: 'Qui est la Forgeronne ?', screen: 'accueil' })
     await flush()
     expect(useAskStore.getState().previewState).toBe('ready')
     vi.useFakeTimers()
@@ -163,18 +163,9 @@ describe('askStore (story 20.22)', () => {
     expect(api.createAIConversation).toHaveBeenCalledWith({ kind: 'gdd_query', question: 'Qui est le Cartographe ?' })
   })
 
-  it('invité : tiroir verrouillé, aucun appel', async () => {
-    useAskStore.getState().open({ mode: 'ui', text: 'Comment ?', screen: 'accueil' }, 'guest')
-    await flush()
-    await useAskStore.getState().send()
-    expect(useAskStore.getState().lock).toBe('guest')
-    expect(api.previewAIConversation).not.toHaveBeenCalled()
-    expect(api.createAIConversation).not.toHaveBeenCalled()
-  })
-
   it('aperçu en 403 : lecture seule', async () => {
     vi.mocked(api.previewAIConversation).mockRejectedValue(axiosError(403))
-    useAskStore.getState().open({ mode: 'gdd', text: 'Qui ?', screen: 'accueil' }, 'writer')
+    useAskStore.getState().open({ mode: 'gdd', text: 'Qui ?', screen: 'accueil' })
     await flush()
     expect(useAskStore.getState().lock).toBe('reader')
   })
@@ -182,17 +173,17 @@ describe('askStore (story 20.22)', () => {
   it('échec du modèle : question remise dans le champ, erreur à réessayer', async () => {
     vi.mocked(api.createAIConversation).mockResolvedValue(conversation())
     vi.mocked(api.postAIConversationMessage).mockRejectedValue(axiosError(502))
-    useAskStore.getState().open({ mode: 'gdd', text: 'Qui ?', screen: 'accueil' }, 'writer')
+    useAskStore.getState().open({ mode: 'gdd', text: 'Qui ?', screen: 'accueil' })
     await flush()
     await useAskStore.getState().send()
-    expect(useAskStore.getState()).toMatchObject({ turnError: 'model', draft: 'Qui ?', sending: false })
+    expect(useAskStore.getState()).toMatchObject({ turnError: 'La réponse a échoué.', draft: 'Qui ?', sending: false })
     expect(useAskStore.getState().conversation?.id).toBe('conv')
   })
 
   it('budget atteint (429 QUOTA_EXCEEDED) : envoi bloqué, quota lu', async () => {
     vi.mocked(api.createAIConversation).mockResolvedValue(conversation())
     vi.mocked(api.postAIConversationMessage).mockRejectedValue(axiosError(429, 'QUOTA_EXCEEDED'))
-    useAskStore.getState().open({ mode: 'gdd', text: 'Qui ?', screen: 'accueil' }, 'writer')
+    useAskStore.getState().open({ mode: 'gdd', text: 'Qui ?', screen: 'accueil' })
     await flush()
     await useAskStore.getState().send()
     expect(useAskStore.getState()).toMatchObject({ budgetBlocked: true, draft: 'Qui ?' })
@@ -201,7 +192,7 @@ describe('askStore (story 20.22)', () => {
   it('conversation pleine (409) : plus de tour', async () => {
     vi.mocked(api.createAIConversation).mockResolvedValue(conversation())
     vi.mocked(api.postAIConversationMessage).mockRejectedValue(axiosError(409, 'conversation_full'))
-    useAskStore.getState().open({ mode: 'gdd', text: 'Qui ?', screen: 'accueil' }, 'writer')
+    useAskStore.getState().open({ mode: 'gdd', text: 'Qui ?', screen: 'accueil' })
     await flush()
     await useAskStore.getState().send()
     expect(useAskStore.getState().full).toBe(true)
@@ -211,13 +202,13 @@ describe('askStore (story 20.22)', () => {
     let answer: (value: unknown) => void = () => {}
     vi.mocked(api.createAIConversation).mockResolvedValue(conversation())
     vi.mocked(api.postAIConversationMessage).mockReturnValue(new Promise((resolve) => (answer = resolve)) as never)
-    useAskStore.getState().open({ mode: 'gdd', text: 'Qui ?', screen: 'accueil' }, 'writer')
+    useAskStore.getState().open({ mode: 'gdd', text: 'Qui ?', screen: 'accueil' })
     await flush()
     const sent = useAskStore.getState().send()
     await flush()
     useDrawerStore.getState().closeDrawer()
     expect(useAskStore.getState().sending).toBe(true)
-    useAskStore.getState().open({ mode: 'ui', text: 'Autre', screen: 'accueil' }, 'writer')
+    useAskStore.getState().open({ mode: 'ui', text: 'Autre', screen: 'accueil' })
     expect(useAskStore.getState()).toMatchObject({ mode: 'gdd', pendingQuestion: 'Qui ?' })
     expect(useDrawerStore.getState().open).toEqual({ kind: 'ask' })
     answer({ user_message: message(0, 'user', 'Qui ?'), assistant_message: message(1, 'assistant', 'Elle.') })
@@ -226,11 +217,11 @@ describe('askStore (story 20.22)', () => {
   })
 
   it('tiroir fermé : la question est oubliée ; tiroir impossible (téléphone) : rien ne s’ouvre', () => {
-    useAskStore.getState().open({ mode: 'ui', text: 'Comment ?', screen: 'accueil' }, 'writer')
+    useAskStore.getState().open({ mode: 'ui', text: 'Comment ?', screen: 'accueil' })
     useDrawerStore.getState().setAllowed('ask', false)
     expect(useAskStore.getState()).toMatchObject({ draft: '', previewState: 'idle' })
     vi.mocked(api.previewAIConversation).mockClear()
-    useAskStore.getState().open({ mode: 'ui', text: 'Comment ?', screen: 'accueil' }, 'writer')
+    useAskStore.getState().open({ mode: 'ui', text: 'Comment ?', screen: 'accueil' })
     expect(useAskStore.getState().draft).toBe('')
     expect(api.previewAIConversation).not.toHaveBeenCalled()
   })

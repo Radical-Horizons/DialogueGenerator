@@ -18,21 +18,25 @@ from typing import Any, Callable, Dict, List, Mapping, Optional, Sequence, Set, 
 
 from pydantic import BaseModel, ConfigDict, ValidationError
 
-from api.schemas.context import (
-    ContextSelectionResult,
+from models.context_selection import (
     SectionFilters,
-    SelectContextRequest,
     SelectedElement,
     SelectedElements,
-    SelectionDecision,
     SelectionJustification,
     SelectionReason,
+)
+from models.gdd_search import (
+    ContextSelectionResult,
+    SearchFallbackReason,
+    SelectContextRequest,
+    SelectionDecision,
     SelectionTrace,
     imposed_and_excluded_message,
 )
 from constants import ModelNames
 from core.llm.llm_client import ILLMClient
-from core.llm.tool_calling import ToolCallingUnsupportedError, ToolTurn, ToolTurnError, ToolTurnUsage
+from core.llm.answers import CallUsage
+from core.llm.tool_calling import ToolCallingUnsupportedError, ToolTurn, ToolTurnError
 from factories.llm_factory import LLMClientFactory
 from models.llm_usage import SELECT_CONTEXT_ENDPOINT
 from services.configuration_service import ConfigurationService
@@ -44,9 +48,9 @@ from services.gdd_catalog import (
     TYPE_LABELS,
     GddCatalog,
     GddEntry,
-    fold_key,
     resolve_type,
 )
+from utils.text_folding import comparable_name
 from services.gdd_passages import split_passages
 from services.gdd_relation_resolver import looks_like_notion_uuid
 from services.gdd_system_pages import FLAGS, GddSystemPagesReader
@@ -106,7 +110,7 @@ class ImposedAndExcludedError(ValueError):
 class _Fallback(Exception):
     """Recherche sans résultat : seules les fiches imposées restent."""
 
-    def __init__(self, reason: str, detail: str) -> None:
+    def __init__(self, reason: SearchFallbackReason, detail: str) -> None:
         """Garde le code et le détail pour la trace."""
         super().__init__(detail)
         self.reason = reason
@@ -249,7 +253,7 @@ class GddPassageSelector:
         try:
             chosen = await self._choose(search, should_stop)
         except _Fallback as stop:
-            search.trace.fallback_reason = stop.reason  # type: ignore[assignment]
+            search.trace.fallback_reason = stop.reason
             search.trace.fallback_detail = stop.detail
             level = logging.INFO if stop.reason == "cancelled" else logging.WARNING
             logger.log(level, "Recherche dans le GDD sans résultat (%s) : %s", stop.reason, stop.detail)
@@ -296,7 +300,7 @@ class GddPassageSelector:
         except Exception as exc:  # noqa: BLE001 - tout échec du modèle mène aux fiches imposées
             if timer.expired():
                 # L'appel est parti : son entrée est facturée, sa réponse n'est pas connue.
-                search.add_usage(ToolTurnUsage(prompt_tokens=search.input_tokens))
+                search.add_usage(CallUsage(prompt_tokens=search.input_tokens))
                 raise _Fallback("time_limit", f"Pas de réponse en {self.MAX_SECONDS:g} s.") from exc
             raise _Fallback("llm_error", f"{type(exc).__name__} : {exc}") from exc
         search.add_usage(turn.usage)
@@ -311,7 +315,7 @@ class _Search:
         """Prépare la recherche sans modèle (bloquant)."""
         self._limits = limits
         self._request = request
-        self._instructions = fold_key(request.user_instructions)
+        self._instructions = comparable_name(request.user_instructions)
         self._catalog = GddCatalog(limits._repository, limits._system_pages, exclude=request.exclude)
         self.trace = SelectionTrace(seed=request.seed, max_tokens_target=request.max_tokens_target)
         self.selected = self._hints()
@@ -324,7 +328,7 @@ class _Search:
         self.message = self._message()
         self.input_tokens = count_literal_tokens(_INSTRUCTIONS + json.dumps(_TOOL, ensure_ascii=False) + self.message)
 
-    def add_usage(self, usage: ToolTurnUsage) -> None:
+    def add_usage(self, usage: CallUsage) -> None:
         """Ajoute les tokens d'un appel à la trace."""
         self.trace.prompt_tokens += usage.prompt_tokens
         self.trace.completion_tokens += usage.completion_tokens
@@ -466,7 +470,7 @@ class _Search:
         """Noms et alias repliés de la fiche que la consigne emploie en toutes lettres."""
         instructions = self._instructions
         return [
-            name for name in dict.fromkeys((fold_key(entry.name), *entry.aliases))
+            name for name in dict.fromkeys((comparable_name(entry.name), *entry.aliases))
             if len(name) > 2 and name in instructions and re.search(rf"(?<!\w){re.escape(name)}(?!\w)", instructions)
         ]
 
@@ -488,10 +492,10 @@ class _Search:
         """
         for ref in self._catalog.unknown_exclusions:
             self._decide("note", ref, "Exclusion sans fiche correspondante.")
-        modes = {fold_key(name): mode for name, mode in self._request.hints_mode.items()}
-        wanted = {fold_key(name) for names in self._request.hints.values() for name in names}
+        modes = {comparable_name(name): mode for name, mode in self._request.hints_mode.items()}
+        wanted = {comparable_name(name) for names in self._request.hints.values() for name in names}
         for name in self._request.hints_mode:
-            if fold_key(name) not in wanted:
+            if comparable_name(name) not in wanted:
                 self._decide("note", name, "Mode donné pour une fiche qui n'est pas imposée.")
         selected: SelectedElements = {}
         refused: set[str] = set()
@@ -512,7 +516,7 @@ class _Search:
                     self._keep(entry, SelectedElement(
                         id=entry.id,
                         mode="full" if entry.type == FLAGS else modes.get(
-                            fold_key(name), modes.get(fold_key(entry.name), "excerpt")
+                            comparable_name(name), modes.get(comparable_name(entry.name), "excerpt")
                         ),
                         justification=SelectionJustification(reason="hint_explicit"),
                     ), selected)

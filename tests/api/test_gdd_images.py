@@ -104,9 +104,7 @@ def test_lecture_sans_image_404(client: TestClient, images: GddImageService) -> 
 def test_id_invalide_422(client: TestClient, images: GddImageService, writer: None, bad: str) -> None:
     """Un id hors UUID / 32 hex est refusé avant tout accès disque."""
     assert client.get(f"/api/v1/gdd-images/{bad}/portrait").status_code in (404, 422)
-    # 405 : avec `frontend/dist` sur le poste, l'app monte le front statique sur `/`, qui reçoit le
-    # chemin normalisé (`..`) et refuse le PUT — refus lui aussi, sans accès au disque des images.
-    assert _upload(client, _png(), entry=bad).status_code in (404, 405, 422)
+    assert _upload(client, _png(), entry=bad).status_code in (404, 422)
     assert client.get(f"/api/v1/gdd-images/{'z' * 32}/portrait").status_code == 422
 
 
@@ -134,13 +132,11 @@ def test_suppression(client: TestClient, images: GddImageService, writer: None) 
 
 
 @pytest.mark.p0
-def test_invite_lit_mais_ne_depose_ni_ne_retire(
+def test_invite_ne_depose_ni_ne_retire(
     client: TestClient, images: GddImageService, guest: None
 ) -> None:
-    """Invité : 403 sur un dépôt au corps valide et sur le retrait ; la lecture reste ouverte."""
+    """Invité : 403 sur un dépôt au corps valide et sur le retrait."""
     images.save(ENTRY, _png())
     assert _upload(client, _png((1, 2, 3))).status_code == 403
     assert client.delete(f"/api/v1/gdd-images/{ENTRY}").status_code == 403
-    assert client.get("/api/v1/gdd-images").status_code == 200
-    assert client.get(f"/api/v1/gdd-images/{ENTRY}/portrait").status_code == 200
     assert images.meta(ENTRY)["source"] == "manual"  # type: ignore[index]

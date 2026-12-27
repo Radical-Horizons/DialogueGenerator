@@ -7,7 +7,7 @@ from pathlib import Path
 from typing import Annotated, Optional
 from zoneinfo import ZoneInfo
 
-from fastapi import APIRouter, Depends, Query, Request, Response, status
+from fastapi import APIRouter, Depends, Query, Response, status
 
 from api.routers.auth import get_current_user
 
@@ -24,7 +24,7 @@ from api.exceptions import (
     NotFoundException,
     ValidationException,
 )
-from api.middleware.billable_user_context import get_billable_user_id
+from services.billable_user import get_billable_user_id
 from api.schemas.llm_usage import (
     AllDialoguesCostResponse,
     ContextRelevanceHistoryEntry,
@@ -51,13 +51,12 @@ from api.schemas.llm_usage import (
     UsagePreviousPeriod,
     UsageReplyResponse,
 )
+from api.utils.dialogue_read_access import readable_dialogue_id
 from services.context_relevance_scoring import extract_generated_plain_text
 from services.configuration_service import ConfigurationService
 from services.document_id_validation import validate_document_id
-from services.document_persistence_service import (
-    DialogueAccessDeniedError,
-    DocumentPersistenceService,
-)
+from services.dialogue_access import DialogueAccessDeniedError
+from services.document_persistence_service import DocumentPersistenceService
 from services.llm_usage_action import action_label
 from services.llm_usage_export import usage_csv
 from services.llm_usage_reply import UsageReply, UsageReplyResolver
@@ -180,8 +179,14 @@ def _reply_response(reply: Optional[UsageReply]) -> Optional[UsageReplyResponse]
     return None if reply is None else UsageReplyResponse(**asdict(reply))
 
 
-def _call_response(call: UsageCall, reply: Optional[UsageReply]) -> LLMUsageRecordResponse:
-    """Ligne d'historique d'un appel."""
+def _call_response(
+    call: UsageCall, reply: Optional[UsageReply], *, shows_error: bool
+) -> LLMUsageRecordResponse:
+    """Ligne d'historique d'un appel.
+
+    ``shows_error`` : le message d'un échec peut citer la réponse du modèle, donc le texte d'une
+    scène ; seuls l'auteur de l'appel et l'administrateur le lisent.
+    """
     record = call.record
     return LLMUsageRecordResponse(
         request_id=record.request_id,
@@ -195,7 +200,7 @@ def _call_response(call: UsageCall, reply: Optional[UsageReply]) -> LLMUsageReco
         success=record.success,
         endpoint=record.endpoint,
         k_variants=record.k_variants,
-        error_message=record.error_message,
+        error_message=record.error_message if shows_error else None,
         action=call.action,
         action_label=action_label(call.action),
         account_label=account_label(call.account),
@@ -272,7 +277,8 @@ def get_usage_history(
 ) -> LLMUsageHistoryResponse:
     """Appels d'une période, tous comptes confondus, triés puis paginés.
 
-    Chaque compte voit les mêmes lignes ; seule la réplique dépend du droit de lire sa scène.
+    Chaque compte voit les mêmes lignes ; seuls dépendent du lecteur la réplique (droit de lire sa
+    scène) et le message d'un échec (auteur de l'appel).
 
     Args:
         current_user: Lecteur (droit d'ouvrir la scène d'une réplique).
@@ -300,8 +306,16 @@ def get_usage_history(
         calls = sort_calls(filter_calls(period_calls, model, account), sort)
         served = calls[(page - 1) * page_size : page * page_size]
         replies = _reply_resolver(persistence_service, config_service, usage_service, current_user)
+        reader = None if current_user.get("role") == "admin" else get_billable_user_id()
         return LLMUsageHistoryResponse(
-            records=[_call_response(call, replies.resolve(call.record)) for call in served],
+            records=[
+                _call_response(
+                    call,
+                    replies.resolve(call.record),
+                    shows_error=reader is None or call.record.billable_user_id == reader,
+                )
+                for call in served
+            ],
             total=len(calls),
             page=page,
             page_size=page_size,
@@ -325,8 +339,7 @@ def get_usage_history(
     status_code=status.HTTP_200_OK,
 )
 def get_dialogue_costs(
-    dialogue_id: str,
-    request: Request,
+    dialogue_id: Annotated[str, Depends(readable_dialogue_id)],
     usage_service: Annotated[LLMUsageService, Depends(get_llm_usage_service)],
     request_id: Annotated[str, Depends(get_request_id)],
 ) -> DialogueCostResponse:
@@ -334,7 +347,6 @@ def get_dialogue_costs(
 
     Args:
         dialogue_id: Identifiant du dialogue (nom du fichier JSON Unity).
-        request: La requête HTTP.
         usage_service: Service de tracking injecté.
         request_id: ID de la requête.
 
@@ -371,8 +383,7 @@ def get_dialogue_costs(
     status_code=status.HTTP_200_OK,
 )
 def get_generation_logs(
-    dialogue_id: str,
-    request: Request,
+    dialogue_id: Annotated[str, Depends(readable_dialogue_id)],
     usage_service: Annotated[LLMUsageService, Depends(get_llm_usage_service)],
     request_id: Annotated[str, Depends(get_request_id)],
     start_date: Optional[date] = Query(default=None, description="Date de début (incluse)"),
@@ -414,7 +425,7 @@ def get_generation_logs(
     status_code=status.HTTP_200_OK,
 )
 def get_node_context_relevance(
-    dialogue_id: str,
+    dialogue_id: Annotated[str, Depends(readable_dialogue_id)],
     node_id: str,
     usage_service: Annotated[LLMUsageService, Depends(get_llm_usage_service)],
     request_id: Annotated[str, Depends(get_request_id)],
@@ -475,7 +486,7 @@ def get_node_context_relevance(
     status_code=status.HTTP_200_OK,
 )
 def get_node_context_section_usage(
-    dialogue_id: str,
+    dialogue_id: Annotated[str, Depends(readable_dialogue_id)],
     node_id: str,
     usage_service: Annotated[LLMUsageService, Depends(get_llm_usage_service)],
     request_id: Annotated[str, Depends(get_request_id)],
@@ -528,7 +539,7 @@ def get_node_context_section_usage(
     status_code=status.HTTP_200_OK,
 )
 def get_dialogue_context_relevance_history(
-    dialogue_id: str,
+    dialogue_id: Annotated[str, Depends(readable_dialogue_id)],
     usage_service: Annotated[LLMUsageService, Depends(get_llm_usage_service)],
     request_id: Annotated[str, Depends(get_request_id)],
 ) -> ContextRelevanceHistoryResponse:
@@ -570,15 +581,19 @@ def get_dialogue_context_relevance_history(
     status_code=status.HTTP_200_OK,
 )
 def get_all_dialogues_costs(
-    request: Request,
+    current_user: Annotated[dict[str, object], Depends(get_current_user)],
     usage_service: Annotated[LLMUsageService, Depends(get_llm_usage_service)],
+    persistence_service: Annotated[
+        DocumentPersistenceService, Depends(get_document_persistence_service)
+    ],
     request_id: Annotated[str, Depends(get_request_id)],
 ) -> AllDialoguesCostResponse:
-    """Liste tous les dialogues avec leurs coûts agrégés, triés par coût décroissant (AC#3).
+    """Coûts agrégés des dialogues que l'utilisateur peut lire, triés par coût décroissant (AC#3).
 
     Args:
-        request: La requête HTTP.
+        current_user: Lecteur ; un dialogue qui ne lui est pas ouvert n'est pas nommé.
         usage_service: Service de tracking injecté.
+        persistence_service: Droits sur les dialogues.
         request_id: ID de la requête.
 
     Returns:
@@ -588,7 +603,11 @@ def get_all_dialogues_costs(
         InternalServerException: Si la récupération échoue.
     """
     try:
-        summaries = usage_service.get_all_dialogues_costs()
+        summaries = [
+            summary
+            for summary in usage_service.get_all_dialogues_costs()
+            if persistence_service.access.capabilities(summary["dialogue_id"], current_user).can_read
+        ]
         return AllDialoguesCostResponse(
             dialogues=[DialogueCostSummaryEntry(**s) for s in summaries],
             total_dialogues=len(summaries),
@@ -604,16 +623,40 @@ def get_all_dialogues_costs(
         )
 
 
+def _editable_dialogue_id(
+    dialogue_id: str,
+    persistence_service: DocumentPersistenceService,
+    current_user: dict[str, object],
+    request_id: str,
+) -> str:
+    """Identifiant normalisé d'un dialogue que l'utilisateur peut écrire (bloquant).
+
+    Raises:
+        AuthorizationException: Identifiant invalide, dialogue inconnu ou d'un autre auteur.
+    """
+    try:
+        document_id = validate_document_id(dialogue_id)
+        persistence_service.access.require_edit(document_id, current_user)
+    except (ValueError, DialogueAccessDeniedError) as exc:
+        raise AuthorizationException(
+            message="Dialogue non modifiable par cet utilisateur", request_id=request_id
+        ) from exc
+    return document_id
+
+
 @router.post(
     "/nodes/{node_id}/mark-deleted",
     status_code=status.HTTP_200_OK,
 )
 def mark_node_deleted(
     node_id: str,
-    request: Request,
+    dialogue_id: Annotated[str, Query(max_length=205)],
+    current_user: Annotated[dict[str, object], Depends(get_current_user)],
     usage_service: Annotated[LLMUsageService, Depends(get_llm_usage_service)],
+    persistence_service: Annotated[
+        DocumentPersistenceService, Depends(get_document_persistence_service)
+    ],
     request_id: Annotated[str, Depends(get_request_id)],
-    dialogue_id: Annotated[Optional[str], Query(max_length=205)] = None,
 ) -> dict:
     """Marque un nœud comme supprimé dans l'historique des coûts (AC#5).
 
@@ -622,20 +665,22 @@ def mark_node_deleted(
 
     Args:
         node_id: ID du nœud supprimé.
-        request: La requête HTTP.
+        dialogue_id: Dialogue du nœud ; un nœud homonyme d'un autre dialogue reste actif.
+        current_user: Auteur, qui doit pouvoir écrire ce dialogue.
         usage_service: Service de tracking injecté.
+        persistence_service: Droits sur les dialogues.
         request_id: ID de la requête.
-        dialogue_id: Dialogue du nœud (optionnel) : sans lui, un nœud homonyme d'un
-            autre dialogue est aussi marqué.
 
     Returns:
         Confirmation avec found=True si le record a été mis à jour.
 
     Raises:
+        AuthorizationException: Dialogue non modifiable par l'auteur.
         InternalServerException: Si la mise à jour échoue.
     """
+    document_id = _editable_dialogue_id(dialogue_id, persistence_service, current_user, request_id)
     try:
-        found = usage_service.mark_node_deleted(node_id, dialogue_id)
+        found = usage_service.mark_node_deleted(node_id, document_id)
         return {"success": True, "node_id": node_id, "found": found}
     except Exception as e:
         logger.exception(
@@ -690,13 +735,9 @@ async def record_option_kept(
     if record is None or record.billable_user_id != get_billable_user_id():
         # Un appel d'un autre utilisateur ne se distingue pas d'un appel absent.
         raise NotFoundException(resource_type="Appel LLM", resource_id=call_id, request_id=request_id)
-    try:
-        document_id = validate_document_id(body.dialogue_id)
-        await asyncio.to_thread(persistence_service.require_edit, document_id, current_user)
-    except (ValueError, DialogueAccessDeniedError) as exc:
-        raise AuthorizationException(
-            message="Dialogue non modifiable par cet utilisateur", request_id=request_id
-        ) from exc
+    document_id = await asyncio.to_thread(
+        _editable_dialogue_id, body.dialogue_id, persistence_service, current_user, request_id
+    )
     if record.dialogue_id and record.dialogue_id != document_id:
         # Un appel rattaché à un autre dialogue ne se réattribue pas : les coûts par nœud
         # et les conversations IA de ce dialogue-là le perdraient.

@@ -8,6 +8,7 @@ import { estimateCost } from '../api/graph'
 import { useRedoEstimate } from '../components/scene/slot/useRedoInstructions'
 import { useWriteSlotEstimate } from '../components/scene/slot/useWriteSlotEstimate'
 import { useGraphStore } from '../store/graphStore'
+import { openScene } from '../testFixtures/openScene'
 import { useSceneProfileStore } from '../store/sceneProfileStore'
 
 vi.mock('../api/graph', () => ({ estimateCost: vi.fn(() => new Promise(() => {})) }))
@@ -56,7 +57,7 @@ beforeEach(() => {
     ],
     status: 'ready',
   })
-  useGraphStore.setState({
+  openScene({
     nodes: [node],
     selectedNodeId: 'START',
     scene: {
@@ -108,7 +109,7 @@ describe('estimation : la fiche de scène', () => {
 
   it('régénération : la réponse visée suit sa clé quand son rang change', async () => {
     const setChoices = (...ids: string[]) =>
-      useGraphStore.setState({
+      openScene({
         nodes: [
           { ...node, data: { ...node.data, choices: ids.map((choiceId) => ({ choiceId, text: choiceId, targetNode: 'END' })) } },
           { ...node, id: 'suite', data: { ...node.data, id: 'suite' } },

@@ -194,7 +194,8 @@
   position: fixed;
   bottom: 20px;
   right: 20px;
-  z-index: 9999;
+  /* Dans la fenêtre qui affiche les coûts, elle-même une couche. */
+  z-index: 5;
   min-width: 260px;
   padding: 14px 20px;
   background: var(--dg-surface-node);

@@ -18,12 +18,13 @@ from api.routers import context_select
 from api.routers.auth import get_current_user
 from constants import ModelNames
 from core.llm.llm_client import DummyLLMClient
-from core.llm.tool_calling import ToolTurnError, ToolTurnUsage
+from core.llm.answers import CallUsage
+from core.llm.tool_calling import ToolTurnError
 from services import gdd_catalog
 from services.context_search_stops import ContextSearchStops
-from services.document_persistence_service import DialogueAccessDeniedError
+from services.dialogue_access import DialogueAccessDeniedError
 from services.gdd_passage_selector import GddPassageSelector
-from services.llm_call_provenance import report_llm_cost
+from services.llm_call_provenance import BilledCall, report_llm_cost
 from services.llm_pricing_service import LLMPricingService
 from tests.fixtures.mini_gdd import AMBRE
 from tests.fixtures.scripted_selection import (
@@ -111,7 +112,7 @@ def test_success_returns_selection_context_and_trace(client: TestClient, api: Si
     [
         pytest.param([RuntimeError("panne")], 60.0, "llm_error", id="erreur-du-modele"),
         pytest.param(
-            [ToolTurnError("Coupée", ToolTurnUsage(900, 100, 1000), output_limit_reached=True)], 60.0, "token_limit",
+            [ToolTurnError("Coupée", CallUsage(900, 100, 1000), output_limit_reached=True)], 60.0, "token_limit",
             id="reponse-coupee",
         ),
         pytest.param([30.0], 0.02, "time_limit", id="limite-de-duree"),
@@ -178,7 +179,7 @@ def _spending(steps: Sequence[Step], cost_usd: float) -> ClosingClient:
         try:
             return await turn(**options)
         finally:
-            report_llm_cost(cost_usd)
+            report_llm_cost(BilledCall(cost_usd, prompt_tokens=9_000, completion_tokens=200))
 
     model.run_tool_turn = billed  # type: ignore[method-assign]
     return model
@@ -307,8 +308,8 @@ def test_reader_of_the_scene_is_refused_before_any_turn(client: TestClient, api:
     """Scène ouverte en lecture seule : 403, ni contrôle du budget ni tour."""
     model = api.play([choose()])
     persistence = MagicMock()
-    persistence.is_registered.return_value = True
-    persistence.require_edit.side_effect = DialogueAccessDeniedError("lecture seule")
+    persistence.access.is_registered.return_value = True
+    persistence.access.require_edit.side_effect = DialogueAccessDeniedError("lecture seule")
     app.dependency_overrides[dependencies.get_document_persistence_service] = lambda: persistence
     try:
         response = client.post(URL, json={"user_instructions": "Une scène", "dialogue_id": "scene-lue"})
@@ -404,10 +405,8 @@ def _found(page_id: str, include: List[str]) -> Dict[str, Any]:
     }
 
 
-@pytest.mark.parametrize("role", ["admin", "guest"])
-def test_status_reads_the_loaded_gdd_without_model(client: TestClient, api: SimpleNamespace, role: str) -> None:
-    """Fiche partie et sections parties, par type et id ; un invité lit, aucun tour ni budget."""
-    app.dependency_overrides[get_current_user] = lambda: {"id": "1", "username": role, "role": role}
+def test_status_reads_the_loaded_gdd_without_model(client: TestClient, api: SimpleNamespace) -> None:
+    """Fiche partie et sections parties, par type et id ; aucun tour ni budget."""
     model = api.play([choose()])
     gone = "90000000-0000-4000-8000-000000000009"
     body = {"selected_elements": {"characters": {

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import logging
+import time
 from datetime import datetime, timezone
 from typing import Any, Mapping
 from uuid import uuid4
@@ -16,6 +17,10 @@ from services.repositories.sqlite.audit_logs_repository import (
 
 logger = logging.getLogger(__name__)
 
+#: L'enregistrement automatique part 50 ms après une frappe : une ligne par auteur, par scène et par
+#: tranche de dix minutes, comme les versions de scène, dit encore qui a modifié quoi et quand.
+SAVE_WINDOW_SECONDS = 10 * 60
+
 
 class AuditLogService:
     """Écrit et consulte les entrées ``audit_logs`` (best-effort à l'écriture)."""
@@ -23,6 +28,40 @@ class AuditLogService:
     def __init__(self, repository: AuditLogsRepository) -> None:
         """Initialise le service avec le repository injecté."""
         self._repository = repository
+        self._saves: dict[tuple[str, object], float] = {}
+
+    def log_dialogue_saved(
+        self,
+        document_id: str,
+        actor: Mapping[str, object],
+        *,
+        revision: int,
+        created: bool,
+    ) -> None:
+        """Inscrit un enregistrement de scène, sauf s'il prolonge un travail déjà inscrit.
+
+        Args:
+            document_id: Scène enregistrée.
+            actor: Auteur de l'enregistrement.
+            revision: Révision écrite.
+            created: Vrai si la scène vient de naître ; toujours inscrit.
+        """
+        key = (document_id, actor.get("id"))
+        now = time.monotonic()
+        self._saves = {
+            saved: at for saved, at in self._saves.items() if now - at < SAVE_WINDOW_SECONDS
+        }
+        if key in self._saves and not created:
+            return
+        entry = self.log_action(
+            action="dialogue.saved",
+            target_type="dialogue",
+            target_id=document_id,
+            actor=actor,
+            metadata={"revision": revision, "created": created},
+        )
+        if entry is not None:
+            self._saves[key] = now
 
     def log_action(
         self,

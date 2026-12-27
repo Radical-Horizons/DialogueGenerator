@@ -1,7 +1,8 @@
 /**
  * Story 20.27 lot B : l'écran Profils d'auteur. Depuis le classeur d'une scène, une voix se crée,
  * s'écrit (relue par GET), passe Privée puis se supprime ; un template se renomme dans l'éditeur
- * qui s'enregistre seul (relu par GET) puis revient à sa version d'avant. L'invité lit sans écrire.
+ * qui s'enregistre seul (relu par GET) puis revient à sa version d'avant. L'écran est fermé aux
+ * invités.
  * Tout ce que la spec crée est retiré dans `finally`.
  */
 import { test, expect, type APIRequestContext } from '@playwright/test'
@@ -139,20 +140,14 @@ test.describe('Profils d’auteur (story 20.27 lot B)', () => {
 test.describe('Profils d’auteur — invité', () => {
   test.use({ storageState: { cookies: [], origins: [] } })
 
-  test('invité : les voix se lisent, rien ne s’écrit', async ({ page }) => {
-    await page.setViewportSize({ width: 1440, height: 900 })
-    await page.goto('/profils')
-    await expect(page.getByTestId('profiles-guest-state')).toHaveText('LECTURE SEULE · INVITÉ', {
-      timeout: E2E_MS.ui,
+  test('invité : l’écran demande un compte, aucune voix ne se demande', async ({ page }) => {
+    const reads: string[] = []
+    page.on('request', (request) => {
+      if (/\/api\/v1\/author-profiles/.test(request.url())) reads.push(request.url())
     })
-    await expect(page.getByTestId('voices-group-prebuilt')).toBeVisible({ timeout: E2E_MS.ui })
-    await expect(page.getByTestId('voices-new')).toHaveCount(0)
-    const firstProvided = page.getByTestId('prebuilt-voice-row').first()
-    if ((await firstProvided.count()) > 0) {
-      await firstProvided.click()
-      await expect(page.getByTestId('prebuilt-voice-view')).toBeVisible()
-      await expect(page.getByTestId('prebuilt-voice-duplicate')).toHaveCount(0)
-    }
-    await expect(page.getByRole('textbox')).toHaveCount(0)
+    await page.goto('/profils')
+    await expect(page.getByRole('heading', { name: 'Cet écran demande un compte.' })).toBeVisible({ timeout: E2E_MS.ui })
+    await expect(page.getByTestId('voices-group-prebuilt')).toHaveCount(0)
+    expect(reads).toEqual([])
   })
 })

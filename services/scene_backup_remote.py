@@ -1,8 +1,9 @@
-"""Copie des archives de scènes dans un dépôt Git privé (story 10.3, R4).
+"""Copie des archives dans un dépôt Git privé (story 10.3, R4).
 
-Un commit par archive : l'arbre du dépôt est le contenu de l'archive, ``manifest.json`` compris,
-donc ``git archive --format=zip`` en rend une que l'application sait lire. Le clone est nu : les
-commits se construisent par ``git fast-import``, sans arbre de travail ni conversion de fins de ligne.
+Un commit par archive : l'arbre du dépôt est le contenu de l'archive sans compte ni secret
+(``read_outside_tree``), donc ``git archive --format=zip`` en rend une que l'application sait lire.
+Le clone est nu : les commits se construisent par ``git fast-import``, sans arbre de travail ni
+conversion de fins de ligne.
 
 Ni l'adresse du dépôt, ni le chemin de la clé, ni la sortie de ``git`` ne vont dans un journal ou
 une erreur : seule la raison en clair sort d'ici.
@@ -20,6 +21,7 @@ import shutil
 import signal
 import stat
 import subprocess
+import sys
 from typing import Callable, Mapping, Sequence
 
 from services.scene_backup_archive import (
@@ -27,7 +29,7 @@ from services.scene_backup_archive import (
     MANIFEST_NAME,
     SceneArchiveUnreadableError,
     parse_manifest,
-    read_archive_tree,
+    read_outside_tree,
 )
 
 logger = logging.getLogger(__name__)
@@ -166,7 +168,7 @@ class SceneBackupRemote:
         parent = tip
         for created_at, path in pending:
             try:
-                tree = read_archive_tree(path)
+                tree = read_outside_tree(path)
             except (SceneArchiveUnreadableError, FileNotFoundError):
                 logger.warning("Archive %s non envoyée : illisible ou retirée.", path.name)
                 continue
@@ -199,7 +201,7 @@ class SceneBackupRemote:
                 encoding="utf-8",
                 newline="\n",
             )
-            if os.name == "posix":
+            if sys.platform != "win32":
                 config.chmod(0o600)
         except OSError as exc:
             logger.error("Clone des sauvegardes impossible à préparer : %s", type(exc).__name__)
@@ -208,7 +210,7 @@ class SceneBackupRemote:
     def _discard_clone(self) -> None:
         if not self._clone.exists():
             return
-        if os.name == "nt":
+        if sys.platform == "win32":
             # Sous Windows, les objets Git sont en lecture seule, donc ineffaçables.
             for path in self._clone.rglob("*"):
                 path.chmod(stat.S_IWRITE)
@@ -263,7 +265,7 @@ class SceneBackupRemote:
         environment = {
             name: value for name, value in os.environ.items() if not name.upper().startswith("GIT_")
         }
-        if os.name == "posix":
+        if sys.platform != "win32":
             # L'unité systemd réduit PATH au venv.
             known = [part for part in environment.get("PATH", "").split(os.pathsep) if part]
             environment["PATH"] = os.pathsep.join(
@@ -304,7 +306,7 @@ class SceneBackupRemote:
                 stdout=subprocess.PIPE,
                 stderr=subprocess.PIPE,
                 env=environment,
-                start_new_session=os.name == "posix",
+                start_new_session=sys.platform != "win32",
                 creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
             )
         except OSError:
@@ -326,7 +328,7 @@ class SceneBackupRemote:
     @staticmethod
     def _kill(process: subprocess.Popen[bytes]) -> None:
         """Arrête git et, sous POSIX, le ssh qu'il a lancé."""
-        if os.name == "posix":
+        if sys.platform != "win32":
             try:
                 os.killpg(process.pid, signal.SIGKILL)
             except ProcessLookupError:

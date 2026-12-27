@@ -14,8 +14,12 @@ import {
   MAX_TRANSIENT_POLL_FAILURES,
   TRANSIENT_POLL_DELAY_MS,
   isTransientPollError,
+  isLotForgotten,
   pollErrorMessage,
 } from './batchJobPolling'
+import { isLotKept, keepLot, readKeptLot } from './keptSelectionLot'
+import { useAuthStore } from './authStore'
+import type { ContextSelection } from '../types/api'
 import type { DialogueRef } from './utils/dialogueOrigin'
 
 function sleep(ms: number): Promise<void> {
@@ -36,13 +40,28 @@ export interface BatchNodeGenerationJobState {
   isPolling: boolean
   /** « Annuler » demandé : le polling continue jusqu'au rapport des nœuds déjà facturés. */
   cancelRequested: boolean
-  /** Rapport prêt à appliquer sur le graphe (consommable une fois). */
+  /** Rapport à poser dans sa scène ; il y reste jusqu'à la fin de sa pose, qui attend un enregistrement. */
   pendingApplyReport: BatchGenerateReport | null
+  /** Pose du rapport en cours : un second passage le poserait deux fois. */
+  isApplying: boolean
   /** Clés des réponses de chaque réplique au départ du lot : à l'arrivée, une réponse a pu changer de rang. */
   choiceKeys: Record<string, string[]>
-  startPolling: (jobId: string, dialogue: DialogueRef, choiceKeys?: Record<string, string[]>) => void
+  /** Contexte envoyé pour chaque réplique : celui à noter sur ses suites, même si la fiche a changé depuis. */
+  contexts: Record<string, ContextSelection>
+  startPolling: (
+    jobId: string,
+    dialogue: DialogueRef,
+    choiceKeys: Record<string, string[]>,
+    contexts: Record<string, ContextSelection>
+  ) => void
+  /**
+   * Reprend le lot gardé que la page ne suit plus (rechargement, suivi coupé), ou le rapport qui
+   * attendait. Faux s'il n'y en a pas.
+   */
+  resumeKeptLot: () => boolean
   cancelActiveJob: () => void
-  clearPendingApply: () => void
+  startApply: () => void
+  finishApply: () => void
   dismissReport: () => void
 }
 
@@ -63,11 +82,31 @@ export const useBatchNodeGenerationJobStore = create<BatchNodeGenerationJobState
     isPolling: false,
     cancelRequested: false,
     pendingApplyReport: null,
+    isApplying: false,
     choiceKeys: {},
+    contexts: {},
 
-    clearPendingApply: () => set({ pendingApplyReport: null }),
+    startApply: () => set({ isApplying: true }),
 
-    dismissReport: () => set({ report: null }),
+    finishApply: () => {
+      keepLot(null)
+      set({ pendingApplyReport: null, isApplying: false })
+    },
+
+    dismissReport: () => {
+      // « Fermer » d'un lot interrompu l'abandonne ; un lot en cours ou à poser reste gardé.
+      if (get().status === 'interrupted') keepLot(null)
+      set({ report: null })
+    },
+
+    resumeKeptLot: () => {
+      const kept = readKeptLot()
+      if (!kept || get().jobId) return false
+      const { jobId, dialogue, choiceKeys, contexts, report } = kept
+      if (report) set({ jobId, dialogue, choiceKeys, contexts, pendingApplyReport: report })
+      else get().startPolling(jobId, dialogue, choiceKeys, contexts)
+      return true
+    },
 
     cancelActiveJob: () => {
       const { jobId, isPolling, cancelRequested } = get()
@@ -80,9 +119,11 @@ export const useBatchNodeGenerationJobStore = create<BatchNodeGenerationJobState
       })
     },
 
-    startPolling: (jobId, dialogue, choiceKeys = {}) => {
+    startPolling: (jobId, dialogue, choiceKeys, contexts) => {
       pollGeneration += 1
       const generation = pollGeneration
+      const lot = { jobId, dialogue, choiceKeys, contexts }
+      keepLot(lot)
       set({
         jobId,
         dialogue,
@@ -96,6 +137,7 @@ export const useBatchNodeGenerationJobStore = create<BatchNodeGenerationJobState
         cancelRequested: false,
         pendingApplyReport: null,
         choiceKeys,
+        contexts,
       })
 
       void (async () => {
@@ -113,9 +155,25 @@ export const useBatchNodeGenerationJobStore = create<BatchNodeGenerationJobState
               await sleep(TRANSIENT_POLL_DELAY_MS)
               continue
             }
-            const message = pollErrorMessage(err, 'Erreur polling génération batch')
-            set({ isPolling: false, status: 'error', error: message })
-            toastManager.show(message, 'error', 8000)
+            // Déconnecté en cours de lot : l'invité reçoit « introuvable », le lot attend le compte.
+            if (useAuthStore.getState().user?.role === 'guest') {
+              set({ jobId: null, isPolling: false, status: null })
+              return
+            }
+            const message = pollErrorMessage(err, 'Suivi du lot interrompu')
+            // Sans `jobId`, `resumeKeptLot` reprend le lot : bouton, retour dans la scène, lot suivant.
+            set({ jobId: null, isPolling: false, status: 'error', error: message })
+            if (isLotForgotten(err)) {
+              keepLot(null)
+              toastManager.show(message, 'error', 8000)
+              return
+            }
+            toastManager.show(
+              `${message}\nSes répliques ne sont pas perdues : le serveur les garde une heure.`,
+              'error',
+              undefined,
+              [{ label: 'Reprendre le suivi', action: () => void get().resumeKeptLot() }]
+            )
             return
           }
           if (generation !== pollGeneration) return
@@ -155,13 +213,15 @@ export const useBatchNodeGenerationJobStore = create<BatchNodeGenerationJobState
                 ? { ...status.report, cancelled: true }
                 : (status.report ?? null)
             const kept = report?.total_nodes_generated ?? 0
+            // Un lot en erreur ou annulé garde ses nœuds : ils sont déjà facturés.
+            const pendingApplyReport = outcome === 'error' && kept === 0 ? null : report
+            keepLot(pendingApplyReport && { ...lot, report: pendingApplyReport })
             set({
               status: outcome,
               report,
               isPolling: false,
               cancelRequested: false,
-              // Un lot en erreur ou annulé garde ses nœuds : ils sont déjà facturés.
-              pendingApplyReport: outcome === 'error' && kept === 0 ? null : report,
+              pendingApplyReport,
             })
             if (outcome === 'error') {
               const message = status.error || 'Erreur génération batch'
@@ -191,3 +251,10 @@ export const useBatchNodeGenerationJobStore = create<BatchNodeGenerationJobState
     },
   })
 )
+
+/** Vrai si recharger la page perdrait un lot payé : en route, interrompu, ou rapport qui attend sa scène. */
+export function wouldLoseSelectionLot(): boolean {
+  const { jobId, isPolling, status, report, pendingApplyReport } = useBatchNodeGenerationJobStore.getState()
+  const held = isPolling || pendingApplyReport !== null || (status === 'interrupted' && report !== null)
+  return held && !isLotKept(jobId, pendingApplyReport !== null)
+}

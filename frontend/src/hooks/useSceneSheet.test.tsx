@@ -1,6 +1,7 @@
 import { act, renderHook } from '@testing-library/react'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { useGraphStore } from '../store/graphStore'
+import { openScene } from '../testFixtures/openScene'
 import type { SceneSheet } from '../utils/sceneSheet'
 import { useSceneGeneration, useSceneSheet } from './useSceneSheet'
 
@@ -13,7 +14,7 @@ const node = (id: string, speaker: string) => ({
 
 describe('useSceneSheet — fiche déduite', () => {
   beforeEach(() => {
-    useGraphStore.setState({ scene: null, nodes: [node('START', 'Voknir'), node('node-a', 'Voknir')] })
+    openScene({ scene: null, nodes: [node('START', 'Voknir'), node('node-a', 'Voknir')] })
   })
 
   it('un déplacement ne recalcule pas la fiche, un changement de locuteur oui', () => {
@@ -30,7 +31,7 @@ describe('useSceneSheet — fiche déduite', () => {
     expect(result.current).toBe(before)
     expect(renders).toBe(rendersBefore)
 
-    act(() => useGraphStore.setState({ nodes: [node('START', 'Uresaïr'), node('node-a', 'Uresaïr')] }))
+    act(() => openScene({ nodes: [node('START', 'Uresaïr'), node('node-a', 'Uresaïr')] }))
     expect(result.current).not.toBe(before)
     expect(JSON.stringify(result.current)).toContain('Uresaïr')
   })
@@ -61,7 +62,7 @@ const STORED: SceneSheet = {
 
 describe('à la frappe', () => {
   beforeEach(() => {
-    useGraphStore.setState({ scene: null, nodes: [node('START', 'Voknir'), node('node-a', 'Voknir')] })
+    openScene({ scene: null, nodes: [node('START', 'Voknir'), node('node-a', 'Voknir')] })
   })
 
   it('fiche déduite : inchangée, jusqu’à la réplique qui nomme le PJ', () => {

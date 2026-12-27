@@ -1,44 +1,28 @@
-# DialogueGenerator Frontend
+# Interface de DialogueGenerator
 
-Application React TypeScript pour l'interface web de DialogueGenerator.
-
-✅ **Interface principale du projet** — Utiliser cette interface pour le développement et la production.
-
-## Installation
+React et TypeScript, construits par Vite. À lancer avec l'API, depuis la racine du dépôt :
 
 ```bash
-npm install
+npm run dev          # interface sur http://localhost:3000, API sur 4243
 ```
 
-## Développement
+Aucune configuration n'est nécessaire : Vite relaie `/api` vers le port 4243. Installer, changer de
+port, dépanner : [guide de développement](../docs/guides/DEVELOPMENT.md).
 
-```bash
-npm run dev
-```
+| Commande (`npm --prefix frontend run …`) | Effet |
+|---|---|
+| `typecheck` | vérifie les types ; ni Vite ni Vitest ne le font |
+| `lint` | ESLint |
+| `test:quick` | tests des fichiers modifiés |
+| `build` | version de production dans `dist/` |
 
-L'application sera accessible sur http://localhost:3000
+| Dossier (`src/`) | Contenu |
+|---|---|
+| `api/` | appels à l'API |
+| `components/` | écrans et composants, par domaine |
+| `hooks/` | logique partagée entre composants |
+| `store/` | état (Zustand) |
+| `theme/` | couleurs, tailles et durées ; jamais en dur ailleurs |
+| `types/`, `utils/` | types, fonctions pures |
 
-## Build de production
-
-```bash
-npm run build
-```
-
-Les fichiers de production seront dans le dossier `dist/`.
-
-## Configuration
-
-Créer un fichier `.env` à la racine du projet frontend :
-
-```
-VITE_API_BASE_URL=http://localhost:4242
-```
-
-## Structure
-
-- `src/api/` - Client API et endpoints
-- `src/components/` - Composants React
-- `src/store/` - State management (Zustand)
-- `src/types/` - Types TypeScript
-- `src/hooks/` - React hooks personnalisés
-
+Organisation d'ensemble : [architecture](../docs/architecture/architecture.md).

@@ -2,7 +2,7 @@
  * Tests du modal A/B templates (lancer, historique, pouce, relance).
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen, fireEvent, waitFor, within } from '@testing-library/react'
+import { act, render, screen, fireEvent, waitFor, within } from '@testing-library/react'
 import { TemplateABTestingModal } from './TemplateABTestingModal'
 import type { ABTestResult, Template } from '../../types/template'
 import { useAuthStore } from '../../store/authStore'
@@ -22,7 +22,6 @@ vi.mock('../../api/templates', () => ({
   getAbTestApi: (...args: unknown[]) => mockGet(...args),
   patchAbTestFeedbackApi: (...args: unknown[]) => mockFeedback(...args),
   rerunAbTestApi: (...args: unknown[]) => mockRerun(...args),
-  listMarketplaceTemplatesApi: () => Promise.resolve([]),
 }))
 
 vi.mock('../shared', () => ({
@@ -269,6 +268,37 @@ describe('TemplateABTestingModal', () => {
     expect(await screen.findByTestId('ab-test-overlay')).toBeInTheDocument()
   })
 
+  it('serveur redémarré pendant l’essai : le suivi tient, dit « interrompu », s’arrête et permet de relancer', async () => {
+    vi.useFakeTimers()
+    const running = completedResult({ status: 'running', current: 1, total: 2, winnerTemplateId: null })
+    mockGet
+      .mockResolvedValueOnce(running)
+      .mockRejectedValueOnce(new Error('Network Error'))
+      .mockRejectedValueOnce({ response: { status: 502 } })
+      .mockResolvedValue({ ...running, status: 'interrupted', error: 'Essai coupé par un arrêt du serveur.' })
+    render(
+      <TemplateABTestingModal
+        isOpen
+        onClose={vi.fn()}
+        templates={[template('tpl-a', 'Alpha'), template('tpl-b', 'Beta')]}
+        prebuiltTemplates={[]}
+      />,
+    )
+    fireEvent.change(screen.getByTestId('ab-test-template-a'), { target: { value: 'tpl-a' } })
+    fireEvent.change(screen.getByTestId('ab-test-template-b'), { target: { value: 'tpl-b' } })
+    await act(async () => fireEvent.click(screen.getByTestId('ab-test-launch-btn')))
+    expect(screen.getByTestId('ab-test-status')).toHaveTextContent('Statut : en cours (1/2)')
+    expect(screen.getByTestId('ab-test-rerun-btn')).toBeDisabled()
+
+    await act(async () => vi.advanceTimersByTimeAsync(3000))
+    expect(screen.getByTestId('ab-test-status')).toHaveTextContent('Statut : interrompu (1/2)')
+    expect(screen.getByTestId('ab-test-result-error')).toHaveTextContent('Essai coupé par un arrêt du serveur.')
+    expect(screen.getByTestId('ab-test-rerun-btn')).toBeEnabled()
+    await act(async () => vi.advanceTimersByTimeAsync(3000))
+    expect(mockGet).toHaveBeenCalledTimes(4)
+    vi.useRealTimers()
+  })
+
   it('affiche l’évolution des scores d’un template', async () => {
     mockList.mockResolvedValue([
       {
@@ -327,25 +357,6 @@ describe('TemplateABTestingModal', () => {
     meanScoreA: 8,
     meanScoreB: 5,
   }
-
-  it('invité : historique et résultats lisibles, ni « Lancer », ni « Relancer », ni pouces', async () => {
-    useAuthStore.setState({ user: { id: 'g', username: 'invité', role: 'guest' } as never })
-    mockList.mockResolvedValue([historyItem])
-    render(
-      <TemplateABTestingModal
-        isOpen
-        onClose={vi.fn()}
-        templates={[template('tpl-a', 'Alpha'), template('tpl-b', 'Beta')]}
-        prebuiltTemplates={[]}
-      />,
-    )
-    expect(screen.queryByTestId('ab-test-launch-btn')).not.toBeInTheDocument()
-    expect(screen.getByTestId('ab-test-guest')).toBeInTheDocument()
-    fireEvent.click(await screen.findByTestId('ab-test-history-item-test-1'))
-    expect(await screen.findByTestId('ab-test-winner')).toHaveTextContent('Alpha')
-    expect(screen.queryByTestId('ab-test-rerun-btn')).not.toBeInTheDocument()
-    expect(screen.queryByTestId('ab-test-thumb-up-gen-1')).not.toBeInTheDocument()
-  })
 
   /** Essai dont l'arbre porte une réponse simple, une réponse testée et un renvoi. */
   const TREE = {
@@ -435,10 +446,4 @@ describe('TemplateABTestingModal', () => {
     expect(mockCreateNewScene).toHaveBeenCalledWith({ document: TREE, title: 'Alpha #1' })
   })
 
-  it('invité : l’arbre se lit, sans « Garder comme scène »', async () => {
-    useAuthStore.setState({ user: { id: 'g', username: 'invité', role: 'guest' } as never })
-    const tree = await openTree()
-    expect(tree.getByText('Alors entre.')).toBeInTheDocument()
-    expect(screen.queryByTestId('ab-test-keep-gen-1')).not.toBeInTheDocument()
-  })
 })

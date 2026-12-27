@@ -72,6 +72,10 @@ describe('sceneResumePosition', () => {
     expect(sceneResumePosition(TESTED, [{ choiceIndex: 1 }, { choiceIndex: 0 }])).toBe(
       'réponse 01, renvoi vers Ouverture',
     )
+    // Étape restée d'une suite que cette réponse n'a plus.
+    expect(sceneResumePosition(TESTED, [{ choiceIndex: 1 }, { choiceIndex: 0 }, { choiceIndex: 0 }])).toBe(
+      'réponse 01, renvoi vers Ouverture',
+    )
   })
 
   it('fin voulue : « fin »', () => {

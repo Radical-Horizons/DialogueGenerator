@@ -12,6 +12,7 @@ import {
   redesignSpacing,
   redesignText,
 } from '../../theme/redesignTokens'
+import { layer } from '../../theme/layers'
 import { toastDurationMs, toastManager, type Toast } from '../../store/toastStore'
 import { useToastExpiry } from '../../hooks/useToast'
 
@@ -148,20 +149,10 @@ function ToastComponent({ toast, onRemove }: ToastProps) {
                   action.action()
                   onRemove(toast.id)
                 }}
-                onMouseEnter={(e) => {
-                  e.currentTarget.style.backgroundColor = redesignHairline.rowHover
-                  e.currentTarget.style.borderColor = theme.button.default.hover.border
-                }}
-                onMouseLeave={(e) => {
-                  e.currentTarget.style.backgroundColor = 'transparent'
-                  e.currentTarget.style.borderColor = theme.button.default.border
-                }}
                 style={{
                   height: 28,
                   padding: `0 ${redesignSpacing.sm}px`,
-                  border: `1px solid ${theme.button.default.border}`,
                   borderRadius: `${redesignRadius.control}px`,
-                  backgroundColor: 'transparent',
                   color: action.style === 'primary' ? redesignText.strong : redesignText.body,
                   cursor: 'pointer',
                   fontSize: '12px',
@@ -230,7 +221,7 @@ export function ToastContainer() {
         position: 'fixed',
         top: '1rem',
         right: '1rem',
-        zIndex: 10000,
+        zIndex: layer.notice,
         pointerEvents: 'none',
       }}
     >

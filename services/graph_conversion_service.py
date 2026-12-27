@@ -1,13 +1,16 @@
 """Service de conversion entre format Unity JSON et format ReactFlow."""
 import json
 import logging
-import re
-from typing import List, Dict, Any, Tuple, Optional
+from typing import List, Dict, Any, Tuple
 
 from services.graph_choice_slots import TEST_OUTCOMES, choice_has_test
+from services.unity_document_format import UNITY_SCHEMA_VERSION
 from services.unity_export_normalizer import normalize_unity_export_document
 
 logger = logging.getLogger(__name__)
+
+# Lien issu d'un nœud qui porte lui-même un test (ancien format) → champ du nœud.
+_NODE_OUTCOME_FIELDS: Dict[str, str] = {"success": "successNode", "failure": "failureNode"}
 
 
 class GraphConversionService:
@@ -306,8 +309,11 @@ class GraphConversionService:
         nodes: List[Dict[str, Any]], 
         edges: List[Dict[str, Any]]
     ) -> str:
-        """Convertit un graphe ReactFlow en Unity JSON.
-        
+        """Convertit un graphe ReactFlow en Unity JSON, pour qui juge le graphe affiché.
+
+        Ce n'est pas l'export : ce qui part dans le jeu est le document enregistré
+        (``unity_export_rendering``).
+
         Args:
             nodes: Liste de nœuds ReactFlow.
             edges: Liste d'edges ReactFlow.
@@ -346,17 +352,8 @@ class GraphConversionService:
                 unity_node.pop("successNode", None)
                 unity_node.pop("failureNode", None)
                 
-                # Retirer le champ status avant export Unity (métadonnée éditeur uniquement) (Task 6 - Story 1.4)
-                # Métadonnées éditeur / FR19 : retirées pour export Unity strict.
-                unity_node.pop("status", None)
-                unity_node.pop("contextGddHash", None)
-                unity_node.pop("contextGddContentFingerprint", None)
-                unity_node.pop("gddContextSelectionsSnapshot", None)
-                unity_node.pop("lastGenerationInstructions", None)
-                unity_node.pop("regenerationHistory", None)
-                
-                # Cibles recréées depuis les edges. Les issues d'un choix testé sont gardées à
-                # part : une issue sans arête (``END``) reste celle de la réponse.
+                # Cibles recréées depuis les edges. Les issues d'un choix testé se lisent dans la
+                # réponse, leur source de vérité, comme dans ``graphToDocument``.
                 if "choices" in unity_node:
                     unity_node["choices"] = [dict(choice) for choice in unity_node["choices"]]
                     for choice in unity_node["choices"]:
@@ -371,20 +368,18 @@ class GraphConversionService:
                 
                 unity_nodes.append(unity_node)
             
-            # Reconstruire les connexions depuis les edges
             GraphConversionService._rebuild_connections(unity_nodes, edges)
-            # Après les arêtes, qui priment : même ordre de clés qu'avant pour les issues reliées.
-            # Une issue sans arête ne revient qu'ouverte (``END``, vide) ou vers un nœud exporté :
-            # l'id d'une carte supprimée ou déliée ne doit pas partir en référence pendante.
+            # Une issue ne revient qu'ouverte (``END``, vide) ou vers un nœud exporté : l'id d'une
+            # carte supprimée ou déliée ne doit pas partir en référence pendante.
             exported_ids = {node.get("id") for node in unity_nodes}
             for choice, outcomes in kept_outcomes:
                 for field, value in outcomes.items():
                     if value in (None, "", "END") or value in exported_ids:
-                        choice.setdefault(field, value)
+                        choice[field] = value
 
             # Format canonique : même format que document DialogueGenerator / Unity (schemaVersion + nodes)
             document = normalize_unity_export_document(
-                {"schemaVersion": "1.1.0", "nodes": unity_nodes}
+                {"schemaVersion": UNITY_SCHEMA_VERSION, "nodes": unity_nodes}
             )
             json_content = json.dumps(document, indent=2, ensure_ascii=False)
 
@@ -396,235 +391,34 @@ class GraphConversionService:
             raise ValueError(f"Erreur de conversion: {e}")
 
     @staticmethod
-    def graph_to_unity_document(
-        nodes: List[Dict[str, Any]],
-        edges: List[Dict[str, Any]],
-        *,
-        dialogue_flags: Optional[List[Dict[str, Any]]] = None,
-        title: Optional[str] = None,
-    ) -> Dict[str, Any]:
-        """Convertit un graphe ReactFlow en document Unity canonique pour validation/export.
-
-        Inclut ``dialogueFlags`` et ``title`` lorsque fournis (Story 5.3 / FR51).
-
-        Args:
-            nodes: Nœuds ReactFlow.
-            edges: Arêtes ReactFlow.
-            dialogue_flags: Liaisons GDD racine (RepPalier, seuils).
-            title: Titre document optionnel.
-
-        Returns:
-            Document ``{ schemaVersion, nodes, … }``.
-        """
-        json_content = GraphConversionService.graph_to_unity_json(nodes, edges)
-        document = json.loads(json_content)
-        if dialogue_flags:
-            document["dialogueFlags"] = dialogue_flags
-        if title:
-            document["title"] = title
-        return document
-    
-    @staticmethod
     def _rebuild_connections(unity_nodes: List[Dict[str, Any]], edges: List[Dict[str, Any]]) -> None:
-        """Reconstruit les connexions Unity (nextNode, successNode, etc.) depuis les edges.
+        """Repose sur les nœuds ce que portent les liens : suite, cible d'une réponse, issue d'un nœud.
 
-        Si ``data.choiceIndex`` manque sur l'arête Dialogue→TestNode, déduit l'index depuis
-        l'id ``test-node-…-choice-N`` ou le ``sourceHandle`` ``choice:choiceId``.
+        Les liens d'une barre de test ne posent rien : la réponse porte elle-même ses quatre
+        issues, et l'éditeur envoie ses liens sans dire de quelle issue ils partent.
 
         Args:
             unity_nodes: Liste de nœuds Unity (modifiée in-place).
             edges: Liste d'edges ReactFlow.
         """
-        # Créer un index des nœuds par ID
         nodes_by_id = {node["id"]: node for node in unity_nodes}
-
-        # Map pour trouver le choix correspondant à un TestNode
-        # key: testNodeId, value: (dialogueNodeId, choiceIndex)
-        test_node_to_choice_map: Dict[str, Tuple[str, int]] = {}
-        
-        # Première passe : identifier les TestNodes et leurs choix parents
-        # Supporte les deux formats d'ID:
-        # - legacy: test-node-{dialogueId}-choice-{index}
-        # - stable ADR-008: test:{choiceId} (ou test:__idx_N)
         for edge in edges:
-            source_id = edge.get("source")
+            source_node = nodes_by_id.get(edge.get("source"))
             target_id = edge.get("target")
+            if not source_node or not target_id:
+                continue
             edge_data = edge.get("data", {})
             edge_type = edge_data.get("edgeType")
-            
-            if not source_id or not target_id:
-                continue
-            
-            # Si l'edge va d'un DialogueNode vers un TestNode (via choice handle)
-            source_handle = edge.get("sourceHandle")
-            is_choice_to_test = (
-                target_id.startswith("test-node-") or target_id.startswith("test:")
-            ) and (
-                edge_type == "choice"
-                or (
-                    isinstance(source_handle, str)
-                    and source_handle.startswith("choice:")
-                )
-            )
-            if is_choice_to_test:
-                choice_index = edge_data.get("choiceIndex")
-                # E2E / clients : data.choiceIndex parfois absent après sérialisation ;
-                # id legacy test-node-{dialogueId}-choice-{index} suffit à retrouver l'index.
-                if choice_index is None and target_id.startswith("test-node-"):
-                    match = re.match(
-                        r"^test-node-(.+)-choice-(\d+)$",
-                        target_id,
-                    )
-                    if match:
-                        dialogue_id, idx_str = match.group(1), match.group(2)
-                        if dialogue_id == source_id:
-                            choice_index = int(idx_str)
-                if choice_index is None and isinstance(source_handle, str) and source_handle.startswith(
-                    "choice:"
-                ):
-                    stable = source_handle[7:]
-                    dialogue_node = nodes_by_id.get(source_id)
-                    choices = (
-                        dialogue_node.get("choices")
-                        if isinstance(dialogue_node, dict)
-                        else None
-                    )
-                    if isinstance(choices, list):
-                        for idx, ch in enumerate(choices):
-                            if not isinstance(ch, dict):
-                                continue
-                            cid = ch.get("choiceId")
-                            if cid == stable:
-                                choice_index = idx
-                                break
-                            idx_m = re.match(r"^__idx_(\d+)$", stable)
-                            if idx_m and int(idx_m.group(1)) == idx:
-                                choice_index = idx
-                                break
-                if choice_index is not None:
-                    test_node_to_choice_map[target_id] = (source_id, int(choice_index))
-        
-        # Deuxième passe : reconstruire les connexions
-        for edge in edges:
-            source_id = edge.get("source")
-            target_id = edge.get("target")
-            edge_data = edge.get("data", {})
-            edge_type = edge_data.get("edgeType")
-            source_handle = edge.get("sourceHandle")
-            
-            if not source_id or not target_id:
-                continue
-            
-            # Si l'edge part d'un TestNode vers un nœud de résultat
-            if (
-                source_handle
-                and (source_id.startswith("test-node-") or source_id.startswith("test:"))
-            ):
-                # Trouver le choix parent
-                parent_info = test_node_to_choice_map.get(source_id)
-                if parent_info:
-                    dialogue_node_id, choice_index = parent_info
-                    dialogue_node = nodes_by_id.get(dialogue_node_id)
-                    if dialogue_node and "choices" in dialogue_node:
-                        choices = dialogue_node["choices"]
-                        if 0 <= choice_index < len(choices):
-                            choice = choices[choice_index]
-                            # Mapper le sourceHandle vers le champ test*Node correspondant
-                            if source_handle == "critical-failure":
-                                choice["testCriticalFailureNode"] = target_id
-                            elif source_handle == "failure":
-                                choice["testFailureNode"] = target_id
-                            elif source_handle == "success":
-                                choice["testSuccessNode"] = target_id
-                            elif source_handle == "critical-success":
-                                choice["testCriticalSuccessNode"] = target_id
-                continue
-            
-            source_node = nodes_by_id.get(source_id)
-            if not source_node:
-                continue
-            
-            # Reconstruire selon le type d'edge
-            if edge_type == "success":
-                source_node["successNode"] = target_id
-            elif edge_type == "failure":
-                source_node["failureNode"] = target_id
+            if edge_type in _NODE_OUTCOME_FIELDS:
+                source_node[_NODE_OUTCOME_FIELDS[edge_type]] = target_id
             elif edge_type == "choice":
-                # Ignorer les edges "choice" qui pointent vers un TestNode
-                # (les choix avec test n'ont pas de targetNode direct, seulement les 4 champs test*Node)
-                if target_id.startswith("test-node-") or target_id.startswith("test:"):
-                    continue
+                choices = source_node.get("choices", [])
                 choice_index = edge_data.get("choiceIndex")
-                if choice_index is not None and "choices" in source_node:
-                    choices = source_node["choices"]
-                    if 0 <= choice_index < len(choices):
-                        choices[choice_index]["targetNode"] = target_id
-            else:
-                # Edge par défaut (nextNode)
-                # Ne l'ajouter que si pas de choix ni de test
-                if not source_node.get("choices") and not source_node.get("test"):
-                    source_node["nextNode"] = target_id
-    
-    @staticmethod
-    def calculate_layout(
-        nodes: List[Dict[str, Any]], 
-        edges: List[Dict[str, Any]], 
-        algorithm: str = "dagre",
-        direction: str = "TB"
-    ) -> List[Dict[str, Any]]:
-        """Calcule les positions des nœuds avec un algorithme de layout.
-        
-        Note: Cette version retourne les positions calculées en Python.
-        Pour Dagre, le calcul sera fait côté frontend avec dagre.js.
-        
-        Args:
-            nodes: Liste de nœuds ReactFlow.
-            edges: Liste d'edges ReactFlow.
-            algorithm: Algorithme de layout ("dagre", "manual").
-            direction: Direction du graphe ("TB", "LR", "BT", "RL").
-            
-        Returns:
-            Liste de nœuds avec positions calculées.
-        """
-        if algorithm == "manual":
-            # Layout manuel: positions déjà définies
-            return nodes
-        
-        if algorithm == "dagre":
-            # Pour Dagre, retourner un layout basique en cascade
-            # Le vrai calcul sera fait côté frontend avec dagre.js
-            return GraphConversionService._simple_cascade_layout(nodes, direction)
-        
-        # Par défaut: cascade
-        return GraphConversionService._simple_cascade_layout(nodes, direction)
-    
-    @staticmethod
-    def _simple_cascade_layout(
-        nodes: List[Dict[str, Any]], 
-        direction: str = "TB"
-    ) -> List[Dict[str, Any]]:
-        """Layout simple en cascade (fallback si Dagre pas dispo).
-        
-        Args:
-            nodes: Liste de nœuds.
-            direction: Direction ("TB", "LR").
-            
-        Returns:
-            Nœuds avec positions en cascade.
-        """
-        laid_out_nodes = []
-        
-        for i, node in enumerate(nodes):
-            if direction == "LR":
-                # Left to right
-                position = {"x": i * 300, "y": 0}
-            else:
-                # Top to bottom (défaut)
-                position = {"x": 0, "y": i * 150}
-            
-            laid_out_nodes.append({
-                **node,
-                "position": position
-            })
-        
-        return laid_out_nodes
+                if (
+                    choice_index is not None
+                    and 0 <= choice_index < len(choices)
+                    and not target_id.startswith("test-node-")
+                ):
+                    choices[choice_index]["targetNode"] = target_id
+            elif not source_node.get("choices") and not source_node.get("test"):
+                source_node["nextNode"] = target_id

@@ -77,12 +77,12 @@ describe('WhyButton (story 20.21)', () => {
     expect(api.postAIConversationMessage).not.toHaveBeenCalled()
   })
 
-  it('invité : actif, ouvre le verrou sans aucun appel', async () => {
-    useAuthStore.setState({ isAuthenticated: false, user: null } as never)
+  it('lecteur : actif, ouvre le verrou sans aucun appel', async () => {
+    useGraphStore.setState({ canEditDocument: false })
     vi.mocked(api.previewAIConversation).mockClear()
     render(<WhyButton nodeId="START" />)
     await userEvent.click(screen.getByTestId('why-button'))
-    expect(useDiscussionStore.getState().lock).toBe('guest')
+    expect(useDiscussionStore.getState().lock).toBe('reader')
     expect(api.previewAIConversation).not.toHaveBeenCalled()
   })
 })

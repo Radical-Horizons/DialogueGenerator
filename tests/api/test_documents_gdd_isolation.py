@@ -9,6 +9,7 @@ from fastapi.testclient import TestClient
 from api.main import app
 from api.dependencies import get_config_service, get_context_builder
 from factories.llm_factory import LLMClientFactory
+from services.unity_document_format import UNITY_SCHEMA_VERSION
 
 
 def test_get_document_unchanged_when_separate_gdd_file_touched(tmp_path: Path) -> None:
@@ -17,7 +18,7 @@ def test_get_document_unchanged_when_separate_gdd_file_touched(tmp_path: Path) -
 
     mock = MagicMock(spec=ConfigurationService)
     doc_id = "iso-doc"
-    doc = {"schemaVersion": "1.1.0", "nodes": [{"id": "A", "line": "x"}]}
+    doc = {"schemaVersion": UNITY_SCHEMA_VERSION, "nodes": [{"id": "A", "line": "x"}]}
     (tmp_path / f"{doc_id}.json").write_text(json.dumps(doc), encoding="utf-8")
     mock.get_unity_dialogues_path.return_value = tmp_path
 
@@ -50,7 +51,7 @@ def test_document_get_and_gdd_fingerprint_paths_do_not_invoke_llm(
 
     mock_config = MagicMock(spec=ConfigurationService)
     doc_id = "iso-doc-llm"
-    doc = {"schemaVersion": "1.1.0", "nodes": [{"id": "A", "line": "x"}]}
+    doc = {"schemaVersion": UNITY_SCHEMA_VERSION, "nodes": [{"id": "A", "line": "x"}]}
     (tmp_path / f"{doc_id}.json").write_text(json.dumps(doc), encoding="utf-8")
     mock_config.get_unity_dialogues_path.return_value = tmp_path
 

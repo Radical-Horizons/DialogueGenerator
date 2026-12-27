@@ -31,7 +31,7 @@ export interface SceneBinderProps {
   loadError: boolean
   currentSceneId: string | null
   onOpenScene: (scene: UnityDialogueMetadata) => void
-  /** Faux pour l'invité : les réglages sont en écriture. */
+  /** Faux pour l'invité : ces écrans demandent un compte. */
   showAccountLinks?: boolean
   /** Absent pour l'invité : pas de « + ». */
   onCreateScene?: () => void
@@ -280,27 +280,25 @@ export function SceneBinder({
           </ul>
         )}
       </div>
-      <nav
-        aria-label="Autour des scènes"
-        style={{
-          display: 'flex',
-          flexDirection: 'column',
-          padding: '9px 0 14px',
-          borderTop: `1px solid ${redesignHairline.standard}`,
-        }}
-      >
-        <Link to={FICHES_PATH} data-testid="scene-binder-fiches" style={{ ...footerLinkStyle, ...touchRow }}>
-          Fiches du GDD
-        </Link>
-        <Link to={profilesHref()} data-testid="scene-binder-profiles" style={{ ...footerLinkStyle, ...touchRow }}>
-          Profils d'auteur
-        </Link>
-        {showAccountLinks && (
+      {showAccountLinks && (
+        <nav
+          aria-label="Autour des scènes"
+          style={{
+            display: 'flex',
+            flexDirection: 'column',
+            padding: '9px 0 14px',
+            borderTop: `1px solid ${redesignHairline.standard}`,
+          }}
+        >
+          <Link to={FICHES_PATH} data-testid="scene-binder-fiches" style={{ ...footerLinkStyle, ...touchRow }}>
+            Fiches du GDD
+          </Link>
+          <Link to={profilesHref()} data-testid="scene-binder-profiles" style={{ ...footerLinkStyle, ...touchRow }}>
+            Profils d'auteur
+          </Link>
           <Link to="/usage" style={{ ...footerLinkStyle, ...touchRow }}>
             Usage et coûts
           </Link>
-        )}
-        {showAccountLinks && (
           <Link
             to={settingsHref()}
             data-testid="scene-binder-settings"
@@ -312,8 +310,8 @@ export function SceneBinder({
               CTRL+,
             </span>
           </Link>
-        )}
-      </nav>
+        </nav>
+      )}
     </aside>
   )
 }

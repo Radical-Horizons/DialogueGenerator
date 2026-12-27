@@ -6,8 +6,8 @@ import type React from 'react'
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { theme } from '../../theme'
-import { GRAPH_TOOL_FLOATING_PANEL_Z_INDEX } from './graphToolbarConstants'
 import { redesignShadow } from '../../theme/redesignTokens'
+import { layer } from '../../theme/layers'
 
 const POS_PREFIX = 'graph-tool-float-pos:'
 
@@ -212,7 +212,7 @@ export function GraphToolFloatingShell({
         top: pos.top,
         width,
         maxHeight,
-        zIndex: GRAPH_TOOL_FLOATING_PANEL_Z_INDEX,
+        zIndex: layer.toolPanel,
         display: 'flex',
         flexDirection: 'column',
         overflow: 'hidden',

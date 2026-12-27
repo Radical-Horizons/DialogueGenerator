@@ -8,15 +8,15 @@ import { useDiscussionStore } from '../store/discussionStore'
 import { useEditJournalEntry } from '../store/editJournalStore'
 import { useGraphStore } from '../store/graphStore'
 import { openDialogueId } from '../store/utils/dialogueOrigin'
-import { generatedKey, useWriteSlotStore } from '../store/writeSlotStore'
+import { useWriteSlotStore } from '../store/writeSlotStore'
+import { generatedKey } from '../store/writeSlot/model'
 import type { NodePromptResponse } from '../types/graph'
 import { reconstructNodePromptFromGraph } from '../utils/graphPromptPreview'
 import { composeSceneInstructions, GRAPH_DEFAULT_REPLY_INSTRUCTION } from '../utils/sceneSheet'
 import { usageDialogueId } from '../utils/usageDialogueId'
-import { useIsSceneWriter } from './useNewScene'
 
-/** `none` : aucune génération connue ; `absent` : un invité n'a pas accès aux prompts. */
-export type NodePromptAvailability = 'absent' | 'none' | 'available'
+/** `none` : aucune génération connue. */
+export type NodePromptAvailability = 'none' | 'available'
 
 export const NO_PROMPT_REASON = 'Aucune génération enregistrée pour cette réplique.'
 
@@ -33,7 +33,6 @@ export interface NodePromptState {
 const LOADING: NodePromptState = { data: null, error: null, isLoading: true }
 
 export function useNodePromptAvailability(nodeId: string | null): NodePromptAvailability {
-  const signedIn = useIsSceneWriter()
   const dialogueId = useGraphStore(openDialogueId)
   // Sans historique lu pour ce dialogue (lecteur), rien ne dit « jamais générée ».
   const unknown = useDiscussionStore(
@@ -45,7 +44,6 @@ export function useNodePromptAvailability(nodeId: string | null): NodePromptAvai
   )
   const versions = useEditJournalEntry(nodeId)?.versions
   const generatedVersion = versions?.some(({ kind }) => kind === 'generee' || kind === 'regeneree') ?? false
-  if (!signedIn) return 'absent'
   return unknown || recorded || hasOptions || generatedVersion ? 'available' : 'none'
 }
 

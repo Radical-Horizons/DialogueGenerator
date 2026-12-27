@@ -54,7 +54,7 @@ Avant les tests du spec, un `beforeAll` :
 1. **Clé API** : `GET /health/detailed` → check `llm_connectivity`. Si `status !== 'healthy'`, échec avec :
    > E2E LLM : OPENAI_API_KEY manquante. Définir .env à la racine ou la variable d'environnement. Voir docs/troubleshooting/e2e-llm.md.
 
-2. **Budget** : `GET /api/v1/costs/budget`. Si `quota <= 0` ou `percentage >= 100` → `PUT /api/v1/costs/budget` avec `{ quota: 50 }`.  
+2. **Budget** : `GET /api/v1/costs/budget`. Si `quota <= 0` ou `percentage >= 100` → `PUT /api/v1/costs/budget` avec `{ quota: 50 }` (compte administrateur : celui d'une API lancée avec `DISABLE_AUTH=true`).  
    Si GET ou PUT échoue → échec avec un message pointant vers ce doc.
 
 L'API doit tourner sur le **port 4243** (aligné avec le proxy Vite en E2E). Playwright configure `API_PORT=4243` et `HEALTH_CHECK_LLM_PING=true` pour le webServer API.
@@ -75,7 +75,7 @@ Les specs de génération ouvrent l'emplacement à écrire et rejouent un job si
 
 - `e2e/e2e-llm-preflight.spec.ts` : preflight isolé (health, budget, auto-ajustement, fail-fast port).
 - `e2e/graph-node-accept-reject.spec.ts` : accept/reject avec jobs simulés (`e2e/helpers/writeSlotJob.ts`).
-- `.cursor/rules/workflow.mdc` : commandes, E2E, venv.
-- `.cursor/rules/frontend_testing.mdc` : tests frontend, E2E, LLM.
+- `.claude/rules/workflow.md` : commandes, E2E, venv.
+- `.claude/rules/frontend_testing.md` : tests frontend, E2E, LLM.
 - `README_API.md` : API REST.
 - `docs/troubleshooting/post-mortem-e2e-llm.md` : post-mortem des tests E2E LLM (causes, correctifs, leçons).

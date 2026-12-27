@@ -78,7 +78,7 @@ describe('TemplateCreatorModal', () => {
 
   it('affiche les 4 champs et l’aperçu lecture seule figé', () => {
     render(
-      <TemplateCreatorModal isOpen snapshot={snapshot} onClose={mockOnClose} />
+      <TemplateCreatorModal snapshot={snapshot} onClose={mockOnClose} />
     )
 
     expect(screen.getByTestId('template-form-name')).toBeInTheDocument()
@@ -97,7 +97,7 @@ describe('TemplateCreatorModal', () => {
 
   it('n’édite pas le snapshot affiché quand on saisit les champs', () => {
     render(
-      <TemplateCreatorModal isOpen snapshot={snapshot} onClose={mockOnClose} />
+      <TemplateCreatorModal snapshot={snapshot} onClose={mockOnClose} />
     )
 
     fireEvent.change(screen.getByTestId('template-form-name'), {
@@ -110,7 +110,7 @@ describe('TemplateCreatorModal', () => {
 
   it('envoie les 4 champs et le snapshot figé au store', async () => {
     render(
-      <TemplateCreatorModal isOpen snapshot={snapshot} onClose={mockOnClose} />
+      <TemplateCreatorModal snapshot={snapshot} onClose={mockOnClose} />
     )
 
     fireEvent.change(screen.getByTestId('template-form-name'), {
@@ -154,7 +154,7 @@ describe('TemplateCreatorModal', () => {
     )
 
     render(
-      <TemplateCreatorModal isOpen snapshot={snapshot} onClose={mockOnClose} />
+      <TemplateCreatorModal snapshot={snapshot} onClose={mockOnClose} />
     )
 
     fireEvent.change(screen.getByTestId('template-form-name'), {
@@ -179,7 +179,7 @@ describe('TemplateCreatorModal', () => {
     mockCreateTemplate.mockRejectedValueOnce(new Error('Échec de la création du template : 500'))
 
     render(
-      <TemplateCreatorModal isOpen snapshot={snapshot} onClose={mockOnClose} />
+      <TemplateCreatorModal snapshot={snapshot} onClose={mockOnClose} />
     )
 
     fireEvent.change(screen.getByTestId('template-form-name'), {
@@ -201,7 +201,7 @@ describe('TemplateCreatorModal', () => {
     })
 
     render(
-      <TemplateCreatorModal isOpen snapshot={snapshot} onClose={mockOnClose} />
+      <TemplateCreatorModal snapshot={snapshot} onClose={mockOnClose} />
     )
 
     fireEvent.change(screen.getByTestId('template-form-name'), {
@@ -229,7 +229,7 @@ describe('TemplateCreatorModal', () => {
     )
 
     render(
-      <TemplateCreatorModal isOpen snapshot={snapshot} onClose={mockOnClose} />
+      <TemplateCreatorModal snapshot={snapshot} onClose={mockOnClose} />
     )
 
     fireEvent.change(screen.getByTestId('template-form-name'), {
@@ -248,18 +248,11 @@ describe('TemplateCreatorModal', () => {
 
   it('ferme le modal sur Escape', () => {
     render(
-      <TemplateCreatorModal isOpen snapshot={snapshot} onClose={mockOnClose} />
+      <TemplateCreatorModal snapshot={snapshot} onClose={mockOnClose} />
     )
 
     fireEvent.keyDown(window, { key: 'Escape' })
     expect(mockOnClose).toHaveBeenCalled()
-  })
-
-  it('ne rend rien quand le modal est fermé', () => {
-    const { container } = render(
-      <TemplateCreatorModal isOpen={false} snapshot={snapshot} onClose={mockOnClose} />
-    )
-    expect(container).toBeEmptyDOMElement()
   })
 
   it('n’appelle pas GET 4.10 si le snapshot a déjà des règles', async () => {
@@ -271,7 +264,7 @@ describe('TemplateCreatorModal', () => {
       },
     }
     render(
-      <TemplateCreatorModal isOpen snapshot={snapshotWithRules} onClose={mockOnClose} />
+      <TemplateCreatorModal snapshot={snapshotWithRules} onClose={mockOnClose} />
     )
     fireEvent.change(screen.getByTestId('template-form-name'), {
       target: { value: 'Avec overlay' },

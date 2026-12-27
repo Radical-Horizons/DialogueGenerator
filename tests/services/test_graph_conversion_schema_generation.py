@@ -1,17 +1,19 @@
 """Intégration : graphe éditeur (post-génération IA) → document Unity → schéma valide."""
 from __future__ import annotations
 
+import json
+
 from services.graph_conversion_service import GraphConversionService
 from services.unity_export_validation_service import validate_unity_export_document
 from tests.fixtures.unity_post_generation import react_flow_graph_payload
 
 
 class TestGraphConversionGeneratedDialogueSchema:
-    """validate-schema et export graphe couvrent les sorties LLM brutes."""
+    """Un graphe sorti brut du modèle se juge comme un document conforme."""
 
-    def test_graph_to_unity_document_validates_after_generation_like_payload(self) -> None:
+    def test_graph_to_unity_json_validates_after_generation_like_payload(self) -> None:
         nodes, edges = react_flow_graph_payload()
-        document = GraphConversionService.graph_to_unity_document(nodes, edges)
+        document = json.loads(GraphConversionService.graph_to_unity_json(nodes, edges))
         result = validate_unity_export_document(document)
 
         assert result.is_valid is True, result.errors

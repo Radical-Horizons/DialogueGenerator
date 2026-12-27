@@ -18,10 +18,11 @@ from typing import Any, Dict, Iterable, List, Literal, Optional, Sequence, Tuple
 
 from pydantic import BaseModel, Field
 
-from api.schemas.graph_rewrite import utf16_length
-from api.schemas.scene_review import SceneReviewNote, SceneReviewPassage
+from utils.utf16 import utf16_length
+from models.scene_review import SceneReviewNote, SceneReviewPassage
 from models.llm_usage import SCENE_REVIEW_ENDPOINT
 from services.ai_slop_detector import AISlopDetector, SlopOccurrenceInternal
+from services.generation_stream import unusable_answer_message
 
 logger = logging.getLogger(__name__)
 
@@ -69,10 +70,6 @@ class SceneReviewLLMResponse(BaseModel):
     """Sortie structurée imposée au modèle."""
 
     notes: List[SceneReviewLLMNote] = Field(..., description=f"{MAX_REVIEW_NOTES} notes au plus ; liste vide si rien à relever")
-
-
-class SceneReviewUnusableError(ValueError):
-    """Le modèle n'a rien rendu de structuré."""
 
 
 @dataclass(frozen=True)
@@ -225,7 +222,7 @@ def _note(passage: SceneReviewPassage, kind: str, title: str, comment: str, rela
     return SceneReviewNote(
         **passage.model_dump(),
         id=note_id(passage, kind),
-        kind=kind,  # type: ignore[arg-type]
+        kind=kind,
         title=title.strip() or "Note de relecture",
         comment=comment.strip(),
         related=related,
@@ -278,14 +275,15 @@ def notes_of_response(result: Any, fields: Sequence[ReviewField]) -> List[SceneR
     """Notes d'une réponse du client LLM.
 
     Raises:
-        SceneReviewUnusableError: Réponse non structurée.
+        ValueError: Réponse inutilisable (phrase pour l'auteur).
     """
     if isinstance(result, SceneReviewLLMResponse):
         raw: Sequence[Any] = result.notes
     elif isinstance(result, dict) and isinstance(result.get("notes"), list):
         raw = result["notes"]
     else:
-        raise SceneReviewUnusableError("Réponse du modèle non structurée")
+        logger.error("Relecture inutilisable (%s) : %.500s", type(result).__name__, result)
+        raise ValueError(unusable_answer_message(result, length_is_a_setting=False))
     return anchor_llm_notes(raw, fields)
 
 

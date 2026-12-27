@@ -5,6 +5,7 @@
 import { useCallback } from 'react'
 import { theme } from '../../theme'
 import { redesignShadow } from '../../theme/redesignTokens'
+import { layer } from '../../theme/layers'
 
 interface PaneContextMenuProps {
   top: number
@@ -14,19 +15,7 @@ interface PaneContextMenuProps {
   onClose: () => void
 }
 
-const menuItemStyle: React.CSSProperties = {
-  width: '100%',
-  padding: '8px 12px',
-  textAlign: 'left',
-  backgroundColor: 'transparent',
-  border: 'none',
-  color: theme.text.primary,
-  fontSize: '0.9rem',
-  cursor: 'pointer',
-  display: 'flex',
-  alignItems: 'center',
-  gap: '8px',
-}
+const MENU_ITEM_SIZE = { padding: '8px 12px', fontSize: '0.9rem' } as const
 
 export function PaneContextMenu({
   top,
@@ -53,7 +42,7 @@ export function PaneContextMenu({
         position: 'fixed',
         top,
         left,
-        zIndex: 10001,
+        zIndex: layer.dialog,
         backgroundColor: theme.background.panel,
         border: `1px solid ${theme.border.primary}`,
         borderRadius: '4px',
@@ -69,13 +58,8 @@ export function PaneContextMenu({
           e.stopPropagation()
           handleCreateNode()
         }}
-        style={menuItemStyle}
-        onMouseEnter={(e) => {
-          e.currentTarget.style.backgroundColor = theme.state.hover.background
-        }}
-        onMouseLeave={(e) => {
-          e.currentTarget.style.backgroundColor = 'transparent'
-        }}
+        className="dg-menu-item"
+        style={MENU_ITEM_SIZE}
       >
         <span>Nouveau nœud</span>
       </button>
@@ -86,13 +70,8 @@ export function PaneContextMenu({
           e.stopPropagation()
           handleAutoLayout()
         }}
-        style={menuItemStyle}
-        onMouseEnter={(e) => {
-          e.currentTarget.style.backgroundColor = theme.state.hover.background
-        }}
-        onMouseLeave={(e) => {
-          e.currentTarget.style.backgroundColor = 'transparent'
-        }}
+        className="dg-menu-item"
+        style={MENU_ITEM_SIZE}
       >
         <span>Auto-layout</span>
       </button>

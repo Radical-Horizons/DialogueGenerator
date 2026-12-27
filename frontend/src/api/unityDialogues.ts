@@ -3,7 +3,7 @@
  */
 import apiClient from './client'
 import { deleteDocument } from './documents'
-import type { UnityDialogueListResponse, UnityDialogueReadResponse } from '../types/api'
+import type { UnityDialogueListResponse } from '../types/api'
 import type { UnitySchemaReferenceResponse } from '../types/graph'
 
 /**
@@ -30,16 +30,6 @@ export async function listUnityDialogues(
   const response = await apiClient.get<UnityDialogueListResponse>(
     '/api/v1/unity-dialogues',
     Object.keys(query).length > 0 ? { params: query } : undefined
-  )
-  return response.data
-}
-
-/**
- * Lit un fichier de dialogue Unity JSON.
- */
-export async function getUnityDialogue(filename: string): Promise<UnityDialogueReadResponse> {
-  const response = await apiClient.get<UnityDialogueReadResponse>(
-    `/api/v1/unity-dialogues/${encodeURIComponent(filename)}`
   )
   return response.data
 }

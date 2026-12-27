@@ -10,9 +10,10 @@ from functools import partial
 import logging
 from typing import AsyncIterator, Awaitable, Callable, List, Optional, TypeVar
 
-from api.utils.circuit_breaker import CircuitBreakerOpenError, get_llm_circuit_breaker
-from api.utils.retry import retry_with_backoff
+from core.llm.circuit_breaker import CircuitBreakerOpenError, get_llm_circuit_breaker
+from core.llm.retry import retry_with_backoff
 from core.llm.errors import LLMProviderError, provider_error_from
+from core.llm.usage_recording import mark_in_flight
 
 logger = logging.getLogger(__name__)
 
@@ -21,6 +22,10 @@ T = TypeVar("T")
 # Large : un raisonnement long rend des milliers de tokens avant la réponse. C'est aussi le
 # délai de lecture par défaut du SDK OpenAI ; les appels relevés au journal durent 93 s au plus.
 CALL_DEADLINE_SECONDS = 600.0
+
+# Réponse rendue d'un bloc à une requête HTTP (réécriture, relecture, discussion) : avant le délai du
+# navigateur (``API_TIMEOUTS.MODEL_ANSWER``) et celui du proxy (300 s), sinon elle est payée sans être lue.
+REQUEST_DEADLINE_SECONDS = 240.0
 
 
 def call_deadline() -> float:
@@ -55,6 +60,9 @@ async def call_provider(
         try:
             async with asyncio.timeout_at(limit):
                 return await call()
+        except asyncio.CancelledError as exc:
+            mark_in_flight(exc)
+            raise
         except Exception as exc:
             error = provider_error_from(exc)
             if error is None:

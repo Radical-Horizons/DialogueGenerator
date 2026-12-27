@@ -6,7 +6,7 @@
  * convertit aucun.
  */
 import apiClient from './client'
-import type { GenerateNodeRequest, GenerateNodeResponse, GraphGenerationSettings } from '../types/graph'
+import type { GenerateNodeResponse, GraphGenerationSettings, UnityDialogueNodeSnapshot } from '../types/graph'
 import type { BatchGenerateParentSpec } from './batchNodeGeneration'
 
 const BASE = '/api/v1/unity-dialogues/graph/scene-lots'
@@ -38,7 +38,7 @@ export interface SceneLotSlotRef {
 
 /** Ce que le front fournit pour générer : la scène et une requête par parent. */
 export type SceneLotGeneration = GraphGenerationSettings & {
-  dialogue_nodes: GenerateNodeRequest['dialogue_nodes']
+  dialogue_nodes: UnityDialogueNodeSnapshot[]
   parents: BatchGenerateParentSpec[]
   /** Suites en génération hors du lot, ou reçues et pas encore posées : exclues. */
   busy_slots?: SceneLotSlotRef[]
@@ -112,6 +112,7 @@ export interface SceneLotSlotResult {
   response?: GenerateNodeResponse | null
   call_id?: string | null
   cost_usd?: number
+  spent_tokens?: number
   error?: string | null
   finished_at?: string
   /** Déjà traité par le front (posé, déjà là, cible partie) : ne se repose jamais. */
@@ -139,6 +140,8 @@ export interface SceneLotJob {
   prompt_tokens: number
   completion_tokens: number
   estimated_cost_eur: number
+  /** Tokens réels des appels déjà faits, échecs relancés compris. */
+  spent_tokens: number
   spent_cost_eur: number
 }
 

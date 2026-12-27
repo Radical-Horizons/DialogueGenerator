@@ -4,7 +4,7 @@
  * « Restaurer cette version » (une étape d'undo, une version « Restaurée » de plus, rien n'est
  * retiré). Section « DISCUSSIONS · n » : chaque discussion de la réplique s'ouvre dans la Discussion.
  * « Voir le prompt » ouvre la même fenêtre que le menu de la carte (`NodePromptViewer`).
- * Invité ou lecture seule : tout se lit, pied « LECTURE SEULE » sans bouton. Cadre et en-tête des
+ * Lecture seule : tout se lit, pied « LECTURE SEULE » sans bouton. Cadre et en-tête des
  * tiroirs de conversation (`discussionParts`), ÉCHAP et focus par `useModalDrawer`.
  */
 import { useMemo, useRef, useState, type CSSProperties, type RefObject } from 'react'
@@ -13,7 +13,8 @@ import { useSceneSheet } from '../../../hooks/useSceneSheet'
 import { useSceneReadOnly } from '../../../hooks/useSceneReadOnly'
 import { useDiscussionStore } from '../../../store/discussionStore'
 import { drawerNodeId, useDrawerStore } from '../../../store/drawerStore'
-import { restoreLineVersion, useEditJournalStore } from '../../../store/editJournalStore'
+import { restoreLineVersion } from '../../../store/editJournal/lineVersions'
+import { useEditJournalStore } from '../../../store/editJournalStore'
 import { useGraphStore } from '../../../store/graphStore'
 import { useGraphViewStore } from '../../../store/graphViewStore'
 import { useLLMStore } from '../../../store/llmStore'
@@ -151,9 +152,7 @@ function RowButton({
 }
 
 function PromptRow({ nodeId }: { nodeId: string }) {
-  const availability = useNodePromptAvailability(nodeId)
-  if (availability === 'absent') return null
-  const available = availability === 'available'
+  const available = useNodePromptAvailability(nodeId) === 'available'
   return (
     <div
       data-testid="versions-prompt"

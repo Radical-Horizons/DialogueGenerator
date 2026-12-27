@@ -7,7 +7,7 @@ import uuid
 from pathlib import PurePath
 from typing import Any, Iterable, Optional
 
-# Clés catégories GDD de type liste (aligné sur ``GDDLoader.CATEGORIES_CONFIG``).
+# Catégories écrites en dossiers de fiches.
 _GDD_LIST_CATEGORY_KEYS: frozenset[str] = frozenset(
     {
         "personnages",

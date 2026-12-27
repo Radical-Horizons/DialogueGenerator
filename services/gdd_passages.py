@@ -12,7 +12,7 @@ from services.gdd_fiches_service import clean_notion_markup, normalize_id
 from services.gdd_text_search import tokenize
 
 if TYPE_CHECKING:
-    from api.schemas.context_selection import SectionFilters
+    from models.context_selection import SectionFilters
 
 PASSAGE_CHARS = 480
 """Taille visée d'un passage ; une ligne plus longue reste entière."""

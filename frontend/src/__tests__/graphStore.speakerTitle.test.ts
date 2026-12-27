@@ -9,8 +9,6 @@ import { documentToGraph } from '../utils/documentToGraph'
 import { normalizeTestBars } from '../utils/graphNormalizers'
 import { toTextCardsWorkingLayout } from '../utils/syncDocLayout'
 
-/** `direct` : store sans document (graphe jamais enregistré). */
-type Mode = 'scene' | 'direct'
 type Field = 'speaker' | 'title'
 
 function makeDocument() {
@@ -42,15 +40,15 @@ function project(document: ReturnType<typeof makeDocument>, layout: Record<strin
   return normalizeTestBars(projected.nodes, projected.edges, layout as never)
 }
 
-function load(mode: Mode) {
+function load() {
   const document = makeDocument()
-  const layout = mode === 'direct' ? null : toTextCardsWorkingLayout({ nodes: {}, nodesLR: {} })
+  const layout = toTextCardsWorkingLayout({ nodes: {}, nodesLR: {} })
   const { nodes, edges } = project(document, layout)
   useGraphStore.getState().resetGraph()
   useGraphStore.setState({
     nodes,
     edges,
-    document: mode === 'direct' ? null : document,
+    document,
     layout,
     undoStack: [],
     redoStack: [],
@@ -82,12 +80,8 @@ describe('locuteur et titre écrits dans la scène (story 18.7)', () => {
     vi.restoreAllMocks()
   })
 
-  const cases = (['scene', 'direct'] as Mode[]).flatMap((mode) =>
-    (['speaker', 'title'] as Field[]).map((field) => ({ mode, field }))
-  )
-
-  it.each(cases)('$mode / $field : seul le champ change, une étape d’undo', ({ mode, field }) => {
-    load(mode)
+  it.each(['speaker', 'title'] as Field[])('%s : seul le champ change, une étape d’undo', (field) => {
+    load()
     const before = structuredClone(dataOf('d1'))
     const others = structuredClone(state().nodes.filter((n) => n.id !== 'd1').map((n) => [n.id, n.data]))
     const links = linkIds()
@@ -97,18 +91,16 @@ describe('locuteur et titre écrits dans la scène (story 18.7)', () => {
     expect(dataOf('d1')).toEqual({ ...before, [field]: 'Nouveau texte' })
     expect(state().nodes.filter((n) => n.id !== 'd1').map((n) => [n.id, n.data])).toEqual(others)
     expect(linkIds()).toEqual(links)
-    if (mode !== 'direct') {
-      expect(docNode('d1')).toEqual({ ...makeDocument().nodes[0], [field]: 'Nouveau texte' })
-      expect(state().document).toMatchObject({ title: 'La forge' })
-    }
+    expect(docNode('d1')).toEqual({ ...makeDocument().nodes[0], [field]: 'Nouveau texte' })
+    expect(state().document).toMatchObject({ title: 'La forge' })
     expect(state().hasUnsavedChanges).toBe(true)
     expect(state().undoStack).toHaveLength(1)
     state().undo()
     expect(dataOf('d1')[field]).toBe(before[field])
   })
 
-  it.each(['speaker', 'title'] as Field[])('scène / %s : même graphe qu’une reprojection du document', (field) => {
-    load('scene')
+  it.each(['speaker', 'title'] as Field[])('%s : même graphe qu’une reprojection du document', (field) => {
+    load()
     type('d1', field, 'Uresaïr')
     type('d3', field, 'Ajouté')
     const reprojected = project(state().document as ReturnType<typeof makeDocument>, state().layout as never)
@@ -116,8 +108,8 @@ describe('locuteur et titre écrits dans la scène (story 18.7)', () => {
     expect(state().edges.map((e) => [e.id, e.label])).toEqual(reprojected.edges.map((e) => [e.id, e.label]))
   })
 
-  it('scène : les autres nœuds et les arêtes gardent leur référence pendant la frappe', () => {
-    load('scene')
+  it('les autres nœuds et les arêtes gardent leur référence pendant la frappe', () => {
+    load()
     const d2 = state().nodes.find((n) => n.id === 'd2')
     const { edges } = state()
     type('d1', 'title', 'Le pacte')
@@ -126,7 +118,7 @@ describe('locuteur et titre écrits dans la scène (story 18.7)', () => {
   })
 
   it('locuteur puis titre, sans pause : deux étapes d’undo', () => {
-    load('scene')
+    load()
     type('d1', 'speaker', 'Uresaïr')
     type('d1', 'title', 'Le pacte')
     expect(state().undoStack).toHaveLength(2)
@@ -137,7 +129,7 @@ describe('locuteur et titre écrits dans la scène (story 18.7)', () => {
   })
 
   it('valeur identique, ou nœud absent : rien ne s’écrit', () => {
-    load('scene')
+    load()
     commitNodeText('d1', 'title', 'Accueil')
     commitNodeText('absent', 'title', 'X')
     expect(state().hasUnsavedChanges).toBe(false)

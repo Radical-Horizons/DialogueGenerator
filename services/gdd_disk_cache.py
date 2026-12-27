@@ -19,7 +19,7 @@ if TYPE_CHECKING:
 
 logger = logging.getLogger(__name__)
 
-DISK_CACHE_FORMAT_VERSION = 1
+DISK_CACHE_FORMAT_VERSION = 2
 # ``manifest.json`` du même dossier appartient à la synchro Notion.
 MANIFEST_NAME = "gdd_data.manifest.json"
 PICKLE_NAME = "gdd_data.pkl"
@@ -45,7 +45,7 @@ def compute_gdd_fingerprint(loader: GDDLoader) -> str:
     Notion qui ne met à jour que les shards ne changeait pas l'empreinte et le pickle
     ``gdd_data.pkl`` restait obsolète alors que le preview (Notion live) était à jour.
     """
-    from api.utils.gdd_cache import gdd_shard_directory_fingerprint
+    from services.gdd_cache import gdd_shard_directory_fingerprint
 
     lines: List[str] = [
         f"categories_path|{loader._categories_path.resolve()}",
@@ -60,16 +60,12 @@ def compute_gdd_fingerprint(loader: GDDLoader) -> str:
         lines.append("vision|MISSING")
 
     for category_name in loader.CATEGORIES_CONFIG:
-        cfg = loader.CATEGORIES_CONFIG[category_name]
-        if cfg.get("type") == list:
-            sd = loader._resolve_category_shard_directory(category_name)
-            if sd is not None and sd.is_dir():
-                mmax, cnt = gdd_shard_directory_fingerprint(sd)
-                lines.append(
-                    f"{category_name}_shards|{sd.resolve()}|{mmax:.9f}|{cnt}"
-                )
-            else:
-                lines.append(f"{category_name}_shards|MISSING")
+        sd = loader._resolve_category_shard_directory(category_name)
+        if sd is not None:
+            mmax, cnt = gdd_shard_directory_fingerprint(sd)
+            lines.append(f"{category_name}_shards|{sd.resolve()}|{mmax:.9f}|{cnt}")
+        else:
+            lines.append(f"{category_name}_shards|MISSING")
         p = loader._resolve_category_json_path(category_name)
         if p is not None:
             st = p.stat()

@@ -98,9 +98,13 @@ function jobStoreState(): Record<string, unknown> {
     detail: '',
     report: null,
     pendingApplyReport: null,
+    choiceKeys: {},
+    contexts: {},
     startPolling,
+    resumeKeptLot: vi.fn(),
     cancelActiveJob: vi.fn(),
-    clearPendingApply: vi.fn(),
+    startApply: vi.fn(),
+    finishApply: vi.fn(),
     dismissReport: vi.fn(),
     ...jobStoreOverrides,
   }
@@ -310,7 +314,7 @@ describe('useBatchGenerateFromNodes', () => {
       await result.current.startBatchGenerate(ids)
     })
     expect(batchApi.startBatchGenerateFromNodesJob).toHaveBeenCalled()
-    expect(startPolling).toHaveBeenCalledWith('job-1', { documentId: 'big.json', label: 'big' }, expect.anything())
+    expect(startPolling).toHaveBeenCalledWith('job-1', { documentId: 'big.json', label: 'big' }, expect.anything(), expect.anything())
     expect(generateFromNode).not.toHaveBeenCalled()
     expect(vi.mocked(batchApi.startBatchGenerateFromNodesJob).mock.calls[0][0].llm_model_identifier).toBe(
       'gpt-6-luna',
@@ -477,6 +481,7 @@ describe('useBatchGenerateFromNodes', () => {
     expect(startPolling).toHaveBeenCalledWith(
       'job-interrupted',
       { documentId: 'demo.json', label: 'demo' },
+      expect.anything(),
       expect.anything(),
     )
     expect(generateFromNode).not.toHaveBeenCalled()

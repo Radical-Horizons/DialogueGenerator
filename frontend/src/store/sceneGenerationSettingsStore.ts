@@ -4,7 +4,7 @@
  */
 import { create } from 'zustand'
 import { putUserSettingsNamespace } from '../api/userSettings'
-import { subscribeUserSettingsHydration } from '../utils/userSettingsSync'
+import { noteUserSettingSaved, subscribeUserSettingsHydration } from '../utils/userSettingsSync'
 import {
   loadLocalSceneGenerationSettings,
   parseSceneGenerationSettings,
@@ -38,6 +38,7 @@ export const useSceneGenerationSettingsStore = create<SceneGenerationSettingsSta
   save: (settings) => {
     saveLocalSceneGenerationSettings(settings)
     set({ settings })
+    noteUserSettingSaved('generation', SCENE_GENERATION_SETTING_KEY)
     const stored = toStoredSceneGenerationSettings(settings)
     const sent = saveChain.then(() =>
       putUserSettingsNamespace('generation', { [SCENE_GENERATION_SETTING_KEY]: stored }),
@@ -50,7 +51,8 @@ export const useSceneGenerationSettingsStore = create<SceneGenerationSettingsSta
 subscribeUserSettingsHydration((server) => {
   const value = server.generation?.[SCENE_GENERATION_SETTING_KEY]
   if (value === undefined) {
-    // Compte sans préférence : la copie locale, que la synchronisation a vidée si elle
+    // Compte sans préférence, ou réglages enregistrés pendant la lecture : la copie locale, que la
+    // synchronisation a vidée si elle
     // appartenait à un autre compte (jamais les réglages de l'autre compte restés en mémoire).
     useSceneGenerationSettingsStore.setState({ settings: loadLocalSceneGenerationSettings() })
     return

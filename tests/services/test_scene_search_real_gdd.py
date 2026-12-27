@@ -6,8 +6,9 @@ from typing import Dict
 import pytest
 
 from api.container import ServiceContainer
-from api.schemas.context import SelectedElement, SelectionJustification
-from api.schemas.dialogue import ContextSelection, GddSearch
+from models.context_selection import SelectedElement, SelectionJustification
+from models.context_selection import GddSearch
+from models.context_selection import ContextSelection
 from services.scene_search_context import build_scene_context
 from services.selected_context_service import _settle_excerpts
 

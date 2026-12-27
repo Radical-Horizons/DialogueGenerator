@@ -4,6 +4,7 @@
  * échec, `ChunkLoadError` monte à l'ErrorBoundary. Hors ligne, jamais de rechargement.
  */
 import { createElement, lazy, Suspense, useState, type ComponentType, type ReactNode } from 'react'
+import { wouldLoseSelectionLot } from '../store/batchNodeGenerationJobStore'
 import { useGraphStore } from '../store/graphStore'
 import { useRewriteStore } from '../store/rewriteStore'
 import { useSceneReviewStore } from '../store/sceneReviewStore'
@@ -53,12 +54,14 @@ export async function isServerReachable(): Promise<boolean> {
   }
 }
 
-/** Résultat payé, en route ou reçu, qui ne vit que dans la page : fiches, réécriture, relecture. */
+/** Résultat payé, en route ou reçu, qui ne vit que dans la page : génération du graphe, fiches, réécriture, relecture. */
 function holdsPaidResult(): boolean {
   const { runs, received } = useSceneSearchStore.getState()
   const rewrite = useRewriteStore.getState().active?.status
   const review = useSceneReviewStore.getState()
   return (
+    useGraphStore.getState().isGenerating ||
+    wouldLoseSelectionLot() ||
     Object.keys(runs).length > 0 ||
     Object.keys(received).length > 0 ||
     rewrite === 'loading' ||

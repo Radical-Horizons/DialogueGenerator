@@ -11,6 +11,7 @@ import { GenerationLoaderContent } from './GenerationLoaderContent'
 import { LinkTargetPicker } from '../scene/links/LinkTargetPicker'
 import { linkResponse, type ResponseLink } from '../scene/links/responseLink'
 import { redesignBackdrop, redesignShadow } from '../../theme/redesignTokens'
+import { layer } from '../../theme/layers'
 
 export interface DropChoiceModalProps {
   isOpen: boolean
@@ -54,7 +55,7 @@ export const DropChoiceModal = memo(function DropChoiceModal({
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'center',
-        zIndex: 10001,
+        zIndex: layer.dialog,
       }}
       onClick={onClose}
       role="dialog"
@@ -189,13 +190,10 @@ export const DropChoiceModal = memo(function DropChoiceModal({
               <button
                 type="button"
                 onClick={() => onGenerate()}
+                className="dg-btn-primary"
                 style={{
                   padding: '0.5rem 1rem',
-                  border: `1px solid ${theme.button.primary.background}`,
                   borderRadius: 6,
-                  backgroundColor: theme.button.primary.background,
-                  color: theme.button.primary.color,
-                  cursor: 'pointer',
                   fontSize: `${typo.bodyFontRem}rem`,
                   textAlign: 'left',
                 }}

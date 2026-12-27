@@ -20,7 +20,7 @@ TICK_SECONDS = 60.0
 
 
 def run_due_backup(service: SceneBackupService) -> None:
-    """Un tour : sauvegarde si elle est due, envoi si une archive attend."""
+    """Un tour : sauvegarde si elle est due, envoi si une archive attend, signal une fois en sûreté."""
     if service.is_due():
         try:
             service.create()
@@ -28,6 +28,8 @@ def run_due_backup(service: SceneBackupService) -> None:
             logger.error("Sauvegarde de la nuit manquée : %s", exc.reason)
     if service.send_is_due():
         service.start_sending()
+    if service.signal_is_due():
+        service.signal()
 
 
 async def run_scene_backups(

@@ -10,7 +10,7 @@ import os
 from pathlib import Path
 from typing import Any, TypeVar
 
-from services.graph_choice_slots import count_open_slots
+from services.graph_choice_slots import choice_is_empty, count_open_slots
 
 logger = logging.getLogger(__name__)
 
@@ -169,12 +169,6 @@ def _choices_of(node: dict[str, Any]) -> list[dict[str, Any]]:
     return [choice for choice in choices if isinstance(choice, dict)]
 
 
-def _choice_is_empty(choice: dict[str, Any]) -> bool:
-    """Réponse vide : texte absent, non textuel ou blanc (``choiceIsEmpty``)."""
-    text = choice.get("text")
-    return not (isinstance(text, str) and text.strip())
-
-
 def count_scene_aggregates(nodes: list[Any]) -> SceneAggregates:
     """Compte répliques à valider, suites à écrire et réponses vides d'une scène.
 
@@ -192,7 +186,7 @@ def count_scene_aggregates(nodes: list[Any]) -> SceneAggregates:
             pending += 1
         for choice in _choices_of(node):
             open_slots += count_open_slots(choice)
-            if _choice_is_empty(choice):
+            if choice_is_empty(choice):
                 empty_choices += 1
     return SceneAggregates(
         pending_count=pending,

@@ -19,6 +19,7 @@ import {
 } from 'react'
 import { createPortal } from 'react-dom'
 import { redesignFont, redesignNodeBorder, redesignRadius, redesignShadow, redesignSurface, redesignText } from '../../../theme/redesignTokens'
+import { layer } from '../../../theme/layers'
 import { isStoreUndoField, isStoreUndoShortcut, STORE_UNDO_ATTRIBUTE } from '../../../hooks/useKeyboardShortcuts'
 import { mechanicsLinkButtonStyle } from './mechanicChipsModel'
 
@@ -247,6 +248,7 @@ export function AnchoredMechanicsPopover({
       aria-label={label}
       data-testid={testId}
       tabIndex={-1}
+      className="dg-focus-panel"
       onClick={stopEvent}
       onDoubleClick={stopEvent}
       onContextMenu={stopEvent}
@@ -256,7 +258,7 @@ export function AnchoredMechanicsPopover({
         left: position?.left ?? 0,
         top: position?.top ?? 0,
         visibility: position ? 'visible' : 'hidden',
-        zIndex: 7000,
+        zIndex: layer.anchoredPopover,
         width: MECHANICS_POPOVER_WIDTH_PX,
         maxWidth: `calc(100vw - ${2 * VIEWPORT_MARGIN_PX}px)`,
         maxHeight: `calc(100vh - ${2 * VIEWPORT_MARGIN_PX}px)`,
@@ -273,7 +275,6 @@ export function AnchoredMechanicsPopover({
         fontFamily: redesignFont.sans,
         color: redesignText.body,
         textAlign: 'left',
-        outline: 'none',
         cursor: 'default',
       }}
     >

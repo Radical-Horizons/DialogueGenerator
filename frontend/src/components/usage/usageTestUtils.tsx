@@ -12,10 +12,10 @@ function Location() {
   return <div data-testid="location">{pathname + search}</div>
 }
 
-export function setUsageRole(role: 'writer' | 'guest', id = '1') {
+export function setUsageAccount(id = '1') {
   useAuthStore.setState({
     isAuthenticated: true,
-    user: { id, username: role === 'guest' ? 'invité' : 'camille', role, is_active: true } as never,
+    user: { id, username: 'camille', role: 'writer', is_active: true } as never,
   })
 }
 

@@ -1,7 +1,7 @@
 /**
- * Erreurs des conversations avec l'IA, lues sur `error.code` (story 20.21, partagé en 20.22 par
- * la Discussion d'une réplique et « Demander ») : un tour en échec se range dans une seule de ces
- * issues, que chaque store applique à son état (question remise dans le champ dans tous les cas).
+ * Erreurs d'une demande au modèle, lues sur `error.code` : les issues d'un tour de conversation
+ * (Discussion d'une réplique, « Demander », recherche de fiches), que chaque store applique à son
+ * état, et la phrase d'un échec, la même pour toute demande dont la réponse arrive d'un bloc.
  */
 import { getBudget } from '../../api/costs'
 import { isBudgetReached, isQuotaExceededError } from '../../utils/budgetReached'
@@ -22,6 +22,23 @@ export function serverError(error: unknown): ServerError {
     code: typeof data?.code === 'string' ? data.code : undefined,
     message: typeof data?.message === 'string' ? data.message : undefined,
   }
+}
+
+/**
+ * Phrase d'une demande au modèle en échec. Le serveur dit la sienne (`describe_generation_error`) ;
+ * le navigateur ne parle que s'il n'a rien reçu : la demande est peut-être partie, donc facturée.
+ *
+ * @param subject Ce que l'auteur attendait, au féminin : « la réécriture ».
+ */
+export function modelRequestError(error: unknown, subject: string): string {
+  if (isQuotaExceededError(error)) return `Budget atteint : ${subject} n’est pas partie.`
+  const { status, message } = serverError(error)
+  if (message) return message
+  if (status) return `${subject[0].toUpperCase()}${subject.slice(1)} a échoué.`
+  if ((error as { code?: string } | null)?.code === 'ECONNABORTED') {
+    return 'Le modèle n’a pas répondu à temps. La demande a pu être facturée.'
+  }
+  return `Connexion perdue : ${subject} n’est pas arrivée. La demande a pu être facturée.`
 }
 
 /** Issue d'un tour refusé ou en échec. */

@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest'
-import { normalizeForSearch, rankFuzzyOptions } from './fuzzyMatch'
+import { rankFuzzyOptions } from './fuzzyMatch'
+import { comparableText } from './textFolding'
 
 describe('fuzzyMatch', () => {
   it('normalise accents', () => {
-    expect(normalizeForSearch('Rhétorique')).toBe('rhetorique')
+    expect(comparableText('Rhétorique')).toBe('rhetorique')
   })
 
   it('classe par proximité sur id et label', () => {

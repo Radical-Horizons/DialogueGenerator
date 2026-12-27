@@ -7,9 +7,9 @@
 import type { SceneReviewKind, SceneReviewNote, SceneReviewPassage } from '../../../api/sceneReview'
 import { useGraphStore } from '../../../store/graphStore'
 import { useGraphViewStore } from '../../../store/graphViewStore'
-import { readScriptPath, useScriptPathStore } from '../../../store/scriptPathStore'
+import { revealSceneNode } from '../../../store/utils/revealSceneNode'
 import { scriptPlacePath } from '../../../utils/sceneDiagnostics'
-import { readNodes, resolveScriptPath, scriptNodeTitle, shortestScriptPaths, type ScriptStep } from '../../../utils/scriptPath'
+import { readNodes, scriptNodeTitle, shortestScriptPaths, type ScriptStep } from '../../../utils/scriptPath'
 import { choiceKeyOf } from '../../../utils/stableChoiceId'
 import { rewriteFieldFor } from '../rewrite/rewriteRegistry'
 import type { SceneView } from '../../../utils/sceneRoute'
@@ -81,11 +81,6 @@ export function reviewNotePath(nodes: unknown, note: SceneReviewNote, paths?: Ma
   return places.size <= 1 ? reviewPlace(nodes, note, paths).path : REVIEW_LABELS.places(places.size)
 }
 
-function sceneId(): string | null {
-  const state = useGraphStore.getState()
-  return state.dialogueMetadata?.filename || state.documentId || null
-}
-
 const RETRY_FRAMES = 20
 
 /** Rejoue `attempt` à chaque image jusqu'à ce qu'il réussisse, `RETRY_FRAMES` fois au plus. */
@@ -118,19 +113,10 @@ function scrollToMark(passage: SceneReviewPassage, noteId: string | undefined): 
 
 /** Amène le passage en vue : bloc du Script (chemin le plus court s'il n'est pas lu), sinon carte du graphe. */
 export function revealPassage(passage: SceneReviewPassage, view: SceneView | undefined, noteId?: string): void {
-  const scene = sceneId()
-  const nodes = documentNodes()
-  const steps = shortestScriptPaths(nodes).get(passage.node_id)
-  if (view === 'script' && scene && steps) {
-    const paths = useScriptPathStore.getState()
-    const reading = resolveScriptPath(nodes, readScriptPath(scene))
-    if (!reading.blocks.some((block) => block.node.id === passage.node_id)) paths.setPath(scene, steps)
-    paths.requestScrollTo(scene, passage.node_id)
+  const steps = shortestScriptPaths(documentNodes()).get(passage.node_id)
+  if (revealSceneNode(passage.node_id, steps, view)) {
     scrollToMark(passage, noteId ?? (passage as Partial<SceneReviewNote>).id)
-    return
   }
-  useGraphStore.getState().jumpToNode(passage.node_id)
-  useGraphViewStore.getState().requestRevealGraph()
 }
 
 type FieldEntry = NonNullable<ReturnType<typeof rewriteFieldFor>>

@@ -5,7 +5,7 @@ import json
 import pytest
 from pathlib import Path
 
-from api.schemas.context_rules import ContextRule, RuleCondition, CreateRuleRequest, UpdateRuleRequest
+from models.context_rules import ContextRule, RuleCondition, CreateRuleRequest, UpdateRuleRequest
 from services.context_rule_service import ContextRuleService
 
 

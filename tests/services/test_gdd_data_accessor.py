@@ -38,8 +38,6 @@ def sample_gdd_data():
         narrative_structures=[
             {"Nom": "Structure 1"}
         ],
-        macro_structure={"Nom": "Macro"},
-        micro_structure={"Nom": "Micro"},
         vision_data={"Nom": "Vision"}
     )
 

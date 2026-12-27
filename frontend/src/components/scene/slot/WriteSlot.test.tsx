@@ -6,10 +6,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
-import { WriteSlot } from './WriteSlot'
+import { ESTIMATE_OVER_BUDGET_MESSAGE, WriteSlot } from './WriteSlot'
 import { useAuthStore } from '../../../store/authStore'
 import { useGraphStore } from '../../../store/graphStore'
-import { useWriteSlotStore, writeSlotKey, type WriteSlotGeneration, type WriteSlotTarget } from '../../../store/writeSlotStore'
+import { useWriteSlotStore } from '../../../store/writeSlotStore'
+import { writeSlotKey, type WriteSlotGeneration, type WriteSlotTarget } from '../../../store/writeSlot/model'
 import { EMPTY_GENERATION_DRAFT } from '../../../api/graphGenerationJobs'
 import { estimateCost } from '../../../api/graph'
 import { getBudget } from '../../../api/costs'
@@ -19,16 +20,20 @@ vi.mock('../../../api/costs', () => ({
   getBudget: vi.fn().mockResolvedValue({ quota: 20, amount: 1, percentage: 5, remaining: 19 }),
 }))
 
-vi.mock('../../../api/dialogues', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('../../../api/dialogues')>()),
-  estimateTokens: vi.fn().mockResolvedValue({ token_count: 12000, completion_tokens: 500, estimated_cost_eur: 0.05 }),
-}))
-
 vi.mock('../../../api/graph', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../../../api/graph')>()),
   estimateCost: vi.fn().mockResolvedValue({
     prompt_tokens: 12000,
     completion_tokens: 500,
+    estimated_cost_usd: 0.05,
+    estimated_cost_eur: 0.05,
+    provider: 'openai',
+    model_id: 'gpt-6.2-sol',
+  }),
+  estimateOpeningCost: vi.fn().mockResolvedValue({
+    prompt_tokens: 12000,
+    completion_tokens: 500,
+    estimated_cost_usd: 0.05,
     estimated_cost_eur: 0.05,
     provider: 'openai',
     model_id: 'gpt-6.2-sol',
@@ -337,6 +342,7 @@ describe('WriteSlot — première réplique d’une scène vide (story 20.11 lot
 
   afterEach(() => {
     useWriteSlotStore.setState(ACTIONS)
+    vi.mocked(getBudget).mockResolvedValue({ quota: 20, amount: 1, percentage: 5, remaining: 19 })
     useWriteSlotStore.getState().reset()
   })
 
@@ -352,6 +358,16 @@ describe('WriteSlot — première réplique d’une scène vide (story 20.11 lot
     fireEvent.keyDown(consigne(), { key: 'Enter', ctrlKey: true })
     expect(generateOpening).toHaveBeenCalledWith('Grish', expect.anything())
     expect(generate).not.toHaveBeenCalled()
+  })
+
+  it('coût annoncé au-delà du budget restant : l’alerte s’affiche et « Générer » s’éteint', async () => {
+    vi.mocked(getBudget).mockResolvedValue({ quota: 20, amount: 19.97, percentage: 99.8, remaining: 0.03 })
+    const generateOpening = stubAction('generateOpening', vi.fn())
+    renderSlot({ opening: true, target: OPENING, label: 'Première réplique à écrire' })
+    await waitFor(() => expect(generateButton()).toBeDisabled())
+    expect(screen.getByTestId('write-slot-blocked')).toHaveTextContent(ESTIMATE_OVER_BUDGET_MESSAGE)
+    fireEvent.keyDown(consigne(), { key: 'Enter', ctrlKey: true })
+    expect(generateOpening).not.toHaveBeenCalled()
   })
 
   it('invité ou lecture seule : ni Générer ni consigne', () => {
@@ -387,6 +403,7 @@ describe('WriteSlot au téléphone (story 20.18 lot A, board `Mobile`)', () => {
     vi.mocked(estimateCost).mockResolvedValue({
       prompt_tokens: 12000,
       completion_tokens: 500,
+      estimated_cost_usd: 0.05,
       estimated_cost_eur: 0.05,
       provider: 'openai',
       model_id: 'gpt-6.2-sol',

@@ -3,6 +3,7 @@
  * Les dates se lisent à l'heure de Paris, celle du serveur pour la sauvegarde de 4 h.
  */
 import type { ArchivedScene, SceneArchive, SceneBackupRemote, SceneBackups, SceneRecovery } from '../../api/sceneBackups'
+import { comparableText } from '../../utils/textFolding'
 
 export type BackupTone = 'ok' | 'accent' | 'pending' | 'error' | 'muted'
 
@@ -88,6 +89,25 @@ export function backupAlert(backups: SceneBackups): BackupAlert | null {
       }
 }
 
+/**
+ * Pour l'Accueil : aussi la copie hors du serveur en échec, et sans parler d'un bouton absent là-bas.
+ * Une installation neuve n'a pas encore d'archive : ce n'est une panne que si un essai a échoué.
+ */
+export function homeBackupAlert(backups: SceneBackups): BackupAlert | null {
+  const late = backups.late_days !== null || backups.failure ? backupAlert(backups) : null
+  if (late) {
+    return {
+      title: late.title,
+      text: backups.failure ? `Dernier essai en échec : ${backups.failure}.` : 'Rien n’a été gardé depuis.',
+    }
+  }
+  if (backups.remote.status !== 'failed') return null
+  return {
+    title: 'La copie hors du serveur ne part plus',
+    text: `${backups.remote.reason ?? 'Envoi impossible'}. Les archives restent sur le serveur seulement.`,
+  }
+}
+
 export function serverStatus(backups: SceneBackups, busy: boolean, now = new Date()): BackupStatus {
   if (busy) {
     return { mark: '●', tone: 'accent', label: 'SAUVEGARDE EN COURS…', text: 'L’écriture continue normalement.' }
@@ -133,7 +153,13 @@ export function archiveTag(archive: SceneArchive): { label: string; tone: Backup
   if (archive.unreadable_scene_count > 0) {
     return { label: `▲ ${plural(archive.unreadable_scene_count, 'SCÈNE ABÎMÉE', 'SCÈNES ABÎMÉES')}`, tone: 'pending' }
   }
-  return archive.kept_as === 'monthly' ? { label: '1RE DU MOIS', tone: 'muted' } : null
+  const label = [
+    archive.kept_as === 'monthly' ? '1RE DU MOIS' : null,
+    archive.has_author_data ? null : 'SCÈNES SEULES',
+  ]
+    .filter(Boolean)
+    .join(' · ')
+  return label ? { label, tone: 'muted' } : null
 }
 
 export function archivedSceneMeta(scene: ArchivedScene): string {
@@ -165,15 +191,8 @@ export function archivedSceneState(
     : { label: 'ABSENTE DU SERVEUR', tone: 'pending' }
 }
 
-const fold = (text: string) =>
-  text
-    .normalize('NFD')
-    .replace(/\p{M}/gu, '')
-    .replace(/[’‘]/g, "'")
-    .toLowerCase()
-
 /** Recherche dans les titres, sans casse ni accents. */
 export function filterArchivedScenes(scenes: ArchivedScene[], query: string): ArchivedScene[] {
-  const wanted = fold(query.trim())
-  return wanted ? scenes.filter((scene) => fold(scene.title).includes(wanted)) : scenes
+  const wanted = comparableText(query)
+  return wanted ? scenes.filter((scene) => comparableText(scene.title).includes(wanted)) : scenes
 }

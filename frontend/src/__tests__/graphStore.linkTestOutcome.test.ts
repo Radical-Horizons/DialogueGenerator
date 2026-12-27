@@ -60,6 +60,14 @@ describe('linkTestOutcome', () => {
     expect(barEdges().filter((e) => e.target === 'a')).toHaveLength(2)
   })
 
+  it('carte dont l’id contient « -choice- » : l’issue reliée s’enregistre', () => {
+    const renamed = { ...document, nodes: document.nodes.map((n) => (n.id === 'START' ? { ...n, id: 'node-choice-porte' } : n)) }
+    const layout = toTextCardsWorkingLayout({ nodes: {}, nodesLR: {} })
+    useGraphStore.setState({ ...documentToGraph(renamed, layout as never), document: renamed, layout })
+    state().linkTestOutcome('node-choice-porte', 0, 'success', 'b')
+    expect(savedChoice()).toMatchObject({ testSuccessNode: 'b' })
+  })
+
   it('test retiré de la réponse : aucune issue à l’enregistrement', () => {
     const choices = state().nodes.find((n) => n.id === 'START')!.data.choices as Array<Record<string, unknown>>
     state().updateNode('START', { data: { choices: choices.map((c) => ({ ...c, test: '' })) } } as never)

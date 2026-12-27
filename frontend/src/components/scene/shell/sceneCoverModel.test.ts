@@ -38,45 +38,46 @@ const indexOf = (...ids: string[]) => Object.fromEntries(ids.map((id) => [id, en
 
 describe('sceneCover (story 20.20 lot C)', () => {
   it('Pleine : illustration de la fiche Scène avant tout', () => {
-    const cover = sceneCover(scene(), { level: 'pleine', index: indexOf(SCENE_ID, PLACE_ID, GRISH_ID) })
+    const cover = sceneCover(scene(), { level: 'pleine', index: indexOf(SCENE_ID, PLACE_ID, GRISH_ID), canWrite: true })
     expect(cover).toMatchObject({ kind: 'illustration', entryId: SCENE_ID, label: 'CARAVANE-ATELIER', dashed: false })
     expect(cover.tint).toBe(placeTint({ name: 'Caravane-atelier' }))
   })
 
   it('Pleine : sans image de la Scène, celle du lieu', () => {
-    const cover = sceneCover(scene(), { level: 'pleine', index: indexOf(PLACE_ID, GRISH_ID) })
+    const cover = sceneCover(scene(), { level: 'pleine', index: indexOf(PLACE_ID, GRISH_ID), canWrite: true })
     expect(cover).toMatchObject({ kind: 'illustration', entryId: PLACE_ID, alt: 'Caravane-atelier' })
   })
 
   it('Pleine : lieu sans image ⇒ portrait du premier PNJ illustré', () => {
-    const cover = sceneCover(scene(), { level: 'pleine', index: indexOf(ZAEHRIA_ID) })
+    const cover = sceneCover(scene(), { level: 'pleine', index: indexOf(ZAEHRIA_ID), canWrite: true })
     expect(cover).toMatchObject({ kind: 'portrait', entryId: ZAEHRIA_ID, initials: 'ZN', alt: "Zaehria Neth'Varu" })
     expect(cover.label).toBe('CARAVANE-ATELIER')
   })
 
   it('Pleine : aucune image ⇒ initiales du premier PNJ sur la teinte', () => {
-    const cover = sceneCover(scene(), { level: 'pleine', index: {} })
+    const cover = sceneCover(scene(), { level: 'pleine', index: {}, canWrite: true })
     expect(cover).toMatchObject({ kind: 'initials', entryId: null, initials: 'GT', dashed: false })
   })
 
   it('Pleine, index pas encore chargé : initiales (aucun saut ensuite, même place)', () => {
-    expect(sceneCover(scene(), { level: 'pleine', index: null }).kind).toBe('initials')
+    expect(sceneCover(scene(), { level: 'pleine', index: null, canWrite: true }).kind).toBe('initials')
   })
 
   it('Réduite : initiales sur la teinte, jamais d’image même connue', () => {
-    const cover = sceneCover(scene(), { level: 'reduite', index: indexOf(SCENE_ID, PLACE_ID, GRISH_ID) })
+    const cover = sceneCover(scene(), { level: 'reduite', index: indexOf(SCENE_ID, PLACE_ID, GRISH_ID), canWrite: true })
     expect(cover).toMatchObject({ kind: 'initials', entryId: null, initials: 'GT' })
     expect(cover.tint).not.toBeNull()
   })
 
   it('Aucune : pas de couverture', () => {
-    expect(sceneCover(scene(), { level: 'aucune', index: indexOf(SCENE_ID) }).kind).toBe('none')
+    expect(sceneCover(scene(), { level: 'aucune', index: indexOf(SCENE_ID), canWrite: true }).kind).toBe('none')
   })
 
   it('Sans lieu : pas de teinte, initiales en pointillé, « lieu et portrait à renseigner »', () => {
     const cover = sceneCover(scene({ place_name: null, place_entry_id: null, scene_entry_id: null }), {
       level: 'pleine',
       index: {},
+      canWrite: true,
     })
     expect(cover).toMatchObject({ kind: 'initials', tint: null, dashed: true, label: COVER_NO_PLACE_LABEL })
   })
@@ -85,13 +86,22 @@ describe('sceneCover (story 20.20 lot C)', () => {
     const cover = sceneCover(scene({ place_name: null, place_entry_id: null, scene_entry_id: null }), {
       level: 'pleine',
       index: indexOf(GRISH_ID),
+      canWrite: true,
     })
     expect(cover).toMatchObject({ kind: 'portrait', tint: null, label: COVER_PORTRAIT_NO_PLACE_LABEL })
   })
 
+  it('Sans lieu, pour un invité : rien à renseigner, aucun mot', () => {
+    const bare = scene({ place_name: null, place_entry_id: null, scene_entry_id: null })
+    for (const index of [{}, indexOf(GRISH_ID)]) {
+      expect(sceneCover(bare, { level: 'pleine', index, canWrite: false }).label).toBe('')
+    }
+    expect(sceneCover(scene(), { level: 'pleine', index: {}, canWrite: false }).label).toBe('CARAVANE-ATELIER')
+  })
+
   it('Teinte choisie : reprise ; inconnue : celle du nom', () => {
-    expect(sceneCover(scene({ place_tint: 'ardoise' }), { level: 'reduite', index: null }).tint).toBe('ardoise')
-    expect(sceneCover(scene({ place_tint: 'turquoise' }), { level: 'reduite', index: null }).tint).toBe(
+    expect(sceneCover(scene({ place_tint: 'ardoise' }), { level: 'reduite', index: null, canWrite: true }).tint).toBe('ardoise')
+    expect(sceneCover(scene({ place_tint: 'turquoise' }), { level: 'reduite', index: null, canWrite: true }).tint).toBe(
       placeTint({ name: 'Caravane-atelier' }),
     )
   })
@@ -100,6 +110,7 @@ describe('sceneCover (story 20.20 lot C)', () => {
     const cover = sceneCover(scene({ cast: null, speakers: ["Korga l'Effritée"], place_name: null }), {
       level: 'reduite',
       index: null,
+      canWrite: true,
     })
     expect(cover.initials).toBe('KE')
   })
@@ -114,7 +125,7 @@ describe('sceneCover (story 20.20 lot C)', () => {
         speakers: ['Inconnu', "Grish T'vok, le forgeron"],
         speaker_entries: { "Grish T'vok, le forgeron": GRISH_ID },
       }),
-      { level: 'pleine', index: indexOf(GRISH_ID) },
+      { level: 'pleine', index: indexOf(GRISH_ID), canWrite: true },
     )
     expect(cover).toMatchObject({ kind: 'portrait', entryId: GRISH_ID, alt: "Grish T'vok, le forgeron" })
   })
@@ -130,7 +141,7 @@ describe('sceneCover (story 20.20 lot C)', () => {
         speakers: ['Uresaïr'],
         speaker_entries: { 'Uresaïr': PC_ID },
       }),
-      { level: 'pleine', index: indexOf(PC_ID) },
+      { level: 'pleine', index: indexOf(PC_ID), canWrite: true },
     )
     expect(cover).toMatchObject({ kind: 'portrait', entryId: PC_ID, alt: 'Uresaïr', initials: 'U' })
   })
@@ -146,7 +157,7 @@ describe('sceneCover (story 20.20 lot C)', () => {
           { name: 'Uresaïr', role: 'pc', entry_id: PC_ID },
         ],
       }),
-      { level: 'pleine', index: indexOf(GRISH_ID, PC_ID) },
+      { level: 'pleine', index: indexOf(GRISH_ID, PC_ID), canWrite: true },
     )
     expect(cover).toMatchObject({ kind: 'portrait', entryId: GRISH_ID })
   })
@@ -159,7 +170,7 @@ describe('sceneCover (story 20.20 lot C)', () => {
         cast: [{ name: 'Grish', role: 'npc', entry_id: null }],
         speaker_entries: { Grish: GRISH_ID },
       }),
-      { level: 'pleine', index: indexOf(GRISH_ID) },
+      { level: 'pleine', index: indexOf(GRISH_ID), canWrite: true },
     )
     expect(cover).toMatchObject({ kind: 'portrait', entryId: GRISH_ID })
   })

@@ -6,3 +6,8 @@ export interface BudgetResponse {
   percentage: number
   remaining: number
 }
+
+/** Budget d'un compte actif, vu par l'administrateur. */
+export interface AccountBudgetResponse extends BudgetResponse {
+  username: string
+}

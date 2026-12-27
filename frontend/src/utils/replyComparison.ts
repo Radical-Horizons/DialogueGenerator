@@ -12,7 +12,6 @@ import { LINE_ENTRY_ALWAYS, lineFlagOf } from './lineMechanics'
 import { foldSearchQuery, foldSearchText, highlightSegments, type HighlightSegment } from './paletteSearch'
 import { pad2, scriptNodeTitle, type ScriptChoice, type ScriptNode } from './scriptPath'
 import { mechanicChipItems, type TextCardChoice } from './textCardLayout'
-import type { SkillCheckDefinition } from './skillChecks'
 import type { VisibilityConditionsBlock } from '../types/visibilityConditions'
 import { formatVisibilityConditionsSummary } from './visibilityConditions'
 import { diffTokens, tokenizeWords } from './wordDiff'
@@ -110,32 +109,12 @@ function extraValue(value: unknown): string {
   return typeof value === 'object' ? JSON.stringify(value) : String(value)
 }
 
-/** Test structuré (FR94), dit comme le champ `test` ; ses issues mènent ailleurs, elles ne comptent pas. */
-function skillCheckChip(value: unknown): { label: string; full: string } | null {
-  if (!value || typeof value !== 'object') return null
-  const check = value as Partial<SkillCheckDefinition>
-  const named = (label: unknown, id: unknown) => {
-    const [name, key] = [textOf(label).trim(), textOf(id).trim()]
-    return name && key && name !== key ? `${name} (${key})` : name || key
-  }
-  const attribute = named(check.attributeLabel, check.attributeId)
-  const skill = named(check.skillLabel, check.skillId)
-  const dc = `DD ${check.dc ?? '—'}`
-  const modifier = check.modifier ? ` · modificateur ${check.modifier > 0 ? '+' : ''}${check.modifier}` : ''
-  return {
-    label: `Test ${textOf(check.skillLabel).trim() || textOf(check.skillId).trim()} · ${dc}`,
-    full: `Test ${attribute}+${skill} · ${dc}${modifier}`,
-  }
-}
-
 function chipsOf(choice: ScriptChoice): Array<{ label: string; full: string }> {
   const chips = mechanicChipItems(choice as TextCardChoice, { technical: true }).map((item) => {
     // Le libellé d'un test tait sa caractéristique, celui d'une condition d'ancien format sa valeur.
     if (item.catalog?.kind === 'test') return { label: item.label, full: `Test ${item.catalog.value.trim()}` }
     return { label: item.anchor === 'legacy-condition' ? (item.title ?? item.label) : item.label, full: item.title ?? item.label }
   })
-  const skillCheck = skillCheckChip(choice.skillCheck)
-  if (skillCheck) chips.push(skillCheck)
   for (const [field, label] of CHOICE_EXTRAS) {
     const value = extraValue(choice[field])
     if (value) chips.push({ label: value === 'OUI' ? label : `${label} ${value}`, full: `${label} ${value}` })

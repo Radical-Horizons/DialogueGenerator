@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-from api.utils.gdd_cache import get_gdd_cache
+from services.gdd_cache import get_gdd_cache
 from constants import FilePaths
 from services.gdd_disk_cache import compute_gdd_fingerprint
 from services.gdd_loader import GDDData, GDDLoader
@@ -171,3 +171,19 @@ def test_disk_cache_invalidates_when_json_changes(
     d2 = loader2.load_all()
     assert len(d2.characters) == 1
     assert "GDD chargé depuis le cache disque" not in caplog.text
+
+
+def test_disk_cache_never_keeps_an_incomplete_gdd(
+    monkeypatch: pytest.MonkeyPatch, minimal_gdd_tree: Path
+) -> None:
+    """Un cache écrit malgré un fichier illisible ferait oublier la panne au démarrage suivant."""
+    monkeypatch.setattr("services.gdd_disk_cache._disk_cache_enabled", lambda: True)
+    broken = minimal_gdd_tree / "data" / "GDD_categories" / "especes"
+    broken.mkdir()
+    (broken / "uthiens.json").write_text("{", encoding="utf-8")
+
+    for _ in range(2):
+        data = _make_loader(minimal_gdd_tree).load_all()
+        assert data.unreadable_files == ["especes/uthiens.json"]
+
+    assert not (minimal_gdd_tree / "data" / ".gdd_snapshot" / "gdd_data.pkl").exists()

@@ -36,7 +36,6 @@ vi.mock('reactflow', async (importOriginal) => {
 
 vi.mock('../api/graph', () => ({
   getNodePrompt: vi.fn(),
-  saveGraphAndWrite: vi.fn(),
   generateNode: vi.fn(),
   validateGraph: vi.fn(),
 }))
@@ -91,6 +90,16 @@ describe('GraphCanvas — garde des ajustements automatiques', () => {
     await settle()
 
     expect(wholeGraphFits()).toBe(before)
+    expect(viewport).toEqual({ x: -300, y: 80, zoom: 1 })
+  })
+
+  it('zoom posé avant le tout premier ajustement : la mesure des nœuds ne le reprend pas', async () => {
+    renderCanvas()
+    viewport = { x: -300, y: 80, zoom: 1 }
+    await act(async () => useGraphViewStore.getState().requestFitView())
+    await settle()
+
+    expect(wholeGraphFits()).toBe(0)
     expect(viewport).toEqual({ x: -300, y: 80, zoom: 1 })
   })
 

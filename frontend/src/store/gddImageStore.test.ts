@@ -85,6 +85,24 @@ describe('useGddImage', () => {
     expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:image-1')
   })
 
+  it("changement de lecteur : jamais l'URL révoquée, l'image se relit", async () => {
+    setAmbiance('pleine')
+    const { result } = renderHook(() => useGddImage(ENTRY, 'portrait'))
+    await waitFor(() => expect(result.current).toBe('blob:image-1'))
+
+    const pending = deferred<{ data: Blob }>()
+    getSpy.mockImplementation(async (url: string) =>
+      url === '/api/v1/gdd-images' ? { data: { images: { [KEY]: { version: 'v1', source: 'manual' } } } } : pending.promise,
+    )
+    act(() => useGddImageStore.getState().reset())
+    await waitFor(() => expect(useGddImageStore.getState().status).toBe('ready'))
+    expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:image-1')
+    expect(result.current).toBeNull()
+
+    await act(async () => pending.resolve({ data: new Blob(['webp-v1']) }))
+    expect(result.current).toBe('blob:image-2')
+  })
+
   it("rien pour une fiche absente de l'index ou un nom libre", async () => {
     setAmbiance('pleine')
     const absent = renderHook(() => useGddImage('2c36e4d21b4580f28124e9ddf8d9359e', 'portrait'))

@@ -11,7 +11,6 @@ import { useGraphViewStore } from '../store/graphViewStore'
 import * as graphAPI from '../api/graph'
 import * as documentsAPI from '../api/documents'
 
-vi.mock('../api/unityDialogues', () => ({ getUnityDialogue: vi.fn() }))
 vi.mock('../api/documents', () => ({
   getDocument: vi.fn(),
   getLayout: vi.fn(),
@@ -56,9 +55,8 @@ function deferred<T>() {
   return { promise, resolve, reject }
 }
 
-const routeTo = (id: string) => ({ normalizedDialogueId: id, decodedDialogueId: id })
-const ROUTE_A = routeTo('a')
-const ROUTE_B = routeTo('b')
+const ROUTE_A = 'a'
+const ROUTE_B = 'b'
 
 const generated = {
   node: { id: 'SUITE', speaker: 'PNJ', line: 'Suite payée pour le dialogue A' },

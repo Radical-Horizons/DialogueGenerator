@@ -1,10 +1,9 @@
 /**
  * Store Zustand de la palette (recherche globale).
  *
- * `isOpen` sert aux deux palettes : l'ancienne (`MainLayout`) et celle de la scène et de
- * l'écran Fiches (story 20.25, lot C). Celle-ci liste aussi les commandes **publiées** par
- * les composants montés (ex. « Actions ▾ » du graphe) : une source → sa liste, retirée au
- * démontage du composant qui l'a publiée.
+ * Une seule palette pour toute l'app (`components/scene/palette/ScenePalette.tsx`). Elle liste
+ * aussi les commandes **publiées** par les composants montés (ex. « Actions ▾ » du graphe) :
+ * une source → sa liste, retirée au démontage du composant qui l'a publiée.
  */
 import { create } from 'zustand'
 

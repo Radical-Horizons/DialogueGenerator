@@ -1,9 +1,10 @@
 """Tests API A/B templates (Story 6.7 — matrice I/O)."""
 from __future__ import annotations
 
+import asyncio
 from pathlib import Path
 from typing import Any, Dict, Iterator
-from unittest.mock import AsyncMock, Mock
+from unittest.mock import AsyncMock, MagicMock, Mock
 from uuid import uuid4
 
 import pytest
@@ -20,18 +21,36 @@ from api.dependencies import (
     get_template_service,
     get_token_estimation_service,
 )
-from api.exceptions import INTERNAL_ERROR_MESSAGE
+from core.errors import INTERNAL_ERROR_MESSAGE
 from api.main import app
 from api.routers.auth import get_current_user
-from api.schemas.dialogue_quality import (
+from models.dialogue_quality import (
     DialogueQualityCriterionDetail,
     EvaluateDialogueQualityResponse,
 )
 from api.services.template_ab_test_job_manager import TemplateABTestJobManager
-from services.dialogue_tree_expansion_service import TreeExpansionError, TreeExpansionResult
+from constants import ModelNames
+from core.llm.answers import UnusableAnswer, UnusableReason
+from core.llm.llm_client import ILLMClient
+from models.dialogue_structure.unity_dialogue_node import UnityDialogueGenerationResponse
+from services.dialogue_tree_expansion_service import (
+    DialogueTreeExpansionService,
+    TreeExpansionError,
+    TreeExpansionResult,
+)
+from services.graph_node_orchestrator import GraphNodeOrchestrator
+from services.llm_cost_estimation import USD_TO_EUR_RATE
+from services.llm_pricing_service import LLMPricingService
+from services.llm_usage_service import LLMUsageService
 from services.preset_service import PresetService
-from services.template_ab_testing_service import TemplateABTestingService
+from services.repositories.llm_usage_repository import FileLLMUsageRepository
+from services.template_ab_testing_service import (
+    AB_TEST_USAGE_ENDPOINT,
+    INTERRUPTED_MESSAGE,
+    TemplateABTestingService,
+)
 from services.template_service import TemplateService
+from services.token_estimation_service import expected_completion_tokens
 
 
 def _sample_create_payload(**overrides: Any) -> Dict[str, Any]:
@@ -336,7 +355,8 @@ def test_ab_test_budget_compte_les_fiches_de_chaque_template(ab_client: TestClie
         assert "char-alpha" in selection["characters_full"] and "loc-alpha" in selection["locations_full"]
     # Un niveau à 3 réponses = 4 appels par arbre, deux arbres par template.
     generations = [call.args[1:] for call in pricing.calculate_cost.call_args_list if call.args[1] == 40_000 * 8]
-    assert generations == [(320_000, 2_800)] * 2
+    completion_tokens = expected_completion_tokens(350, ModelNames.ECONOMY)
+    assert generations == [(320_000, 8 * completion_tokens)] * 2
 
 
 def test_ab_test_guest_is_refused(ab_client: TestClient) -> None:
@@ -426,9 +446,8 @@ def test_ab_test_failure_hides_the_exception_text_in_production(
 def test_ab_test_partial_generation_error(ab_client: TestClient) -> None:
     """Une gen expand KO → entrée error, l'autre scorée, gagnant si ≥1/côté."""
     expansion = app.dependency_overrides[get_dialogue_tree_expansion_service]()
-    expansion.expand = AsyncMock(
-        side_effect=[_tree_result(), TreeExpansionError("boom")]
-    )
+    cause = "Arbre arrêté à la réplique « START » : Le service du modèle est saturé."
+    expansion.expand = AsyncMock(side_effect=[_tree_result(), TreeExpansionError(cause)])
     id_a = _create_custom(ab_client, name="Partiel A")
     id_b = _create_custom(ab_client, name="Partiel B")
     created = ab_client.post(
@@ -443,8 +462,7 @@ def test_ab_test_partial_generation_error(ab_client: TestClient) -> None:
     assert created.status_code == 202
     body = ab_client.get(f"/api/v1/templates/ab-test/{created.json()['testId']}").json()
     assert body["status"] == "completed"
-    errors = [row["error"] for row in body["generations"]]
-    assert any(errors)
+    assert [row["error"] for row in body["generations"]] == [None, cause]
     assert any(row["overallScore"] is not None for row in body["generations"])
 
 
@@ -695,6 +713,53 @@ def test_ab_test_feedback_while_running_rejected(ab_client: TestClient) -> None:
     assert response.status_code == 400
 
 
+def test_ab_test_cut_by_a_server_stop_reads_interrupted(
+    ab_client: TestClient, template_service: TemplateService
+) -> None:
+    """Serveur arrêté pendant l'essai : interrompu partout, noté, relançable ; jamais « en cours » sans fin."""
+    running = app.dependency_overrides[get_template_ab_testing_service]()
+    queued = running.create_queued_test(
+        template_a_id=_create_custom(ab_client, name="Coupé A"),
+        template_b_id=_create_custom(ab_client, name="Coupé B"),
+        generations_per_template=2,
+        max_depth=1,
+        owner_key="writer-a",
+    )
+    expand_calls = 0
+
+    async def expand(**_kwargs: Any) -> TreeExpansionResult:
+        nonlocal expand_calls
+        expand_calls += 1
+        if expand_calls == 3:
+            raise asyncio.CancelledError
+        return _tree_result()
+
+    async def run_until_the_stop() -> None:
+        with pytest.raises(asyncio.CancelledError):
+            await running.run_ab_test(
+                str(queued["testId"]),
+                expansion_service=Mock(expand=expand),
+                generation_llm_client=Mock(),
+                judge_llm_client=Mock(),
+                judge_service=Mock(evaluate_graph=AsyncMock(return_value=_judge_response(7))),
+                config_service=Mock(),
+            )
+
+    asyncio.run(run_until_the_stop())
+    restarted = TemplateABTestingService(template_service=template_service, storage_dir=running._storage_dir)
+    app.dependency_overrides[get_template_ab_testing_service] = lambda: restarted
+    app.dependency_overrides[get_template_ab_test_job_manager] = lambda: TemplateABTestJobManager()
+
+    url = f"/api/v1/templates/ab-test/{queued['testId']}"
+    detail = ab_client.get(url).json()
+    assert (detail["status"], detail["current"], len(detail["generations"])) == ("interrupted", 2, 2)
+    assert detail["error"] == INTERRUPTED_MESSAGE
+    assert [item["status"] for item in ab_client.get("/api/v1/templates/ab-test").json()] == ["interrupted"]
+    rated = ab_client.patch(f"{url}/feedback", json={"generationId": detail["generations"][0]["id"], "thumb": "up"})
+    assert rated.status_code == 200
+    assert ab_client.post(f"{url}/rerun").status_code == 202
+
+
 def test_ab_test_expand_uses_luna(ab_client: TestClient) -> None:
     """expand est appelé avec le modèle économique (gpt-6-luna)."""
     expansion = app.dependency_overrides[get_dialogue_tree_expansion_service]()
@@ -714,3 +779,103 @@ def test_ab_test_expand_uses_luna(ab_client: TestClient) -> None:
     kwargs = expansion.expand.await_args.kwargs
     assert kwargs["llm_model_identifier"] == "gpt-6-luna"
     assert kwargs["allow_partial"] is False
+
+
+@pytest.mark.asyncio
+async def test_ab_test_cost_counts_the_start(
+    ab_client: TestClient, template_service: TemplateService, tmp_path: Path
+) -> None:
+    """Le coût d'une génération couvre tout l'arbre, première réplique comprise."""
+    usage = LLMUsageService(
+        repository=FileLLMUsageRepository(storage_dir=str(tmp_path / "usage")),
+        pricing_service=LLMPricingService(),
+    )
+
+    class PaidClient(ILLMClient):
+        """Un nœud à deux réponses par appel, inscrit sous l'essai A/B."""
+
+        model_name = "gpt-6-luna"
+
+        async def generate_variants(self, *_args: Any, **_kwargs: Any) -> list[Any]:
+            """Inscrit l'appel, puis rend le nœud."""
+            usage.track_usage(
+                request_id="ab", model_name=self.model_name, prompt_tokens=1000, completion_tokens=100,
+                total_tokens=1100, duration_ms=1, success=True, endpoint=AB_TEST_USAGE_ENDPOINT,
+            )
+            node = {"line": "« Soit. »", "choices": [{"text": "A"}, {"text": "B"}]}
+            return [UnityDialogueGenerationResponse.model_validate({"title": "Scène", "node": node})]
+
+    ab_service = TemplateABTestingService(
+        template_service=template_service, storage_dir=tmp_path / "ab-tests"
+    )
+    queued = ab_service.create_queued_test(
+        template_a_id=_create_custom(ab_client, name="Alpha"),
+        template_b_id=_create_custom(ab_client, name="Beta"),
+        generations_per_template=1,
+        max_depth=1,
+    )
+    context_builder = MagicMock()
+    context_builder.get_characters_names.return_value = ["char-alpha"]
+    result = await ab_service.run_ab_test(
+        str(queued["testId"]),
+        expansion_service=DialogueTreeExpansionService(
+            GraphNodeOrchestrator(prompt_context_factory=MagicMock()), context_builder
+        ),
+        generation_llm_client=PaidClient(),
+        judge_llm_client=Mock(),
+        judge_service=Mock(evaluate_graph=AsyncMock(return_value=_judge_response(8))),
+        config_service=Mock(),
+        usage_service=usage,
+    )
+
+    records = usage.repository.get_all()
+    nodes = sum(len(row["document"]["nodes"]) for row in result["generations"])
+    assert len(records) == nodes == 6
+    spent = sum(record.estimated_cost for record in records) * USD_TO_EUR_RATE
+    assert sum(row["costEur"] for row in result["generations"]) == pytest.approx(spent, rel=1e-3)
+
+
+@pytest.mark.asyncio
+async def test_ab_test_names_the_answer_that_stopped_the_tree(
+    ab_client: TestClient, template_service: TemplateService, tmp_path: Path
+) -> None:
+    """Vrai arbre, une suite coupée : la génération dit laquelle et pourquoi, pas « erreur interne »."""
+
+    class CutClient(ILLMClient):
+        """Première réplique complète, puis des réponses coupées à la longueur maximale."""
+
+        model_name = "gpt-6-luna"
+        calls = 0
+
+        async def generate_variants(self, *_args: Any, **_kwargs: Any) -> list[Any]:
+            """Rend l'ouverture une fois, puis une réponse inutilisable."""
+            self.calls += 1
+            if self.calls > 1:
+                return [UnusableAnswer(UnusableReason.OUTPUT_LIMIT, "détail technique")]
+            node = {"line": "« Soit. »", "choices": [{"text": "A"}, {"text": "B"}]}
+            return [UnityDialogueGenerationResponse.model_validate({"title": "Scène", "node": node})]
+
+    ab_service = TemplateABTestingService(template_service=template_service, storage_dir=tmp_path / "ab-tests")
+    queued = ab_service.create_queued_test(
+        template_a_id=_create_custom(ab_client, name="Alpha"),
+        template_b_id=_create_custom(ab_client, name="Beta"),
+        generations_per_template=1,
+        max_depth=1,
+    )
+    context_builder = MagicMock()
+    context_builder.get_characters_names.return_value = ["char-alpha"]
+    result = await ab_service.run_ab_test(
+        str(queued["testId"]),
+        expansion_service=DialogueTreeExpansionService(
+            GraphNodeOrchestrator(prompt_context_factory=MagicMock()), context_builder
+        ),
+        generation_llm_client=CutClient(),
+        judge_llm_client=Mock(),
+        judge_service=Mock(evaluate_graph=AsyncMock(return_value=_judge_response(8))),
+        config_service=Mock(),
+    )
+
+    error = result["generations"][0]["error"]
+    assert "START" in error
+    assert "coupée" in error
+    assert "détail technique" not in error

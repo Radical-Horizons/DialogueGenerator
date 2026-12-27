@@ -4,6 +4,7 @@
  * popover, qui emporte son brouillon : la valeur du store reste.
  */
 import { describe, it, expect, beforeEach, vi } from 'vitest'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act, fireEvent, render, screen } from '@testing-library/react'
 import type { ComponentProps, CSSProperties, ReactNode } from 'react'
 import { ReactFlowProvider } from 'reactflow'
@@ -22,8 +23,7 @@ const pendingFlags = vi.hoisted(() => {
   return { promise, resolve: (value: unknown) => resolve(value) }
 })
 
-vi.mock('../api/graph', () => ({
-}))
+vi.mock('../api/graph', () => ({}))
 vi.mock('../api/flags', () => ({ listFlags: vi.fn(() => pendingFlags.promise) }))
 vi.mock('../api/context', () => ({ listCommunities: vi.fn().mockResolvedValue({ communities: [], total: 0 }) }))
 vi.mock('../api/skillCheckCatalog', () => ({
@@ -75,13 +75,15 @@ describe('Catalogue lent et ÉCHAP (story 20.19)', () => {
 
   it('flag tapé pendant le chargement puis ÉCHAP : rien d’écrit quand le catalogue arrive', async () => {
     render(
-      <ReactFlowProvider>
-        <TextCardCanvasHiddenContext.Provider value={false}>
-          <div className="react-flow__node dg-text-card" tabIndex={0} data-id="START">
-            <StoreCard />
-          </div>
-        </TextCardCanvasHiddenContext.Provider>
-      </ReactFlowProvider>,
+      <QueryClientProvider client={new QueryClient()}>
+        <ReactFlowProvider>
+          <TextCardCanvasHiddenContext.Provider value={false}>
+            <div className="react-flow__node dg-text-card" tabIndex={0} data-id="START">
+              <StoreCard />
+            </div>
+          </TextCardCanvasHiddenContext.Provider>
+        </ReactFlowProvider>
+      </QueryClientProvider>,
     )
     expect(flagCatalogResource.getSnapshot().status).toBe('loading')
     fireEvent.click(screen.getByRole('button', { name: /^POSE : / }))

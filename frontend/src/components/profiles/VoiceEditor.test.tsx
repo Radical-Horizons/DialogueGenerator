@@ -38,7 +38,6 @@ function renderEditor(overrides: Partial<Parameters<typeof VoiceEditor>[0]> = {}
   render(
     <VoiceEditor
       profile={VOICE}
-      readOnly={false}
       onChanged={onChanged}
       onDeleted={onDeleted}
       onSaveStateChange={(s) => states.push(s)}
@@ -148,19 +147,10 @@ describe('VoiceEditor', () => {
     expect(onDeleted).not.toHaveBeenCalled()
   })
 
-  it('invité : texte lisible, aucun champ ni bouton d’écriture', () => {
-    renderEditor({ readOnly: true })
-    expect(screen.getByTestId('voice-editor')).toHaveAttribute('data-readonly', 'true')
-    expect(screen.getByText('Phrases courtes.')).toBeInTheDocument()
-    expect(screen.queryByRole('textbox')).toBeNull()
-    expect(screen.queryByTestId('voice-editor-delete')).toBeNull()
-    expect(screen.queryByTestId('voice-editor-visibility-private')).toBeNull()
-  })
-
   it('changer de voix avant les 800 ms n’abandonne pas la frappe', async () => {
     vi.useFakeTimers()
     const { unmount } = render(
-      <VoiceEditor profile={VOICE} readOnly={false} onChanged={vi.fn()} onDeleted={vi.fn()} />,
+      <VoiceEditor profile={VOICE} onChanged={vi.fn()} onDeleted={vi.fn()} />,
     )
     fireEvent.change(screen.getByTestId('voice-editor-content'), { target: { value: 'Frappe en cours' } })
     unmount()
@@ -216,7 +206,7 @@ describe('VoiceEditor', () => {
   it('échec puis changement de voix : le texte non enregistré repart au démontage', async () => {
     vi.mocked(updateAuthorProfileApi).mockRejectedValueOnce(new Error('Serveur indisponible'))
     const { unmount } = render(
-      <VoiceEditor profile={VOICE} readOnly={false} onChanged={vi.fn()} onDeleted={vi.fn()} />,
+      <VoiceEditor profile={VOICE} onChanged={vi.fn()} onDeleted={vi.fn()} />,
     )
     const field = screen.getByTestId('voice-editor-content')
     fireEvent.change(field, { target: { value: 'Texte à garder' } })

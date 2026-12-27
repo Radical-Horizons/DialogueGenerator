@@ -1,5 +1,7 @@
 # Spécification Technique : Génération Modulaire de Dialogues
 
+> **Document historique**, du temps où l'outil exportait des fichiers `.yarn`. Le modèle « Interaction » et l'export Yarn n'existent plus : une scène est un document Unity JSON, voir [`pipeline-unity-backend-front-architecture.md`](../architecture/pipeline-unity-backend-front-architecture.md).
+
 ## 1. Introduction et Objectifs
 
 Ce document décrit l'architecture et la conception pour la refonte du système de génération de dialogues au sein de l'application DialogueGenerator. L'objectif principal est de passer d'une génération de dialogues monolithiques à un système modulaire basé sur des "Interactions". Cette approche permettra une plus grande flexibilité d'édition, une meilleure gestion du contexte pour le LLM, et une expérience utilisateur plus intuitive pour la création de dialogues complexes ("dialogue heavy").

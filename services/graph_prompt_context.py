@@ -1,30 +1,40 @@
 """Contexte GDD et catalogues pour les prompts de génération de nœuds du graphe.
 
-Même construction que le flux « Générer » (``UnityDialogueOrchestrator``) :
 ``build_scene_context`` (fiches de la scène et de sa recherche) pour le contexte structuré,
 ``load_prompt_catalogs`` pour caractéristiques / compétences / traits, puis
-``PromptEngine.build_prompt``. Seule différence : les instructions de scène portent
-l'historique du chemin (``dialogue_path_context``) et la consigne du nœud à écrire.
+``PromptEngine.build_prompt``.
 
-Le contexte est résolu **une fois** par requête ; ``render`` ne fait qu'assembler le
-prompt XML autour du corps propre à chaque appel LLM (un choix, une issue de test…).
+- Suite d'une réplique (``build``) : le contexte est résolu **une fois** par requête ; ``render``
+  ne fait qu'assembler le prompt XML autour du corps propre à chaque appel LLM (un choix, une
+  issue de test…), qui porte l'historique du chemin et la consigne du nœud à écrire.
+- Première réplique (``build_opening``) : pas d'historique, un seul appel, donc le prompt entier.
 """
 from __future__ import annotations
 
 import json
 import logging
 from dataclasses import dataclass
-from typing import Any, Callable, Dict, List, Optional
+from typing import TYPE_CHECKING, Any, Callable, Dict, List, Optional
 
 from constants import Defaults
 from core.context.context_builder import ContextBuilder
 from core.prompt.prompt_engine import BuiltPrompt, PromptEngine, PromptInput
 from services.context_budget_allocator import BudgetAllocation
+from services.context_truncator import cap_context_text_to_budget
+from services.dialogue_dramatic_progression import (
+    DEFAULT_PROGRESSION_MAX_DEPTH,
+    compose_generation_instructions,
+)
 from services.prompt_builder import fit_context_to_budget
 from services.prompt_catalog_loader import load_prompt_catalogs
+from services.scene_dramatis import enrich_context_selections_for_scene, resolve_scene_dramatis
+from services.scene_instruction_loader import augment_first_meeting_instructions
 from services.scene_search_context import build_scene_context
 from services.skill_catalog_service import SkillCatalogService
 from services.trait_catalog_service import TraitCatalogService
+
+if TYPE_CHECKING:
+    from services.opening_request import GenerateUnityDialogueRequest
 
 logger = logging.getLogger(__name__)
 
@@ -59,7 +69,7 @@ class GraphPromptContext:
             max_choices: Plafond de choix envoyé au LLM (``None`` = libre, ``0`` = feuille).
 
         Returns:
-            Prompt XML identique en structure à celui du flux « Générer ».
+            Prompt XML complet.
         """
         return self.render_built(body, max_choices).raw_prompt
 
@@ -105,7 +115,7 @@ class GraphPromptContext:
 
 
 class GraphPromptContextFactory:
-    """Résout le contexte GDD et les catalogues d'une génération de nœud de graphe."""
+    """Résout le contexte GDD et les catalogues d'une génération de réplique."""
 
     def __init__(
         self,
@@ -114,7 +124,7 @@ class GraphPromptContextFactory:
         skill_service: SkillCatalogService,
         trait_service: TraitCatalogService,
     ) -> None:
-        """Injecte les services partagés avec le flux « Générer ».
+        """Injecte les services du prompt.
 
         Args:
             context_builder: Constructeur de contexte GDD (singleton du container).
@@ -128,9 +138,10 @@ class GraphPromptContextFactory:
         self._trait_service = trait_service
 
     def default_system_prompt(self) -> str:
-        """System prompt du flux « Générer » (``config/system_prompts``), pour le graphe aussi.
+        """System prompt des suites (``config/system_prompts``).
 
-        Sans lui, le graphe retombait sur le gabarit générique de ``llm_config.json``.
+        Sans lui, elles retombaient sur le gabarit générique de ``llm_config.json``, que garde
+        l'ouverture sans surcharge.
         """
         return self._prompt_engine.system_prompt_template
 
@@ -163,7 +174,7 @@ class GraphPromptContextFactory:
         Returns:
             Contexte prêt à être rendu autour de chaque corps de prompt.
         """
-        from api.schemas.dialogue import ContextSelection
+        from models.context_selection import ContextSelection
 
         selection = ContextSelection.model_validate(context_selections)
         structured_context = build_scene_context(
@@ -197,6 +208,78 @@ class GraphPromptContextFactory:
             game_rules=game_rules,
             max_context_tokens=max_context_tokens,
             llm_model_identifier=llm_model_identifier,
+        )
+
+    def build_opening(self, request: GenerateUnityDialogueRequest) -> BuiltPrompt:
+        """Construit le prompt de la première réplique d'une scène (bloquant : hors boucle event).
+
+        Args:
+            request: Demande d'ouverture ; au moins un personnage, garanti par son schéma.
+
+        Returns:
+            Prompt complet, tel que le modèle le recevra.
+        """
+        dramatis = resolve_scene_dramatis(
+            player_character_id=request.player_character_id,
+            npc_speaker_id=request.npc_speaker_id,
+            context_selections=request.context_selections.model_dump(),
+            character_catalog=self._context_builder.get_characters_names(),
+        )
+        selection = enrich_context_selections_for_scene(
+            request.context_selections, dramatis, context_builder=self._context_builder
+        )
+        instructions = request.user_instructions.strip()
+        if request.scene_type == "first_meeting" and "--- Référence canonique" not in instructions:
+            instructions = augment_first_meeting_instructions(
+                instructions,
+                npc_speaker_id=dramatis.npc_speaker_id,
+                context_builder=self._context_builder,
+            )
+        instructions = compose_generation_instructions(
+            instructions,
+            depth=0,
+            max_depth=DEFAULT_PROGRESSION_MAX_DEPTH,
+            is_start=True,
+            scene_type=request.scene_type,
+        )
+        structured_context = build_scene_context(
+            self._context_builder,
+            selection,
+            scene_instruction=instructions,
+            organization_mode=request.organization_mode or "narrative",
+            max_tokens=request.max_context_tokens,
+        )
+        skills_list, attributes_list, traits_list = load_prompt_catalogs(
+            self._skill_service, self._trait_service
+        )
+        return self._prompt_engine.build_prompt(
+            PromptInput(
+                user_instructions=instructions,
+                npc_speaker_id=dramatis.npc_speaker_id,
+                player_character_id=dramatis.player_character_id,
+                skills_list=skills_list,
+                attributes_list=attributes_list,
+                traits_list=traits_list,
+                # Texte lu par la recherche de vocabulaire ; les fiches viennent de la structure.
+                context_summary=cap_context_text_to_budget(
+                    self._context_builder.serialize_context_to_text(structured_context),
+                    request.max_context_tokens,
+                    protect_entity_names=[dramatis.npc_speaker_id],
+                    all_entity_names=[*selection.characters_full, *selection.characters_excerpt],
+                ),
+                structured_context=structured_context,
+                scene_location=selection.scene_location,
+                max_choices=request.max_choices,
+                choices_mode=request.choices_mode,
+                narrative_tags=request.narrative_tags,
+                author_profile=request.author_profile,
+                game_rules=request.game_rules,
+                vocabulary_config=request.vocabulary_config,
+                include_narrative_guides=request.include_narrative_guides,
+                in_game_flags=request.in_game_flags,
+                max_context_tokens=request.max_context_tokens,
+                llm_model_identifier=request.llm_model_identifier,
+            )
         )
 
 

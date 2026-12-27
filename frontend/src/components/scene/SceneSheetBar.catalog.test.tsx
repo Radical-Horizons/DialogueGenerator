@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { SceneSheetBar } from './SceneSheetBar'
 import * as contextAPI from '../../api/context'
+import { useAuthStore } from '../../store/authStore'
 import { useGraphStore } from '../../store/graphStore'
 import { useGddRevisionStore } from '../../store/gddRevisionStore'
 import { useSceneCatalogStore } from '../../store/sceneCatalogStore'
@@ -47,6 +48,7 @@ beforeEach(() => {
     communities: [{ name: 'Kurgarru', data: {} }],
     total: 1,
   })
+  useAuthStore.setState({ isAuthenticated: true, user: { id: 'w', username: 'marc', role: 'writer', is_active: true } })
   useGraphStore.getState().resetGraph()
   useGraphStore.setState({ documentId: 'forgeron', document: { title: 'Forgeron' } })
   useSceneCatalogStore.setState({

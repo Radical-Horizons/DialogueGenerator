@@ -66,18 +66,13 @@ class DialogueIndexService:
         """Retire un document de l'index."""
         self._search.delete(document_id)
 
-    def search(
-        self,
-        raw_query: str,
-        *,
-        limit: int = 500,
-    ) -> DialogueSearchResult:
+    def search(self, raw_query: str) -> DialogueSearchResult:
         """Exécute une recherche FTS et enregistre la durée."""
         match = DialoguesSearchRepository.build_fts_match_query(raw_query)
         if match is None:
             raise ValueError("Requête de recherche vide")
         started = time.perf_counter()
-        document_ids = self._search.search(match, limit=limit)
+        document_ids = self._search.search(match)
         elapsed_ms = (time.perf_counter() - started) * 1000.0
         self._search.record_search_ms(elapsed_ms)
         return DialogueSearchResult(

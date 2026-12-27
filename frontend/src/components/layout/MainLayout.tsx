@@ -2,21 +2,11 @@
  * Layout principal de l'application.
  */
 import { Header } from './Header'
-import { CommandPalette } from '../shared/CommandPalette'
-import { useCommandPalette } from '../../hooks/useCommandPalette'
-import { useViewportMode } from '../../hooks/useViewportMode'
-import { useVisualViewportBottomInsetPx } from '../../hooks/useVisualViewportBottomInsetPx'
-import { useShellKeyboardFocusScroller } from '../../hooks/useShellKeyboardFocusScroller'
+import { PagePalette } from './PagePalette'
 import { shellSafeAreaCssVars } from '../../theme/responsiveChrome'
 import { ReactNode, useEffect } from 'react'
 
 export function MainLayout({ children }: { children: ReactNode }) {
-  const commandPalette = useCommandPalette()
-  const viewportMode = useViewportMode()
-  const shellKeyboardNarrow = viewportMode !== 'desktop'
-  const commandPaletteKeyboardInsetPx = useVisualViewportBottomInsetPx(shellKeyboardNarrow)
-  useShellKeyboardFocusScroller(shellKeyboardNarrow)
-
   useEffect(() => {
     const prevHtmlOverflowX = document.documentElement.style.overflowX
     const prevBodyOverflowX = document.body.style.overflowX
@@ -54,11 +44,7 @@ export function MainLayout({ children }: { children: ReactNode }) {
     >
       <Header />
       <main style={{ flex: 1, overflow: 'hidden' }}>{children}</main>
-      <CommandPalette
-        isOpen={commandPalette.isOpen}
-        onClose={commandPalette.close}
-        keyboardBottomInsetPx={commandPaletteKeyboardInsetPx}
-      />
+      <PagePalette />
     </div>
   )
 }

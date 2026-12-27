@@ -1,7 +1,6 @@
 """Persistance configuration sync GDD Notion (hors secret en réponse API)."""
 from __future__ import annotations
 
-import json
 import logging
 import os
 from pathlib import Path
@@ -9,6 +8,7 @@ from typing import Any, Dict, List, Optional
 
 from services.atomic_io import write_text_atomic
 from services.gdd_notion_sync_utils import normalize_notion_id
+from services.layered_config import GDD_SYNC_COLLECTIONS, LayeredConfigFile
 
 logger = logging.getLogger(__name__)
 
@@ -24,7 +24,7 @@ DEFAULT_SETTINGS: Dict[str, Any] = {
 
 
 class GddNotionSyncConfigStore:
-    """Stockage fichier JSON + token optionnel sur disque."""
+    """Réglages de la synchro (base versionnée et surcharge locale) et token sur disque."""
 
     def __init__(
         self,
@@ -34,46 +34,31 @@ class GddNotionSyncConfigStore:
         """Initialise les chemins de persistance.
 
         Args:
-            settings_path: Fichier JSON des paramètres non secrets.
+            settings_path: Fichier JSON versionné des paramètres non secrets ; ce que
+                l'administrateur change s'écrit dans sa surcharge locale.
             token_path: Fichier texte une ligne (token Notion), optionnel si NOTION_API_KEY.
         """
-        self._settings_path = settings_path
+        self._settings = LayeredConfigFile(settings_path, GDD_SYNC_COLLECTIONS)
         self._token_path = token_path
-
-    @property
-    def settings_path(self) -> Path:
-        return self._settings_path
 
     @property
     def token_path(self) -> Path:
         return self._token_path
 
-    def ensure_dirs(self) -> None:
-        """Crée les répertoires parents si besoin."""
-        self._settings_path.parent.mkdir(parents=True, exist_ok=True)
-
     def load_settings(self) -> Dict[str, Any]:
-        """Charge settings.json fusionné avec les défauts."""
-        self.ensure_dirs()
-        if not self._settings_path.exists():
-            return dict(DEFAULT_SETTINGS)
-        try:
-            raw = json.loads(self._settings_path.read_text(encoding="utf-8"))
-        except (json.JSONDecodeError, OSError) as exc:
-            logger.warning("Config sync GDD illisible (%s): %s", self._settings_path, exc)
-            return dict(DEFAULT_SETTINGS)
-        if not isinstance(raw, dict):
-            return dict(DEFAULT_SETTINGS)
-        merged = dict(DEFAULT_SETTINGS)
-        merged.update(raw)
-        return merged
+        """Charge les réglages, complétés par les défauts."""
+        return {**DEFAULT_SETTINGS, **self._settings.load()}
 
     def save_settings(self, data: Dict[str, Any]) -> None:
-        """Écrit les paramètres (sans token)."""
-        self.ensure_dirs()
-        to_write = dict(DEFAULT_SETTINGS)
-        to_write.update(data)
-        write_text_atomic(self._settings_path, json.dumps(to_write, ensure_ascii=False, indent=2))
+        """Écrit les réglages (sans token).
+
+        Args:
+            data: Réglages complets, tels que rendus par ``load_settings``.
+
+        Raises:
+            OSError: Écriture impossible, ou fichier illisible que l'écrire effacerait.
+        """
+        self._settings.save(data)
 
     def read_token(self) -> Optional[str]:
         """Lit le token depuis fichier dédié puis NOTION_API_KEY."""
@@ -89,7 +74,6 @@ class GddNotionSyncConfigStore:
 
     def write_token(self, token: str) -> None:
         """Persiste le token (fichier local restreint au déploiement)."""
-        self.ensure_dirs()
         write_text_atomic(self._token_path, token.strip())
 
     def token_configured(self) -> bool:

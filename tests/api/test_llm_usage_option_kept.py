@@ -14,7 +14,7 @@ from api.dependencies import get_document_persistence_service, get_llm_usage_ser
 from api.main import app
 from api.routers.auth import get_current_user
 from models.llm_usage import LLMUsageRecord
-from services.document_persistence_service import DialogueAccessDeniedError
+from services.dialogue_access import DialogueAccessDeniedError
 from services.llm_pricing_service import LLMPricingService
 from services.llm_usage_service import LLMUsageService
 from services.repositories.llm_usage_repository import FileLLMUsageRepository
@@ -58,7 +58,7 @@ def usage_service(tmp_path: Path) -> LLMUsageService:
 def persistence() -> MagicMock:
     """Droits sur les dialogues : édition accordée par défaut."""
     service = MagicMock()
-    service.require_edit.return_value = None
+    service.access.require_edit.return_value = None
     return service
 
 
@@ -126,7 +126,7 @@ def test_option_kept_requires_edit_right(
     client: TestClient, persistence: MagicMock, usage_service: LLMUsageService
 ) -> None:
     """Sans droit d'édition du dialogue, rien n'est inscrit."""
-    persistence.require_edit.side_effect = DialogueAccessDeniedError("lecture seule")
+    persistence.access.require_edit.side_effect = DialogueAccessDeniedError("lecture seule")
 
     response = client.post(URL.format(call_id="call-own"), json=BODY)
 

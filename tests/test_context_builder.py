@@ -19,7 +19,6 @@ import json
 from pathlib import Path
 from typing import Any
 from unittest.mock import patch
-import logging
 
 # Adjust imports based on your project structure
 # Assuming pytest is run from the project root (Notion_Scrapper)
@@ -116,13 +115,6 @@ def mock_gdd_project_root(monkeypatch, temp_test_dir: Path):
         json.dump({"Resume": "Vision du monde test."}, f)
     # Add more dummy files as needed for comprehensive tests
 
-    # Create empty structure files so they are found and logged with INFO by default
-    # if the specific test doesn't override them.
-    with open(temp_test_dir / "GDD" / "categories" / "structure_macro.json", "w") as f:
-        json.dump({}, f)
-    with open(temp_test_dir / "GDD" / "categories" / "structure_micro.json", "w") as f:
-        json.dump({}, f)
-
     return temp_test_dir
 
 
@@ -139,8 +131,6 @@ class TestContextBuilderInitialization:
         assert cb.context_config is not None
         assert "characters" in cb.context_config
         assert cb.context_config["characters"]["1"][0]["path"] == "Nom"
-        # Tiktoken might not be installed in test env, so check if it's None or an instance
-        assert cb.tokenizer is None or hasattr(cb.tokenizer, "encode")
 
     def test_init_with_nonexistent_config_file(self, temp_test_dir: Path, monkeypatch, caplog):
         """Tests ContextBuilder initialization with a non-existent config file."""
@@ -162,14 +152,6 @@ class TestContextBuilderInitialization:
         cb = ContextBuilder(config_file_path=malformed_config_file)
         assert cb.context_config == {} # Should default to empty dict
         assert f"Erreur de décodage JSON pour le fichier de configuration {malformed_config_file}" in caplog.text
-
-    @patch('services.context_truncator.tiktoken', None)
-    @patch('services.context_truncator.TIKTOKEN_AVAILABLE', False)
-    def test_init_without_tiktoken(self, dummy_context_config_file: Path, mock_project_root_for_context_builder, caplog):
-        """Tests ContextBuilder initialization when tiktoken is not available."""
-        cb = ContextBuilder(config_file_path=dummy_context_config_file)
-        assert cb.tokenizer is None
-        assert "tiktoken n'est pas installé" in caplog.text
 
 # More test classes and methods will follow for other functionalities
 # e.g., TestContextBuilderGDDLoading, TestContextBuilderDataAccess, TestContextBuilderContextBuilding, etc.
@@ -201,7 +183,7 @@ class TestContextBuilderGDDLoading:
         self, mock_gdd_project_root: Path, dummy_context_config_file: Path
     ) -> None:
         """Story 3.9 : après mutation disque + invalidation cache, le resolver suit le JSON à jour."""
-        from api.utils.gdd_cache import get_gdd_cache
+        from services.gdd_cache import get_gdd_cache
 
         cb = ContextBuilder(
             config_file_path=dummy_context_config_file,
@@ -257,7 +239,7 @@ class TestContextBuilderGDDLoading:
         cb.load_gdd_files()
 
         assert cb.species == [] # Should be an empty list
-        assert f"Erreur de décodage JSON pour {malformed_json_path.name}" in caplog.text
+        assert f"Fichier GDD illisible, ses fiches manquent : {malformed_json_path.name}" in caplog.text
          # Ensure other files were loaded
         assert len(cb.characters) == 1
 
@@ -278,41 +260,7 @@ class TestContextBuilderGDDLoading:
         
         # The attribute should remain an empty list as per default or if type check fails
         assert cb.communities == [] 
-        assert f"Type de données inattendu pour communautes dans {communities_file_path.name}" in caplog.text
-
-    def test_load_gdd_files_structure_macro_micro_as_dict(self, mock_gdd_project_root, dummy_context_config_file, caplog):
-        """Tests loading structure_macro.json and structure_micro.json when they are single dictionaries."""
-        macro_path = mock_gdd_project_root / "GDD" / "categories" / "structure_macro.json"
-        micro_path = mock_gdd_project_root / "GDD" / "categories" / "structure_micro.json"
-        
-        macro_data = {"titre_macro": "Le Grand Plan", "chapitres": []}
-        micro_data = {"titre_micro": "Détails Fins", "sections": []}
-
-        with open(macro_path, "w") as f:
-            json.dump(macro_data, f)
-        with open(micro_path, "w") as f:
-            json.dump(micro_data, f)
-
-        # Ensure caplog captures INFO level messages for this specific test
-        # Must be set BEFORE the code that generates the logs is run.
-        caplog.set_level(logging.INFO, logger="core.context.context_builder")
-
-        cb = ContextBuilder(
-            config_file_path=dummy_context_config_file,
-            gdd_categories_path=mock_gdd_project_root / "GDD" / "categories",
-            gdd_import_path=mock_gdd_project_root / "import" / "Bible_Narrative",
-        )
-        cb.load_gdd_files()
-
-        assert cb.macro_structure == macro_data
-        assert cb.micro_structure == micro_data
-
-        macro_message_part = f"Fichier {macro_path.name} chargé comme objet unique."
-        micro_message_part = f"Fichier {micro_path.name} chargé comme objet unique."
-        assert any(macro_message_part in record.message for record in caplog.records if record.levelname == 'INFO'), \
-               f"Expected info substring '{macro_message_part}' not found in infos: {caplog.text}"
-        assert any(micro_message_part in record.message for record in caplog.records if record.levelname == 'INFO'), \
-               f"Expected info substring '{micro_message_part}' not found in infos: {caplog.text}"
+        assert f"Fichier GDD illisible, ses fiches manquent : {communities_file_path.name}" in caplog.text
 
 # Placeholder for future tests
 @pytest.mark.unit
@@ -433,30 +381,6 @@ class TestContextBuilderDataAccess:
         
         assert cb.items == []
         assert cb.get_item_details_by_name("Inexistant") is None
-
-    def test_get_macro_structure(self, mock_gdd_project_root, dummy_context_config_file):
-        macro_data = {"titre": "Macro Structure Test", "actes": ["Acte 1"]}
-        with open(mock_gdd_project_root / "GDD" / "categories" / "structure_macro.json", "w") as f:
-            json.dump(macro_data, f) # Saved as a single dict
-        cb = ContextBuilder(
-            config_file_path=dummy_context_config_file,
-            gdd_categories_path=mock_gdd_project_root / "GDD" / "categories",
-            gdd_import_path=mock_gdd_project_root / "import" / "Bible_Narrative",
-        )
-        cb.load_gdd_files()
-        assert cb.macro_structure == macro_data
-
-    def test_get_micro_structure(self, mock_gdd_project_root, dummy_context_config_file):
-        micro_data = {"titre": "Micro Structure Test", "séquences": ["Seq A"]}
-        with open(mock_gdd_project_root / "GDD" / "categories" / "structure_micro.json", "w") as f:
-            json.dump(micro_data, f) # Saved as a single dict
-        cb = ContextBuilder(
-            config_file_path=dummy_context_config_file,
-            gdd_categories_path=mock_gdd_project_root / "GDD" / "categories",
-            gdd_import_path=mock_gdd_project_root / "import" / "Bible_Narrative",
-        )
-        cb.load_gdd_files()
-        assert cb.micro_structure == micro_data
 
     def test_get_regions(self, cb_with_data: ContextBuilder):
         regions = cb_with_data.get_regions()
@@ -774,26 +698,12 @@ class TestContextBuilderLinkedElements:
 class TestContextBuilderTokenization:
     @patch('services.context_truncator.ContextTruncator')
     def test_count_tokens_with_tiktoken(self, mock_truncator_class, dummy_context_config_file):
-        # Créer un mock de ContextTruncator avec un tokenizer mocké
-        from unittest.mock import MagicMock
         mock_truncator = mock_truncator_class.return_value
-        mock_encoder = MagicMock()
-        mock_encoder.encode.return_value = [0, 0, 0, 0, 0]  # Simulate 5 tokens
-        mock_truncator.tokenizer = mock_encoder
         mock_truncator.count_tokens.return_value = 5
 
         cb = ContextBuilder(config_file_path=dummy_context_config_file)
-        assert cb._count_tokens("some text") == 5
+        assert cb.count_tokens("some text") == 5
         mock_truncator.count_tokens.assert_called_once_with("some text")
-
-    @patch('services.context_truncator.tiktoken', None)
-    @patch('services.context_truncator.TIKTOKEN_AVAILABLE', False)
-    def test_count_tokens_without_tiktoken(self, dummy_context_config_file):
-        cb = ContextBuilder(config_file_path=dummy_context_config_file)
-        assert cb.tokenizer is None
-        assert cb._count_tokens("Hello world test") == 3 # Counts words
-        assert cb._count_tokens("OneWord") == 1
-        assert cb._count_tokens("") == 0
 
 
 class TestContextBuilderCustomFieldsWithModes:

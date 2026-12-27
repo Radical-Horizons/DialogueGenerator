@@ -42,8 +42,8 @@ export interface GddNotionSyncConfigUpdateBody {
 export interface GddNotionConnectionTestResponse {
   ok: boolean
   message: string
-  bot_id?: string
-  bot_type?: string
+  bot_id?: string | null
+  bot_type?: string | null
 }
 
 export interface GddNotionSyncRunResponse {

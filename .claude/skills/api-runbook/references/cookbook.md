@@ -23,6 +23,14 @@ npm run api:invoke -- -Method POST -Path /api/v1/gdd-notion-sync/sync -QueryStri
 npm run api:invoke -- -Method GET -Path /api/v1/gdd-notion-sync/status
 ```
 
+### Retirer du GDD les fiches supprimées dans Notion
+
+La sync d'une base (ci-dessus) n'ajoute et ne remplace que des fiches. Seule une sync complète en retire ; limitée à une base, elle ne touche pas aux autres.
+
+```powershell
+pwsh -File scripts/Invoke-DialogueApi.ps1 -Method POST -Path /api/v1/gdd-notion-sync/sync -QueryString "full=true&category_file=Flags.json"
+```
+
 ### Sync complète GDD (lourd)
 
 ```powershell
@@ -43,21 +51,15 @@ pwsh -File scripts/Invoke-DialogueApi.ps1 -Method GET -Path /api/v1/gdd-notion-s
 
 ## Contexte GDD
 
-### Estimer tokens sélection contexte
+### Estimer la première réplique d'une scène
+
+Prompt entier, système compris : `prompt_tokens`, `completion_tokens` et `estimated_cost_eur`. Au moins un personnage.
 
 ```powershell
-pwsh -File scripts/Invoke-DialogueApi.ps1 -Method POST -Path /api/v1/context/estimate-tokens -BodyJson '{"selection":{"characters":["Uresaïr"]},"user_instructions":"","organization_mode":"default"}'
+pwsh -File scripts/Invoke-DialogueApi.ps1 -Method POST -Path /api/v1/unity-dialogues/graph/opening/estimate-cost -BodyJson '{"context_selections":{"characters_full":["Uresaïr"]},"user_instructions":"Une rencontre."}'
 ```
 
-Adapter le corps selon [`api/schemas/dialogue.py`](../../../api/schemas/dialogue.py) / contrats API.
-
-### Lookup tokens précompilés (panneau détails)
-
-```powershell
-pwsh -File scripts/Invoke-DialogueApi.ps1 -Method POST -Path /api/v1/context/precomputed-entity-tokens -BodyJson '{ ... }'
-```
-
-Voir `POST /api/v1/context/precomputed-entity-tokens` dans [`api/routers/context_build.py`](../../../../api/routers/context_build.py).
+Adapter le corps selon [`services/opening_request.py`](../../../services/opening_request.py) / contrats API.
 
 ### Lister / détail personnage
 
@@ -71,56 +73,31 @@ pwsh -File scripts/Invoke-DialogueApi.ps1 -Method GET -Path '/api/v1/context/cha
 | Tâche | Méthode + chemin |
 |-------|------------------|
 | Lire document | `GET /api/v1/documents/{id}` |
-| Preview FR94 | `POST /api/v1/documents/{id}/preview` |
 | Valider graphe | `POST /api/v1/unity-dialogues/graph/validate` |
-| Preview export graphe | `POST /api/v1/unity-dialogues/graph/preview-export` |
-| Export graphe (disque) | `POST /api/v1/unity-dialogues/graph/save-and-write` |
+| Rendu Unity d'un dialogue et verdict du schéma | `GET /api/v1/dialogues/{id}/preview-export` |
+| Fichier Unity d'un dialogue (422 s'il est refusé) | `GET /api/v1/dialogues/{id}/download` |
 | Batch export bibliothèque | `POST /api/v1/dialogues/batch-export` |
 | Logs export | `GET /api/v1/exports/logs` |
 | Coût génération nœud | `POST /api/v1/unity-dialogues/graph/estimate-cost` |
+| Coût première réplique | `POST /api/v1/unity-dialogues/graph/opening/estimate-cost` |
 | **Expansion dialogue complet (BFS)** | `POST /api/v1/unity-dialogues/graph/expand-tree` |
 
 Préfixe graphe : `/api/v1/unity-dialogues/graph/*` — voir [`references/router-map.md`](router-map.md).
 
 ### Expansion dialogue autonome (arbre complet)
 
-Dry-run (estimation ~121 appels LLM, modèle économique **gpt-6-luna** imposé) :
+Un personnage et un lieu sont requis, le modèle économique (**gpt-6-luna**) est imposé. Commencer par `"dry_run":true`, qui rend le nombre d'appels et le coût estimé sans rien facturer (~121 appels à profondeur 4 et 3 choix) :
 
 ```powershell
-npm run generate:dialogue-tree -- --dry-run --depth 4 --choices 3 --characters Uresaïr
+npm run api:invoke -- -Method POST -Path /api/v1/unity-dialogues/graph/expand-tree -BodyJson '{"title":"Rencontre test","user_instructions":"Scène courte","player_character_id":"Uresaïr","npc_speaker_id":"Voknir Esh\u0027Maradel","context_selections":{"characters_full":["Uresaïr","Voknir Esh\u0027Maradel"],"scene_location":{"lieu":"Plis d\u0027ossements"}},"max_depth":2,"max_choices":3,"persist":false,"dry_run":true}'
 ```
 
-Génération réelle (petit arbre depth=2) :
-
-```powershell
-npm run generate:dialogue-tree -- --depth 2 --choices 3 --characters Uresaïr --title "Rencontre test"
-```
-
-Run complet avec PJ/PNJ/lieu scène (ex. Uresaïr chez Voknir) :
-
-```powershell
-npm run generate:dialogue-tree -- `
-  --depth 4 --choices 3 `
-  --player Uresaïr --npc "Voknir Esh'Maradel" `
-  --characters Uresaïr "Voknir Esh'Maradel" `
-  --scene-region "Plis d'ossements" --sub-location "Atelier de Voknir" `
-  --title "Uresaïr chez Voknir" --document-id test_uresair_voknir `
-  --print-path --save-json data/test_dialogues/test_uresair_voknir.json
-```
-
-Flags utiles : `--player`, `--npc`, `--scene-region`, `--sub-location`, `--print-path`, `--path-choice`, `--save-json`.
-
-Via API directe :
-
-```powershell
-npm run api:invoke -- -Method POST -Path /api/v1/unity-dialogues/graph/expand-tree -BodyJson '{"user_instructions":"Scène courte","context_selections":{"characters_full":["Uresaïr"]},"max_depth":2,"max_choices":3,"persist":false,"dry_run":true}'
-```
+Pour générer : `"dry_run":false` ; `"persist":true` enregistre la scène, le document est aussi dans la réponse.
 
 ## Dialogues & LLM
 
 | Tâche | Chemin |
 |-------|--------|
-| Estimer tokens prompt dialogue | `POST /api/v1/dialogues/estimate-tokens` |
 | Usage LLM | `GET /api/v1/llm-usage/...` |
 | Budget coûts | `GET /api/v1/costs/budget` |
 

@@ -58,7 +58,7 @@ Autres constats :
 |---|---|---|
 | A. Rejeu natif (items chiffrés ou `previous_response_id`) | Rien de plus que B en conversation (mesuré) ; 30 jours max ; OpenAI seulement | Écartée |
 | **B. Rejeu textuel de l'instantané + résumé lisible** | Contexte exact, réponse exacte, résumé de réflexion si fourni ; tous fournisseurs | **Retenue, livrée** |
-| C. « Notes d'intention » capturées à la génération (champ dans la sortie structurée, non exporté vers Unity) | La seule justification produite **avec** le raisonnement en contexte, fiable à 100 % | **Livrée (20.23), activée par défaut** depuis l'expérience appariée du 2026-12-19 (−0,21 / 10, seuil −0,3) : ~100–200 tokens de sortie par nœud (≈ 0,001–0,002 $ en 6.2 Sol), peut peser sur la qualité. Voir « Notes d'intention » ci-dessous |
+| C. « Notes d'intention » capturées à la génération (champ dans la sortie structurée, non exporté vers Unity) | La seule justification produite **avec** le raisonnement en contexte, fiable à 100 % | **Livrée (20.23), coupée par défaut** (décision de l'auteur après l'expérience appariée du 2026-12-19 : −0,21 / 10) : 56 à 74 tokens de sortie pour les cinq intentions publiées (moins de 0,001 $ par nœud en 6.2 Sol), peut peser sur la qualité. Voir « Notes d'intention » ci-dessous |
 | D. Explication demandée juste après la génération, même config | Impossible : la config identique force un nouvel appel `generate_interaction` (ligne 2 de la sonde) | Écartée |
 
 ## Architecture livrée (back-end)
@@ -76,7 +76,8 @@ conversation.
 défaut (l'effort reste au défaut de l'API).
 
 **Conversations** — SQLite (`ai_conversations`, `ai_conversation_messages`), service
-`AIConversationService` à **sujets enfichables** (un résolveur par `kind`), API :
+`AIConversationService` à **sujets enfichables** (un résolveur par `kind`, contrat dans
+`services/ai_conversation_contract.py`), API :
 
 | Route | Rôle |
 |---|---|
@@ -162,7 +163,7 @@ tiroir à la fois, `store/drawerStore.ts` ; absent au téléphone), décision A1
   404 ⇒ trace introuvable (aussi à la création), 409 ⇒ plein, 429 `QUOTA_EXCEEDED` ⇒ bandeau de
   budget, autre ⇒ « Réessayer » avec la question remise. Fermer le tiroir n'interrompt pas un tour :
   rouvert, il garde le champ verrouillé et reçoit la réponse.
-- **Invité / lecteur** : le tiroir s'ouvre verrouillé, aucun appel.
+- **Lecteur** : le tiroir s'ouvre verrouillé, aucun appel. **Invité** : ni entrée ni tiroir.
 - Code : `store/discussionStore.ts`, `hooks/useDiscussionAvailability.ts`,
   `components/scene/discussion/`, client `api/aiConversations.ts`. E2E sur client factice :
   `e2e/scene-discussion.spec.ts`, `e2e/helpers/discussion.ts`.
@@ -191,11 +192,11 @@ tiroir « Demander » (`AskDrawer`, mêmes composants que la Discussion : `discu
   (`split_cited_sources`, à la lecture : le contenu enregistré garde la ligne brute) et rend
   `sources[]` sur le message ; numéros inconnus ignorés, jamais de source inventée. Une fiche mène
   à `/fiches?cat=…&fiche=…`, une section de guide à `/aide?guide=…#section` (`HelpPage`,
-  `GET /api/v1/help/guides[/{id}]`, invité compris, 404 hors liste blanche).
+  `GET /api/v1/help/guides[/{id}]`, réservé aux comptes, 404 hors liste blanche).
 - **Coût et appels** : rien avant CTRL+↵ / Envoyer ; aperçu (`preview`, extraits et estimation en
   €) relu 400 ms après la frappe tant que la conversation n'existe pas ; elle naît au premier
   envoi avec la question telle que tapée, ses extraits figés. Modèle : `default_model` (pas de
-  génération d'origine). Invité : `403` sur les 4 routes d'écriture, tiroir verrouillé côté front.
+  génération d'origine). Invité : `403` sur toutes les routes, pas de tiroir.
 - Code : `store/askStore.ts`, `store/utils/conversationErrors.ts` (erreurs partagées avec la
   Discussion), `components/scene/discussion/AskDrawer*.tsx`, `components/help/`. E2E
   sur client factice : `e2e/scene-ask.spec.ts`, `e2e/helpers/ask.ts`.
@@ -221,7 +222,7 @@ tiroir « Demander » (`AskDrawer`, mêmes composants que la Discussion : `discu
   tête, absent sans intention. Ni le tiroir Versions, ni l'emplacement, ni les cartes ne la montrent.
 - **Non couverts** (restent sans intention même interrupteur ouvert) : lot FR88 de la sélection
   multiple (`/batch-generate`), `expand-tree` (`api/routers/graph_expansion.py`) et ouverture d'une
-  scène vide (`/dialogues/generate/jobs`).
+  scène vide (`/graph/opening/jobs`).
 - **Expérience** : `scripts/llm_probes/intent_notes_experiment.py`. 20 réponses déjà reliées de
   vraies scènes (4 par scène au plus, graine fixe, scènes à fiche d'abord ; fixtures `e2e-*`,
   `voknir_latelier_du_cartographe` et `Dialogue_Unity` écartées d'office), chacune seul lien vers

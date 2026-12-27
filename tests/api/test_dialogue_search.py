@@ -173,3 +173,19 @@ def test_admin_reindex_and_stats(
     found = client.get("/api/v1/unity-dialogues/search", params={"q": "legacy"})
     assert found.status_code == 200
     assert "legacy-file" in found.json()["document_ids"]
+
+
+def test_search_finds_my_scene_behind_a_crowded_library(
+    search_client: tuple[TestClient, Path],
+) -> None:
+    """Les scènes d'autrui ne prennent pas la place des miennes dans les résultats."""
+    client, dialogue_dir = search_client
+    _put_doc(client, "aaa-modele", "Le fameux kraken surgit", "Marin")
+    index = app.state.container.get_dialogue_index_service()
+    for number in range(600):
+        index.index_document(f"autrui-{number}", {"nodes": [{"id": "START", "line": "kraken"}]})
+    index.remove_document("aaa-modele")
+    index.index_document("aaa-modele", {"nodes": [{"id": "START", "line": "kraken"}]})
+
+    found = client.get("/api/v1/unity-dialogues/search", params={"q": "kraken"}).json()
+    assert "aaa-modele" in found["document_ids"]

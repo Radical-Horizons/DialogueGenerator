@@ -1,4 +1,4 @@
-/** Requête du job d'ouverture d'une scène vide (`/dialogues/generate/jobs`). */
+/** Requête d'une ouverture : la première réplique d'une scène vide. */
 import { useGraphStore } from '../graphStore'
 import { useLLMStore } from '../llmStore'
 import { openSceneGeneration } from '../slices/sceneSlice'
@@ -10,7 +10,7 @@ import { currentGraphGenerationSettings, GRAPH_AUTO_CONTEXT_TOKENS } from '../..
 import { OPENING_NODE_ID } from '../../utils/scriptPath'
 
 /**
- * Requête de la première réplique d'une scène (job d'ouverture) : fiche de scène, Réglages, modèle de
+ * Requête de la première réplique d'une scène : fiche de scène, Réglages, modèle de
  * session, et le dialogue ouvert pour rattacher l'appel au nœud créé.
  */
 export async function buildOpeningRequest(instructions: string): Promise<GenerateUnityDialogueRequest> {
@@ -34,7 +34,6 @@ export async function buildOpeningRequest(instructions: string): Promise<Generat
     max_context_tokens: settings.max_context_tokens ?? GRAPH_AUTO_CONTEXT_TOKENS,
     choices_mode: settings.choices_mode ?? 'free',
     llm_model_identifier: model,
-    reasoning_summary: 'auto',
     dialogue_id: openDialogueId(current),
   } as GenerateUnityDialogueRequest
 }

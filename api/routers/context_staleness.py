@@ -57,7 +57,7 @@ async def post_gdd_content_fingerprint(
     response_model=GddEntityHistoryResponse,
     status_code=status.HTTP_200_OK,
 )
-async def get_gdd_entity_history(
+def get_gdd_entity_history(
     category: str,
     name: str,
     request_id: Annotated[str, Depends(get_request_id)],

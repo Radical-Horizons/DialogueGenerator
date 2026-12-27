@@ -11,8 +11,8 @@ from fastapi.testclient import TestClient
 from api.config.security_config import get_security_config
 from api.dependencies import get_template_service
 from api.main import app
-from api.schemas.preset import PresetValidationResult
-from api.schemas.template import TEMPLATE_NAME_MAX_LENGTH
+from models.preset import PresetValidationResult
+from models.template import TEMPLATE_NAME_MAX_LENGTH
 from services.preset_service import PresetService
 from services.template_service import TemplateService
 
@@ -416,40 +416,16 @@ class TestTemplatesValidate:
         reloaded = json.loads(path.read_text(encoding="utf-8"))
         assert reloaded["configuration"]["characters"] == ["char-ghost"]
 
-    def test_validate_guest_jwt_ok(self, client: TestClient) -> None:
-        """Given un token guest, when GET validate, then 200.
-
-        La lecture reste ouverte à un invité : c'est tout l'intérêt du mode démo.
-        Le template est créé par un compte, seule la validation passe en invité.
-        """
-        guest = client.post("/api/v1/auth/guest")
-        headers = {"Authorization": f"Bearer {guest.json()['access_token']}"}
-        created = client.post(
-            "/api/v1/templates",
-            json=_sample_create_payload(name="Guest validate"),
-        ).json()
-
-        response = client.get(
-            f"/api/v1/templates/{created['id']}/validate",
-            headers=headers,
-        )
-        assert response.status_code == 200
-        assert response.json()["valid"] is True
-
 
 class TestTemplatesPrebuilt:
     """GET /prebuilt — matrice I/O 6.4."""
 
     def test_list_prebuilt_returns_full_catalog(self, client: TestClient) -> None:
-        """Given le catalogue versionné, when GET /prebuilt, then les 10 fiches.
-
-        Les trois registres de ton (conversation, scène d'action, moment intime)
-        ont rejoint les pré-built : le catalogue de départ est unique.
-        """
+        """Given le catalogue versionné, when GET /prebuilt, then les 16 fiches."""
         response = client.get("/api/v1/templates/prebuilt")
         assert response.status_code == 200
         body = response.json()
-        assert len(body) == 10
+        assert len(body) == 16
         slugs = {item["id"] for item in body}
         assert slugs == {
             "salutation",
@@ -462,6 +438,12 @@ class TestTemplatesPrebuilt:
             "conversation",
             "scene-action",
             "moment-intime",
+            "brief-premiere-rencontre",
+            "brief-conversation",
+            "brief-confrontation",
+            "brief-revelation",
+            "brief-scene-action",
+            "brief-moment-intime",
         }
         confrontation = next(item for item in body if item["id"] == "confrontation")
         assert confrontation["gddSystem"]
@@ -503,15 +485,6 @@ class TestTemplatesPrebuilt:
         )
         assert response.status_code == 201
         assert response.json()["name"] == "Confrontation (copie)"
-
-    def test_list_prebuilt_guest_jwt_ok(self, client: TestClient) -> None:
-        """Given un token guest, when GET /prebuilt, then 200."""
-        guest = client.post("/api/v1/auth/guest")
-        token = guest.json()["access_token"]
-        headers = {"Authorization": f"Bearer {token}"}
-        response = client.get("/api/v1/templates/prebuilt", headers=headers)
-        assert response.status_code == 200
-        assert len(response.json()) == 10
 
 
 class TestTemplatesContextDropping:

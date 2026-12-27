@@ -90,7 +90,8 @@ class StructuredFormatter(logging.Formatter):
         if hasattr(record, "user_id"):
             context_parts.append(f"user_id={record.user_id}")
         if hasattr(record, "endpoint"):
-            context_parts.append(f"endpoint={record.method} {record.endpoint}")
+            method = getattr(record, "method", "")
+            context_parts.append(f"endpoint={method} {record.endpoint}")
         if hasattr(record, "status_code"):
             context_parts.append(f"status={record.status_code}")
         if hasattr(record, "duration_ms"):
@@ -204,6 +205,7 @@ def setup_logging() -> None:
     environment = current_environment()
     
     # Créer le formateur approprié
+    formatter: logging.Formatter
     if log_format == "json":
         formatter = JSONFormatter()
     else:
@@ -278,8 +280,8 @@ def setup_logging() -> None:
     logging.getLogger("watchfiles.main._log_changes").setLevel(logging.WARNING)
     # Réduire la verbosité des logs du cache GDD en développement
     if log_format == "text":  # En développement (format texte)
-        logging.getLogger("api.utils.gdd_cache").setLevel(logging.INFO)
-        # Hot path contexte (estimate-tokens) : les logs DEBUG par champ/élément des
+        logging.getLogger("services.gdd_cache").setLevel(logging.INFO)
+        # Hot path contexte (estimation de coût) : les logs DEBUG par champ/élément des
         # modules de construction/sérialisation sont très volumineux et dominent le
         # temps de réponse (I/O fichier JSON). On les plafonne à INFO en développement,
         # même si LOG_LEVEL=DEBUG, pour garder les estimations rapides.

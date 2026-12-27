@@ -2,8 +2,9 @@
 
 La garde route par route (``require_non_guest``) ne protège que les routes où quelqu'un a
 pensé à l'écrire : la synchro Notion, la configuration LLM, l'expansion d'arbre et d'autres
-acceptaient un invité, donc n'importe quel visiteur du site public. Ici, toute écriture est
-refusée à un invité sauf si elle figure dans :data:`GUEST_ALLOWED_WRITES`.
+acceptaient un invité, donc n'importe quel visiteur du site public. Ici, tout lui est refusé sauf
+:data:`GUEST_ALLOWED_READS` et :data:`GUEST_ALLOWED_WRITES` : ce qu'il faut pour lire, sans compte,
+les scènes qu'on lui a ouvertes. Lesquelles, ``DialogueAccess`` le dit.
 ``tests/api/test_guest_deny_by_default.py`` parcourt toutes les routes avec un vrai jeton invité.
 """
 from __future__ import annotations
@@ -13,19 +14,42 @@ from typing import Annotated, Final, Optional
 from fastapi import Depends, Request
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
-from api.dependencies import get_auth_service, require_admin, require_non_guest
+from api.dependencies import (
+    get_auth_service,
+    get_config_service,
+    get_dialogue_listing_service,
+    get_request_id,
+    require_admin,
+    require_non_guest,
+)
 from api.routers.auth import get_current_user, get_current_user_or_none
 from api.services.auth_service import GUEST_ROLE, GUEST_SUBJECT
 from api.utils.route_table import declared_paths
+from services.configuration_service import ConfigurationService
+from services.dialogue_access import is_guest
+from services.dialogue_listing_service import DialogueListingService
+from services.unity_persisted_document_io import resolve_unity_dir
 
 SAFE_METHODS: Final = frozenset({"GET", "HEAD", "OPTIONS"})
 
-_GRAPH: Final = "/api/v1/unity-dialogues/graph"
-_USAGE: Final = "/api/v1/llm-usage"
-_NOTION: Final = "/api/v1/gdd-notion-sync"
+#: Lectures d'un invité : l'accueil, et une scène ouverte dans ses trois vues (Script, Graphe, Jouer).
+GUEST_ALLOWED_READS: Final[frozenset[str]] = frozenset(
+    {
+        "/health",
+        "/api/v1/healthcheck",
+        "/api/v1/auth/me",
+        "/api/v1/unity-dialogues",
+        "/api/v1/unity-dialogues/search",
+        "/api/v1/documents/{document_id}",
+        "/api/v1/documents/{document_id}/layout",
+        # Portraits, couvertures et caractère du PJ : ceux des scènes ouvertes (`GuestShownEntries`).
+        "/api/v1/gdd-images",
+        "/api/v1/gdd-images/{entry_id}/{variant}",
+        "/api/v1/gdd-fiches/trait-axes/{entry_id}",
+    }
+)
 
-#: Requêtes non GET qu'un invité peut envoyer : elles n'écrivent rien de durable et
-#: n'appellent aucun modèle payant.
+#: Requêtes non GET d'un invité : sa session et les erreurs de son navigateur.
 GUEST_ALLOWED_WRITES: Final[frozenset[tuple[str, str]]] = frozenset(
     {
         ("POST", "/api/v1/auth/login"),
@@ -33,63 +57,6 @@ GUEST_ALLOWED_WRITES: Final[frozenset[tuple[str, str]]] = frozenset(
         ("POST", "/api/v1/auth/refresh"),
         ("POST", "/api/v1/auth/logout"),
         ("POST", "/api/v1/logs/frontend"),
-        ("POST", f"{_GRAPH}/load"),
-        ("POST", f"{_GRAPH}/validate-schema"),
-        ("POST", f"{_GRAPH}/preview-export"),
-        ("POST", f"{_GRAPH}/validate"),
-        ("POST", f"{_GRAPH}/validate-lore-explicit"),
-        ("POST", f"{_GRAPH}/simulate-flow"),
-        ("POST", f"{_GRAPH}/detect-ai-slop"),
-        ("POST", f"{_GRAPH}/detect-context-dropping"),
-        ("POST", f"{_GRAPH}/calculate-layout"),
-        ("POST", "/api/v1/context/gdd-content-fingerprint"),
-        # Tiroir Contexte d'une scène, consulté en lecture : relations du GDD et comptes en cache.
-        ("POST", "/api/v1/context/suggestions"),
-        ("POST", "/api/v1/context/precomputed-entity-tokens"),
-        # État des fiches déjà choisies : aucune recherche lancée.
-        ("POST", "/api/v1/context/select-context/status"),
-        ("POST", "/api/v1/documents/{document_id}/preview"),
-        ("POST", "/api/v1/dialogues/{document_id}/validate-schema"),
-        ("POST", "/api/v1/dialogues/batch-preview-export"),
-        ("POST", "/api/v1/dialogues/batch-download"),
-        ("POST", "/api/v1/dialogues/batch-validate"),
-        ("POST", "/api/v1/dialogues/batch-validate/jobs"),
-        ("POST", "/api/v1/dialogues/batch-validate/jobs/{job_id}/cancel"),
-        ("POST", "/api/v1/templates/suggestions"),
-    }
-)
-
-#: Lectures fermées à un invité : usage, coûts et budget, prompts et réponses complets, journaux, chemins du serveur,
-#: configuration de la synchro Notion, archives des scènes.
-GUEST_DENIED_READS: Final[frozenset[str]] = frozenset(
-    {
-        "/api/v1/logs",
-        "/api/v1/logs/stats",
-        "/api/v1/logs/files",
-        f"{_USAGE}/history",
-        f"{_USAGE}/statistics",
-        f"{_USAGE}/export",
-        f"{_USAGE}/dialogue/{{dialogue_id}}/costs",
-        f"{_USAGE}/dialogues/costs",
-        f"{_USAGE}/dialogue/{{dialogue_id}}/generation-logs",
-        f"{_USAGE}/dialogue/{{dialogue_id}}/nodes/{{node_id}}/context-relevance",
-        f"{_USAGE}/dialogue/{{dialogue_id}}/nodes/{{node_id}}/context-usage",
-        f"{_USAGE}/dialogue/{{dialogue_id}}/context-relevance-history",
-        "/api/v1/costs/budget",
-        "/api/v1/exports/logs",
-        f"{_GRAPH}/prompt",
-        f"{_NOTION}/config",
-        f"{_NOTION}/status",
-        f"{_NOTION}/sync-progress",
-        f"{_NOTION}/full-sync-checkpoint",
-        f"{_NOTION}/archives",
-        f"{_NOTION}/notebooklm-export",
-        "/api/v1/config/llm",
-        "/api/v1/config/template-file-paths",
-        "/api/v1/config/unity-dialogues-path",
-        "/api/v1/scene-backups",
-        "/api/v1/scene-backups/{archive_id}/scenes",
-        "/api/v1/scene-backups/{archive_id}/download",
     }
 )
 
@@ -104,13 +71,13 @@ def is_open_to_guests(method: str, route_path: str) -> bool:
         route_path: Chemin déclaré de la route (``/documents/{document_id}``), pas l'URL reçue.
     """
     if method in SAFE_METHODS:
-        return route_path not in GUEST_DENIED_READS
+        return route_path in GUEST_ALLOWED_READS
     return (method, route_path) in GUEST_ALLOWED_WRITES
 
 
 async def deny_guest_by_default(
     request: Request,
-    credentials: Annotated[Optional[HTTPAuthorizationCredentials], Depends(_bearer)] = None,
+    credentials: Annotated[Optional[HTTPAuthorizationCredentials], Depends(_bearer)],
 ) -> None:
     """Dépendance d'application : refuse à un invité toute route qui ne lui est pas ouverte.
 
@@ -138,6 +105,23 @@ def require_non_guest_user(
     return require_non_guest(current_user)
 
 
+def guest_shown_entries(
+    current_user: Annotated[dict[str, object], Depends(get_current_user)],
+    config_service: Annotated[ConfigurationService, Depends(get_config_service)],
+    listing_service: Annotated[DialogueListingService, Depends(get_dialogue_listing_service)],
+    request_id: Annotated[str, Depends(get_request_id)],
+) -> frozenset[str] | None:
+    """Fiches du GDD que les scènes ouvertes montrent à un invité ; ``None`` pour un compte, sans limite."""
+    if not is_guest(current_user):
+        return None
+    return listing_service.shown_entry_ids(
+        resolve_unity_dir(config_service, request_id), current_user
+    )
+
+
+GuestShownEntries = Annotated[frozenset[str] | None, Depends(guest_shown_entries)]
+
+
 async def require_admin_user(
     current_user: Annotated[Optional[dict[str, object]], Depends(get_current_user_or_none)],
 ) -> dict[str, object]:
@@ -146,8 +130,9 @@ async def require_admin_user(
 
 
 __all__ = [
+    "GUEST_ALLOWED_READS",
     "GUEST_ALLOWED_WRITES",
-    "GUEST_DENIED_READS",
+    "GuestShownEntries",
     "deny_guest_by_default",
     "is_open_to_guests",
     "require_admin_user",

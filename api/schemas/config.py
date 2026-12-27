@@ -1,13 +1,6 @@
 """Schémas Pydantic pour les endpoints de configuration."""
-import sys
-from pathlib import Path
 from typing import List, Optional, Dict, Any
 from pydantic import BaseModel, Field
-
-_root_dir = Path(__file__).parent.parent.parent
-if str(_root_dir) not in sys.path:
-    sys.path.insert(0, str(_root_dir))
-
 from constants import Defaults
 
 
@@ -139,10 +132,7 @@ class TemplateFilePathsResponse(BaseModel):
     
     Attributes:
         system_prompt_path: Chemin du fichier system prompt par défaut.
-        scene_instructions_dir: Chemin du répertoire des instructions de scène.
-        author_profiles_dir: Chemin du répertoire des profils d'auteur.
+        config_dir: Chemin du répertoire de configuration.
     """
     system_prompt_path: str = Field(..., description="Chemin du fichier system prompt par défaut")
-    scene_instructions_dir: str = Field(..., description="Chemin du répertoire des instructions de scène")
-    author_profiles_dir: str = Field(..., description="Chemin du répertoire des profils d'auteur")
     config_dir: str = Field(..., description="Chemin du répertoire de configuration")

@@ -115,4 +115,4 @@ Tests E2E qui appellent le LLM (accept/reject de nœuds générés). Résolution
 
 - `docs/troubleshooting/e2e-llm.md` : prérequis, commandes, preflight, dépannage.
 - `e2e/graph-node-accept-reject.spec.ts` : implémentation actuelle (preflight, helpers, AC#1–5).
-- `.cursor/rules/frontend_testing.mdc`, `workflow.mdc` : E2E, LLM, workflow de test.
+- `.claude/rules/frontend_testing.md`, `workflow.md` : E2E, LLM, workflow de test.

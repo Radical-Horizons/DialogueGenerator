@@ -59,10 +59,14 @@ export function useBatchOperations(toast: UseToastFn): UseBatchOperationsReturn 
       const { selectedNodeIds, batchTagNodes } = useGraphStore.getState()
       const ids = [...selectedNodeIds]
       if (ids.length <= 1) return
-      batchTagNodes(ids, tag)
-      notifyBatchOperationApplied(ids.length)
+      const taggedCount = batchTagNodes(ids, tag)
+      if (taggedCount === 0) {
+        toast(`Tag « ${tag} » déjà posé sur la sélection`, 'info', 3000)
+        return
+      }
+      notifyBatchOperationApplied(taggedCount)
     },
-    [notifyBatchOperationApplied]
+    [notifyBatchOperationApplied, toast]
   )
 
   const handleBatchValidateSelection = useCallback(async () => {

@@ -1,6 +1,6 @@
 /**
  * Écran Profils d'auteur (story 20.27 lot B) : section lue dans l'URL, groupes de voix, création
- * et duplication, barre d'état, invité, Templates en mode gestion, colonnes empilées.
+ * et duplication, barre d'état, Templates en mode gestion, colonnes empilées.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
@@ -95,13 +95,6 @@ function renderPage(url = '/profils') {
   )
 }
 
-function setUser(role: 'writer' | 'guest') {
-  useAuthStore.setState({
-    isAuthenticated: true,
-    user: { id: '1', username: role === 'guest' ? 'invité' : 'marc', role, is_active: true } as never,
-  })
-}
-
 const location = () => screen.getByTestId('location').textContent
 
 beforeEach(() => {
@@ -112,7 +105,7 @@ beforeEach(() => {
   useSceneProfileStore.setState({ voices: [], status: 'idle' })
   vi.mocked(listTemplatesApi).mockResolvedValue([{ id: 't1' }, { id: 't2' }] as Template[])
   useTemplateStore.setState({ templates: [], isLoading: false, error: null })
-  setUser('writer')
+  useAuthStore.setState({ isAuthenticated: true, user: { id: '1', username: 'marc', role: 'writer', is_active: true } as never })
 })
 
 afterEach(() => {
@@ -251,21 +244,7 @@ describe('ProfilesPage — voix', () => {
   })
 })
 
-describe('ProfilesPage — invité et petits écrans', () => {
-  it('invité : listes lisibles, aucun champ ni bouton d’écriture, LECTURE SEULE · INVITÉ', async () => {
-    setUser('guest')
-    renderPage()
-    fireEvent.click((await screen.findAllByTestId('voice-row'))[0])
-    expect(screen.getByTestId('voice-editor')).toHaveAttribute('data-readonly', 'true')
-    expect(screen.queryByRole('textbox')).toBeNull()
-    expect(screen.queryByTestId('voices-new')).toBeNull()
-    fireEvent.click(screen.getByTestId('prebuilt-voice-row'))
-    expect(screen.queryByTestId('prebuilt-voice-duplicate')).toBeNull()
-    expect(screen.getByTestId('profiles-guest-state')).toHaveTextContent('LECTURE SEULE · INVITÉ')
-    expect(screen.queryByTestId('profiles-save-state')).toBeNull()
-    expect(screen.queryByRole('link', { name: /Réglages|Usage/ })).toBeNull()
-  })
-
+describe('ProfilesPage — petits écrans', () => {
   it('sous 1024 px : colonnes empilées, rangées de 44 px', async () => {
     wide = false
     renderPage()

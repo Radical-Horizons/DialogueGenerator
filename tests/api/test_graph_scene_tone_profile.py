@@ -30,7 +30,7 @@ from api.dependencies import (
 )
 from api.main import app
 from api.routers.auth import get_current_user
-from api.routers.graph_cost import _estimate_cost_cache
+from api.routers.graph_cost import _prompt_cache
 from api.services.batch_node_generation_job_manager import BatchNodeGenerationJobManager
 from core.context.context_builder import ContextBuilder
 from core.prompt.prompt_engine import PromptEngine
@@ -140,7 +140,7 @@ def client(
         "role": "writer",
         "is_active": True,
     }
-    _estimate_cost_cache.clear()
+    _prompt_cache.clear()
     try:
         with patch(
             "api.routers.graph_generation.create_llm_client_for_router", return_value=llm_client
@@ -148,7 +148,7 @@ def client(
             yield TestClient(app)
     finally:
         app.dependency_overrides.clear()
-        _estimate_cost_cache.clear()
+        _prompt_cache.clear()
 
 
 def _sent(llm_client: MagicMock) -> List[str]:

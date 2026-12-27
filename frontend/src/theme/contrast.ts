@@ -62,9 +62,8 @@ export function faded(color: string, opacity: string): string {
  * fonds où ils s'écrivent. `mainWashes` : pic des lavis de lieu sous la revue en série.
  */
 export function dimmedBlocks(tokens: ThemeTokens, mainWashes: readonly string[]) {
-  const { dim, text, surface, accent, ui } = tokens
+  const { dim, text, surface, accent } = tokens
   return [
-    { name: 'row', opacity: dim.row, texts: [text.row, text.secondary], backgrounds: [ui.backgroundElevated] },
     {
       name: 'rejected',
       opacity: dim.rejected,

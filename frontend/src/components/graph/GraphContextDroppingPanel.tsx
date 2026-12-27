@@ -29,8 +29,8 @@ export function GraphContextDroppingPanel({ onClose }: GraphContextDroppingPanel
   const scene = useGraphStore((s) => s.scene)
   // Contexte de la fiche de scène, celui qu'envoie la génération (story 20.25).
   const sceneContext = useMemo(() => {
-    return openSceneContext({ scene, nodes, edges, selectedNodeId })
-  }, [scene, nodes, edges, selectedNodeId])
+    return openSceneContext({ scene, nodes, selectedNodeId })
+  }, [scene, nodes, selectedNodeId])
   const contextSelections = sceneContext.contextSelections
   const overlay = useTemplateSessionStore((s) => s.contextDroppingRulesOverlay)
 
@@ -140,19 +140,8 @@ export function GraphContextDroppingPanel({ onClose }: GraphContextDroppingPanel
         data-testid="graph-context-dropping-detect"
         disabled={loading || nodes.length === 0}
         onClick={() => void runDetect()}
-        style={{
-          padding: '0.5rem 1rem',
-          borderRadius: 6,
-          border: `1px solid ${theme.border.primary}`,
-          backgroundColor:
-            loading || nodes.length === 0
-              ? theme.state.hover.background
-              : theme.button.primary.background,
-          color:
-            loading || nodes.length === 0 ? theme.text.secondary : theme.button.primary.color,
-          cursor: loading || nodes.length === 0 ? 'not-allowed' : 'pointer',
-          marginBottom: '0.75rem',
-        }}
+        className="dg-btn-primary"
+        style={{ padding: '0.5rem 1rem', borderRadius: 6, marginBottom: '0.75rem' }}
       >
         {loading ? 'Analyse…' : 'Détecter context dropping'}
       </button>

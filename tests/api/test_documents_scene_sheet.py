@@ -143,32 +143,3 @@ def test_delete_removes_the_companion(client: TestClient, dialogue_dir: Path) ->
     assert client.delete("/api/v1/documents/scene-api").status_code == 204
 
     assert not _companion(dialogue_dir).exists()
-
-
-def test_save_and_write_output_has_no_scene(
-    client: TestClient, dialogue_dir: Path
-) -> None:
-    """Même avec ``scene`` dans le corps, la route d'export du graphe ne la rend pas."""
-    response = client.post(
-        "/api/v1/unity-dialogues/graph/save-and-write",
-        json={
-            "nodes": [
-                {
-                    "id": "START",
-                    "type": "dialogueNode",
-                    "position": {"x": 0, "y": 0},
-                    "data": {"id": "START", "speaker": "NPC", "line": "Bonjour"},
-                }
-            ],
-            "edges": [],
-            "metadata": {"title": "Export", "node_count": 1, "edge_count": 0},
-            "document_id": "scene-export",
-            "scene": SHEET,
-        },
-    )
-
-    assert response.status_code == 200, response.text
-    assert "scene" not in json.loads(response.json()["json_content"])
-    stored = json.loads((dialogue_dir / "scene-export.json").read_text(encoding="utf-8"))
-    assert "scene" not in stored
-    assert not (dialogue_dir.parent / "Scenes" / "scene-export.scene.json").exists()

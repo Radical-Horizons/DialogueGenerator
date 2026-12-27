@@ -20,6 +20,7 @@ import {
   redesignSpacing,
   redesignText,
 } from '../../theme/redesignTokens'
+import { layer } from '../../theme/layers'
 import { buttonStyle } from './sceneStyles'
 
 const FOCUSABLE = [
@@ -129,7 +130,7 @@ export function SceneDialog({
         style={{
           position: 'fixed',
           inset: 0,
-          zIndex: 1000,
+          zIndex: layer.popover,
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'center',

@@ -162,7 +162,7 @@ def test_scan_couvre_le_vrai_code_applicatif():
 
     attendus = {
         "api/main.py",
-        "services/unity_dialogue_orchestrator.py",
+        "services/graph_node_orchestrator.py",
         "core/context/context_builder.py",
         "core/llm/llm_client.py",
         "core/prompt/prompt_engine.py",

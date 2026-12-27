@@ -1,23 +1,18 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { renderHook, act, waitFor } from '@testing-library/react'
+import { renderHook, act, cleanup, waitFor } from '@testing-library/react'
 import { useDialogueLoader } from '../hooks/useDialogueLoader'
+import { useAuthStore } from '../store/authStore'
 import { useGraphStore } from '../store/graphStore'
 import { useGraphViewStore } from '../store/graphViewStore'
 import { useTemplateSessionStore } from '../store/templateSessionStore'
+import type { UserResponse } from '../types/api'
 
 const toastMock = vi.fn()
 
-const routeTo = (id: string) => ({ normalizedDialogueId: id, decodedDialogueId: id })
-const getUnityDialogueMock = vi.fn()
-
-vi.mock('../api/unityDialogues', () => ({
-  getUnityDialogue: (...args: unknown[]) => getUnityDialogueMock(...args),
-}))
 
 describe('useDialogueLoader', () => {
   beforeEach(() => {
     toastMock.mockReset()
-    getUnityDialogueMock.mockReset()
     useGraphStore.getState().resetGraph()
     useTemplateSessionStore.getState().clearTemplateSession()
   })
@@ -39,8 +34,7 @@ describe('useDialogueLoader', () => {
     const validateGraphMock = vi.fn().mockResolvedValue(undefined)
     useGraphStore.setState({ loadDialogueByDocumentId: loadDialogueByDocumentIdMock, validateGraph: validateGraphMock })
 
-    const target = routeTo('test')
-    const { result } = renderHook(() => useDialogueLoader(toastMock, target))
+    const { result } = renderHook(() => useDialogueLoader(toastMock, 'test'))
     expect(result.current.isLoadingDialogue).toBe(true)
 
     await waitFor(() => {
@@ -66,8 +60,7 @@ describe('useDialogueLoader', () => {
     const validateGraphMock = vi.fn().mockResolvedValue(undefined)
     useGraphStore.setState({ loadDialogueByDocumentId: loadDialogueByDocumentIdMock, validateGraph: validateGraphMock })
 
-    const target = routeTo('other')
-    const { result } = renderHook(() => useDialogueLoader(toastMock, target))
+    const { result } = renderHook(() => useDialogueLoader(toastMock, 'other'))
     expect(result.current.isLoadingDialogue).toBe(true)
 
     await waitFor(() => {
@@ -79,97 +72,33 @@ describe('useDialogueLoader', () => {
     expect(useTemplateSessionStore.getState().contextDroppingWarning).toBeNull()
   })
 
-  it('shows error toast when load fails', async () => {
-    const loadDialogueByDocumentIdMock = vi.fn().mockRejectedValue(new Error('Network error'))
-    getUnityDialogueMock.mockRejectedValue(new Error('API error'))
-
-    useGraphStore.setState({
-      loadDialogueByDocumentId: loadDialogueByDocumentIdMock,
-      validateGraph: vi.fn().mockResolvedValue(undefined),
-    })
-
-    const target = routeTo('fail')
-    const { result } = renderHook(() => useDialogueLoader(toastMock, target))
-    expect(result.current.isLoadingDialogue).toBe(true)
-
-    await waitFor(() => {
-      expect(result.current.isLoadingDialogue).toBe(false)
-    })
-
-    expect(toastMock).toHaveBeenCalledWith(expect.any(String), 'error')
-  })
-
-  it('falls back to Unity raw JSON on missing_choice_id and toasts info', async () => {
-    const missingChoiceIdError = {
-      response: {
-        status: 422,
-        data: { error: { code: 'missing_choice_id', message: 'migrez' } },
-      },
-    }
-    const loadDialogueByDocumentIdMock = vi.fn().mockRejectedValue(missingChoiceIdError)
-    const loadDialogueFromRawJsonMock = vi.fn().mockResolvedValue(undefined)
-    const validateGraphMock = vi.fn().mockResolvedValue(undefined)
-    getUnityDialogueMock.mockResolvedValue({
-      json_content: JSON.stringify({
-        schemaVersion: '1.1.0',
-        nodes: [{ id: 'START', speaker: 'PNJ', line: 'Hello', choices: [] }],
-      }),
-    })
-    useGraphStore.setState({
-      loadDialogueByDocumentId: loadDialogueByDocumentIdMock,
-      loadDialogueFromRawJson: loadDialogueFromRawJsonMock,
-      validateGraph: validateGraphMock,
-    })
-
-    const target = routeTo('legacy')
-    const { result } = renderHook(() => useDialogueLoader(toastMock, target))
-    expect(result.current.isLoadingDialogue).toBe(true)
-
-    await waitFor(() => {
-      expect(result.current.isLoadingDialogue).toBe(false)
-    })
-
-    expect(getUnityDialogueMock).toHaveBeenCalledWith('legacy.json')
-    expect(loadDialogueFromRawJsonMock).toHaveBeenCalled()
-    expect(toastMock).toHaveBeenCalledWith(expect.stringMatching(/identifiant stable/i), 'info')
-    expect(toastMock.mock.calls.some((call) => call[1] === 'error')).toBe(false)
-  })
-
-  it('keeps the previous graph when load fails after missing_choice_id fallback', async () => {
+  it('scène introuvable : un seul essai, la raison du serveur est dite et le graphe d’avant reste', async () => {
     const keepNode = {
       id: 'KEEP',
       type: 'dialogueNode',
       position: { x: 0, y: 0 },
       data: { line: 'previous' },
     }
+    const message = 'Scène introuvable (ID : disparue)'
+    const load = vi.fn().mockRejectedValue({ response: { status: 404, data: { error: { code: 'NOT_FOUND', message } } } })
     useGraphStore.setState({
       nodes: [keepNode],
       edges: [],
       dialogueMetadata: { filename: 'prev.json', title: 'Prev', node_count: 1, edge_count: 0 },
-    })
-
-    const missingChoiceIdError = {
-      response: {
-        status: 422,
-        data: { error: { code: 'missing_choice_id' } },
-      },
-    }
-    useGraphStore.setState({
-      loadDialogueByDocumentId: vi.fn().mockRejectedValue(missingChoiceIdError),
+      loadDialogueByDocumentId: load,
       validateGraph: vi.fn().mockResolvedValue(undefined),
     })
-    getUnityDialogueMock.mockRejectedValue(new Error('unity down'))
 
-    const target = routeTo('broken')
-    const { result } = renderHook(() => useDialogueLoader(toastMock, target))
+    const { result } = renderHook(() => useDialogueLoader(toastMock, 'disparue'))
     expect(result.current.isLoadingDialogue).toBe(true)
 
     await waitFor(() => {
       expect(result.current.isLoadingDialogue).toBe(false)
     })
 
-    expect(useGraphStore.getState().nodes.some((n) => n.id === 'KEEP')).toBe(true)
-    expect(toastMock).toHaveBeenCalledWith(expect.any(String), 'error')
+    expect(load).toHaveBeenCalledExactlyOnceWith('disparue')
+    expect(useGraphStore.getState().nodes).toEqual([keepNode])
+    expect(toastMock).toHaveBeenCalledExactlyOnceWith(message, 'error')
   })
 
   it('autosave circuit breaker: attempts save when unsaved changes exist', async () => {
@@ -283,6 +212,74 @@ describe('useDialogueLoader', () => {
 
       expect(saveDialogueMock).toHaveBeenCalledWith({ keepalive: true })
       unmount()
+    })
+  })
+
+  describe('le compte change, la scène déjà ouverte', () => {
+    const account = (id: string, role: UserResponse['role'] = 'writer') =>
+      useAuthStore.setState({ user: { id, username: id, role, is_active: true }, isAuthenticated: true })
+    const saveDialogue = vi.fn()
+    const load = vi.fn()
+
+    /** Scène lue par ce compte, avec une saisie qui n'est pas partie. */
+    function openedBy(loadedByUserId: string) {
+      saveDialogue.mockReset().mockResolvedValue({ success: true, filename: 'forge' })
+      load.mockReset().mockImplementation(async () => {
+        useGraphStore.setState({
+          loadedByUserId: useAuthStore.getState().user?.id ?? null,
+          canEditDocument: true,
+          hasUnsavedChanges: false,
+        })
+      })
+      useGraphStore.setState({
+        documentId: 'forge',
+        dialogueMetadata: { title: 'Forge', node_count: 1, edge_count: 0, filename: 'forge' },
+        canEditDocument: false,
+        loadedByUserId,
+        hasUnsavedChanges: false,
+        loadDialogueByDocumentId: load,
+        saveDialogue,
+        validateGraph: vi.fn().mockResolvedValue(undefined),
+      })
+    }
+    const mount = () => renderHook(() => useDialogueLoader(toastMock, 'forge'))
+
+    afterEach(() => {
+      cleanup()
+      useAuthStore.setState({ user: null, isAuthenticated: false })
+    })
+
+    it('ouverte en invité puis connexion : relue avec les droits du compte, une seule fois', async () => {
+      openedBy('guest')
+      account('guest', 'guest')
+      const { result } = mount()
+      expect(load).not.toHaveBeenCalled()
+
+      act(() => account('marc'))
+      await waitFor(() => expect(load).toHaveBeenCalledExactlyOnceWith('forge'))
+      await waitFor(() => expect(result.current.isLoadingDialogue).toBe(false))
+      expect(useGraphStore.getState().canEditDocument).toBe(true)
+      expect(load).toHaveBeenCalledTimes(1)
+    })
+
+    it('un autre compte se connecte : la saisie du précédent n’est pas enregistrée en son nom', async () => {
+      openedBy('ana')
+      useGraphStore.setState({ hasUnsavedChanges: true })
+      account('marc')
+      mount()
+      await waitFor(() => expect(load).toHaveBeenCalledExactlyOnceWith('forge'))
+      expect(saveDialogue).not.toHaveBeenCalled()
+    })
+
+    it('le même compte revient après une déconnexion : sa saisie en cours reste là', async () => {
+      openedBy('marc')
+      useGraphStore.setState({ hasUnsavedChanges: true })
+      account('guest', 'guest')
+      mount()
+      act(() => account('marc'))
+      await act(async () => {})
+      expect(load).not.toHaveBeenCalled()
+      expect(useGraphStore.getState().hasUnsavedChanges).toBe(true)
     })
   })
 })

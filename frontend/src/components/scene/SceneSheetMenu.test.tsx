@@ -2,6 +2,7 @@
  * « fiche de scène ▾ » (story 20.4 lot C) : droits, fenêtres, clavier, suppression,
  * template appliqué et titre, avec l'autosave réel du graphe.
  */
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { SceneSheetBar } from './SceneSheetBar'
@@ -88,6 +89,7 @@ vi.mock('../../api/dialoguePermissions', () => ({
     owner: { user_id: '1', username: 'marc' },
     co_editors: [],
     can_manage: false,
+    guest_visible: false,
   }),
 }))
 vi.mock('../../api/context', async (importOriginal) => ({
@@ -128,9 +130,15 @@ const TEMPLATE = {
   },
 }
 
+const queryClient = new QueryClient()
+
 function Harness() {
   useDialogueLoader(toast, null)
-  return <SceneSheetBar />
+  return (
+    <QueryClientProvider client={queryClient}>
+      <SceneSheetBar />
+    </QueryClientProvider>
+  )
 }
 
 function signIn(role: 'writer' | 'guest' | 'admin') {
@@ -246,12 +254,6 @@ describe('entrées et droits', () => {
       ['Flags du dialogue', 'Enregistrer comme template', 'Métadonnées', 'Permissions'],
     ],
     [
-      'invité',
-      'guest',
-      { can_edit: false, can_delete: false, is_owner: false },
-      ['Flags du dialogue', 'Métadonnées'],
-    ],
-    [
       'admin non propriétaire',
       'admin',
       { can_edit: true, can_delete: true, is_owner: false },
@@ -265,13 +267,25 @@ describe('entrées et droits', () => {
     expect(entryLabels()).toEqual(expected)
   })
 
+  it('invité : aucun menu', async () => {
+    signIn('guest')
+    render(<Harness />)
+    await open({ can_edit: false, can_delete: false, is_owner: false })
+    expect(screen.queryByRole('button', { name: 'fiche de scène ▾' })).toBeNull()
+  })
+
   it('« Versions de la scène » en tête dès que le tiroir est permis, lecteur compris (story 10.5)', async () => {
     useDrawerStore.getState().setAllowed('versions', true)
     try {
-      signIn('guest')
       render(<Harness />)
       await open({ can_edit: false, can_delete: false, is_owner: false })
-      expect(entryLabels()).toEqual(['Versions de la scène', 'Flags du dialogue', 'Métadonnées'])
+      expect(entryLabels()).toEqual([
+        'Versions de la scène',
+        'Flags du dialogue',
+        'Enregistrer comme template',
+        'Métadonnées',
+        'Permissions',
+      ])
       fireEvent.click(screen.getByRole('menuitem', { name: 'Versions de la scène' }))
       expect(useDrawerStore.getState().open).toEqual({ kind: 'versions', nodeId: null })
     } finally {
@@ -313,7 +327,7 @@ describe('clavier', () => {
     ['Flags du dialogue', 'Flags du dialogue'],
     ['Appliquer un template…', 'Appliquer un template'],
     ['Métadonnées', 'Métadonnées dialogue'],
-    ['Partager', 'Partager la co-édition'],
+    ['Partager', 'Partager'],
     ['Permissions', 'Permissions'],
   ])('« %s » ouvre une fenêtre nommée, que ÉCHAP ferme en rendant le focus', async (entry, name) => {
     render(<Harness />)
@@ -403,7 +417,7 @@ describe('flags', () => {
     expect(body.document.dialogueFlags).toEqual([
       expect.objectContaining({ flagId: 'forge_ouverte' }),
     ])
-    await waitFor(() => expect(screen.getByText(/^Enregistré · /)).toBeInTheDocument())
+    await waitFor(() => expect(screen.getByText(/^ENREGISTRÉ · /)).toBeInTheDocument())
 
     vi.mocked(documentsAPI.getDocument).mockResolvedValueOnce({
       document: body.document,
@@ -429,7 +443,7 @@ describe('flags', () => {
     await waitFor(() => expect(documentsAPI.putDocument).toHaveBeenCalled())
   })
 
-  it('enregistrement en échec : la fenêtre le dit', async () => {
+  it('enregistrement en échec : la fenêtre le dit comme la barre d’état', async () => {
     vi.mocked(documentsAPI.putDocument).mockRejectedValue(new Error('disque plein'))
     render(<Harness />)
     await open()
@@ -439,8 +453,18 @@ describe('flags', () => {
 
     const dialog = screen.getByRole('dialog', { name: 'Flags du dialogue' })
     await waitFor(() =>
-      expect(within(dialog).getByText('Non enregistré')).toBeInTheDocument(),
+      expect(within(dialog).getByText("ÉCHEC D'ENREGISTREMENT")).toBeInTheDocument(),
     )
+  })
+
+  it('hors ligne : la fenêtre le dit, comme la barre d’état', async () => {
+    render(<Harness />)
+    await open()
+    choose('Flags du dialogue')
+    const dialog = await screen.findByRole('dialog', { name: 'Flags du dialogue' })
+    act(() => useGraphStore.setState({ syncStatus: 'offline' }))
+
+    expect(within(dialog).getByTestId('graph-save-status-mono')).toHaveTextContent(/^HORS LIGNE/)
   })
 
   it('lecture seule : ni ajout, ni retrait, ni saisie', async () => {

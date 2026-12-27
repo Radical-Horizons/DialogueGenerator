@@ -61,7 +61,7 @@ libertés : données factices (noms, chiffres de tokens) et placement des nœuds
 
 Invariants transverses (détail dans le README) :
 
-- Un **seul** bouton plein par écran, rempli de `redesignAccent.fill` (`#3d6ae8`, libellé blanc à 4,75:1) — jamais `redesignAccent.base`, réservé aux marques (sélection, jauge, filet d'onglet). Sinon bordure `#2e2e36`, fond transparent.
+- Un **seul** bouton plein par écran, par la classe `dg-btn-primary` (`#3d6ae8`, libellé blanc à 4,75:1) — jamais `redesignAccent.base`, réservé aux marques (sélection, jauge, filet d'onglet). Sinon bordure `#2e2e36`, fond transparent.
 - Champs de saisie : cadre `redesignControl.inputBorder` (`#6a6a78`, 3:1), pas `#2e2e36`.
 - **Aucun chiffre en sans-serif** : tokens, coûts, compteurs, horodatages, ids → mono.
 - Espacements : **5 / 9 / 14 / 20 / 34 px**, rien entre.
@@ -98,8 +98,8 @@ maquette sert encore tel quel : **2b**, la vue côte à côte des options d'une 
 
 ## Pièges rencontrés — ne pas les refaire
 
-- **Deux formes de JSON Unity coexistent.** La génération renvoie un **tableau nu**
-  de nœuds (`render_unity_nodes` → `json.dumps(nodes)`) ; les fichiers persistés sont
+- **Deux formes de JSON Unity coexistent.** Une option se lit en **tableau nu**
+  de nœuds (`optionsModel.ts`) ; les fichiers persistés sont
   des documents `{schemaVersion, nodes: [...]}`. Supposer une seule forme casse
   silencieusement : côté front l'aperçu des options restait vide, côté back le `title`
   du listing était `null` pour tous les dialogues du disque. Voir `firstUnityNode`

@@ -14,6 +14,7 @@ import {
   redesignSurface,
   redesignText,
 } from '../../theme/redesignTokens'
+import { layer } from '../../theme/layers'
 
 const LIST_GAP_PX = 5
 const LIST_WIDTH_PX = 240
@@ -87,7 +88,7 @@ export function InSituSuggestionList({
         position: 'fixed',
         left: position.left,
         top: position.top,
-        zIndex: 8000,
+        zIndex: layer.fieldMenu,
         width: LIST_WIDTH_PX,
         maxHeight: LIST_MAX_HEIGHT_PX,
         overflowY: 'auto',

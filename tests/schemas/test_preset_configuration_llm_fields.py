@@ -1,6 +1,6 @@
 """Régression : champs LLM optionnels du preset alignés avec le frontend."""
 
-from api.schemas.preset import PresetConfiguration
+from models.preset import PresetConfiguration
 
 
 def test_preset_configuration_accepts_llm_optional_fields() -> None:

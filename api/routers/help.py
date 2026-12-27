@@ -2,7 +2,7 @@
 
 Seuls les guides de la liste blanche ``docs/guides/auteur/`` sont servis
 (``services/help_guides.py``) ; tout autre identifiant répond 404, quel que soit le chemin
-qu'il décrit. Lecture ouverte à tous, invité compris.
+qu'il décrit. Lecture ouverte à tout compte.
 """
 from __future__ import annotations
 
@@ -87,7 +87,7 @@ async def get_help_guide(
     """Un guide de la liste blanche ; 404 pour tout autre identifiant."""
     guide = await asyncio.to_thread(read_guide, guides_dir, guide_id)
     if guide is None:
-        raise NotFoundException(resource_type="HelpGuide", resource_id=guide_id, request_id=request_id)
+        raise NotFoundException(resource_type="Guide d'aide", resource_id=guide_id, request_id=request_id)
     return HelpGuideResponse(
         id=guide.id,
         title=guide.title,

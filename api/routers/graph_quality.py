@@ -4,8 +4,6 @@ from __future__ import annotations
 
 import json
 import logging
-import time
-from functools import partial
 from typing import Annotated, Optional
 
 from fastapi import APIRouter, Depends, status
@@ -21,9 +19,10 @@ from api.dependencies import (
     get_token_estimation_service,
     require_non_guest,
 )
-from api.exceptions import APIException, InternalServerException, ValidationException
+from api.exceptions import InternalServerException, ValidationException
 from api.routers.auth import get_current_user
-from api.schemas.dialogue_quality import (
+from core.errors import AuthorFacingError
+from models.dialogue_quality import (
     EvaluateDialogueQualityRequest,
     EvaluateDialogueQualityResponse,
 )
@@ -38,7 +37,6 @@ from api.schemas.graph import (
     DetectContextDroppingResponse,
 )
 from api.utils.context_dropping_response import build_detect_context_dropping_response
-from core.llm.usage_recording import record_off_loop
 from models.llm_usage import QUALITY_ENDPOINT
 from services.ai_slop_detector import (
     AISlopDetector,
@@ -52,7 +50,7 @@ from services.context_dropping_rules_service import ContextDroppingRulesService
 from services.llm_pricing_service import LLMPricingService
 from services.llm_quality_judge_service import LLMQualityJudgeService
 from services.llm_usage_service import LLMUsageService
-from services.token_estimation_service import TokenEstimationService
+from services.token_estimation_service import TokenEstimationService, expected_completion_tokens
 from api.routers.graph_router_helpers import create_llm_client_for_router, raise_if_over_budget
 
 logger = logging.getLogger(__name__)
@@ -202,9 +200,9 @@ router = APIRouter()
     response_model=DetectAiSlopResponse,
     status_code=status.HTTP_200_OK,
 )
-async def detect_ai_slop(
+def detect_ai_slop(
     request_data: DetectAiSlopRequest,
-    request_id: Annotated[str, Depends(get_request_id)] = None,
+    request_id: Annotated[str, Depends(get_request_id)],
 ) -> DetectAiSlopResponse:
     """Détecte les motifs « AI slop » (GPT-isms, répétitions, phrases génériques) — FR43."""
     try:
@@ -231,10 +229,10 @@ async def detect_ai_slop(
     response_model=DetectContextDroppingResponse,
     status_code=status.HTTP_200_OK,
 )
-async def detect_context_dropping(
+def detect_context_dropping(
     request_data: DetectContextDroppingRequest,
     cd_rules_service: Annotated[ContextDroppingRulesService, Depends(get_cd_rules_service)],
-    request_id: Annotated[str, Depends(get_request_id)] = None,
+    request_id: Annotated[str, Depends(get_request_id)],
 ) -> DetectContextDroppingResponse:
     """Détecte l'absence ou l'usage trop indirect du contexte GDD dans le dialogue (FR44)."""
     try:
@@ -273,7 +271,7 @@ async def evaluate_dialogue_quality(
     pricing_service: Annotated[LLMPricingService, Depends(get_llm_pricing_service)],
     cost_service: Annotated[CostGovernanceService, Depends(get_cost_governance_service)],
     current_user: Annotated[dict[str, object], Depends(get_current_user)],
-    request_id: Annotated[str, Depends(get_request_id)] = None,
+    request_id: Annotated[str, Depends(get_request_id)],
 ) -> EvaluateDialogueQualityResponse:
     """Évalue la qualité narrative du graphe via un juge LLM (FR42)."""
     require_non_guest(current_user)
@@ -283,20 +281,21 @@ async def evaluate_dialogue_quality(
     else:
         primary_model = LLMQualityJudgeService.resolve_default_model_id(config_service)
 
-    t0 = time.perf_counter()
     try:
         # Le juge reçoit tout le graphe : sa taille en JSON borne celle du prompt.
-        prompt_tokens, completion_tokens = token_service.estimate_tokens(
+        prompt_tokens, written_tokens = token_service.estimate_tokens(
             json.dumps([request_data.nodes, request_data.edges], ensure_ascii=False),
             primary_model,
         )
         raise_if_over_budget(
             cost_service,
-            pricing_service.calculate_cost(primary_model, prompt_tokens, completion_tokens),
+            pricing_service.calculate_cost(
+                primary_model, prompt_tokens, expected_completion_tokens(written_tokens, primary_model)
+            ),
             request_id,
         )
-        # Le client enregistre lui-même l'usage et le coût de l'appel ; un second
-        # track_usage ici comptait chaque évaluation deux fois dans le budget (2026-11-19).
+        # Le client inscrit lui-même son appel, raté ou non : un second ``track_usage`` ici
+        # comptait chaque évaluation deux fois (2026-11-19).
         llm_client = create_llm_client_for_router(
             primary_model,
             config_service,
@@ -322,36 +321,13 @@ async def evaluate_dialogue_quality(
             message=str(exc),
             request_id=request_id,
         ) from exc
-    except APIException:
+    except AuthorFacingError:
         raise
     except Exception as exc:
         logger.exception(
             "Évaluation qualité LLM échouée (request_id=%s)",
             request_id,
         )
-        duration_ms = int((time.perf_counter() - t0) * 1000)
-        try:
-            await record_off_loop(
-                partial(
-                    usage_service.track_usage,
-                    request_id=request_id,
-                    model_name=primary_model,
-                    prompt_tokens=0,
-                    completion_tokens=0,
-                    total_tokens=0,
-                    duration_ms=max(1, duration_ms),
-                    success=False,
-                    endpoint=_QUALITY_ENDPOINT,
-                    k_variants=1,
-                    error_message=str(exc),
-                )
-            )
-        except Exception as track_exc:
-            logger.debug(
-                "track_usage échec juge ignoré (request_id=%s): %s",
-                request_id,
-                track_exc,
-            )
         raise InternalServerException(
             message=f"Échec de l'évaluation qualité LLM : {exc}",
             details={"error": str(exc)},

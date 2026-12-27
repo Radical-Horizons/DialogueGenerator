@@ -3,11 +3,12 @@
  * panneau de génération retiré en 20.11 lot D) : ligne mono, plafond, date de reprise et lien vers
  * Réglages › Modèles et budget (`/reglages?section=modeles`, story 20.27).
  */
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 import { BudgetReachedNotice } from './BudgetReachedNotice'
 import { isBudgetReached, nextBudgetResetMonth } from '../../utils/budgetReached'
+import { useAuthStore } from '../../store/authStore'
 import { mockViewportWidth } from '../../test/mockViewportWidth'
 
 const budget = (percentage: number, quota = 20) => ({
@@ -24,6 +25,11 @@ function SettingsProbe() {
   return <div data-testid="settings-location">{`${location.pathname}${location.search}`}</div>
 }
 
+function signIn(role: 'admin' | 'writer') {
+  useAuthStore.setState({ user: { id: '1', username: 'marc', role, is_active: true } })
+}
+
+beforeEach(() => signIn('admin'))
 afterEach(cleanup)
 
 describe('BudgetReachedNotice', () => {
@@ -67,6 +73,19 @@ describe('BudgetReachedNotice', () => {
     expect(link).toHaveAttribute('href', '/reglages?section=modeles')
     fireEvent.click(link)
     expect(await screen.findByTestId('settings-location')).toHaveTextContent('/reglages?section=modeles')
+  })
+
+  it('auteur : renvoyé à l’administrateur, sans lien vers un champ qu’il n’a pas', () => {
+    signIn('writer')
+    render(
+      <MemoryRouter>
+        <BudgetReachedNotice quota={20} now={new Date(2026, 11, 11)} />
+      </MemoryRouter>,
+    )
+    expect(normalize(screen.getByTestId('budget-reached').textContent)).toContain(
+      'aucun appel avant le 1er janvier. Seul l’administrateur peut le changer.',
+    )
+    expect(screen.queryByRole('link')).toBeNull()
   })
 
   it('date de reprise : premier jour du mois suivant, heure locale (décembre → janvier)', () => {

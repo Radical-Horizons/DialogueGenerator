@@ -153,6 +153,35 @@ test.describe('Aucun texte payé perdu', () => {
     })
   }
 
+  test('retouche sans sortir du champ, page rechargée : la même option, son coût gardé', async ({ page, request }) => {
+    await seed(request, ['e2e_a'])
+    await gotoSceneGraphAndWaitForDocument(page, id)
+    await generate(page, 1)
+    await expect.poll(() => savedTarget(request, 'e2e_a'), { timeout: E2E_MS.documentLoad }).not.toBe('END')
+    const created = await savedTarget(request, 'e2e_a')
+    await page.keyboard.press('Alt+1')
+    const block = () => page.getByTestId('script-view').getByRole('article').filter({ hasText: 'GÉNÉRÉ EN' })
+    await block().getByText('Texte de test').click()
+    await expect(block().getByRole('textbox', { name: /^Réplique de/ })).toBeFocused()
+    await page.keyboard.press('End')
+    await page.keyboard.type(' Ajout à la main.')
+    // Le journal suit le document sans attendre la sortie du champ.
+    const options = async () => {
+      const res = await request.get(`${API_BASE}/api/v1/documents/${encodeURIComponent(id)}/journal`)
+      const { journal } = (await res.json()) as {
+        journal: { entries: Record<string, { variants?: { options: Array<{ line: string; callId: string | null }> } }> }
+      }
+      return journal.entries[created]?.variants?.options ?? []
+    }
+    await expect.poll(async () => (await options())[0]?.line, { timeout: E2E_MS.documentLoad }).toContain('Ajout à la main.')
+    const [{ callId }] = await options()
+
+    await page.reload()
+    await expect(block()).toContainText('Ajout à la main.', { timeout: E2E_MS.documentLoad })
+    await expect(block().getByTestId('reply-options-counter')).toHaveText('OPTION 1 SUR 1')
+    expect((await options()).map((option) => option.callId)).toEqual([callId])
+  })
+
   test('réponse supprimée pendant la génération : lisible, copiable, encore là après rechargement', async ({ page, request }) => {
     await seed(request, ['e2e_a', 'e2e_b'])
     await gotoSceneGraphAndWaitForDocument(page, id)
@@ -174,8 +203,8 @@ test.describe('Aucun texte payé perdu', () => {
     await expect(unplaced(page)).toBeVisible()
     await page.setViewportSize({ width: 375, height: 812 })
     const dismiss = unplaced(page).getByTestId('unplaced-dismiss')
-    await expect(dismiss).toBeVisible()
-    expect((await dismiss.boundingBox())?.height).toBeGreaterThanOrEqual(44)
+    // Déjà visible avant le changement de largeur : le rendu téléphone, lui, se fait attendre.
+    await expect.poll(async () => (await dismiss.boundingBox())?.height, { timeout: E2E_MS.ui }).toBeGreaterThanOrEqual(44)
     if (CAPTURES_DIR) await page.screenshot({ path: `${CAPTURES_DIR}/sans-place-telephone.png` })
     await dismiss.click()
     await expect(unplaced(page)).toHaveCount(0)

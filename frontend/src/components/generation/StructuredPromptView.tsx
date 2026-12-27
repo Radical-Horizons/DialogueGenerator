@@ -2,7 +2,7 @@
  * Composant pour afficher le prompt structuré avec sections dépliables.
  */
 import { useState, useMemo } from 'react'
-import { parsePromptSections, parsePromptFromJson, type PromptSection } from '../../utils/promptSections'
+import { parsePromptFromJson, wholePromptSection, type PromptSection } from '../../utils/promptSections'
 import { renderMarkdown } from '../../utils/markdownRenderer'
 import { prettifyJsonInText } from '../../utils/jsonPrettifier'
 import { theme } from '../../theme'
@@ -24,9 +24,9 @@ function cleanSectionTitle(title: string): string {
 }
 
 export interface StructuredPromptViewProps {
-  /** Le prompt complet à afficher (texte brut, fallback si structuredPrompt absent) */
+  /** Prompt envoyé, affiché entier si la structure manque */
   prompt: string
-  /** Structure JSON du prompt (prioritaire si disponible) */
+  /** Structure du prompt rendue par le serveur */
   structuredPrompt?: PromptStructure | null
 }
 
@@ -92,12 +92,11 @@ function AccordionSection({
       <button
         type="button"
         onClick={() => onToggleKey(sectionKey)}
+        className="dg-section-toggle"
         style={{
           width: '100%',
           padding: '10px 0',
-          backgroundColor: 'transparent',
           border: 'none',
-          color: redesignText.row,
           textAlign: 'left',
           cursor: 'pointer',
           display: 'flex',
@@ -105,13 +104,6 @@ function AccordionSection({
           alignItems: 'baseline',
           gap: '10px',
           fontSize: '12.5px',
-          transition: 'color var(--dg-motion-fast, 100ms)',
-        }}
-        onMouseEnter={(e) => {
-          e.currentTarget.style.color = theme.text.primary
-        }}
-        onMouseLeave={(e) => {
-          e.currentTarget.style.color = redesignText.row
         }}
       >
         <span
@@ -226,14 +218,10 @@ function AccordionSection({
 }
 
 export function StructuredPromptView({ prompt, structuredPrompt }: StructuredPromptViewProps) {
-  const sections = useMemo(() => {
-    // Priorité au JSON structuré si disponible
-    if (structuredPrompt) {
-      return parsePromptFromJson(structuredPrompt)
-    }
-    // Fallback sur parsing texte
-    return parsePromptSections(prompt)
-  }, [prompt, structuredPrompt])
+  const sections = useMemo(
+    () => (structuredPrompt ? parsePromptFromJson(structuredPrompt) : wholePromptSection(prompt)),
+    [prompt, structuredPrompt],
+  )
   
   const [expandedKeys, setExpandedKeys] = useState<ReadonlySet<string>>(new Set())
 

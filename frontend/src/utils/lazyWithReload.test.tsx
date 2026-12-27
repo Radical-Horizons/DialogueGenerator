@@ -4,7 +4,9 @@ import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { DrawerErrorBoundary, ViewErrorBoundary, AppErrorBoundary } from '../components/shared/AppErrorBoundary'
 import { toastManager } from '../store/toastStore'
+import { useBatchNodeGenerationJobStore } from '../store/batchNodeGenerationJobStore'
 import { useGraphStore } from '../store/graphStore'
+import { keepLot } from '../store/keptSelectionLot'
 import { useRewriteStore } from '../store/rewriteStore'
 import { useSceneReviewStore } from '../store/sceneReviewStore'
 import { useSceneSearchStore } from '../store/sceneSearchStore'
@@ -46,7 +48,8 @@ beforeEach(() => {
   vi.spyOn(logger, 'error').mockImplementation(() => undefined)
   vi.spyOn(logger, 'warn').mockImplementation(() => undefined)
   vi.mocked(saveGraphBeforeLeaving).mockReset().mockResolvedValue(undefined)
-  useGraphStore.setState({ hasUnsavedChanges: false })
+  useGraphStore.setState({ hasUnsavedChanges: false, isGenerating: false })
+  useBatchNodeGenerationJobStore.setState({ jobId: null, isPolling: false, status: null, report: null, pendingApplyReport: null })
   useWriteSlotStore.setState({ instructions: {} })
   useSceneSearchStore.setState({ runs: {}, received: {} })
   useRewriteStore.setState({ active: null })
@@ -99,6 +102,18 @@ describe('morceau introuvable, en ligne', () => {
     ['réécriture en cours', () => useRewriteStore.setState({ active: { status: 'loading' } as never })],
     ['réécriture proposée', () => useRewriteStore.setState({ active: { status: 'proposal' } as never })],
     ['relecture en cours', () => useSceneReviewStore.setState({ status: 'loading' })],
+    ['petit lot de sélection, écrit réplique par réplique', () => useGraphStore.setState({ isGenerating: true })],
+    [
+      'lot de sélection que ce navigateur refuse de garder',
+      () => useBatchNodeGenerationJobStore.setState({ jobId: 'lot', isPolling: true }),
+    ],
+    [
+      'rapport de lot arrivé, gardé sans son texte',
+      () => {
+        keepLot({ jobId: 'lot', dialogue: { documentId: 'plis', label: 'plis' }, choiceKeys: {}, contexts: {} })
+        useBatchNodeGenerationJobStore.setState({ jobId: 'lot', pendingApplyReport: { items: [] } as never })
+      },
+    ],
     ['notes de relecture', () => useSceneReviewStore.setState({ status: 'done', notes: [{ id: 'n' } as never] })],
   ])('ne recharge pas seul : %s', async (_case, arrange) => {
     arrange()
@@ -117,6 +132,13 @@ describe('morceau introuvable, en ligne', () => {
     vi.resetModules()
     const { useWriteSlotStore: afterReload } = await import('../store/writeSlotStore')
     expect(afterReload.getState().instructions).toEqual({ 'plis|a|0|': 'plus sec' })
+  })
+
+  it('lot de sélection en cours : la page neuve en reprend le suivi, il ne retient pas le rechargement', async () => {
+    keepLot({ jobId: 'lot', dialogue: { documentId: 'plis', label: 'plis' }, choiceKeys: {}, contexts: {} })
+    useBatchNodeGenerationJobStore.setState({ jobId: 'lot', isPolling: true })
+    view(missing)
+    await waitFor(() => expect(reload).toHaveBeenCalledOnce())
   })
 
   it('consigne que ce navigateur refuse de garder : pas de rechargement', async () => {

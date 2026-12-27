@@ -130,5 +130,14 @@ test.describe('Réécrire une sélection', () => {
     await page.keyboard.press('Escape')
     await expect(page.getByRole('status').filter({ hasText: 'PROPOSITION REFUSÉE · CTRL+Z LA RÉAFFICHE' })).toBeVisible()
     await expect(script.getByTestId('dialogue-line-read').first()).toContainText('pas la toile')
+
+    // Pied affiché, TAB depuis le titre rouvre la réplique : le champ se voit et reçoit la frappe.
+    await script.getByTestId('dialogue-title-read').first().click()
+    await page.keyboard.press('Tab')
+    await expect(page.getByTestId('rewrite-done')).toHaveCount(0)
+    await expect(field).toBeFocused()
+    await page.keyboard.type(' Non.')
+    await expect.poll(() => persistedLine(request, fixtureId), { timeout: E2E_MS.ui }).toBe(`${LINE} Non.`)
+    await capture('rewrite-4-rouvert-par-tab')
   })
 })

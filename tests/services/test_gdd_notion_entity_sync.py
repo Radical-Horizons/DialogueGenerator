@@ -11,6 +11,7 @@ from services.gdd_notion_entity_sync import (
     resolve_canonical_name,
     resolve_entity_page,
 )
+from services.gdd_notion_sync_workspace import write_category_records
 
 
 @pytest.fixture
@@ -44,3 +45,18 @@ def test_resolve_entity_page_from_disk(gdd_root: Path) -> None:
     assert resolution.notion_page_id == "1996e4d2-1b45-80c4-9c73-ddac6322e9bd"
     assert resolution.resolved_name == "Uresaïr"
     assert resolution.matched_from == "disk"
+
+
+def test_a_lone_record_never_replaces_an_unreadable_base(gdd_root: Path) -> None:
+    """Base en un seul fichier, marques de conflit git : la fiche est refusée, les autres restent."""
+    base = gdd_root / "Flags.json"
+    conflicted = '<<<<<<< HEAD\n[{"Nom": "Flag_a"}]\n=======\n[{"Nom": "Flag_b"}]\n>>>>>>> autre\n'
+    base.write_text(conflicted, encoding="utf-8")
+    record = [("page-c", {"Nom": "Flag_c"})]
+
+    with pytest.raises(ValueError, match="Flags.json est illisible.*synchronisation complète"):
+        write_category_records(gdd_root, "Flags.json", record)
+    assert base.read_text(encoding="utf-8") == conflicted
+
+    write_category_records(gdd_root, "Flags.json", record, replace=True)
+    assert json.loads(base.read_text(encoding="utf-8")) == [{"Nom": "Flag_c"}]

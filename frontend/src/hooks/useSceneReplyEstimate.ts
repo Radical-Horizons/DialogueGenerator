@@ -12,7 +12,7 @@ import type { ContextSelection } from '../types/api'
 import type { EstimateCostRequest } from '../types/graph'
 import { serializeDialogueNodesForApi } from '../utils/dialoguePathContext'
 import { selectGraphStructure } from '../utils/graphStructure'
-import { findPlaythroughStartNode } from '../utils/scenarioPlaythroughEngine'
+import { openingNode } from '../utils/scriptPath'
 import { composeSceneInstructions, GRAPH_DEFAULT_REPLY_INSTRUCTION } from '../utils/sceneSheet'
 import { chosenInSelection, pageKey } from '../utils/sceneSearch'
 import { useSceneFicheStatus } from './useSceneFicheStatus'
@@ -49,8 +49,8 @@ export function countContextFiches(selection: ContextSelection, missing: Readonl
 
 /** Le texte et la position des répliques n'entrent pas ici : ni frappe ni glisser ne relancent. */
 export function useOpeningNodeId(): string | null {
-  const { nodes, edges } = useGraphStore(selectGraphStructure)
-  return useMemo(() => findPlaythroughStartNode(nodes, edges), [nodes, edges])
+  const { nodes } = useGraphStore(selectGraphStructure)
+  return openingNode(nodes)?.id ?? null
 }
 
 /** Ce qui fait le prompt d'une suite de la fiche : sa sérialisation est la clé de relance. */
@@ -79,7 +79,7 @@ export function buildSceneEstimateRequest(spec: SceneRequestSpec): EstimateCostR
     parent_node_id: spec.parentId,
     parent_node_content: (parent.data ?? {}) as Record<string, unknown>,
     user_instructions: composeSceneInstructions(spec.brief, GRAPH_DEFAULT_REPLY_INSTRUCTION),
-    context_selections: spec.selections as unknown as Record<string, unknown>,
+    context_selections: spec.selections,
     llm_model_identifier: spec.model,
     generate_all_choices: false,
     dialogue_nodes: serializeDialogueNodesForApi(nodes),

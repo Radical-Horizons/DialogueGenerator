@@ -13,7 +13,6 @@ vi.mock('../../api/exports', () => ({
 
 vi.mock('../../api/dialogues', () => ({
   previewUnityDialogueExport: vi.fn(),
-  downloadUnityDialogue: vi.fn(),
 }))
 
 vi.mock('../../utils/logPanelUtils', async (importOriginal) => {
@@ -24,13 +23,13 @@ vi.mock('../../utils/logPanelUtils', async (importOriginal) => {
   }
 })
 
+import { renderedExport } from '../../testFixtures/unityExport'
 import { getExportLogs } from '../../api/exports'
-import { previewUnityDialogueExport, downloadUnityDialogue } from '../../api/dialogues'
+import { previewUnityDialogueExport } from '../../api/dialogues'
 import { downloadLogBlob } from '../../utils/logPanelUtils'
 
 const mockGetExportLogs = getExportLogs as ReturnType<typeof vi.fn>
 const mockPreview = previewUnityDialogueExport as ReturnType<typeof vi.fn>
-const mockDownload = downloadUnityDialogue as ReturnType<typeof vi.fn>
 const mockDownloadLogBlob = downloadLogBlob as ReturnType<typeof vi.fn>
 
 function makeQueryClient() {
@@ -156,23 +155,15 @@ describe('ExportLogsPanel', () => {
       success_count: 1,
       failure_count: 0,
     })
-    mockPreview.mockResolvedValue({
-      json_content: '{"nodes":[]}',
-      size_bytes: 12,
-      node_count: 0,
-      filename: 'doc_ok.json',
-      schema_valid: true,
-      errors: [],
-    })
+    mockPreview.mockResolvedValue(renderedExport({ filename: 'doc_ok.json' }))
     renderPanel()
     fireEvent.click(await screen.findByText('doc_ok'))
     fireEvent.click(screen.getByRole('button', { name: 'Voir JSON' }))
-    await waitFor(() => {
-      expect(mockPreview).toHaveBeenCalledWith('doc_ok')
-    })
+    expect(await screen.findByTestId('export-preview-single-meta')).toHaveTextContent('doc_ok.json')
+    expect(mockPreview).toHaveBeenCalledWith('doc_ok')
   })
 
-  it('repli download quand preview échoue mais fichier persisté existe', async () => {
+  it('aperçu indisponible : l’erreur est dite, sans tenter le téléchargement', async () => {
     mockGetExportLogs.mockResolvedValue({
       ...sampleResponse,
       entries: [sampleResponse.entries[0]],
@@ -181,15 +172,10 @@ describe('ExportLogsPanel', () => {
       failure_count: 0,
     })
     mockPreview.mockRejectedValue(new Error('Preview indisponible'))
-    mockDownload.mockResolvedValue(
-      new Blob(['{"nodes":[{"id":"n1"}]}'], { type: 'application/json' }),
-    )
     renderPanel()
     fireEvent.click(await screen.findByText('doc_ok'))
     fireEvent.click(screen.getByRole('button', { name: 'Voir JSON' }))
-    await waitFor(() => {
-      expect(mockDownload).toHaveBeenCalledWith('doc_ok')
-    })
+    expect(await screen.findByTestId('export-preview-error')).toHaveTextContent('Preview indisponible')
   })
 
   it('refetch avec filtre statut échec côté serveur', async () => {

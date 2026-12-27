@@ -12,7 +12,6 @@ import { formatShortcut, getAllShortcuts } from '../../hooks/useKeyboardShortcut
 import { useGraphStore } from '../../store/graphStore'
 
 vi.mock('../../api/graph', () => ({
-  saveGraphAndWrite: vi.fn(),
   generateNode: vi.fn(),
   validateGraph: vi.fn(),
 }))

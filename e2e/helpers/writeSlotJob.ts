@@ -17,14 +17,11 @@ export const SSE_RETRY_MS = 50
 /** Flux tenu à vide : une reconnexion par seconde, loin de la tolérance du client. */
 const HOLD_RETRY_MS = 1_000
 
-export const GRAPH_JOBS_PATH = '/api/v1/unity-dialogues/graph/generate-node/jobs'
-export const OPENING_JOBS_PATH = '/api/v1/dialogues/generate/jobs'
+const JOBS_PATH = '/api/v1/unity-dialogues/graph/generate-node/jobs'
 
 export type JobEvent = Record<string, unknown>
 
 export interface WriteSlotJobOptions {
-  /** `graph` (défaut) : `generate-node/jobs` ; `opening` : première réplique d'une scène vide. */
-  kind?: 'graph' | 'opening'
   /** Événements du job n° `index` (0 pour le premier), selon le corps de sa requête. */
   events: (index: number, request: Record<string, unknown>) => JobEvent[]
   /** Un événement par réponse, reprise par `Last-Event-ID`. */
@@ -103,7 +100,6 @@ const jsonRoute = (route: Route, status: number, body: unknown) =>
  * À appeler avant l'ouverture de la scène.
  */
 export async function mockWriteSlotJobs(page: Page, options: WriteSlotJobOptions): Promise<WriteSlotJobMock> {
-  const base = options.kind === 'opening' ? OPENING_JOBS_PATH : GRAPH_JOBS_PATH
   const mock: WriteSlotJobMock = {
     requests: [],
     jobIds: [],
@@ -119,7 +115,7 @@ export async function mockWriteSlotJobs(page: Page, options: WriteSlotJobOptions
   const servedByJob = new Map<string, number>()
   let attempts = 0
 
-  await page.route(`**${base}`, async (route) => {
+  await page.route(`**${JOBS_PATH}`, async (route) => {
     if (route.request().method() !== 'POST') return route.fallback()
     const index = attempts
     attempts += 1
@@ -134,10 +130,10 @@ export async function mockWriteSlotJobs(page: Page, options: WriteSlotJobOptions
       jobId,
       typeof options.hold === 'function' ? options.hold(mock.jobIds.length - 1) : Boolean(options.hold),
     )
-    return jsonRoute(route, 202, { job_id: jobId, stream_url: `${base}/${jobId}/stream`, status: 'running' })
+    return jsonRoute(route, 202, { job_id: jobId, stream_url: `${JOBS_PATH}/${jobId}/stream`, status: 'running' })
   })
 
-  await page.route(`**${base}/*/stream**`, async (route) => {
+  await page.route(`**${JOBS_PATH}/*/stream**`, async (route) => {
     const jobId = route.request().url().match(/\/jobs\/([^/]+)\/stream/)?.[1] ?? ''
     const events = eventsByJob.get(jobId) ?? []
     const body = (text: string) =>
@@ -158,7 +154,7 @@ export async function mockWriteSlotJobs(page: Page, options: WriteSlotJobOptions
     return body(holdByJob.get(jobId) ? `retry: ${HOLD_RETRY_MS}\n\n` : '')
   })
 
-  await page.route(`**${base}/*/cancel`, async (route) => {
+  await page.route(`**${JOBS_PATH}/*/cancel`, async (route) => {
     const jobId = route.request().url().match(/\/jobs\/([^/]+)\/cancel/)?.[1] ?? ''
     mock.cancelled.push(jobId)
     return jsonRoute(

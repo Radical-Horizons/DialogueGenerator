@@ -1,4 +1,8 @@
 """Tests pour le service ContextTruncator."""
+import os
+import subprocess
+import sys
+from pathlib import Path
 from typing import Iterator, List
 
 import pytest
@@ -8,7 +12,6 @@ from services import context_truncator
 from services.context_truncator import (
     ContextTruncator,
     cap_context_text_to_budget,
-    count_tokens_in_prompt_context_element,
 )
 
 LONG_TEXT = "La Veilleuse garde le phare du détroit. " * 40
@@ -138,9 +141,58 @@ class TestTokenCountCache:
                 truncator.count_tokens(LONG_TEXT + "<|endoftext|>")
 
 
-def test_context_tokens_include_a_sheet_section_named_context() -> None:
-    """Une section « Contexte » de fiche devient une balise ``<context>`` dans celle du prompt."""
-    inner = f"<characters><context>Bref.</context><voice>{LONG_TEXT}</voice></characters>"
-    prompt = f"<prompt><context>{inner}</context><scene_instructions>Suite.</scene_instructions></prompt>"
+class TestEncodingLivreAvecLApp:
+    """Le compte ne dépend ni du réseau, ni du dossier temporaire de la machine."""
 
-    assert count_tokens_in_prompt_context_element(prompt) == ContextTruncator().count_tokens(inner)
+    def test_the_bundled_encoding_loads_without_network(self, tmp_path: Path) -> None:
+        """Processus neuf, proxy fermé, dossier temporaire vide : le compte est celui de tiktoken."""
+        env = {k: v for k, v in os.environ.items() if k not in ("TIKTOKEN_CACHE_DIR", "DATA_GYM_CACHE_DIR")}
+        env |= {
+            name: "http://127.0.0.1:9" for name in ("HTTPS_PROXY", "https_proxy", "HTTP_PROXY", "http_proxy")
+        }
+        env |= {name: str(tmp_path) for name in ("TMPDIR", "TEMP", "TMP")}
+        sentence = "La Veilleuse garde le phare du détroit."
+        script = (
+            "from services.context_truncator import ContextTruncator\n"
+            f"print(ContextTruncator().count_tokens({sentence!r}))"
+        )
+
+        run = subprocess.run(
+            [sys.executable, "-c", script],
+            cwd=Path(context_truncator.__file__).resolve().parents[1],
+            env=env,
+            capture_output=True,
+            text=True,
+            timeout=60,
+        )
+
+        assert run.returncode == 0, run.stderr
+        exact = len(tiktoken.get_encoding("cl100k_base").encode(sentence))
+        assert exact != ContextTruncator().estimate_tokens(sentence)
+        assert int(run.stdout) == exact
+
+    def test_an_unreadable_encoding_estimates_then_recovers(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        """Sans encodage, quatre caractères par token ; la même instance recompte juste dès qu'il revient."""
+        monkeypatch.setattr(context_truncator, "_next_encoding_attempt", 0.0)
+        now = [100.0]
+        monkeypatch.setattr(context_truncator.time, "monotonic", lambda: now[0])
+        attempts: List[str] = []
+        available = [False]
+
+        def get_encoding(name: str) -> CountingTokenizer:
+            attempts.append(name)
+            if not available[0]:
+                raise OSError("hôte injoignable")
+            return CountingTokenizer(7)
+
+        monkeypatch.setattr(context_truncator.tiktoken, "get_encoding", get_encoding)
+        truncator = ContextTruncator()
+
+        assert truncator.count_tokens(LONG_TEXT) == len(LONG_TEXT) // 4
+        assert truncator.count_tokens("Hello world test") == 4
+        assert truncator.truncate_context("a" * 100, 5) == "a" * 20 + "\n... (contexte tronqué)"
+        assert len(attempts) == 1
+
+        available[0] = True
+        now[0] += 61
+        assert truncator.count_tokens(LONG_TEXT) == 7

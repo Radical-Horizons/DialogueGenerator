@@ -6,6 +6,7 @@
  */
 import { useRef, type ReactNode, type RefObject } from 'react'
 import { redesignBackdrop, redesignHairline, redesignSurface } from '../../../theme/redesignTokens'
+import { layer } from '../../../theme/layers'
 import { useModalDrawer } from '../../../hooks/useModalDrawer'
 
 export interface SceneBinderDrawerProps {
@@ -24,7 +25,7 @@ export function SceneBinderDrawer({ onClose, returnFocusRef, inertRootRef, child
   useModalDrawer({ panelRef, onClose, returnFocusRef, inertRootRef })
 
   return (
-    <div style={{ position: 'fixed', inset: 0, zIndex: 900 }}>
+    <div style={{ position: 'fixed', inset: 0, zIndex: layer.drawer }}>
       <div
         data-testid="scene-binder-scrim"
         aria-hidden="true"
@@ -39,6 +40,7 @@ export function SceneBinderDrawer({ onClose, returnFocusRef, inertRootRef, child
         aria-label="Classeur"
         aria-keyshortcuts="Escape"
         tabIndex={-1}
+        className="dg-focus-panel"
         style={{
           position: 'absolute',
           top: 0,
@@ -50,7 +52,6 @@ export function SceneBinderDrawer({ onClose, returnFocusRef, inertRootRef, child
           flexDirection: 'column',
           background: redesignSurface.base,
           borderRight: `1px solid ${redesignHairline.strong}`,
-          outline: 'none',
         }}
       >
         {children}

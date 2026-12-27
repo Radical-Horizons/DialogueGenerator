@@ -11,6 +11,13 @@ export const fichesMonoLabel: CSSProperties = {
   color: redesignText.label,
 }
 
+export const fichesSectionTitle: CSSProperties = {
+  ...fichesMonoLabel,
+  margin: '0 0 9px',
+  fontWeight: 400,
+  textTransform: 'uppercase',
+}
+
 export const fichesHairline = `1px solid ${redesignHairline.standard}`
 
 /** Pastilles d'état Notion : implémentée (vert), à reprendre (ambre), le reste neutre. */

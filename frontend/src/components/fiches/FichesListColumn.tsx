@@ -5,7 +5,6 @@
 import type { GddFicheCategory } from '../../types/gddFiches'
 import {
   redesignAccent,
-  redesignControl,
   redesignFont,
   redesignRadius,
   redesignSurface,
@@ -71,18 +70,17 @@ export function FichesListColumn({
             onChange={(event) => onQueryChange(event.target.value)}
             placeholder={filterPlaceholder(category)}
             data-testid="fiches-filter"
+            className="dg-search-field"
             style={{
               width: '100%',
               height: 30,
               boxSizing: 'border-box',
               padding: '0 44px 0 30px',
               borderRadius: redesignRadius.control,
-              border: `1px solid ${redesignControl.inputBorder}`,
               background: redesignSurface.panel,
               color: redesignText.strong,
               fontFamily: 'inherit',
               fontSize: '12.5px',
-              outline: 'none',
             }}
           />
           <span

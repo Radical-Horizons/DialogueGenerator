@@ -15,7 +15,7 @@ from fastapi import APIRouter, Depends, Query, status
 
 from api.dependencies import get_ai_conversation_service, get_request_id, require_non_guest
 from api.exceptions import APIException, NotFoundException, ValidationException
-from api.middleware.billable_user_context import get_billable_user_id
+from services.billable_user import get_billable_user_id
 from api.routers.auth import get_current_user
 from api.schemas.ai_conversations import (
     AIConversationCreateRequest,
@@ -29,21 +29,24 @@ from api.schemas.ai_conversations import (
     AIConversationSummaryResponse,
     AIConversationTurnEstimate,
 )
-from services.ai_conversation_service import (
+from services.ai_conversation_contract import InvalidSubjectError, SubjectAccessDeniedError
+from services.ai_conversation_node_subject import (
     DIALOGUE_NODE_SUBJECT_KIND,
-    AIConversationMessageView,
+    dialogue_node_subject_key,
+)
+from services.ai_conversation_service import (
     AIConversationNotFoundError,
     AIConversationService,
-    AIConversationSummary,
-    AIConversationView,
     ConversationBudgetExceededError,
     ConversationFullError,
     ConversationLLMError,
-    InvalidSubjectError,
-    SubjectAccessDeniedError,
-    TurnEstimate,
     UnknownSubjectKindError,
-    dialogue_node_subject_key,
+)
+from services.ai_conversation_views import (
+    AIConversationMessageView,
+    AIConversationSummary,
+    AIConversationView,
+    TurnEstimate,
 )
 from services.document_id_validation import validate_document_id
 from services.generation_trace import GenerationTraceUnavailableError
@@ -57,14 +60,14 @@ def _message_response(view: AIConversationMessageView) -> AIConversationMessageR
     return AIConversationMessageResponse(
         id=view.id,
         position=view.position,
-        role=view.role,  # type: ignore[arg-type]
+        role=view.role,
         content=view.content,
         reasoning_summary=view.reasoning_summary,
         llm_call_id=view.llm_call_id,
         model_name=view.model_name,
         cost_usd=view.cost_usd,
         created_at=view.created_at,
-        sources=view.sources,  # type: ignore[arg-type]
+        sources=view.sources,
     )
 
 
@@ -115,7 +118,7 @@ def _raise_http(exc: Exception, request_id: Optional[str], conversation_id: str 
     """Traduit une erreur de domaine en réponse HTTP (matrice de la spec)."""
     if isinstance(exc, AIConversationNotFoundError):
         raise NotFoundException(
-            resource_type="AIConversation",
+            resource_type="Conversation",
             resource_id=conversation_id,
             request_id=request_id,
         ) from exc

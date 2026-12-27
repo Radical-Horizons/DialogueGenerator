@@ -1,5 +1,5 @@
 /**
- * État « dernier export téléchargeable » après save-and-write (Story 5.4 / FR52).
+ * Dernier export prêt à télécharger, montré par le bandeau de l'éditeur (Story 5.4 / FR52).
  */
 import { useCallback, useState } from 'react'
 import { downloadUnityExport } from '../utils/unityExportFile'

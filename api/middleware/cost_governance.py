@@ -11,16 +11,14 @@ from services.llm_pricing_service import LLMPricingService
 from api.dependencies import get_cost_budget_repository
 from constants import Defaults, is_production_environment
 
-from api.middleware.billable_user_context import get_billable_user_id
+from services.billable_user import get_billable_user_id
 
 logger = logging.getLogger(__name__)
 
 # Endpoints à intercepter pour vérification budget
 GENERATION_ENDPOINTS = [
-    "/api/v1/dialogues/generate/unity-dialogue",
     "/api/v1/unity-dialogues/graph/generate-node",
     "/api/v1/unity-dialogues/graph/batch-generate-from-nodes/jobs",
-    "/api/v1/dialogues/generate/jobs",  # Streaming generation
     "/api/v1/unity-dialogues/graph/rewrite-span",  # Réécrire une sélection (story 20.13)
     "/api/v1/unity-dialogues/graph/scene-review",  # Relire la scène (story 20.14 lot B)
 ]
@@ -232,12 +230,8 @@ class CostGovernanceMiddleware(BaseHTTPMiddleware):
             batch_count = _batch_parent_count_for_estimate(request)
             prompt_tokens = DEFAULT_PROMPT_TOKENS * batch_count
             completion_tokens = DEFAULT_COMPLETION_TOKENS * batch_count
-        elif "/generate/jobs" in path:
-            # Streaming generation: tokens similaires mais traitement spécial
-            prompt_tokens = DEFAULT_PROMPT_TOKENS
-            completion_tokens = int(DEFAULT_COMPLETION_TOKENS * 1.5)
         else:
-            # Génération standard (unity-dialogue, generate-node)
+            # Génération d'une réplique
             prompt_tokens = DEFAULT_PROMPT_TOKENS
             completion_tokens = DEFAULT_COMPLETION_TOKENS
 

@@ -303,16 +303,16 @@ def eligible_targets(document: Dict[str, Any]) -> List[Tuple[str, int, str]]:
         for index, choice in enumerate(node.get("choices") or []):
             if not isinstance(choice, dict) or _is_tested(choice):
                 continue
-            target = choice.get("targetNode")
+            choice_target = choice.get("targetNode")
             text = choice.get("text")
-            if not isinstance(target, str) or not isinstance(text, str) or not text.strip():
+            if not isinstance(choice_target, str) or not isinstance(text, str) or not text.strip():
                 continue
-            if target in ("START", node["id"]) or incoming.get(target, 0) != 1:
+            if choice_target in ("START", node["id"]) or incoming.get(choice_target, 0) != 1:
                 continue
-            written = by_id.get(target)
+            written = by_id.get(choice_target)
             if written is None or not str(written.get("line") or "").strip():
                 continue
-            found.append((node["id"], index, target))
+            found.append((node["id"], index, choice_target))
     return found
 
 

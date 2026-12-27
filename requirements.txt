@@ -10,6 +10,7 @@ fastapi>=0.128.8
 starlette>=1.3.1
 uvicorn[standard]>=0.40.0
 gunicorn>=23.0; sys_platform != "win32"
+uvicorn-worker>=0.4.0; sys_platform != "win32"  # Classe de worker de gunicorn.conf.py
 python-multipart>=0.0.31  # Dépôt des images de fiches
 PyJWT>=2.10
 bcrypt>=5.0.0
@@ -19,6 +20,6 @@ httpx>=0.28.1,<0.29
 tzdata>=2026.1  # Heure de Paris des sauvegardes ; Windows n'a pas de base de fuseaux
 Pillow>=13.0
 jsonschema>=4.26.0
-cachetools>=6.2.4,<7
+cachetools>=8.0.5,<9
 prometheus-fastapi-instrumentator>=7.1.0
 sentry-sdk[fastapi]>=2.49.0,<3

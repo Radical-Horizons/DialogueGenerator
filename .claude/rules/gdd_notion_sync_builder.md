@@ -10,9 +10,13 @@ paths:
   (`.env` avec `NOTION_API_KEY`).
 - Si l’appel réseau est impossible ou refusé par l’utilisateur, l’indiquer clairement plutôt que de laisser un `settings.json` supposé à jour.
 
+- `settings.json` est la base **versionnée** : seul ce script l'écrit. Ce que l'administrateur règle dans l'application va dans `settings.local.json`, ignoré par git, source par source (clé `category_file`) : `services/layered_config.py`. `status.json` n'est plus suivi par git (2026-12-26).
+
 ## Où vit quoi
 
-`GddNotionSyncService` (`gdd_notion_sync_service.py`) enchaîne les phases d'un run et tient le verrou ; chaque phase a son module (préfixe `gdd_notion` omis ci-après), qui reçoit ce dont il a besoin : périmètre `_sync_scope`, préparation et checkpoint `_sync_run_state`, une source `_sync_source`, promotion du staging `_sync_promotion`, lecture Notion `_sync_reader`, une fiche seule `gdd_notion_entity_sync.py`. Dossiers, empreintes et rechargement du contexte : `GddSyncWorkspace` (`_sync_workspace`) ; pause et annulation : `service.progress` (`_sync_progress`). Un test remplace un nom **dans le module qui l'utilise** (`gdd_notion_sync_source.write_gdd_shard_atomic`), jamais dans le service.
+`GddNotionSyncService` (`gdd_notion_sync_service.py`) enchaîne les phases d'un run et tient le verrou ; chaque phase a son module (préfixe `gdd_notion` omis ci-après), qui reçoit ce dont il a besoin : périmètre `_sync_scope`, préparation et checkpoint `_sync_run_state`, une source `_sync_source`, promotion du staging `_sync_promotion`, lecture Notion `_sync_reader`, une fiche seule `gdd_notion_entity_sync.py`. Dossiers, empreintes, écriture des fiches (`write_category_records`, seul chemin pour une base comme pour une fiche seule) et rechargement du contexte : `_sync_workspace` ; pause et annulation : `service.progress` (`_sync_progress`). Un test remplace un nom **dans le module qui l'utilise** (`gdd_notion_sync_workspace.write_gdd_shard_atomic`), jamais dans le service.
+
+À l'écran, `GddNotionSyncSection` ne fait que relier les hooks `hooks/useGddNotionSync*` aux encarts `components/generation/GddNotionSync*.tsx`, un fichier par encart. Régler et lancer sont réservés à l'administrateur (écran et routes) ; un auteur garde le résumé, l'état, l'export et `sync-entity`.
 
 ## Sync complète + historique
 
@@ -20,6 +24,7 @@ paths:
 - **API historique** : `GET .../archives?limit=N` liste les snapshots valides ; `POST .../archives/{id}/restore` rétablit un snapshot (option `backup_current` pour archiver l’état actuel avant).
 - **Après restauration** : le manifeste Notion (`data/.gdd_snapshot/manifest.json`) est réinitialisé pour éviter un décalage avec le disque.
 - **Fiches changées hors synchro** (déploiement, changement de branche) : le manifeste garde par `category_file` une empreinte du contenu écrit (`content_digest`, JSON analysé, donc sans effet des fins de ligne) ; à la synchro incrémentale suivante, une base dont le disque diffère est relue en entier, elle seule. Manifeste sans empreinte : rien n'est invalidé, une sync complète les pose toutes.
+- **« SYNCHRONISÉE LE » de l'écran Fiches** : `data/GDD_categories/.dates_synchro` (`gdd_notion_sync_dates.py`), posée par la synchro, jamais par la date du fichier qu'un `git pull` réécrit. Une ligne par base promue par une sync complète, une par fiche écrite sinon. Versionné avec les fiches, puisque la production les reçoit par git ; sans extension `.json`, sinon les lecteurs du dossier le prendraient pour une base. Toute nouvelle écriture de fiche dans le live appelle `record_synced`. Restaurer une archive sans ce fichier (d'avant le 2026-12-26) garde les dates du live, ramenées à celle de l'archive (`dates_as_of`).
 
 ## Filtre de bases (périmètre du run)
 

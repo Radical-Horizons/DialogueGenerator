@@ -26,6 +26,8 @@ const ACTION_OPTIONS = [
   'dialogue.deleted',
   'dialogue.share.granted',
   'dialogue.share.revoked',
+  'dialogue.guests.opened',
+  'dialogue.guests.closed',
 ] as const
 
 function apiErrorMessage(error: unknown): string {
@@ -228,14 +230,8 @@ export function AuditLogsPanel() {
         </label>
         <button
           type="submit"
-          style={{
-            ...fieldStyle,
-            cursor: 'pointer',
-            background: theme.button.primary.background,
-            color: theme.button.primary.color,
-            border: 'none',
-            fontWeight: 600,
-          }}
+          className="dg-btn-primary"
+          style={{ minHeight: TOUCH_TARGET_MIN_PX, padding: '0.55rem 0.7rem', borderRadius: 4 }}
         >
           Filtrer
         </button>

@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { renderHook, act } from '@testing-library/react'
 import { useBatchOperations } from '../hooks/useBatchOperations'
 import { useGraphStore } from '../store/graphStore'
+import { openScene } from '../testFixtures/openScene'
 import { toastManager, UNDO_TOAST_MS } from '../store/toastStore'
 
 const toastMock = vi.fn()
@@ -10,7 +11,7 @@ describe('useBatchOperations', () => {
   beforeEach(() => {
     toastMock.mockReset()
     useGraphStore.getState().resetGraph()
-    useGraphStore.setState({
+    openScene({
       nodes: [
         {
           id: 'n1',
@@ -157,6 +158,7 @@ describe('useBatchOperations', () => {
 
     act(() => result.current.handleBatchTagSelection('À réviser'))
 
+    expect(toastMock).toHaveBeenLastCalledWith('Tag « À réviser » déjà posé sur la sélection', 'info', 3000)
     const state = useGraphStore.getState()
     expect(state.undoStack).toHaveLength(0)
     expect(state.redoStack).toHaveLength(1)

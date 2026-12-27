@@ -6,6 +6,7 @@ Un faux client LLM rend des propositions structurées et trace son usage dans le
 
 from __future__ import annotations
 
+import asyncio
 import json
 from pathlib import Path
 from typing import Any, Dict, Iterator, List, Optional
@@ -26,10 +27,16 @@ from api.dependencies import (
 from api.main import app
 from api.routers import graph_router_helpers
 from api.routers.auth import get_current_user
-from api.schemas.graph_rewrite import utf16_offset_to_index
+from utils.utf16 import utf16_offset_to_index
+from core.errors import INTERNAL_ERROR_MESSAGE
+from core.llm.answers import UnusableAnswer, UnusableReason
+from core.llm.errors import LLMProviderError, TIMED_OUT_MESSAGE
+from core.llm.llm_client import ILLMClient
 from services.configuration_service import ConfigurationService
+from services.generation_stream import TRUNCATED_ANSWER_MESSAGE, UNUSABLE_ANSWER_MESSAGE
 from services.graph_rewrite_span import (
     DEFAULT_REWRITE_INSTRUCTION,
+    NO_VARIANT_MESSAGE,
     RewriteSpanInput,
     RewriteSpanLLMResponse,
     build_rewrite_body,
@@ -47,14 +54,25 @@ SPAN = "pas la toile"
 START = LINE.index(SPAN)
 
 
-class FakeRewriteClient:
+MODEL_FAILURES = [
+    (LLMProviderError(429, provider_detail=SECRET), "saturé ou son quota est atteint", "api_error"),
+    (LLMProviderError(503, provider_detail=SECRET), "indisponible pour le moment", "api_error"),
+    (LLMProviderError(401, refused=True, provider_detail=SECRET), "a refusé la demande", "api_error"),
+    (LLMProviderError(None, timed_out=True, provider_detail=SECRET), "La demande a pu être facturée", "timeout"),
+    (RuntimeError(f"401 invalid api key {SECRET}"), INTERNAL_ERROR_MESSAGE, "internal"),
+]
+FAILURE_IDS = ["saturation", "panne", "refus", "délai", "imprévu"]
+
+
+class FakeRewriteClient(ILLMClient):
     """Client factice : rend ``outputs`` (ou lève ``error``) et trace l'appel réussi."""
 
-    def __init__(self, usage: LLMUsageService, request_id: str, outputs: List[Any], error: Optional[Exception]) -> None:
+    def __init__(self, usage: LLMUsageService, request_id: str, outputs: List[Any], error: Optional[Exception], delay: float) -> None:
         self.usage = usage
         self.request_id = request_id
         self.outputs = outputs
         self.error = error
+        self.delay = delay
         self.prompts: List[str] = []
         self.system_prompts: List[Optional[str]] = []
         self.last_call_cost = 0.0021
@@ -71,6 +89,7 @@ class FakeRewriteClient:
         assert response_model is RewriteSpanLLMResponse
         self.prompts.append(prompt)
         self.system_prompts.append(user_system_prompt_override)
+        await asyncio.sleep(self.delay)
         if self.error is not None:
             raise self.error
         self.usage.track_usage(
@@ -86,10 +105,6 @@ class FakeRewriteClient:
             response=json.dumps({"output": []}),
         )
         return self.outputs
-
-    def get_max_tokens(self) -> int:
-        """Plafond factice."""
-        return 1000
 
 
 def _user(user_id: str, role: str = "writer") -> Dict[str, object]:
@@ -143,11 +158,12 @@ def api(
     state: Dict[str, Any] = {
         "outputs": [RewriteSpanLLMResponse(variants=["rien", "rien du tout", "aucune toile"])],
         "error": None,
+        "delay": 0,
         "clients": [],
     }
 
     def create_client(model_id: Any, config_service: Any, usage_service: Any, request_id: Any, endpoint: Any = None) -> Any:
-        client = FakeRewriteClient(usage_service, request_id, state["outputs"], state["error"])
+        client = FakeRewriteClient(usage_service, request_id, state["outputs"], state["error"], state["delay"])
         state["clients"].append(client)
         return client
 
@@ -279,13 +295,29 @@ def test_budget_refused_is_429_without_llm_call(api: Dict[str, Any]) -> None:
     assert api["state"]["clients"] == []
 
 
-def test_provider_error_is_generic_502_without_secret(api: Dict[str, Any]) -> None:
-    """Erreur du fournisseur : 502 générique, ni détail ni clé dans la réponse."""
-    api["state"]["error"] = RuntimeError(f"401 invalid api key {SECRET}")
+@pytest.mark.parametrize(("error", "message", "code"), MODEL_FAILURES, ids=FAILURE_IDS)
+def test_model_failure_names_its_cause_without_provider_detail(
+    api: Dict[str, Any], error: Exception, message: str, code: str
+) -> None:
+    """L'auteur apprend s'il faut attendre, changer de modèle ou vérifier la dépense ; jamais le détail."""
+    api["state"]["error"] = error
     response = api["client"].post(f"{GRAPH}/rewrite-span", json=_body())
     assert response.status_code == 502
+    assert message in response.json()["error"]["message"]
+    assert response.json()["error"]["code"] == code
     assert SECRET not in response.text
-    assert "invalid api key" not in response.text
+
+
+def test_answer_later_than_the_browser_waits_is_cut_and_said(
+    api: Dict[str, Any], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Passé l'échéance de la requête, l'appel est coupé et l'écran dit que l'argent a pu partir."""
+    monkeypatch.setattr("api.routers.graph_rewrite.REQUEST_DEADLINE_SECONDS", 0.01)
+    api["state"]["delay"] = 30
+    response = api["client"].post(f"{GRAPH}/rewrite-span", json=_body())
+    assert response.status_code == 502
+    assert response.json()["error"]["code"] == "timeout"
+    assert response.json()["error"]["message"] == TIMED_OUT_MESSAGE
 
 
 def test_model_out_of_catalog_is_422_and_named(api: Dict[str, Any], monkeypatch: pytest.MonkeyPatch) -> None:
@@ -303,14 +335,22 @@ def test_model_out_of_catalog_is_422_and_named(api: Dict[str, Any], monkeypatch:
 
 
 @pytest.mark.parametrize(
-    "outputs",
-    [[], ["Erreur: pas de JSON"], [RewriteSpanLLMResponse(variants=["", "  ", SPAN])]],
-    ids=["rien", "texte", "vides-ou-identiques"],
+    ("outputs", "message"),
+    [
+        ([], UNUSABLE_ANSWER_MESSAGE),
+        ([UnusableAnswer(UnusableReason.UNSTRUCTURED, SECRET)], UNUSABLE_ANSWER_MESSAGE),
+        ([UnusableAnswer(UnusableReason.OUTPUT_LIMIT, SECRET)], TRUNCATED_ANSWER_MESSAGE),
+        ([RewriteSpanLLMResponse(variants=["", "  ", SPAN])], NO_VARIANT_MESSAGE),
+    ],
+    ids=["rien", "texte", "coupée", "vides-ou-identiques"],
 )
-def test_unusable_answer_is_502(api: Dict[str, Any], outputs: List[Any]) -> None:
-    """Réponse vide, non structurée ou sans proposition différente : 502."""
+def test_unusable_answer_is_502_and_says_what_to_do(api: Dict[str, Any], outputs: List[Any], message: str) -> None:
+    """Coupée par la longueur maximale, la réécriture se repaierait sans fin si rien ne le disait."""
     api["state"]["outputs"] = outputs
-    assert api["client"].post(f"{GRAPH}/rewrite-span", json=_body()).status_code == 502
+    response = api["client"].post(f"{GRAPH}/rewrite-span", json=_body())
+    assert response.status_code == 502
+    assert response.json()["error"]["message"] == message
+    assert SECRET not in response.text
 
 
 def test_guest_is_refused(api: Dict[str, Any]) -> None:

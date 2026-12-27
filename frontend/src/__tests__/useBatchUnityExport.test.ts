@@ -42,7 +42,7 @@ describe('useBatchUnityExport', () => {
     expect(batchExportMock).toHaveBeenCalledTimes(3)
     expect(batchExportMock).toHaveBeenNthCalledWith(
       1,
-      expect.objectContaining({ document_ids: ['doc_a'] }),
+      { document_ids: ['doc_a'] },
       expect.any(AbortSignal),
     )
     expect(result.current.batchSummary?.exportedCount).toBe(3)
@@ -122,24 +122,5 @@ describe('useBatchUnityExport', () => {
     expect(batchExportMock.mock.calls.length).toBe(2)
     expect(result.current.batchSummary?.cancelled).toBe(true)
     expect(result.current.batchSummary?.exportedCount).toBe(2)
-  })
-
-  it('respecte skip_validation quand validateBeforeExport est false', async () => {
-    batchExportMock.mockResolvedValue({ exported: ['x.json'], failed: [], success: true })
-
-    const { result } = renderHook(() => useBatchUnityExport(toastMock))
-
-    act(() => {
-      result.current.setBatchOptions({ validateBeforeExport: false })
-    })
-
-    await act(async () => {
-      await result.current.startBatchExport(['doc_x'])
-    })
-
-    expect(batchExportMock).toHaveBeenCalledWith(
-      expect.objectContaining({ skip_validation: true }),
-      expect.any(AbortSignal),
-    )
   })
 })

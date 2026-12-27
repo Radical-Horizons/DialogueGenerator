@@ -22,6 +22,10 @@ def test_export_import_cycle_with_4_test_results():
                     {
                         "text": "Tenter de convaincre",
                         "test": "Raison+Diplomatie:8",
+                        "testCriticalFailureNode": "NODE_CRITICAL_FAILURE",
+                        "testFailureNode": "NODE_FAILURE",
+                        "testSuccessNode": "NODE_SUCCESS",
+                        "testCriticalSuccessNode": "NODE_CRITICAL_SUCCESS",
                     }
                 ]
             }

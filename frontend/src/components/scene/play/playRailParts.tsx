@@ -3,6 +3,7 @@
  * barre centrée.
  */
 import { useState } from 'react'
+import { useSceneTargetHeight } from '../../../hooks/useSceneBinderLayout'
 import { redesignHairline } from '../../../theme/redesignTokens'
 import { numberInputStyle } from './playModel'
 
@@ -28,6 +29,7 @@ export function RailNumberInput({
   max?: number
 }) {
   const [draft, setDraft] = useState<string | null>(null)
+  const height = useSceneTargetHeight(24)
   const parse = (text: string) => (text.trim() === '' ? NaN : Number(text))
   const clamp = (n: number) => Math.min(max ?? Infinity, Math.max(min ?? -Infinity, n))
   return (
@@ -49,7 +51,8 @@ export function RailNumberInput({
         if (kept !== parsed) setDraft(String(kept))
       }}
       onBlur={() => setDraft(null)}
-      style={{ ...numberInputStyle, width }}
+      // Jamais plus étroit que haut : au doigt, le champ fait 44 px des deux côtés.
+      style={{ ...numberInputStyle, width: Math.max(width, height), height }}
     />
   )
 }

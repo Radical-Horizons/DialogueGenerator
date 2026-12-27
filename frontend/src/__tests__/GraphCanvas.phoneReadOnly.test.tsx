@@ -47,7 +47,7 @@ const renderCanvas = () =>
     </ReactFlowProvider>,
   )
 
-describe('GraphCanvas au téléphone (story 20.18 lot A)', () => {
+describe('GraphCanvas en lecture : téléphone (story 20.18 lot A), invité', () => {
   let viewport: ViewportMock
 
   beforeAll(() => {
@@ -94,6 +94,20 @@ describe('GraphCanvas au téléphone (story 20.18 lot A)', () => {
     fireEvent.contextMenu(card.querySelector('article') ?? card, { clientX: 20, clientY: 20 })
     expect(screen.queryByRole('menu')).toBeNull()
     fireEvent.contextMenu(container.querySelector('.react-flow__pane') as HTMLElement, { clientX: 300, clientY: 300 })
+    expect(screen.queryByRole('menu')).toBeNull()
+  })
+
+  it('invité sur un grand écran : même lecture, ni glisser, ni Suppr, ni menu', () => {
+    viewport.setWidth(1440)
+    useAuthStore.setState({ user: { id: 'g', username: 'guest', role: 'guest', is_active: true } })
+    const { container } = renderCanvas()
+    expect(captured.nodesDraggable).toBe(false)
+    expect(captured.nodesConnectable).toBe(false)
+    expect(captured.selectionOnDrag).toBe(false)
+    // Supprimer de la mémoire une réplique que rien n'enregistre la ferait disparaître sous ses yeux.
+    expect(captured.deleteKeyCode).toBeNull()
+    const card = container.querySelector('[data-testid="rf__node-START"]') as HTMLElement
+    fireEvent.contextMenu(card.querySelector('article') ?? card, { clientX: 20, clientY: 20 })
     expect(screen.queryByRole('menu')).toBeNull()
   })
 

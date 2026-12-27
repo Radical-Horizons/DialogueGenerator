@@ -115,14 +115,6 @@ describe('DiscussionDrawer (story 20.21)', () => {
     expect(screen.queryByTestId('discussion-empty')).toBeNull()
   })
 
-  it('invité : verrou « MODE INVITÉ », lien de connexion, aucun champ', () => {
-    setup({ lock: 'guest' })
-    expect(screen.getByTestId('discussion-lock')).toHaveTextContent('LECTURE SEULE · MODE INVITÉ')
-    expect(screen.getByRole('link', { name: 'Se connecter pour discuter' })).toHaveAttribute('href', '/login')
-    expect(screen.queryByTestId('discussion-field')).toBeNull()
-    expect(screen.queryByTestId('discussion-trace')).toBeNull()
-  })
-
   it('lecture : verrou « SCÈNE PARTAGÉE », sans lien', () => {
     setup({ lock: 'reader' })
     expect(screen.getByTestId('discussion-lock')).toHaveTextContent('LECTURE SEULE · SCÈNE PARTAGÉE')
@@ -153,9 +145,9 @@ describe('DiscussionDrawer (story 20.21)', () => {
     expect(api.previewAIConversation).toHaveBeenCalled()
   })
 
-  it('erreur : échec du modèle, question remise, « Réessayer »', () => {
-    setup({ conversation: conversation(), turnError: 'model', draft: 'Pourquoi finir ainsi ?' })
-    expect(screen.getByTestId('discussion-error')).toHaveTextContent('ÉCHEC · LE MODÈLE N’A PAS RÉPONDU')
+  it('erreur : sa cause, question remise, « Réessayer »', () => {
+    setup({ conversation: conversation(), turnError: 'Le modèle a refusé la demande.', draft: 'Pourquoi finir ainsi ?' })
+    expect(screen.getByTestId('discussion-error')).toHaveTextContent(/PAS DE RÉPONSE.*Le modèle a refusé la demande\..*remise dans le champ/)
     expect(screen.getByTestId('discussion-field')).toHaveValue('Pourquoi finir ainsi ?')
     expect(screen.getByTestId('discussion-send')).toHaveTextContent('Réessayer')
   })

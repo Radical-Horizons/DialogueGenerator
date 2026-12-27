@@ -2,12 +2,12 @@
 
 ## Base URL
 - Development: `http://localhost:4243/api/v1`
-- Production: `http://localhost:4242/api/v1` (or configured via `VITE_API_BASE_URL`)
+- Production: `/api/v1` on the public domain; Nginx relays it to the API
 
 ## Authentication
 All endpoints (except `/auth/login` and `/auth/guest`) require JWT authentication via `Authorization: Bearer <token>` header.
 
-**Session invité** : toute requête non `GET` répond `403`, sauf la liste `GUEST_ALLOWED_WRITES` de `api/authz.py` (connexion, journaux du front, validations et aperçus sans écriture ni coût) ; les lectures de `GUEST_DENIED_READS` (journaux, prompts, configuration Notion et LLM) aussi. `PUT /config/llm` est réservé à l'administrateur.
+**Session invité** : une requête répond `403` si elle ne figure pas dans `GUEST_ALLOWED_READS` ou `GUEST_ALLOWED_WRITES` (`api/authz.py`). Restent ouverts : session, santé, `GET /unity-dialogues` et sa recherche, `GET /documents/{id}` et `/layout`, `GET /gdd-images`, `GET /gdd-fiches/trait-axes/{entry_id}`, `POST /logs/frontend`. Ces lectures ne portent que sur les scènes ouvertes aux invités ; une scène fermée répond comme une scène absente. `PUT /config/llm` est réservé à l'administrateur.
 
 **Routes payantes** : `expand-tree` (500 appels au modèle au plus : `422` si l'estimation les dépasse, arrêt en `partial` si les réponses à test, à quatre issues chacune, y mènent en cours de route), `evaluate-dialogue-quality` et l'essai A/B de templates vérifient le budget mensuel avant tout appel (`429` `QUOTA_EXCEEDED`).
 
@@ -21,21 +21,24 @@ Login and obtain access token.
 **Request Body:**
 ```json
 {
-  "email": "string",
+  "username": "string",
   "password": "string"
 }
 ```
+`username` is matched case-insensitively; the account's email is not accepted here.
 
 **Response:** `TokenResponse`
 ```json
 {
   "access_token": "string",
-  "token_type": "bearer"
+  "token_type": "bearer",
+  "expires_in": 900
 }
 ```
+`expires_in` is in seconds. The refresh token is only set as an httpOnly cookie.
 
 ### POST `/auth/guest`
-Ouvre une session **invité** lecture seule (démo hors projet). Aucun compte SQLite ; JWT `role=guest`, TTL 8 h, **sans** cookie refresh.
+Ouvre une session **invité** : elle lit les scènes ouvertes aux invités, rien d'autre. Aucun compte SQLite ; JWT `role=guest`, TTL 8 h, **sans** cookie refresh.
 
 **Response:** `TokenResponse`
 
@@ -153,7 +156,11 @@ Invalid range (`start_date` > `end_date`) → `422`.
 ```
 
 MVP actions: `user.created`, `user.role_status.updated`, `dialogue.saved`,
-`dialogue.deleted`, `dialogue.share.granted`, `dialogue.share.revoked`.
+`dialogue.deleted`, `dialogue.share.granted`, `dialogue.share.revoked`, `dialogue.guests.opened`,
+`dialogue.guests.closed`.
+Autosave writes `dialogue.saved` once per author, scene and ten-minute window (a creation is always
+logged). Deleting a scene logs one `dialogue.share.revoked` per co-editor, with
+`metadata.reason = "dialogue_deleted"`.
 
 ### GET `/audit-logs/export` (Story 7.8 / FR71)
 Same filters as list. Query `format=json|csv` (default `json`). Returns a
@@ -252,7 +259,7 @@ Coût au plus d'une recherche, en euros : `{ "max_cost_eur": 0.0074 }`. Aucun ap
 Arrête la recherche de l'appelant qui porte ce nom : l'appel en vol se termine, son résultat est abandonné et son coût est compté. `204`, même si la recherche est finie, inconnue, ou pas encore commencée (elle s'arrête alors avant son appel). `403` invité. Registre en mémoire (un seul worker).
 
 ### POST `/context/select-context/status`
-Dit quelles fiches choisies ou gardées ont changé dans le GDD chargé. Aucun appel au modèle ; ouvert au lecteur et à l'invité. Même lecture que la génération : une fiche dite absente est une fiche qu'elle omet.
+Dit quelles fiches choisies ou gardées ont changé dans le GDD chargé. Aucun appel au modèle ; ouvert au lecteur, `403` invité. Même lecture que la génération : une fiche dite absente est une fiche qu'elle omet.
 
 **Request Body:** la sélection `gdd_search` telle qu'elle part avec une génération (ci-dessous).
 
@@ -311,10 +318,11 @@ Revoke a share. Returns `204`, or `404` if absent.
 ### Dialogue Permissions (Story 7.7 / FR70)
 
 #### GET `/dialogues/{document_id}/permissions`
-Retourne le propriétaire, les co-éditeurs et `can_manage` à tout utilisateur
-authentifié non-guest disposant de `can_read`. `can_manage` vaut `true` pour le
-propriétaire ou un administrateur. Guest ou utilisateur sans lecture → `403` ;
-dialogue absent → `404`.
+Retourne le propriétaire, les co-éditeurs, `can_manage` et `guest_visible` à tout
+compte qui lit la scène. `can_manage` vaut `true` pour le propriétaire ou un
+administrateur ; `guest_visible`, si la scène est ouverte aux invités. Invité ou compte
+sans lecture → `403` ; scène absente → `404`. Une scène d'avant l'index, que seul
+l'administrateur voit, répond sans propriétaire (`user_id: "unknown"`).
 
 ```json
 {
@@ -331,60 +339,44 @@ dialogue absent → `404`.
       "created_at": "2026-07-17T10:00:00"
     }
   ],
-  "can_manage": true
+  "can_manage": true,
+  "guest_visible": false
 }
 ```
 
-### POST `/dialogues/estimate-tokens`
-Estimate token count for a prompt without generating dialogue.
-
-**Request Body:** `EstimateTokensRequest` — les champs communs de `BasePromptRequest` (`user_instructions` et `context_selections` requis ; `npc_speaker_id`, `player_character_id`, `max_context_tokens`, `system_prompt_override`, `author_profile`, `game_rules`, `max_choices`, `narrative_tags`, `vocabulary_config`, `llm_model_identifier`…), plus `field_configs`.
-
-`context_selections` (`ContextSelection`) porte les fiches par type et par mode (`characters_full`, `characters_excerpt`, et de même pour `locations`, `items`, `species`, `communities`), `scene_protagonists`, `scene_location`, `generation_settings` et `gdd_search`.
-
-**Response:** `EstimateTokensResponse` — `context_tokens`, `selection_tokens`, `context_token_breakdown`, `token_count`, `total_estimated_tokens`, `completion_tokens`, `estimated_cost_eur`, `raw_prompt`, `prompt_hash`, `structured_prompt`.
-
-### POST `/dialogues/preview-prompt`
-Preview the full prompt that would be sent to LLM.
-
-**Request Body:** `PreviewPromptRequest`
-
-**Response:** `PreviewPromptResponse`
-
-### POST `/dialogues/generate/unity-dialogue`
-Generate Unity dialogue nodes using LLM.
-
-Le job d'ouverture d'une scène (`POST /dialogues/generate/jobs`) prend le même corps ; `variant: true` y inscrit
-l'appel en « Variante » au suivi d'usage, au lieu de « Première réplique ».
-
-**Request Body:** `GenerateUnityDialogueRequest` — les champs communs de `BasePromptRequest`, plus `reasoning_effort`, `reasoning_summary`, `top_p`, `dialogue_id` et `variant`.
-
-**Response:** `GenerateUnityDialogueResponse` — `json_content`, `title`, `raw_prompt`, `prompt_hash`, `estimated_tokens`, `warning`, `structured_prompt`, `reasoning_trace`.
+#### PUT `/dialogues/{document_id}/guest-visibility`
+Ouvre la scène aux invités, donc à tout visiteur du site, ou la referme. Propriétaire ou
+administrateur (`403` sinon). Corps : `{ "visible": true }`. Répond comme `GET …/permissions`.
+Toute scène est fermée tant qu'on ne l'ouvre pas ; supprimée puis recréée, ou revenue d'une
+sauvegarde, elle est de nouveau fermée. Une scène d'avant l'index y entre à la première ouverture
+(ou au premier partage), sans propriétaire. Un changement s'inscrit au journal d'audit.
 
 ### POST `/dialogues/batch-export`
-Validate persisted documents before download (FR50). Writes nothing: the dialogue files keep everything the author created.
+Validate persisted documents before download (FR50); validation cannot be skipped. Writes nothing: the dialogue files keep everything the author created.
 
-**Request Body:** `BatchExportRequest` — `document_ids[]`, `skip_validation`.
+**Request Body:** `BatchExportRequest` — `document_ids[]`.
 
 **Response:** `BatchExportResponse` — `exported[]`, `failed[]`, `cancelled`, `success`.
 
 ### GET `/dialogues/{document_id}/preview-export`
-Preview export for a persisted document without download (FR53).
+Unity render of a persisted document and the schema verdict on that very text (FR53). Used by the editor to export, preview and validate; a refused document is still shown, with its errors.
 
-**Response:** `ExportPreviewResponse` — `json_content`, `size_bytes`, `node_count`, `filename`, `schema_valid`, `errors[]`.
+**Response:** `ExportPreviewResponse` — `json_content`, `size_bytes`, `node_count`, `filename`, `validation` (`ValidateSchemaResponse`).
 
 ### POST `/dialogues/batch-preview-export`
 Batch preview for library selection (FR53).
 
 **Request Body:** `BatchExportPreviewRequest` — `document_ids[]`.
 
-**Response:** `BatchExportPreviewResponse`.
+**Response:** `BatchExportPreviewResponse` — each item carries its own `validation`.
 
 ### GET `/dialogues/{document_id}/download`
 Download the Unity export copy of a dialogue, normalized on the fly (FR52). `Content-Disposition: attachment`.
 
+**Errors:** `422` with `details.validation_errors[]` when the schema refuses the document: nothing is delivered.
+
 ### POST `/dialogues/batch-download`
-Download multiple export copies as ZIP.
+Download multiple export copies as ZIP. One refused document refuses the whole archive (`422`), each error prefixed by its dialogue id.
 
 **Request Body:** `BatchDownloadRequest` — `filenames[]`, `compression`, `filename_strategy` (`preserve` | `slug`, entry names).
 
@@ -393,7 +385,7 @@ Download multiple export copies as ZIP.
 ## Export logs (`/api/v1/exports`)
 
 ### GET `/exports/logs`
-List Unity export logs (FR54). JWT required.
+List Unity export logs (FR54). JWT required. Only scenes the caller can read ; counts follow.
 
 **Query:** `start_date`, `end_date` (default last 30 days), `status` (`success` \| `failure`).
 
@@ -405,40 +397,46 @@ Storage: `data/logs/exports/YYYY-MM-DD.json` via `ExportLogService`.
 
 ## Graph Editor Endpoints (`/api/v1/unity-dialogues/graph`)
 
-Tous les routes ci-dessous exigent un **JWT** (`Authorization: Bearer …`), comme les autres routes graphe (`Depends(get_current_user)` dans `api/main.py`). Les schémas détaillés sont dans `api/schemas/graph.py`.
-
-### Persistance et I/O
-
-| Méthode | Chemin | Rôle |
-|--------|--------|------|
-| `POST` | `/unity-dialogues/graph/load` | Charger un graphe depuis le stockage |
-| `POST` | `/unity-dialogues/graph/save-and-write` | Sauvegarde + écriture disque (flux principal client) |
-| `POST` | `/unity-dialogues/graph/preview-export` | Preview export graphe sans écriture (FR53) |
+JWT exigé partout. Schémas : `api/schemas/graph.py`, `models/dialogue_quality.py`. Les routes sont
+réparties entre `api/routers/graph_generation.py`, `graph_cost.py`, `graph_validation.py`,
+`graph_quality.py`, `graph_flow.py`, `graph_node_history.py`. Client : `frontend/src/api/graph.ts`.
 
 ### Validation et flux
 
 | Méthode | Chemin | Rôle |
 |--------|--------|------|
-| `POST` | `/unity-dialogues/graph/validate` | Structure (orphelins, références, cycles) |
-| `POST` | `/unity-dialogues/graph/validate-schema` | Conformité schéma JSON Unity (FR48) |
-| `POST` | `/unity-dialogues/graph/validate-lore-explicit` | Contradictions lore explicites (texte vs GDD) |
-| `POST` | `/unity-dialogues/graph/simulate-flow` | Simulation de parcours / couverture |
-| `POST` | `/unity-dialogues/graph/calculate-layout` | Recalcul de layout côté serveur |
+| `POST` | `/unity-dialogues/graph/validate` | Structure : orphelins, références cassées, cycles (`GraphValidationService.validate_graph`) |
+| `POST` | `/unity-dialogues/graph/validate-lore-explicit` | Contradictions explicites entre le texte et les fiches du GDD |
+| `POST` | `/unity-dialogues/graph/simulate-flow` | Répliques hors de portée, culs-de-sac, couverture |
 
-### Qualité graphe (heuristiques + LLM)
+### Qualité
 
 | Méthode | Chemin | Rôle |
 |--------|--------|------|
-| `POST` | `/unity-dialogues/graph/detect-ai-slop` | Détection motifs « AI slop » (FR43) |
-| `POST` | `/unity-dialogues/graph/detect-context-dropping` | Détection context dropping vs contexte GDD (FR44) ; fusionne options requête + règles persistées (`ContextDroppingRulesService`) |
-| `POST` | `/unity-dialogues/graph/evaluate-dialogue-quality` | Juge qualité narrative via LLM (FR42) |
+| `POST` | `/unity-dialogues/graph/detect-ai-slop` | Tics de style, répétitions, phrases génériques (FR43, `AISlopDetector`) |
+| `POST` | `/unity-dialogues/graph/detect-context-dropping` | Contexte du GDD choisi mais absent du texte (FR44) ; options de la requête, sinon [règles enregistrées](#validation-rules--context-dropping-apiv1validationrules). Constats : `context_dropping`, `too_subtle`, `mandatory_missing` |
+| `POST` | `/unity-dialogues/graph/evaluate-dialogue-quality` | Note d'un modèle sur la qualité narrative (FR42), payante |
 
 ### Coût et génération
 
 | Méthode | Chemin | Rôle |
 |--------|--------|------|
-| `POST` | `/unity-dialogues/graph/estimate-cost` | Estimation coût/tokens |
-| `POST` | `/unity-dialogues/graph/generate-node` | Génération de nœud |
+| `POST` | `/unity-dialogues/graph/estimate-cost` | Coût et tokens estimés |
+| `POST` | `/unity-dialogues/graph/opening/estimate-cost` | Coût et tokens estimés de la première réplique d'une scène |
+| `POST` | `/unity-dialogues/graph/generate-node` | Générer une réplique |
+
+**Première réplique d'une scène** : `POST /unity-dialogues/graph/opening/jobs` prend `GenerateUnityDialogueRequest`
+(les champs communs de `BasePromptRequest`, plus `reasoning_effort`, `max_completion_tokens`, `dialogue_id` et
+`variant` ; `variant: true` inscrit l'appel en « Variante » au suivi d'usage, au lieu de « Première réplique »). Il
+estime le prompt qu'il enverra et répond 429 `QUOTA_EXCEEDED`, avant tout job et tout appel, si son coût dépasse le
+budget mensuel. Son `complete` porte la réponse de `generate-node`, `parent_node_id` vide.
+`POST /unity-dialogues/graph/opening/estimate-cost` prend la même demande et répond `EstimateCostResponse` : le montant
+annoncé à l'auteur est celui que le budget oppose. Une demande que la génération refuserait (aucun personnage) y répond
+aussi 422.
+
+`context_selections` (`ContextSelection`) porte les fiches par type et par mode (`characters_full`,
+`characters_excerpt`, et de même pour `locations`, `items`, `species`, `communities`), `scene_protagonists`,
+`scene_location`, `generation_settings` et `gdd_search`.
 
 **Notes d'intention (story 20.23)** : `GenerateNodeRequest.intent_notes` (booléen facultatif ; absent = défaut
 serveur `intent_notes_default` de `config/llm_config.json`, `false`, décision de l'auteur du 2026-12-19) demande au modèle une intention par nœud. Champ de `GraphGenerationSettings` ; le front l'envoie toujours, depuis la case « Notes d'intention » de Réglages › Modèles et budget.
@@ -450,11 +448,7 @@ sans intention. Même champ sur le job diffusé
 
 | Méthode | Chemin | Rôle |
 |--------|--------|------|
-| `GET` | `/unity-dialogues/graph/prompt` | Récupération prompt associé au nœud (paramètres query selon schéma) |
-| `POST` | `/unity-dialogues/graph/nodes/{node_id}/accept` | Accepter proposition générée |
-| `POST` | `/unity-dialogues/graph/nodes/{node_id}/reject` | Rejeter |
-
-**Schémas** : corps et réponses typés dans `api/schemas/graph.py` (ex. `DetectContextDroppingRequest` / `DetectContextDroppingResponse` avec `kind` : `context_dropping` \| `too_subtle` \| `mandatory_missing`).
+| `GET` | `/unity-dialogues/graph/prompt` | Prompt qui a produit un nœud, exact ou reconstruit ; `call_id` désigne l'appel d'une option précise |
 
 ---
 
@@ -462,11 +456,12 @@ sans intention. Même champ sur le job diffusé
 
 Discuter avec l'IA qui a produit un nœud (« pourquoi ce choix ? »). Back-end générique à
 **sujets enfichables** ; premier sujet : `dialogue_node`. Étude et architecture :
-`docs/architecture/conversations-ia.md` ; logique : `services/ai_conversation_service.py` ;
+`docs/architecture/conversations-ia.md` ; logique : `services/ai_conversation_service.py`,
+sujet « réplique » : `services/ai_conversation_node_subject.py` ;
 schémas : `api/schemas/ai_conversations.py`. JWT requis.
 
 **Règles** : une conversation est **privée** à son auteur (celle d'un autre ⇒ `404`).
-L'accès au dialogue (`DocumentPersistenceService.require_access`) est revérifié à la
+L'accès au dialogue (`DialogueAccess.require_access`) est revérifié à la
 création, à chaque lecture et à chaque message. Invité ⇒ `403` sur toute écriture.
 À la création, la génération est **copiée** (instantané) : une régénération du nœud ou la
 rotation des journaux d'usage ne change pas une conversation existante. Le modèle reçoit
@@ -551,7 +546,7 @@ caractères, non blanc). La paire question/réponse n'est persistée que si le m
 | `422` | `unknown_model` | `llm_model_identifier` absent de la configuration ; rien n'est créé |
 | `422` | `VALIDATION_ERROR` | Sujet inconnu ou invalide, contenu vide ou trop long |
 | `429` | `QUOTA_EXCEEDED` | Budget LLM dépassé (`details.percentage`, `details.estimated_cost`) ; aucun appel LLM |
-| `502` | `llm_error` | Client LLM impossible à créer, réponse en erreur (`Erreur…`, indisponibilité Mistral / OpenRouter), vide, ou appel non enregistré par un client qui trace son usage ; aucun message persisté |
+| `502` | `llm_error` | Client LLM impossible à créer, appel en échec, pas de réponse en 240 s, réponse coupée ou vide ; `message` nomme la cause, aucun message persisté |
 | `503` | `ALL_LLM_PROVIDERS_UNAVAILABLE` | Chaîne de repli épuisée |
 
 **Traçabilité nœud → appel LLM** : chaque appel LLM a un `call_id` unique dans
@@ -567,7 +562,7 @@ conversation rejoue, instructions comprises). Les modèles GPT-5.6 / GPT-6.x re�
 
 ## Guides d'auteur (`/api/v1/help`)
 
-Story 20.22. Lecture ouverte à tout utilisateur, invité compris (JWT ou session invité). Seuls
+Story 20.22. Lecture ouverte à tout compte ; invité : `403`. Seuls
 les fichiers de `docs/guides/auteur/*.md` sont servis (id `^[a-z0-9][a-z0-9-]{0,63}$`, présent dans
 le dossier) ; tout autre id ⇒ `404`. Router : `api/routers/help.py` ; logique :
 `services/help_guides.py`.
@@ -586,9 +581,11 @@ Persistance des **règles** utilisées par défaut lors d’un `POST .../detect-
 | Méthode | Chemin | Rôle |
 |--------|--------|------|
 | `GET` | `/validation/rules/context-dropping` | Lire les règles (défauts si fichier absent). JSON corrompu → `422` avec message explicite |
-| `PUT` | `/validation/rules/context-dropping` | Remplacer les règles (`ContextDroppingRulesSchema` dans `api/schemas/validation_rules.py`) |
+| `PUT` | `/validation/rules/context-dropping` | Remplacer les règles ; administrateur seulement (`ContextDroppingRulesSchema` dans `models/validation_rules.py`) |
 
 **Corps `PUT` (champs principaux)** : `rules_profile` (`strict` \| `light`), `tolerance` optionnelle `[0,1]`, `mandatory_info` (liste de labels obligatoires dans le graphe), `dialogue_type_overrides`, `schema_version`.
+
+`422` aussi si l'écriture échoue. `rules_profile` vaut `strict` par défaut.
 
 **Auth** : JWT requis (`api/main.py`, router `validation_rules`).
 
@@ -601,15 +598,15 @@ Préfixe `/api`, sans `v1`. Le contenu (termes, texte des guides) ne sort pas pa
 | Méthode | Chemin | Rôle |
 |--------|--------|------|
 | `GET` | `/api/vocabulary/stats` | `VocabularyStatsResponse` : `total` et nombre de termes par popularité (`by_popularité`) |
-| `POST` | `/api/vocabulary/sync` | Relit le vocabulaire dans Notion. `VocabularySyncResponse` : `success`, `terms_count`, `last_sync`, `error` |
-| `POST` | `/api/narrative-guides/sync` | Relit les guides dans Notion. `NarrativeGuidesSyncResponse` : `success`, longueur de chaque guide, `last_sync`, `error` |
+| `POST` | `/api/vocabulary/sync` | Relit le vocabulaire dans Notion ; administrateur seulement. `VocabularySyncResponse` : `success`, `terms_count`, `last_sync`, `error` |
+| `POST` | `/api/narrative-guides/sync` | Relit les guides dans Notion ; administrateur seulement. `NarrativeGuidesSyncResponse` : `success`, longueur de chaque guide, `last_sync`, `error` |
 
 ---
 
 ## Mechanics Flags (`/api/v1/mechanics/flags`)
 
 ### GET `/mechanics/flags`
-Catalogue des flags, lu dans `data/UnityData/*.csv`. L'API ne l'écrit pas.
+Catalogue des flags : fiches « Flags » du GDD et lignes de `data/UnityData/FlagCatalog.csv` (`inUnity` dit si le jeu connaît le flag). L'API ne l'écrit pas.
 
 **Query Parameters (optionnels) :** `q`, `category`, `favorites_only`, `semantic_type`, `scope`.
 
@@ -730,7 +727,7 @@ renomme dans son store, en une étape d'undo, frappes non enregistrées comprise
 ```
 
 `scope` : `document` (seul `document_id`) ou `all` (tous les dialogues que l'utilisateur peut lister,
-`DocumentPersistenceService.can_list`). Rien n'est écrit.
+`DialogueAccess.can_list`). Rien n'est écrit.
 
 **Response:** `MechanicRenamePreviewResponse` — `kind`, `source`, `target` (canonique), `total`,
 `documents[]` : `{document_id, title, count, revision, writable, occurrences[]}` ; occurrence =
@@ -762,30 +759,50 @@ mutations exigent le propriétaire ou un administrateur. Un fichier historique
 non indexé reste administrable mais n'est jamais attribué implicitement.
 `DISABLE_AUTH=true` conserve le bypass administrateur local.
 
-### GET `/documents/check-migration`
-Vérifie les documents nécessitant une migration de schéma.
+Le layout vit dans `Assets/Layouts/`, à part du dialogue (`Assets/Dialogue/`). Code :
+`api/routers/documents.py`, `services/document_persistence_service.py` (droits :
+`services/dialogue_access.py`), client
+`frontend/src/api/documents.ts`.
 
-**Response:** `CheckMigrationResponse` (liste de documents à migrer).
+**Erreurs communes aux routes de ce chapitre :** `403` (`dialogue_access_denied`) sans le droit de lire ou
+d'écrire, `404` document absent (ou scène fermée, pour un invité), `409` avec l'état courant du serveur si la révision envoyée est périmée.
 
 ### GET `/documents/{document_id}`
-Charge le document JSON persisté et sa révision.
+Charge le document JSON persisté et sa révision. Un ancien fichier est rendu à la forme
+canonique (version courante, `choiceId` partout) sans être réécrit. Fichier absent : `404` ;
+fichier abîmé ou qui n'est pas un dialogue : `422`.
 
-**Response:** `DocumentGetResponse` — `document`, `revision`, `capabilities`
-(`can_read`, `can_edit`, `can_delete`, `is_owner`).
+**Response:** `DocumentGetResponse` — `document`, `schemaVersion`, `revision`, `saveId` (nom donné par le
+client à l'enregistrement qui a écrit cette révision, `null` sinon), `capabilities`
+(`can_read`, `can_edit`, `can_delete`, `is_owner`). Un invité reçoit la scène sans les champs d'éditeur
+de ses nœuds, et sa fiche réduite à la distribution et au lieu (`services/guest_scene.py`).
 
 ### PUT `/documents/{document_id}`
 Met à jour le document avec contrôle de révision optimiste (409 si conflit).
 
-**Request Body:** `PutDocumentRequest` — `revision`, `document`, `createOnly?`.
+**Request Body:** `PutDocumentRequest` — `revision`, `document`, `validationMode?`, `createOnly?`,
+`mustExist?` (refuse de créer un document absent), `versionOrigin?` (voir les versions, plus bas),
+`saveId?`, `afterSaveId?`.
+`validationMode` vaut `draft` (défaut, la validation n'empêche pas d'écrire) ou `export` (elle bloque) ;
+l'en-tête `X-Validation-Mode` l'emporte sur lui.
+`saveId` nomme l'enregistrement : au `409`, le client reconnaît un de ses envois dont la réponse s'est
+perdue. `afterSaveId` accompagne une révision devinée (page quittée pendant un envoi) : `409` si la
+révision en place n'a pas été écrite par l'enregistrement de ce nom.
 
-**Response:** `PutDocumentResponse` — inclut `validationReport` (schéma Unity, flags, effets, **diagnostics sociaux FR94**).
+**Response:** `PutDocumentResponse` — `revision`, `validationReport` (schéma Unity, flags, effets, **diagnostics sociaux FR94**), `flagThresholdWarnings?`.
 
 Une création (`revision: 1`, fichier absent) attribue le dialogue à l'utilisateur
 courant. `createOnly: true` réserve atomiquement le nom et retourne `409` avec
-l'état canonique si le fichier existe, y compris à révision 1. Codes d'erreur :
-`403` hors propriétaire/admin, `409` en conflit de
-révision, `400/422` en validation ; aucun de ces statuts ne déclenche de voie
-d'écriture legacy.
+l'état canonique si le fichier existe, y compris à révision 1.
+
+Refus propres à cette route ; aucun ne se rattrape par une autre voie d'écriture :
+
+| Statut | Code | Condition |
+|--------|------|-----------|
+| `400` | `GRAPH_PAYLOAD_NOT_ACCEPTED` | Corps `nodes` + `edges` sans `schemaVersion` : c'est un graphe, pas un document |
+| `400` | `INVALID_SCENE_SHEET` | `scene` n'est ni un objet ni `null` |
+| `400` | aucun : corps `{ validationReport, message }` | Validation en échec, en mode `export` |
+| `422` | `VALIDATION_ERROR` (`details.field`) | Flags, conditions ou effets invalides, en mode `export` ; en `draft`, ils passent dans `validationReport` |
 
 Codes diagnostic sociaux possibles dans `validationReport` :
 
@@ -795,7 +812,8 @@ Codes diagnostic sociaux possibles dans `validationReport` :
 | `reputation_palier_runtime_only` | `RepPalier*` stocké dans `dialogueFlags` |
 
 ### DELETE `/documents/{document_id}`
-Supprime le document et ses fichiers associés (`.meta`, layout, journal d'édition, versions de la scène).
+Supprime le document, ses fichiers associés (`.meta`, layout, journal d'édition, versions de la scène) et son
+entrée dans l'index des propriétaires.
 
 **Response:** `204 No Content`
 
@@ -816,8 +834,8 @@ Charge le journal d'édition du dialogue (story 20.17, architecture A12) : versi
 provenance et notes écartées par réplique. Jamais lu par l'export Unity.
 
 **Response:** `EditJournalGetResponse` — `{ journal: { entries }, revision }` ; journal absent →
-`{ journal: { entries: {} }, revision: 1 }`. Lecture ouverte à qui peut lire le document
-(invité compris). `404` si le document n'existe pas.
+`{ journal: { entries: {} }, revision: 1 }`. Lecture ouverte à tout compte qui peut lire le document ;
+invité : `403`, même sur une scène ouverte. `404` si le document n'existe pas.
 
 ### PUT `/documents/{document_id}/journal`
 Enregistre le journal avec son **propre** compteur de révision : ni la révision ni la date de
@@ -832,13 +850,16 @@ serveur si la révision est périmée (le front fusionne par id de version et re
 ### GET `/documents/{document_id}/versions`
 Versions de la scène entière (story 10.5), de la plus récente à la plus ancienne. Le serveur les garde
 lui-même pendant `PUT /documents/{document_id}` : aucune route n'en crée, n'en supprime ni n'en restaure.
-Le PUT accepte `versionOrigin` (`lot`, `rename`, `restore`, facultatif) : l'état qu'il remplace est alors
-gardé sous cette origine. Jamais lu par l'export Unity.
+Le PUT accepte `versionOrigin` (`lot`, `rename`, `restore`, `merge`, `conflict`, facultatif) : l'état qu'il
+remplace est alors gardé sous cette origine. `conflict` (même champ écrit des deux côtés) se garde à chaque
+fois, à la place d'un conflit récent du même auteur dont il porte tout le texte, 50 sans nom au plus ;
+`merge` (versions réunies sans collision) garde la première puis une par 10 minutes. Jamais lu par
+l'export Unity.
 
 **Response:** `SceneVersionListResponse` — `{ current: { at, by } | null, versions: [{ id, at, by, origin,
-name, replyCount }] }`, `origin` ∈ `writing|deletion|lot|rename|restore|backup`
-(`backup` : ajoutée depuis une archive). Lecture ouverte à qui peut lire
-le document. `404` si le document n'existe pas.
+name, replyCount }] }`, `origin` ∈ `writing|deletion|lot|rename|restore|merge|conflict|backup`
+(`backup` : ajoutée depuis une archive). Lecture ouverte à tout compte qui peut lire
+le document ; invité : `403`, même sur une scène ouverte. `404` si le document n'existe pas.
 
 ### GET `/documents/{document_id}/versions/{version_id}`
 **Response:** `SceneVersionResponse` — `{ version, document, scene, layout }`. `404` version inconnue,
@@ -861,47 +882,13 @@ contenu d'une scène présente.
   demandes. `507` disque plein, `500` autre échec (`SCENE_BACKUP_FAILED`), sans archive partielle.
 - **GET `/scene-backups/{archive_id}/scenes`** → `{ scenes: [{ document_id, title, reply_count, version_count,
   readable, updated_at, on_server }] }`.
-- **GET `/scene-backups/{archive_id}/download`** → le fichier zip.
+- **GET `/scene-backups/{archive_id}/download`** → le fichier zip, sans compte ni mot de passe. Administrateur seulement, sinon `403`.
 - **POST `/scene-backups/{archive_id}/scenes/{document_id}/recover`** → `{ outcome, version_name, owner_kept,
   can_open }`, `outcome` ∈ `recreated|version_added`, décidé au moment de l'écriture. `owner_kept: false` :
   propriétaire inconnu du serveur, la scène va au compte qui récupère.
 
 `404` archive ou scène inconnue ; `422` archive abîmée (`SCENE_BACKUP_UNREADABLE`) ou état illisible d'une scène
 présente (`SCENE_CONTENT_UNREADABLE`), sans rien modifier.
-
-### POST `/documents/{document_id}/preview`
-Preview scénario avec état simulé (flags, réputation legacy, stats FR94).
-
-**Request Body:** `DialoguePreviewRequest`
-
-```json
-{
-  "revision": 3,
-  "flag_states": {},
-  "reputation_states": {},
-  "game_systems_state": {
-    "attributes": { "sociabilite": 4 },
-    "skills": { "tromperie": 3 },
-    "effort_pool": 10,
-    "reputation_values": {
-      "fr94::HEROINE_A::community::garde::Admiration::community_calculated": 35
-    },
-    "faction_titles": { "garde": "garde_capitaine" }
-  }
-}
-```
-
-**Response:** `DialoguePreviewResponse` — agrégats de masquage (`nodes_masked`, `choices_masked`, listes d'IDs), écho `game_systems_state`, `simulation_limits`, `visibility_warnings`.
-
-Exemple `simulation_limits` (agrégat communautaire) :
-
-```json
-[
-  "Agrégat communautaire simulé localement : témoins, propagation et poids PNJ restent responsabilité runtime."
-]
-```
-
-**Guide utilisateur :** [`docs/guides/game-systems-integration.md`](../guides/game-systems-integration.md)
 
 ---
 
@@ -936,14 +923,14 @@ Schémas : `api/schemas/config.py` et `api/schemas/dialogue.py`. Les écritures 
 |--------|--------|------|
 | `GET` | `/config/default-system-prompt` | Prompt système par défaut |
 | `GET` | `/config/template-file-paths` | Dossiers des prompts et profils sur le serveur |
-| `GET` | `/config/unity-dialogues-path` | Dossier des dialogues Unity |
-| `PUT` | `/config/unity-dialogues-path` | Change ce dossier |
 
 ---
 
 ## GDD Notion Sync Endpoints
 
 All routes require JWT (`Authorization: Bearer <token>`). Schémas : `api/schemas/gdd_notion_sync.py`.
+
+**Droits** : toute écriture est réservée à l'administrateur (`403` sinon), sauf `POST /gdd-notion-sync/sync-entity`, ouverte aux auteurs. Les lectures demandent un compte.
 
 ### GET `/gdd-notion-sync/config`
 
@@ -1021,300 +1008,21 @@ All routes require JWT (`Authorization: Bearer <token>`). Schémas : `api/schema
 
 ---
 
-## Document Endpoints (`/api/v1/documents`)
-
-Canonical Unity dialogue documents with optimistic locking (`revision` in sidecar `.meta` files). Layout sidecars live under `Assets/Layouts/` (separate from dialogue JSON in `Assets/Dialogue/`). An SQLite index records ownership without replacing the Unity JSON source of truth. Reads and mutations require the owner or an administrator; historical unindexed files remain admin-only and are never claimed implicitly. `DISABLE_AUTH=true` keeps the local administrator bypass. Implementation: `api/routers/documents.py`, `services/document_persistence_service.py`, client `frontend/src/api/documents.ts`.
-
-### GET `/documents/check-migration`
-
-Lists v1.1.0 documents missing `choiceId` on at least one choice (CI / pre-commit gate).
-
-**Response:** `CheckMigrationResponse` — `{ "needsMigration": [{ "documentId", "path" }] }`
-
-### GET `/documents/{document_id}`
-
-Load persisted document with `schemaVersion` and `revision`.
-
-**Response:** `DocumentGetResponse` — `{ document, schemaVersion, revision, capabilities }`, where `capabilities` contains `can_read`, `can_edit`, `can_delete`, and `is_owner`.
-
-**Errors:** `403` if the caller is neither owner nor administrator; `404` if missing; `400` (`missing_choice_id`) if v1.1.0 document has choices without `choiceId` (except legacy list format normalized on read).
-
-### PUT `/documents/{document_id}`
-
-Validate and persist document. Optimistic locking via `revision` in body.
-
-**Request Body:** `PutDocumentRequest` — `{ document, revision, validationMode?, createOnly? }` where `validationMode` is `draft` (default, non-blocking validation) or `export` (blocking). `createOnly: true` atomically rejects an existing ID, including an owner-owned revision-1 document.
-
-**Headers (optional):** `X-Validation-Mode` overrides body `validationMode`.
-
-**Response:** `PutDocumentResponse` — `{ revision, validationReport, flagThresholdWarnings? }`
-
-**Errors:** `403` if the caller cannot edit; `409` with current `DocumentGetResponse` if revision stale; `400` (`GRAPH_PAYLOAD_NOT_ACCEPTED`) or `422` on validation failure. Client errors are terminal: clients must not retry through a legacy persistence route.
-
-### DELETE `/documents/{document_id}`
-
-Delete document, layout, edit journal, scene versions, revision/sequence sidecars, and ownership index entry atomically from the caller's perspective.
-
-**Response:** `204 No Content`
-
-**Errors:** `403` if the caller cannot delete; `404` if missing.
-
-### GET `/documents/{document_id}/layout`
-
-Load graph layout sidecar (positions, viewport).
-
-**Response:** `LayoutGetResponse` — `{ layout, revision }`
-
-**Errors:** `403` if the caller cannot read; `404` if document or layout missing.
-
-### PUT `/documents/{document_id}/layout`
-
-Persist layout with optimistic locking.
-
-**Request Body:** `PutLayoutRequest` — `{ layout, revision }`
-
-**Response:** `PutLayoutResponse` — `{ revision }`
-
-**Errors:** `403` if the caller cannot edit; `409` with current `LayoutGetResponse` if revision stale.
-
-### GET `/documents/{document_id}/journal`
-
-Load the per-dialogue edit journal (story 20.17): versions, reply options, provenance, dismissed review notes. Never read by the Unity export.
-
-**Response:** `EditJournalGetResponse` — `{ journal: { entries }, revision }`; a missing journal returns `{ journal: { entries: {} }, revision: 1 }`.
-
-**Errors:** `403` if the caller cannot read; `404` if the document is missing.
-
-### PUT `/documents/{document_id}/journal`
-
-Persist the journal with its own revision counter; the document revision and modification date never change.
-
-**Request Body:** `PutEditJournalRequest` — `{ journal, revision }`
-
-**Response:** `PutEditJournalResponse` — `{ revision }`
-
-**Errors:** `403` if the caller cannot edit; `404` if the document is missing; `409` with the server `{ journal, revision }` if revision stale; `413` (`edit_journal_too_large`) above 2 MiB.
-
-### GET `/documents/{document_id}/versions`
-
-List whole-scene versions (story 10.5), newest first. The server keeps them itself during `PUT /documents/{document_id}`; no route creates, deletes or restores one. That PUT accepts an optional `versionOrigin` (`lot`, `rename`, `restore`).
-
-**Response:** `SceneVersionListResponse` — `{ current: { at, by } | null, versions: [{ id, at, by, origin, name, replyCount }] }`
-
-**Errors:** `403` if the caller cannot read; `404` if the document is missing.
-
-### GET `/documents/{document_id}/versions/{version_id}`
-
-**Response:** `SceneVersionResponse` — `{ version, document, scene, layout }`
-
-**Errors:** `403` if the caller cannot read; `404` if the version is unknown; `422` (`SCENE_VERSION_UNREADABLE`) if its file is missing or damaged.
-
-### PATCH `/documents/{document_id}/versions/{version_id}`
-
-Name a version (120 characters at most; `null` or empty clears it). A named version is never pruned.
-
-**Request Body:** `PatchSceneVersionRequest` — `{ name }`
-
-**Response:** `SceneVersionItem`
-
-**Errors:** `403` if the caller cannot edit; `404` if the version is unknown.
-
-### Scene backups: `/scene-backups`
-
-Nightly archives of every scene (story 10.3). Guests get `403` on every route. No route replaces the content of an existing scene.
-
-- **GET `/scene-backups`** → `SceneBackupsResponse` — `{ archives, late, late_days, failure, running, remote }`, newest first.
-- **POST `/scene-backups`** → `201` with the new archive; concurrent calls share one result. `507` disk full, `500` otherwise (`SCENE_BACKUP_FAILED`).
-- **GET `/scene-backups/{archive_id}/scenes`** → `{ scenes: [{ document_id, title, reply_count, version_count, readable, updated_at, on_server }] }`
-- **GET `/scene-backups/{archive_id}/download`** → the zip file.
-- **POST `/scene-backups/{archive_id}/scenes/{document_id}/recover`** → `{ outcome: "recreated" | "version_added", version_name, owner_kept, can_open }`; `owner_kept` is `false` when the server does not know the owner, and the scene goes to the caller.
-
-**Errors:** `404` unknown archive or scene; `422` damaged archive (`SCENE_BACKUP_UNREADABLE`) or unreadable state of an existing scene (`SCENE_CONTENT_UNREADABLE`); nothing is modified.
-
-### POST `/documents/{document_id}/preview`
-
-Evaluate node/choice visibility for a simulated game state (Epic 9 — stories 9.4 / 9.6, FR92 / FR94). Reads the **persisted** document from disk (not an inline body).
-
-**Request Body:** `DialoguePreviewRequest`
-
-```json
-{
-  "revision": 3,
-  "flag_states": { "quest_started": true },
-  "reputation_states": { "faction_a": 0.5 },
-  "game_systems_state": {
-    "attributes": {},
-    "skills": {},
-    "effort_pool": 10,
-    "reputation_values": {},
-    "faction_titles": {}
-  }
-}
-```
-
-| Field | Role |
-|-------|------|
-| `revision` | Optional optimistic check; must match stored revision or `409 revision_stale` |
-| `flag_states` | Simulated dialogue flags (max **512** keys) |
-| `reputation_states` | Simulated reputation values (max **256** keys) |
-| `game_systems_state` | FR94 stats overlay — attributes (64), skills (128), reputation_values (256), faction_titles (64) |
-
-Oversized maps return `422` validation error at parse time (`services/dialogue_preview_limits.py`).
-
-**Response:** `DialoguePreviewResponse`
-
-```json
-{
-  "revision": 3,
-  "nodes_total": 12,
-  "nodes_masked": 2,
-  "choices_total": 8,
-  "choices_masked": 1,
-  "masked_node_ids": ["node_3"],
-  "masked_choice_refs": [{ "node_id": "node_1", "choice_id": "c2" }],
-  "game_systems_state": { "...": "echo of request" },
-  "simulation_limits": ["Agrégat communautaire simulé localement : ..."],
-  "visibility_warnings": ["nodes[n1].visibilityConditions: ..."]
-}
-```
-
-| Field | Role |
-|-------|------|
-| `masked_*` | Nodes/choices hidden by unsatisfied visibility conditions |
-| `simulation_limits` | Non-blocking FR94 caveats (e.g. community aggregate keys) |
-| `visibility_warnings` | Invalid visibility DSL treated as always visible in preview |
-
-**Errors:** `404` document missing; `409` if `revision` in body ≠ stored revision.
-
----
-
-## Game Systems Integration (`/api/v1/mechanics/systems`)
-
-### GET `/mechanics/systems/integration`
-
-Catalog of game-system families (attributes/skills, effort, reputation) and runtime connection status for the FR94 integration panel.
-
-**Response:** `GameSystemsIntegrationCatalogResponse` — `{ families[], runtime_source }`
-
-Implementation: `api/routers/mechanics_systems.py`, `services/game_systems_integration_service.py`.
-
-### GET `/mechanics/systems/skill-check-catalog`
-
-Attribute and skill catalog for Unity test editor autocomplete (`Attribute+Skill:DC` format).
-
-**Response:** `SkillCheckCatalogResponse` — `{ attributes: [{ id, label }], skills: [{ id, label }] }`
-
-Sources: `CORE_ATTRIBUTE_ENTRIES` (8 attributes) + `data/UnityData/SkillCatalog.csv` via `SkillCatalogService`.
-
-### GET `/mechanics/systems/trait-catalog`
-
-Trait catalog for trait-requirement autocomplete and at-input refusal (story 20.19).
-
-**Response:** `TraitCatalogResponse` — `{ traits: [{ label, aliases, axis, sphere, pole: "positive" | "negative" }] }`
-
-Source: `data/UnityData/TraitCatalog.csv` via `TraitCatalogService`; gender aliases from `services/trait_gender_aliases.py`. Missing CSV ⇒ `{ traits: [] }`.
-
----
-
 ## Unity Dialogues Endpoints (`/api/v1/unity-dialogues`)
 
 ### GET `/unity-dialogues`
 Liste uniquement les dialogues lisibles par l'utilisateur courant. Chaque item
 expose les capacités serveur et `share_count` (entier ≥ 0, nombre de
-co-éditeurs) ; les chemins historiques sont visibles aux admins. Le comptage est
-agrégé en une requête batch.
+co-éditeurs) et `guest_visible` ; les scènes d'avant l'index sont visibles aux admins. Le comptage
+est agrégé en une requête batch. Un invité reçoit les scènes ouvertes, sans comptes, coûts ni chemins.
 
 **Response:** Dialogue file list
 
-### GET `/unity-dialogues/{filename}`
-Façade de lecture compatible, protégée par la même autorité owner/admin.
+Le contenu d'un dialogue se lit par `GET /documents/{document_id}`.
 
-**Response:** Dialogue file content
-
-Les anciennes écritures sans révision (`graph/save-and-write`, export et
-expansion persistée) peuvent créer un nouveau document indexé mais répondent
-`409 canonical_revision_required` si le fichier existe déjà. Toute mise à jour
-passe par `PUT /documents/{document_id}`. Un `seq` déjà reconnu retourne
-`409 SEQUENCE_CONFLICT` avec `ack_seq` et `last_seq` dans `error.details`; aucun
-payload rejeté n'est annoncé comme sauvegardé.
-
----
-
-## Validation rules — context dropping (`/api/v1/validation/rules`)
-
-JWT required (same as other protected routes). Rules are persisted on disk as UTF-8 JSON at `data/validation-rules/context-dropping.json` (see `ContextDroppingRulesService`, `constants.FilePaths.CONTEXT_DROPPING_RULES_FILE`).
-
-### GET `/validation/rules/context-dropping`
-
-**Response:** `ContextDroppingRulesSchema` — `rules_profile` (`strict` \| `light`), optional `tolerance` \[0, 1\], `mandatory_info` (labels), `dialogue_type_overrides`, `schema_version`.
-
-**Errors:** `422` if the on-disk file exists but is not valid JSON or fails schema validation (explicit `detail` message).
-
-### PUT `/validation/rules/context-dropping`
-
-**Request Body:** `ContextDroppingRulesSchema` (replaces the entire persisted document).
-
-**Response:** Saved rules (echo).
-
-**Errors:** `422` on validation failure or write error (`ValueError` / `OSError`).
-
-**Usage:** `POST .../unity-dialogues/graph/detect-context-dropping` merges **request `options`** with these persisted values when a field is omitted — priority: non-null request field **>** persisted **>** defaults (`rules_profile` default `strict`, etc.). Implementation: `api/routers/graph_quality.py` (`_context_dropping_options_to_data`).
-
----
-
-## Graph editor API (`/api/v1/unity-dialogues/graph`)
-
-All routes below require **JWT** (`Depends(get_current_user)` in `api/main.py`). They're split across `api/routers/graph_io.py`, `graph_generation.py`, `graph_cost.py`, `graph_validation.py`, `graph_quality.py`, `graph_flow.py`, `graph_node_history.py`.
-
-**Typical client:** `frontend/src/api/graph.ts` (timeouts vary per call).
-
-### I/O
-
-| Method | Path | Purpose |
-|--------|------|---------|
-| POST | `/load` | Load graph into editor session |
-| POST | `/save-and-write` | Save and write Unity file |
-| POST | `/preview-export` | Preview graph export without disk write (FR53) |
-
-### Generation & cost
-
-| Method | Path | Purpose |
-|--------|------|---------|
-| POST | `/generate-node` | Generate a new node (LLM) |
-| POST | `/estimate-cost` | Cost estimate for generation |
-
-### Structural & schema validation
-
-| Method | Path | Purpose |
-|--------|------|---------|
-| POST | `/validate` | Orphans, broken refs, cycles (`GraphValidationService.validate_graph`) |
-| POST | `/validate-schema` | Unity JSON schema conformance (`validate_unity_json_structured` on serialized graph). **Empty `nodes` list → `is_valid: true`** (no-op). |
-| POST | `/validate-lore-explicit` | Explicit lore vs GDD facts (`ContextBuilder` + `validate_explicit_lore_contradictions`) |
-
-### Flow & layout
-
-| Method | Path | Purpose |
-|--------|------|---------|
-| POST | `/simulate-flow` | Dead ends, cul-de-sacs, **coverage** stats (`GraphValidationService.simulate_flow` + `compute_coverage_stats`) |
-| POST | `/calculate-layout` | Auto-layout (`GraphConversionService.calculate_layout`) |
-
-### Quality (static + LLM)
-
-| Method | Path | Purpose |
-|--------|------|---------|
-| POST | `/detect-ai-slop` | GPT-isms, repetitions, generic phrases (`AISlopDetector`) |
-| POST | `/detect-context-dropping` | GDD context usage vs selections (`ContextDroppingDetector`; rules from request + persisted GET `/validation/rules/context-dropping`) |
-| POST | `/evaluate-dialogue-quality` | LLM judge (`LLMQualityJudgeService`; requires working LLM provider) |
-
-### Node lifecycle (generated nodes)
-
-| Method | Path | Purpose |
-|--------|------|---------|
-| GET | `/prompt` | Prompt payload for node generation context |
-| POST | `/nodes/{node_id}/accept` | Accept pending generated node |
-| POST | `/nodes/{node_id}/reject` | Reject / remove |
-
-**OpenAPI:** `/api/docs` and `/api/redoc` list full request/response models (`api/schemas/graph.py`, `api/schemas/dialogue_quality.py`).
+L'expansion persistée (`graph/expand-tree`) peut créer un nouveau document
+indexé mais répond `409 canonical_revision_required` si le fichier existe déjà.
+Toute mise à jour passe par `PUT /documents/{document_id}`.
 
 ---
 
@@ -1351,10 +1059,11 @@ Les mêmes appels, un par ligne.
 **Response:** `records`, `total`, `total_pages`. Chaque ligne porte `action`, `action_label`, `account_label`,
 `outcome` (`success`, `failure`, `interrupted`) et `reply` : `null` si l'appel n'a écrit aucune réplique, sinon
 `state` `present` (avec identifiants et titres), `missing` ou `forbidden` (scène non partagée : titre de la scène et de la
-réplique, sans identifiant ni extrait du texte).
+réplique s'ils en ont un, sans identifiant ni extrait du texte).
 Une option pas encore gardée mène à sa réplique, d'après le journal d'édition de la scène ; dès qu'une option plus
 récente de la même réplique est gardée, l'appel est `missing`, quels que soient la période et les filtres.
-Un appel coupé par l'arrêt du serveur est un `failure` avec sa raison dans `error_message`.
+Un appel coupé par l'arrêt du serveur est un `failure` avec sa raison dans `error_message`, champ réservé à l'auteur
+de l'appel et à l'administrateur (`null` pour les autres : il peut citer la réponse du modèle).
 
 ### GET `/llm-usage/export`
 Les mêmes appels en fichier CSV, du plus récent au plus ancien, sans pagination.
@@ -1409,29 +1118,25 @@ Routes non détaillées ci-dessus. Corps et réponses : `/api/docs`, généré d
 |--------|--------|------|
 | `GET` | `/context/locations/scene/regions` | Noms du sélecteur de région d'une scène |
 | `GET` | `/context/narrative-contexts` | Structures narratives, chapitres et scènes du GDD |
-| `POST` | `/context/estimate-tokens` | Tokens d'une sélection de fiches |
 | `POST` | `/context/optimize` | Sélection réduite qui tient dans le budget de tokens |
-| `POST` | `/context/precomputed-entity-tokens` | Tokens précompilés par fiche |
 | `POST` | `/context/suggestions` | Fiches liées à une fiche, filtrées par les règles |
 | `POST` | `/context/gdd-content-fingerprint` | Empreinte des fiches d'une sélection |
 | `GET` | `/context/gdd-entity-history` | Modifications d'une fiche vues par la synchro Notion |
-| `POST` | `/context/rules` | Crée une règle de sélection |
-| `PUT` | `/context/rules/{rule_id}` | Modifie une règle |
-| `DELETE` | `/context/rules/{rule_id}` | Supprime une règle |
+| `POST` | `/context/rules` | Crée une règle de sélection ; administrateur seulement |
+| `PUT` | `/context/rules/{rule_id}` | Modifie une règle ; administrateur seulement |
+| `DELETE` | `/context/rules/{rule_id}` | Supprime une règle ; administrateur seulement |
 | `GET` | `/context/rules/by-dialogue-type/{dialogue_type}` | Règles d'un type de dialogue, sinon les règles globales |
 
 ### Dialogues et bibliothèque
 
 | Méthode | Chemin | Rôle |
 |--------|--------|------|
-| `GET` | `/dialogues/{document_id}/metadata` | Métadonnées d'un dialogue lisible |
+| `GET` | `/dialogues/{document_id}/metadata` | Métadonnées d'un dialogue accessible ; `404` s'il n'existe pas, `422` si son fichier est illisible |
 | `POST` | `/dialogues/{document_id}/validate-schema` | Valide un document enregistré contre le schéma Unity |
 | `POST` | `/dialogues/batch-validate` | Valide un petit lot (moins de 20), dans la requête |
 | `POST` | `/dialogues/batch-validate/jobs` | Valide un lot de 20 ou plus, en tâche |
 | `GET` | `/dialogues/batch-validate/jobs/{job_id}` | État et rapport de la tâche |
 | `POST` | `/dialogues/batch-validate/jobs/{job_id}/cancel` | Annule la tâche |
-| `GET` | `/dialogues/generate/jobs/{job_id}/stream` | Flux SSE du job d'ouverture d'une scène |
-| `POST` | `/dialogues/generate/jobs/{job_id}/cancel` | Annule ce job |
 | `GET` | `/unity-dialogues/search` | Recherche plein texte dans les dialogues visibles |
 | `GET` | `/unity-dialogues/schema` | Métadonnées du schéma Unity de référence |
 | `GET` | `/collections` | Collections de l'appelant |
@@ -1446,10 +1151,11 @@ Routes non détaillées ci-dessus. Corps et réponses : `/api/docs`, généré d
 |--------|--------|------|
 | `POST` | `/unity-dialogues/graph/prompt-preview` | Prompt de la prochaine suite, par section, sans appel au modèle |
 | `POST` | `/unity-dialogues/graph/generate-node/jobs` | Lance la génération diffusée d'un nœud (un seul appel) |
+| `POST` | `/unity-dialogues/graph/opening/jobs` | Lance celle de la première réplique d'une scène (`START`, sans parent) ; même flux, même annulation |
 | `GET` | `/unity-dialogues/graph/generate-node/jobs/{job_id}/stream` | Flux SSE : brouillon, trace, coût engagé, résultat |
 | `POST` | `/unity-dialogues/graph/generate-node/jobs/{job_id}/cancel` | Interrompt la génération |
 | `POST` | `/unity-dialogues/graph/scene-lots/preview` | Portées, emplacements et coût d'un lot, sans appel au modèle |
-| `POST` | `/unity-dialogues/graph/scene-lots` | Lance un lot, ou le reprend par `resume_job_id` |
+| `POST` | `/unity-dialogues/graph/scene-lots` | Lance un lot, ou le reprend par `resume_job_id` ; `409` si l'appelant en a un ouvert (`SCENE_LOT_EXISTS`) ou si celui d'un autre écrit (`SCENE_LOT_BUSY`) |
 | `GET` | `/unity-dialogues/graph/scene-lots` | Lot de l'appelant sur un dialogue |
 | `GET` | `/unity-dialogues/graph/scene-lots/{job_id}` | État du lot et résultats |
 | `POST` | `/unity-dialogues/graph/scene-lots/{job_id}/cancel` | Interrompt le lot, qui peut reprendre |
@@ -1483,7 +1189,7 @@ Routes non détaillées ci-dessus. Corps et réponses : `/api/docs`, généré d
 | `POST` | `/templates/ab-test` | Lance un essai A/B (payant) |
 | `GET` | `/templates/ab-test/{test_id}` | État et résultats |
 | `PATCH` | `/templates/ab-test/{test_id}/feedback` | Avis sur une génération |
-| `POST` | `/templates/ab-test/{test_id}/rerun` | Relance un essai |
+| `POST` | `/templates/ab-test/{test_id}/rerun` | Relance un essai ; `404` si l'un des deux templates n'est plus lisible |
 | `GET` | `/author-profiles` | Profils visibles |
 | `POST` | `/author-profiles` | Crée un profil |
 | `GET` | `/author-profiles/prebuilt` | Voix fournies avec le projet |
@@ -1498,8 +1204,8 @@ Routes non détaillées ci-dessus. Corps et réponses : `/api/docs`, généré d
 | `GET` | `/gdd-fiches` | Catégories, fiches et scènes qui les utilisent |
 | `GET` | `/gdd-fiches/search` | Recherche plein texte |
 | `GET` | `/gdd-fiches/{category}/{entry_id}` | Une fiche en lecture |
-| `GET` | `/gdd-fiches/trait-axes/{entry_id}` | Axes de caractère d'un personnage |
-| `GET` | `/gdd-images` | Fiches qui ont une image, avec leur version |
+| `GET` | `/gdd-fiches/trait-axes/{entry_id}` | Axes de caractère d'un personnage ; vides pour un invité si aucune scène ouverte ne le montre |
+| `GET` | `/gdd-images` | Fiches qui ont une image, avec leur version ; pour un invité, celles des scènes ouvertes |
 | `GET` | `/gdd-images/{entry_id}/{variant}` | Image WebP |
 | `PUT` | `/gdd-images/{entry_id}` | Dépose une image |
 | `DELETE` | `/gdd-images/{entry_id}` | Retire une image |
@@ -1511,14 +1217,15 @@ Routes non détaillées ci-dessus. Corps et réponses : `/api/docs`, généré d
 
 | Méthode | Chemin | Rôle |
 |--------|--------|------|
-| `GET` | `/costs/budget` | Quota et dépense du mois |
-| `PUT` | `/costs/budget` | Change le quota |
-| `GET` | `/llm-usage/dialogues/costs` | Coût de chaque dialogue |
+| `GET` | `/costs/budget` | Quota et dépense du mois du compte connecté |
+| `GET` | `/costs/budgets` | Budget du mois de chaque compte actif ; administrateur seulement |
+| `PUT` | `/costs/budget` | Change le quota du compte `username`, ou de l'administrateur si absent ; administrateur seulement |
+| `GET` | `/llm-usage/dialogues/costs` | Coût de chaque dialogue que le compte peut ouvrir |
 | `GET` | `/llm-usage/dialogue/{dialogue_id}/costs` | Coûts d'un dialogue, par nœud |
 | `GET` | `/llm-usage/dialogue/{dialogue_id}/context-relevance-history` | Pertinence du contexte, dans le temps |
 | `GET` | `/llm-usage/dialogue/{dialogue_id}/nodes/{node_id}/context-relevance` | Pertinence du contexte d'un nœud |
 | `GET` | `/llm-usage/dialogue/{dialogue_id}/nodes/{node_id}/context-usage` | Sections du GDD utilisées par un nœud |
-| `POST` | `/llm-usage/nodes/{node_id}/mark-deleted` | Marque un nœud supprimé dans l'historique des coûts |
+| `POST` | `/llm-usage/nodes/{node_id}/mark-deleted` | Marque un nœud supprimé dans l’historique des coûts ; `dialogue_id` obligatoire, droit d’écrire |
 | `POST` | `/llm-usage/calls/{call_id}/option-kept` | Note l'option gardée d'une réplique |
 | `POST` | `/admin/reindex` | Refait l'index de recherche (administrateur) |
 | `GET` | `/admin/search-stats` | État de cet index (administrateur) |

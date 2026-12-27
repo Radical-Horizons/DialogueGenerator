@@ -2,7 +2,6 @@
  * Section « Voix d'écriture » de `/profils` (story 20.27 lot B) : trois groupes mono (MES VOIX,
  * ÉQUIPE, VOIX FOURNIES) et l'éditeur de la voix choisie. « Nouvelle voix » crée et ouvre
  * l'éditeur ; une voix fournie se lit et se duplique (« Dupliquer en voix »), sans s'éditer.
- * Invité : listes lisibles, aucun champ ni bouton d'écriture.
  */
 import { useCallback, useEffect, useMemo, useState, type CSSProperties, type ReactNode } from 'react'
 import {
@@ -19,6 +18,7 @@ import { TOUCH_TARGET_MIN_PX } from '../../constants'
 import {
   redesignAccent,
   redesignFont,
+  redesignRadius,
   redesignState,
   redesignText,
 } from '../../theme/redesignTokens'
@@ -26,13 +26,11 @@ import type { SettingsSaveState } from '../../utils/settingsModel'
 import { settingsHairline, settingsMonoLabel, settingsOutlineButton } from '../settings/settingsStyles'
 import { VoiceEditor } from './VoiceEditor'
 import { duplicatedVoiceName, groupVoices, type VoiceSelection } from './profilesModel'
-import { theme } from '../../theme'
 
 export const NEW_VOICE_NAME = 'Nouvelle voix'
 export const VOICES_EMPTY_TEXT = 'Choisissez une voix pour la lire ou la modifier.'
 
 export interface VoicesSectionProps {
-  readOnly: boolean
   stacked: boolean
   onSaveStateChange: (state: SettingsSaveState) => void
 }
@@ -85,7 +83,7 @@ function VoiceRow({ label, sub, selected, touch, testId, onSelect }: VoiceRowPro
   )
 }
 
-export function VoicesSection({ readOnly, stacked, onSaveStateChange }: VoicesSectionProps) {
+export function VoicesSection({ stacked, onSaveStateChange }: VoicesSectionProps) {
   const [profiles, setProfiles] = useState<AuthorProfile[]>([])
   const [prebuilt, setPrebuilt] = useState<PrebuiltAuthorProfile[]>([])
   const [loading, setLoading] = useState(true)
@@ -106,14 +104,13 @@ export function VoicesSection({ readOnly, stacked, onSaveStateChange }: VoicesSe
   }, [])
 
   useEffect(() => {
-    // Les profils nommés du navigateur rejoignent le serveur au premier passage (un invité n'écrit rien).
-    const migrate = readOnly ? Promise.resolve() : migrateLocalAuthorProfiles().then(() => undefined)
-    void migrate
+    // Les profils nommés du navigateur rejoignent le serveur au premier passage.
+    void migrateLocalAuthorProfiles()
       .catch((err) => console.warn('Migration des profils locaux différée:', err))
       .finally(() => {
         void reload()
       })
-  }, [readOnly, reload])
+  }, [reload])
 
   const groups = useMemo(() => groupVoices(profiles, prebuilt), [profiles, prebuilt])
   const selectedOwn = selection?.kind === 'own' ? profiles.find((p) => p.id === selection.id) ?? null : null
@@ -173,29 +170,26 @@ export function VoicesSection({ readOnly, stacked, onSaveStateChange }: VoicesSe
 
   const list = (
     <nav aria-label="Voix" data-testid="voices-list" style={{ display: 'flex', flexDirection: 'column' }}>
-      {!readOnly && (
-        <div style={{ padding: '0 14px 9px' }}>
-          <button
-            type="button"
-            data-testid="voices-new"
-            onClick={() => void handleCreate()}
-            disabled={busy}
-            aria-busy={busy || undefined}
-            style={{
-              ...settingsOutlineButton,
-              minHeight: touch ? TOUCH_TARGET_MIN_PX : 32,
-              width: '100%',
-              border: 'none',
-              background: redesignAccent.fill,
-              color: theme.button.primary.color,
-              fontWeight: 500,
-              cursor: busy ? 'progress' : 'pointer',
-            }}
-          >
-            Nouvelle voix
-          </button>
-        </div>
-      )}
+      <div style={{ padding: '0 14px 9px' }}>
+        <button
+          type="button"
+          data-testid="voices-new"
+          onClick={() => void handleCreate()}
+          disabled={busy}
+          aria-busy={busy || undefined}
+          className="dg-btn-primary"
+          style={{
+            minHeight: touch ? TOUCH_TARGET_MIN_PX : 32,
+            width: '100%',
+            padding: '0 14px',
+            borderRadius: redesignRadius.control,
+            fontSize: '13px',
+            cursor: busy ? 'progress' : undefined,
+          }}
+        >
+          Nouvelle voix
+        </button>
+      </div>
       {actionError && (
         <p role="alert" data-testid="voices-action-error" style={{ ...groupEmpty, color: redesignState.error }}>
           {actionError}
@@ -278,7 +272,6 @@ export function VoicesSection({ readOnly, stacked, onSaveStateChange }: VoicesSe
       <VoiceEditor
         key={selectedOwn.id}
         profile={selectedOwn}
-        readOnly={readOnly}
         touch={touch}
         autoFocusName={justCreatedId === selectedOwn.id}
         onNameAutoFocused={clearJustCreated}
@@ -305,17 +298,15 @@ export function VoicesSection({ readOnly, stacked, onSaveStateChange }: VoicesSe
         <p style={{ margin: '14px 0', whiteSpace: 'pre-wrap', fontSize: '14px', lineHeight: 1.55, color: redesignText.body }}>
           {selectedPrebuilt.content}
         </p>
-        {!readOnly && (
-          <button
-            type="button"
-            data-testid="prebuilt-voice-duplicate"
-            onClick={() => void handleDuplicate(selectedPrebuilt)}
-            disabled={busy}
-            style={{ ...settingsOutlineButton, minHeight: touch ? TOUCH_TARGET_MIN_PX : 32, cursor: busy ? 'progress' : 'pointer' }}
-          >
-            Dupliquer en voix
-          </button>
-        )}
+        <button
+          type="button"
+          data-testid="prebuilt-voice-duplicate"
+          onClick={() => void handleDuplicate(selectedPrebuilt)}
+          disabled={busy}
+          style={{ ...settingsOutlineButton, minHeight: touch ? TOUCH_TARGET_MIN_PX : 32, cursor: busy ? 'progress' : 'pointer' }}
+        >
+          Dupliquer en voix
+        </button>
       </section>
     )
   } else {

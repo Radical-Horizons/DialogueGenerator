@@ -7,3 +7,7 @@
 # seraient « stale » dans chaque worktree neuf et une session relancerait setup.
 _bmad/scripts/** -text
 _bmad/method/scripts/** -text
+
+# Encodage de tokens livré avec l'application : tiktoken en vérifie l'empreinte, et efface un fichier
+# qui ne correspond pas.
+services/tiktoken_encodings/** -text

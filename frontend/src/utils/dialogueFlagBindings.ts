@@ -2,6 +2,7 @@
  * Parse / applique les liaisons ``dialogueFlags`` du document canonique.
  */
 import type { DialogueFlagBinding, DialogueFlagSemanticType } from '../types/dialogueFlags'
+import type { FlagDefinition } from '../types/flags'
 
 function isSemanticType(v: string): v is DialogueFlagSemanticType {
   return v === 'bool' || v === 'compteur' || v === 'enum'
@@ -46,4 +47,19 @@ export function applyBindingsToDocument(
     type: b.type,
     initialValue: b.initialValue,
   }))
+}
+
+/** Liaison d'un flag qu'on ajoute au dialogue, à sa valeur par défaut ; `null` pour un type que le jeu ne lie pas. */
+export function bindingForFlag(flag: FlagDefinition): DialogueFlagBinding | null {
+  const initial = flag.defaultValueParsed
+  switch (flag.semanticType) {
+    case 'bool':
+      return { flagId: flag.id, type: 'bool', initialValue: Boolean(initial) }
+    case 'compteur':
+      return { flagId: flag.id, type: 'compteur', initialValue: typeof initial === 'number' ? initial : 0 }
+    case 'enum':
+      return { flagId: flag.id, type: 'enum', initialValue: flag.enumValues?.[0] ?? String(initial ?? '') }
+    default:
+      return null
+  }
 }

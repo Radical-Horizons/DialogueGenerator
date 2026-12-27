@@ -161,12 +161,7 @@ def test_append_entity_history_triggers_precompile(tmp_path: Path) -> None:
 
     record = {"Nom": "Bob", "Introduction": {"Résumé de la fiche": "Test"}}
     with patch("services.gdd_context_precompile.precompile_entity") as mock_pre:
-        append_entity_history(
-            "personnages",
-            None,
-            False,
-            [("page-id", record)],
-        )
+        append_entity_history("Personnages.json", [("page-id", record)])
         mock_pre.assert_called_once()
         assert mock_pre.call_args.kwargs["category_stem"] == "personnages"
         assert mock_pre.call_args.kwargs["record"]["Nom"] == "Bob"

@@ -8,7 +8,6 @@ import type { Node } from 'reactflow'
 vi.mock('../api/graph', () => ({
   generateNode: vi.fn(),
   detectContextDropping: vi.fn(),
-  saveGraphAndWrite: vi.fn(),
   validateGraph: vi.fn(),
 }))
 

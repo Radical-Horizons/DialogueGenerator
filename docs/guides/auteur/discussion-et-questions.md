@@ -29,7 +29,3 @@ CTRL+↵ ou Envoyer pose la question. Le champ reste verrouillé jusqu'à la ré
 Une conversation compte 40 messages au plus ; au-delà, on repart de zéro par « Nouvelle discussion » dans le tiroir Discussion, par « Nouvelle question » dans le tiroir Demander.
 
 Fermer le tiroir (ÉCHAP) n'interrompt pas une question partie : rouvert, il reçoit la réponse.
-
-## Invité
-
-Un invité voit le tiroir verrouillé : discuter avec l'IA demande un compte.

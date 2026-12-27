@@ -11,7 +11,7 @@ function createMockState(overrides?: Partial<GraphState>) {
   const state: Partial<GraphState> = {
     nodes: [{ id: 'n1', position: { x: 0, y: 0 }, data: {} }] as Node[],
     edges: [{ id: 'e1', source: 'n1', target: 'n2' }] as Edge[],
-    document: null,
+    document: { schemaVersion: '1.1.0', nodes: [] },
     layout: {},
     _pushUndoSnapshot: vi.fn(),
     markDirty: vi.fn(),
@@ -70,26 +70,15 @@ describe('runGraphTransaction', () => {
     expect((setArg as { nodes: Node[] }).nodes).toBe(newNodes)
   })
 
-  it('does not call syncDocAndLayout when document is null', () => {
-    const newNodes = [{ id: 'n2', position: { x: 10, y: 20 }, data: {} }] as Node[]
-    runGraphTransaction(get, set, () => ({ nodes: newNodes }))
-    expect(setArg).toBeDefined()
-    expect((setArg as Record<string, unknown>).document).toBeUndefined()
-  })
-
-  it('calls syncDocAndLayout when document exists', () => {
-    state = createMockState({ document: { entries: [] } as unknown as null })
-    get = () => state
+  it('écrit le document et la disposition avec les nœuds', () => {
     const newNodes = [{ id: 'n2', position: { x: 10, y: 20 }, data: { nodeType: 'dialogue', id: 'n2', line: 'test', speaker: 'npc' } }] as Node[]
     runGraphTransaction(get, set, () => ({ nodes: newNodes }))
     expect(setArg).toBeDefined()
-    expect((setArg as Record<string, unknown>).document).toBeDefined()
-    expect((setArg as Record<string, unknown>).layout).toBeDefined()
+    expect((setArg as Record<string, unknown>).document).toMatchObject({ nodes: [{ id: 'n2', line: 'test' }] })
+    expect((setArg as Record<string, unknown>).layout).toMatchObject({ nodes: { n2: { x: 10, y: 20 } } })
   })
 
-  it('skips syncDocAndLayout when skipSyncDoc=true even with document', () => {
-    state = createMockState({ document: { entries: [] } as unknown as null })
-    get = () => state
+  it('skips syncDocAndLayout when skipSyncDoc=true', () => {
     runGraphTransaction(get, set, () => ({ nodes: state.nodes }), { skipSyncDoc: true })
     expect((setArg as Record<string, unknown>).document).toBeUndefined()
   })

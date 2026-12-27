@@ -1,6 +1,6 @@
 import os
 import logging
-from typing import Optional, Any, List
+from typing import Any, Callable, List, Optional
 
 from core.llm.llm_client import ILLMClient, DummyLLMClient
 from core.llm.openai.client import OpenAIClient
@@ -63,6 +63,29 @@ def _is_placeholder_llm_api_key(api_key: Optional[str]) -> bool:
     return stripped.lower() in _KNOWN_PLACEHOLDER_API_KEYS
 
 
+def _find_model(model_id: str, available_models: list[dict]) -> Optional[dict]:
+    """Entrée du catalogue pour ce modèle (``model_identifier`` : anciens catalogues)."""
+    return next(
+        (
+            model
+            for model in available_models
+            if model_id in (model.get("api_identifier"), model.get("model_identifier"))
+        ),
+        None,
+    )
+
+
+def _model_settings(model_id: str, model: dict, config: dict) -> dict:
+    """Réglages globaux, avec le modèle demandé et ceux que son entrée du catalogue remplace."""
+    parameters = model.get("parameters") or {}
+    settings = {**config, "default_model": model_id}
+    if "default_temperature" in parameters:
+        settings["temperature"] = parameters["default_temperature"]
+    if "max_tokens" in parameters:
+        settings["max_tokens"] = parameters["max_tokens"]
+    return settings
+
+
 class LLMClientFactory:
     @staticmethod
     def create_client(
@@ -73,162 +96,65 @@ class LLMClientFactory:
         request_id: Optional[str] = None,
         endpoint: Optional[str] = None
     ) -> ILLMClient:
-        """
-        Crée un client LLM basé sur model_id et la configuration.
+        """Client du fournisseur de ce modèle, ou client factice quand rien ne peut être appelé.
 
         Args:
-            model_id: L'identifiant du modèle à utiliser (ex: "gpt-4o", "dummy").
-            config: La configuration globale des LLM (issue de llm_config.json).
-                    Utilisé pour trouver les détails spécifiques du modèle comme 
-                    la variable d'env pour la clé API.
-            available_models: La liste des modèles disponibles avec leurs configurations.
+            model_id: Modèle demandé (``dummy`` : client factice).
+            config: Configuration globale des LLM (``llm_config.json``), qui nomme les variables
+                d'environnement des clés.
+            available_models: Catalogue.
+            usage_service: Suivi d'usage.
+            request_id: Requête à laquelle rattacher l'usage.
+            endpoint: Libellé d'usage.
 
         Returns:
-            Une instance de ILLMClient (OpenAIClient ou DummyLLMClient).
-            Retourne DummyLLMClient si le modèle n'est pas trouvé,
-            si la clé API est manquante pour OpenAI, ou en cas d'erreur.
+            ``DummyLLMClient`` pour un modèle hors catalogue ou une clé OpenAI ou Mistral absente :
+            l'application se développe sans clé.
+
+        Raises:
+            ValueError: Clé OpenRouter absente : ses modèles se choisissent, ils ne sont jamais le défaut.
         """
         if model_id == "dummy":
             return DummyLLMClient()
 
-        # Mapper les anciens identifiants vers la famille GPT-5.6
-        normalized_id = ModelNames.normalize_model_id(model_id)
-        if normalized_id != model_id:
-            logger.warning(
-                f"Modèle '{model_id}' est déprécié. Utilisation de '{normalized_id}' à la place."
-            )
-            model_id = normalized_id
-
-        # Chercher le modèle par api_identifier (champ dans llm_config.json) ou model_identifier (compatibilité)
-        model_config = next(
-            (m for m in available_models 
-             if m.get("api_identifier") == model_id or m.get("model_identifier") == model_id), 
-            None
-        )
-
-        if not model_config:
-            logger.warning(f"Configuration non trouvée pour model_id '{model_id}'. Utilisation de DummyLLMClient.")
+        known_id = ModelNames.normalize_model_id(model_id)
+        if known_id != model_id:
+            logger.warning("Modèle déprécié « %s » : « %s » le remplace.", model_id, known_id)
+        model = _find_model(known_id, available_models)
+        if model is None:
+            logger.warning("Modèle « %s » hors catalogue : client factice.", known_id)
             return DummyLLMClient()
 
-        client_type = model_config.get("client_type", "openai")  # Par défaut openai
-        # La clé API est dans la config globale, pas dans chaque modèle
-        api_key_env_var = config.get("api_key_env_var")
-
-        if client_type == "openai":
-            if not api_key_env_var:
-                logger.warning(f"Variable d'environnement pour la clé API non spécifiée pour le modèle OpenAI '{model_id}'. Utilisation de DummyLLMClient.")
-                return DummyLLMClient()
-            
-            api_key = os.getenv(api_key_env_var)
-            if _is_placeholder_llm_api_key(api_key):
-                logger.warning(
-                    "Clé API absente ou factice (variable: %s) pour le modèle OpenAI '%s'. "
-                    "Utilisation de DummyLLMClient.",
-                    api_key_env_var,
-                    model_id,
-                )
-                return DummyLLMClient()
-            
-            try:
-                # La config passée à OpenAIClient doit contenir default_model avec l'identifiant du modèle
-                # On construit une config compatible avec OpenAIClient qui attend "default_model"
-                model_identifier = model_config.get("api_identifier") or model_config.get("model_identifier") or model_id
-                client_config = config.copy()  # Commencer avec la config globale
-                client_config["default_model"] = model_identifier  # Définir le modèle spécifique
-                # Ajouter les paramètres du modèle s'ils existent
-                if "parameters" in model_config:
-                    if "default_temperature" in model_config["parameters"]:
-                        client_config["temperature"] = model_config["parameters"]["default_temperature"]
-                    if "max_tokens" in model_config["parameters"]:
-                        client_config["max_tokens"] = model_config["parameters"]["max_tokens"]
-                logger.info(f"Création d'un OpenAIClient pour model_id: {model_id} (default_model: {model_identifier})")
-                return OpenAIClient(
-                    api_key=api_key,
-                    config=client_config,
-                    usage_service=usage_service,
-                    request_id=request_id,
-                    endpoint=endpoint
-                )
-            except Exception as e:
-                logger.error(f"Erreur lors de la création de OpenAIClient pour '{model_id}': {e}. Utilisation de DummyLLMClient.")
-                return DummyLLMClient()
-        
-        elif client_type == "mistral":
-            # Support Mistral AI via MistralClient
-            mistral_api_key_env_var = config.get("mistral_api_key_env_var")
-            if not mistral_api_key_env_var:
-                logger.warning(f"Variable d'environnement pour la clé API Mistral non spécifiée pour le modèle '{model_id}'. Utilisation de DummyLLMClient.")
-                return DummyLLMClient()
-            
-            api_key = os.getenv(mistral_api_key_env_var)
-            if _is_placeholder_llm_api_key(api_key):
-                logger.warning(
-                    "Clé API Mistral absente ou factice (variable: %s) pour le modèle '%s'. "
-                    "Utilisation de DummyLLMClient.",
-                    mistral_api_key_env_var,
-                    model_id,
-                )
-                return DummyLLMClient()
-            
-            try:
-                # La config passée à MistralClient doit contenir default_model avec l'identifiant du modèle
-                model_identifier = model_config.get("api_identifier") or model_config.get("model_identifier") or model_id
-                client_config = config.copy()  # Commencer avec la config globale
-                client_config["default_model"] = model_identifier  # Définir le modèle spécifique
-                # Ajouter les paramètres du modèle s'ils existent
-                if "parameters" in model_config:
-                    if "default_temperature" in model_config["parameters"]:
-                        client_config["temperature"] = model_config["parameters"]["default_temperature"]
-                    if "max_tokens" in model_config["parameters"]:
-                        client_config["max_tokens"] = model_config["parameters"]["max_tokens"]
-                logger.info(f"Création d'un MistralClient pour model_id: {model_id} (default_model: {model_identifier})")
-                return MistralClient(
-                    api_key=api_key,
-                    config=client_config,
-                    usage_service=usage_service,
-                    request_id=request_id,
-                    endpoint=endpoint
-                )
-            except Exception as e:
-                logger.error(f"Erreur lors de la création de MistralClient pour '{model_id}': {e}. Utilisation de DummyLLMClient.")
+        client_class: Callable[..., ILLMClient]
+        match model.get("client_type", "openai"):
+            case "openai":
+                client_class, key_variable = OpenAIClient, config.get("api_key_env_var")
+            case "mistral":
+                client_class, key_variable = MistralClient, config.get("mistral_api_key_env_var")
+            case "openrouter":
+                client_class = OpenRouterClient
+                key_variable = config.get("openrouter_api_key_env_var") or "OPENROUTER_API_KEY"
+            case unknown:
+                logger.warning("Fournisseur inconnu « %s » pour « %s » : client factice.", unknown, known_id)
                 return DummyLLMClient()
 
-        elif client_type == "openrouter":
-            openrouter_env = config.get("openrouter_api_key_env_var") or "OPENROUTER_API_KEY"
-            api_key = os.getenv(openrouter_env)
-            if _is_placeholder_llm_api_key(api_key):
+        api_key = os.getenv(key_variable) if key_variable else None
+        if _is_placeholder_llm_api_key(api_key):
+            if client_class is OpenRouterClient:
                 raise ValueError(
-                    f"OPENROUTER_API_KEY manquante (variable: {openrouter_env}). "
+                    f"OPENROUTER_API_KEY manquante (variable: {key_variable}). "
                     "Impossible d'utiliser un modèle OpenRouter."
                 )
-            model_identifier = (
-                model_config.get("api_identifier")
-                or model_config.get("model_identifier")
-                or model_id
-            )
-            client_config = config.copy()
-            client_config["default_model"] = model_identifier
-            params = model_config.get("parameters")
-            if isinstance(params, dict):
-                if "default_temperature" in params:
-                    client_config["temperature"] = params["default_temperature"]
-                if "max_tokens" in params:
-                    client_config["max_tokens"] = params["max_tokens"]
-            logger.info(
-                "Création d'un OpenRouterClient pour model_id: %s (default_model: %s)",
-                model_id,
-                model_identifier,
-            )
-            return OpenRouterClient(
-                api_key=api_key,
-                config=client_config,
-                usage_service=usage_service,
-                request_id=request_id,
-                endpoint=endpoint,
-            )
+            logger.warning("Clé absente ou factice (%s) pour « %s » : client factice.", key_variable, known_id)
+            return DummyLLMClient()
 
-        logger.warning(f"Type de client LLM inconnu ou non supporté: '{client_type}' pour model_id '{model_id}'. Utilisation de DummyLLMClient.")
-        return DummyLLMClient()
+        return client_class(
+            api_key=api_key,
+            config=_model_settings(known_id, model, config),
+            usage_service=usage_service,
+            request_id=request_id,
+            endpoint=endpoint,
+        )
 
     @staticmethod
     def create_client_with_fallback(

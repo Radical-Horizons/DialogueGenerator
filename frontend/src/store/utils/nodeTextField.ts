@@ -30,12 +30,6 @@ export const readChoiceText =
     return typeof choice?.text === 'string' ? choice.text : ''
   }
 
-/** La réponse existe-t-elle encore ? */
-export function hasChoice(state: ReturnType<typeof useGraphStore.getState>, nodeId: string, choiceKey: string): boolean {
-  const choices = state.nodes.find((n) => n.id === nodeId)?.data?.choices as ChoiceLike[] | undefined
-  return Array.isArray(choices) && choices.some((c, i) => choiceKeyOf(c, i) === choiceKey)
-}
-
 /** Écrit le texte d'une réponse par `updateChoiceText` (story 18.6) et efface son erreur. */
 export function commitChoiceText(nodeId: string, choiceKey: string, text: string): void {
   const { nodes, updateChoiceText, clearDocumentFieldError } = useGraphStore.getState()

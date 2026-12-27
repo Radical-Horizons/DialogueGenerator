@@ -1,6 +1,6 @@
 /** Export par lot en cours : avancement et arrêt. */
 import { redesignHairline, redesignSurface, redesignText } from '../../theme/redesignTokens'
-import { formatBatchExportProgress } from '../../utils/batchExportOptions'
+import { formatBatchExportProgress } from '../../utils/batchExportLabels'
 import type { BatchExportProgress } from '../../hooks/useBatchUnityExport'
 
 export interface BatchExportProgressBarProps {

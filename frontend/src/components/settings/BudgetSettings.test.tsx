@@ -4,8 +4,10 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, fireEvent, render, screen } from '@testing-library/react'
-import { BudgetSettings, BUDGET_SAVE_DELAY_MS } from './BudgetSettings'
+import { BudgetSettings } from './BudgetSettings'
+import { BUDGET_SAVE_DELAY_MS } from './QuotaField'
 import * as costsAPI from '../../api/costs'
+import { useAuthStore } from '../../store/authStore'
 import type { SettingsSaveState } from '../../utils/settingsModel'
 
 vi.mock('../../api/costs', () => ({
@@ -17,6 +19,10 @@ const mockGetBudget = vi.mocked(costsAPI.getBudget)
 const mockUpdateBudget = vi.mocked(costsAPI.updateBudget)
 
 const baseBudget = { quota: 100, amount: 10, remaining: 90, percentage: 10 }
+
+function signIn(role: 'admin' | 'writer') {
+  useAuthStore.setState({ user: { id: '1', username: 'marc', role, is_active: true } })
+}
 
 async function renderBudget() {
   const states: SettingsSaveState[] = []
@@ -35,12 +41,22 @@ describe('BudgetSettings', () => {
   beforeEach(() => {
     vi.useFakeTimers()
     vi.clearAllMocks()
+    signIn('admin')
     mockGetBudget.mockResolvedValue(baseBudget)
     mockUpdateBudget.mockImplementation(async (quota: number) => ({ ...baseBudget, quota }))
   })
 
   afterEach(() => {
     vi.useRealTimers()
+  })
+
+  it('auteur : quota et dépense en lecture, aucun champ', async () => {
+    signIn('writer')
+    render(<BudgetSettings />)
+    await act(async () => {})
+    expect(screen.getByText('100,00 $')).toBeInTheDocument()
+    expect(screen.queryByLabelText(/Quota mensuel/i)).toBeNull()
+    expect(screen.getByText('Seul l\'administrateur peut changer ce plafond.')).toBeInTheDocument()
   })
 
   it('aucun bouton Enregistrer, Appliquer ni Sauvegarder', async () => {

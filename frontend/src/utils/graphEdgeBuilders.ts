@@ -127,9 +127,12 @@ export function canvasEdgeStroke(
  * l'épaisseur par défaut.
  */
 export function toRestingCanvasEdge(edge: Edge, isBrokenTarget: boolean): Edge {
+  // Sans libellé, React Flow annonce « Edge from … to … ».
+  const ariaLabel = `Lien de ${edge.source} vers ${edge.target}`
   if (isBrokenTarget) {
     return {
       ...edge,
+      ariaLabel,
       style: {
         ...edge.style,
         stroke: theme.state.error.border,
@@ -141,6 +144,7 @@ export function toRestingCanvasEdge(edge: Edge, isBrokenTarget: boolean): Edge {
   }
   return {
     ...edge,
+    ariaLabel,
     style: {
       ...edge.style,
       stroke: canvasEdgeStroke(edge, null),

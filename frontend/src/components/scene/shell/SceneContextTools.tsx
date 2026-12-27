@@ -38,7 +38,7 @@ export function SceneContextTools({
   // Sous une recherche, les modes des fiches viennent d'elle : optimiser n'aurait pas d'effet.
   // Des fiches gardées seules laissent aux fiches de la scène leurs propres modes.
   const joined = generation.contextSelections.gdd_search
-  const searched = joined !== undefined && joined.searched !== false
+  const searched = joined != null && joined.searched !== false
 
   return (
     <section aria-label="Outils du contexte" data-testid="context-drawer-tools" style={sectionStyle}>
@@ -80,7 +80,6 @@ export function SceneContextTools({
         // La modale d'optimisation n'écoute pas ÉCHAP et ne piège pas TAB : le tiroir s'en charge.
         <ModalFocusTrap onClose={() => onModalChange(null)}>
           <ContextOptimizeModal
-            open
             onClose={() => onModalChange(null)}
             onApplied={() => setApplied(true)}
             source={optimize}

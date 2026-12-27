@@ -4,9 +4,7 @@ from __future__ import annotations
 import logging
 from typing import Any, Dict, List, Optional, Set
 
-from pydantic import BaseModel
-
-from api.schemas.dialogue_quality import (
+from models.dialogue_quality import (
     DialogueQualityCriterionDetail,
     EvaluateDialogueQualityResponse,
 )
@@ -15,12 +13,14 @@ from models.dialogue_quality_judge import (
     DialogueQualityCriterionJudgeItem,
     DialogueQualityJudgeStructuredResult,
 )
+from core.errors import AuthorFacingError
 from core.llm.llm_client import ILLMClient
 from core.prompt.dialogue_quality_judge import (
     DIALOGUE_QUALITY_JUDGE_SYSTEM_PROMPT,
     build_dialogue_quality_judge_user_prompt,
 )
 from services.configuration_service import ConfigurationService
+from services.generation_stream import unusable_answer_message
 from services.graph_conversion_service import GraphConversionService
 from constants import ModelNames
 
@@ -141,8 +141,8 @@ class LLMQualityJudgeService:
 
         Raises:
             ValueError: Conversion graphe ou réponse LLM invalide.
-            RuntimeError: Réponse LLM vide ou non structurée.
-            LLMProviderError, AllLLMProvidersUnavailableError: Le fournisseur n'a pas répondu.
+            AuthorFacingError: Réponse du modèle inutilisable, ou pas de réponse du fournisseur.
+            AllLLMProvidersUnavailableError: Aucun fournisseur de la chaîne n'a répondu.
         """
         unity_json = self._unity_json_from_graph(nodes, edges)
         user_prompt = build_dialogue_quality_judge_user_prompt(unity_json)
@@ -162,14 +162,11 @@ class LLMQualityJudgeService:
             response_model=DialogueQualityJudgeStructuredResult,
             user_system_prompt_override=DIALOGUE_QUALITY_JUDGE_SYSTEM_PROMPT,
         )
-        if not variants:
-            raise RuntimeError("Le juge LLM n'a retourné aucune variante.")
         first = variants[0]
-        if not isinstance(first, BaseModel):
-            raise RuntimeError("Réponse juge non structurée (attendu Pydantic).")
         if not isinstance(first, DialogueQualityJudgeStructuredResult):
-            raise RuntimeError(
-                f"Type de réponse juge inattendu: {type(first).__name__}"
+            logger.error("Réponse inutilisable du juge %s : %s", model_id, first)
+            raise AuthorFacingError(
+                unusable_answer_message(first, length_is_a_setting=False), status_code=502, code="UNUSABLE_ANSWER"
             )
         return self._structured_to_api_response(
             first,

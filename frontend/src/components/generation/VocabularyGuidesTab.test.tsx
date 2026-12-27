@@ -1,9 +1,10 @@
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import * as vocabularyAPI from '../../api/vocabulary'
 import { useSyncStore } from '../../store/syncStore'
 import { useVocabularyStore } from '../../store/vocabularyStore'
+import { signInAs, signOut } from '../../testFixtures/accounts'
 import { VocabularyGuidesTab } from './VocabularyGuidesTab'
 
 vi.mock('../../api/vocabulary', () => ({
@@ -24,6 +25,17 @@ describe('VocabularyGuidesTab', () => {
       total: 7,
       by_popularité: { Mondialement: 4, Occulte: 3 },
     })
+    signInAs('admin')
+  })
+  afterEach(signOut)
+
+  it('un auteur lit les comptes sans lancer la synchronisation', async () => {
+    signInAs('writer')
+    render(<VocabularyGuidesTab />)
+
+    expect(await screen.findByText('Total : 7 termes')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Synchroniser depuis Notion' })).not.toBeInTheDocument()
+    expect(screen.getByText("Seul l'administrateur lance cette synchronisation.")).toBeInTheDocument()
   })
 
   it('montre les comptes lus au montage', async () => {

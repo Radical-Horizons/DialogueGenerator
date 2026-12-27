@@ -1,7 +1,9 @@
 /**
  * Outils de la barre du graphe, dans l'ordre de la maquette 2e :
- * Nœud · Disposer · Jouer · Qualités ▾ · Rech. · ?
+ * Nœud · Disposer · Jouer · Qualités ▾ · Rech. · ? ; pour l'invité, sans Disposer ni Qualités.
  */
+import { selectIsGuest } from '../../store/authSelectors'
+import { useAuthStore } from '../../store/authStore'
 import { GraphToolbarPlaythroughButton } from './GraphToolbarPlaythroughButton'
 import { GraphToolbarFocusNodeButton } from './GraphToolbarFocusNodeButton'
 import { GraphToolbarShortcutsButton } from './GraphToolbarShortcutsButton'
@@ -25,13 +27,14 @@ export function GraphToolbarToolsRow(props: GraphToolbarToolsRowProps) {
     selectedNodeId,
     onOpenPlayView,
   } = props
+  const isGuest = useAuthStore(selectIsGuest)
 
   return (
     <>
       <GraphToolbarFocusNodeButton selectedNodeId={selectedNodeId} hasActiveDialogue={hasActiveDialogue} />
-      <GraphToolbarLayoutDropdown {...props} />
+      {!isGuest && <GraphToolbarLayoutDropdown {...props} />}
       <GraphToolbarPlaythroughButton hasActiveDialogue={hasActiveDialogue} onOpenPlayView={onOpenPlayView} />
-      <GraphToolbarQualityDropdown {...props} />
+      {!isGuest && <GraphToolbarQualityDropdown {...props} />}
       <button
         type="button"
         data-testid="btn-search-graph"

@@ -15,9 +15,10 @@ import {
   redesignSurface,
   redesignText,
 } from '../../../theme/redesignTokens'
+import { layer } from '../../../theme/layers'
 import { groupThousands, type ScriptCounters } from '../../../utils/scriptPath'
 import { monoText } from './scriptModel'
-import { useScenePhone } from '../../../hooks/useSceneBinderLayout'
+import { useScenePhone, useSceneTargetHeight } from '../../../hooks/useSceneBinderLayout'
 import { SCENE_TOUCH_TARGET_PX } from '../shell/binderStyles'
 
 export interface ThreadEntry {
@@ -179,7 +180,7 @@ export function ScriptThreadButton({
   onToggle: () => void
   buttonRef: RefObject<HTMLButtonElement>
 }) {
-  const phone = useScenePhone()
+  const height = useSceneTargetHeight(28)
   return (
     <button
       ref={buttonRef}
@@ -191,7 +192,7 @@ export function ScriptThreadButton({
       style={{
         ...monoText(10, '0.08em'),
         flex: 'none',
-        height: phone ? SCENE_TOUCH_TARGET_PX : 28,
+        height,
         padding: '0 10px',
         borderRadius: 6,
         border: `1px solid ${redesignControl.border}`,
@@ -267,11 +268,12 @@ export function ScriptThreadPopover({
       role="dialog"
       aria-label="Fil de la lecture"
       tabIndex={-1}
+      className="dg-focus-panel"
       style={{
         position: 'absolute',
         top: 9,
         right: 14,
-        zIndex: 20,
+        zIndex: layer.inlinePopover,
         width: 260,
         maxWidth: 'calc(100% - 28px)',
         maxHeight: 'calc(100% - 18px)',
@@ -285,7 +287,6 @@ export function ScriptThreadPopover({
         border: `1px solid ${redesignPalette.border}`,
         background: redesignSurface.panel,
         boxShadow: redesignPalette.shadow,
-        outline: 'none',
       }}
     >
       <ThreadContent entries={closingEntries} counters={counters} lotEntry={lotEntry} tabHint={tabHint} />

@@ -14,7 +14,11 @@ from typing import Any, Dict, List
 
 import pytest
 
-from services.template_convergence_service import TemplateConvergenceService
+from services.template_convergence_service import (
+    DELIVERED_BY_AN_EMPTY_MARKER,
+    MARKER_NAME,
+    TemplateConvergenceService,
+)
 
 RACINE = Path(__file__).resolve().parents[2]
 
@@ -56,6 +60,7 @@ def _preset(nom: str) -> SimpleNamespace:
 
 def _fiche(nom: str) -> SimpleNamespace:
     return SimpleNamespace(
+        id=nom.lower().replace(" ", "-"),
         name=nom,
         description=f"desc {nom}",
         category="Rencontre",
@@ -175,6 +180,53 @@ def test_des_templates_deja_la_n_empechent_pas_l_import(cible: FauxTemplateServi
     assert (resultat.from_presets, resultat.from_catalog, resultat.skipped) == (1, 1, 1)
     assert cible.noms == ["Fait main", "Duel", "Marché", "Salutation"]
     assert service.converge().already_done is True
+
+
+@pytest.mark.p0
+@pytest.mark.parametrize("marqueur", ["", "salutation\n"], ids=["marqueur vide d'avant", "marqueur à liste"])
+def test_une_fiche_ajoutee_au_catalogue_arrive_sur_une_installation_en_place(
+    cible: FauxTemplateService, marqueur: str
+) -> None:
+    """Given un import déjà fait, when le catalogue grandit, then seule la nouvelle fiche arrive.
+
+    Salutation, supprimée par l'auteur depuis, ne revient pas ; les presets non plus.
+    """
+    (cible.templates_dir / MARKER_NAME).write_text(marqueur, encoding="utf-8")
+    cible._catalogue = [_fiche("Salutation"), _fiche("Brief neuf")]
+    presets = SimpleNamespace(list_presets=lambda: [_preset("Duel")])
+    service = TemplateConvergenceService(template_service=cible, preset_service=presets)
+
+    resultat = service.converge()
+
+    assert (resultat.from_presets, resultat.from_catalog) == (0, 1)
+    assert cible.noms == ["Brief neuf"]
+    cible._created.clear()
+    assert service.converge().already_done is True
+    assert cible.noms == []
+
+
+def test_un_echec_sur_une_fiche_ajoutee_est_repris(cible: FauxTemplateService) -> None:
+    """Given un disque plein pendant l'ajout, when on redémarre, then la fiche arrive."""
+    marqueur = cible.templates_dir / MARKER_NAME
+    marqueur.write_text("", encoding="utf-8")
+    cible._catalogue = [_fiche("Salutation"), _fiche("Brief neuf")]
+    cible.echoue_sur = "Brief neuf"
+    service = TemplateConvergenceService(
+        template_service=cible, preset_service=SimpleNamespace(list_presets=list)
+    )
+    with pytest.raises(OSError):
+        service.converge()
+    assert marqueur.read_text(encoding="utf-8") == ""
+
+    cible.echoue_sur = None
+    assert service.converge().from_catalog == 1
+
+
+def test_un_marqueur_vide_vaut_les_fiches_livrees_a_l_epoque() -> None:
+    """Un identifiant renommé dans le catalogue ferait revenir une fiche déjà livrée."""
+    catalogue = json.loads((RACINE / "config" / "prebuilt_templates.json").read_text(encoding="utf-8"))
+    livrees = {fiche["id"] for fiche in catalogue["templates"]}
+    assert DELIVERED_BY_AN_EMPTY_MARKER <= livrees
 
 
 def _fichiers_suivis(dossier: str) -> List[str]:

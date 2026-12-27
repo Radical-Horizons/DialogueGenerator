@@ -3,7 +3,6 @@ from __future__ import annotations
 
 from services.gdd_sections_split import (
     extract_gdd_field_value,
-    extract_virtual_sections_general_path,
     normalize_notion_enhanced_markdown_for_section_split,
     split_sections_general_text,
 )
@@ -81,31 +80,20 @@ class TestNormalizeNotionEnhancedMarkdown:
 class TestExtractGddFieldValue:
     """Tests de ``extract_gdd_field_value``."""
 
-    def test_virtual_path_returns_subsection_body(self) -> None:
-        """Un chemin ``sections._general.<slug>`` renvoie le corps découpé."""
-        md = "Pad " * 15 + "\n## Part A\nAAA\n## Part B\nBBB"
-        data = {"Nom": "X", "sections": {"_general": md}}
-        assert extract_gdd_field_value(data, "sections._general.part_a") == "AAA"
-        assert extract_gdd_field_value(data, "sections._general.part_b") == "BBB"
-
     def test_classic_nested_path_still_works(self) -> None:
         """Les chemins non virtuels restent résolus par navigation dict."""
         data = {"Nom": "N", "Background": {"Histoire": "H"}}
         assert extract_gdd_field_value(data, "Background.Histoire") == "H"
 
-    def test_sections_general_monolith_when_no_virtual_match(self) -> None:
-        """Sans slug virtuel, ``sections._general`` reste la chaîne complète."""
-        data = {"sections": {"_general": "whole blob"}}
-        assert extract_gdd_field_value(data, "sections._general") == "whole blob"
+    def test_unknown_or_blank_section_has_no_value(self) -> None:
+        """Section inconnue ou vide : aucune valeur."""
+        data = {"sections": {"preamble": "Ligne A", "guides": "  "}}
+        assert extract_gdd_field_value(data, "sections._general.nope") is None
+        assert extract_gdd_field_value(data, "sections._general.guides") is None
+        assert extract_gdd_field_value({"Nom": "PNJ"}, "sections._general.preamble") is None
 
-    def test_extract_virtual_explicit_none_for_bad_slug(self) -> None:
-        """Slug inconnu : pas de valeur virtuelle."""
-        md = "Pad " * 15 + "\n## X\nY"
-        data = {"sections": {"_general": md}}
-        assert extract_virtual_sections_general_path(data, "sections._general.nope") is None
-
-    def test_virtual_path_flat_slug_sections_post_sync(self) -> None:
-        """Sync Notion : ``sections[slug]`` sans monolithe ``_general``."""
+    def test_field_selector_path_reads_the_section(self) -> None:
+        """Le nom d'une section dans le sélecteur de champs mène à son texte."""
         data = {
             "Nom": "PNJ",
             "sections": {"preamble": "Ligne A", "guides": "Ligne B"},

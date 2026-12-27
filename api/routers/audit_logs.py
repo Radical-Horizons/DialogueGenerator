@@ -53,7 +53,7 @@ def _date_to_iso(value: Optional[date]) -> Optional[str]:
     response_model=AuditLogListResponse,
     status_code=status.HTTP_200_OK,
 )
-async def list_audit_logs(
+def list_audit_logs(
     _admin_user: Annotated[dict[str, object], Depends(require_admin_user)],
     audit_service: Annotated[AuditLogService, Depends(get_audit_log_service)],
     user_id: Optional[str] = Query(default=None, description="Filtrer par actor_user_id"),
@@ -91,7 +91,7 @@ async def list_audit_logs(
     "/audit-logs/export",
     status_code=status.HTTP_200_OK,
 )
-async def export_audit_logs(
+def export_audit_logs(
     _admin_user: Annotated[dict[str, object], Depends(require_admin_user)],
     audit_service: Annotated[AuditLogService, Depends(get_audit_log_service)],
     format: str = Query(default="json", pattern="^(json|csv)$"),

@@ -13,10 +13,13 @@ export default defineConfig({
   forbidOnly: isCi,
   retries: isCi ? 2 : 0,
   workers: isCi ? 1 : LOCAL_WORKERS,
-  reporter: isCi ? 'dot' : 'html',
+  reporter: isCi ? [['github'], ['dot']] : 'html',
   use: {
     baseURL: 'http://localhost:4173',
     trace: 'on-first-retry',
+    ...(process.env.PW_CHROMIUM_PATH
+      ? { launchOptions: { executablePath: process.env.PW_CHROMIUM_PATH } }
+      : {}),
   },
   projects: [
     {
@@ -35,6 +38,8 @@ export default defineConfig({
         HEALTH_CHECK_LLM_PING: 'false',
         RELOAD: 'false',
         DISABLE_AUTH: 'true',
+        // Compte des écrans fermés à l'invité.
+        ADMIN_PASSWORD: 'admin123',
         AUTH_RATE_LIMIT_ENABLED: 'false',
         // Archives de scènes : jamais dans le dossier de l'auteur, jamais envoyées.
         SCENE_BACKUP_DIR: path.join(os.tmpdir(), 'dialogue-generator-e2e-backups-4243'),

@@ -10,6 +10,7 @@ import {
   normalizeModelId,
   reasoningEffortOptionsFor,
 } from '../constants'
+import type { ReasoningEffort } from '../types/api'
 import type { GraphGenerationSettings } from '../types/graph'
 import { DEFAULT_REASONING_EFFORT, useLLMStore } from '../store/llmStore'
 import { useSceneGenerationSettingsStore } from '../store/sceneGenerationSettingsStore'
@@ -24,11 +25,9 @@ export function modelHasReasoning(model: string): boolean {
 }
 
 /** Niveau envoyé pour ce modèle ; `undefined` = défaut du modèle (rien n'est envoyé). */
-export function reasoningEffortFor(model: string, effort: string | undefined): string | undefined {
+export function reasoningEffortFor(model: string, effort: string | undefined): ReasoningEffort | undefined {
   if (!effort || effort === DEFAULT_REASONING_EFFORT || !modelHasReasoning(model)) return undefined
-  return reasoningEffortOptionsFor(model).some((option) => option.value === effort)
-    ? effort
-    : undefined
+  return reasoningEffortOptionsFor(model).find((option) => option.value === effort)?.value
 }
 
 /**

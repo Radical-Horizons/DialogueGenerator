@@ -6,8 +6,8 @@ les reçoit (``StreamChunk``), en tire un **brouillon** (titre, réplique, texte
 réponses) et tient le coût engagé, que l'appel aille au bout ou non.
 
 Le puits passe par une ``ContextVar``, comme la provenance : seul
-``UnityDialogueGenerationService.generate_dialogue_node`` (et la boucle de la page
-Générer) le lit, l'orchestrateur du graphe et son aiguillage n'en savent rien.
+``UnityDialogueGenerationService.generate_dialogue_node`` le lit, l'orchestrateur du
+graphe et son aiguillage n'en savent rien.
 """
 
 from __future__ import annotations
@@ -23,13 +23,13 @@ from typing import Any, Callable, Dict, Iterator, List, Optional, Tuple
 
 from pydantic import ValidationError
 
-from api.exceptions import APIException
-from core.llm.errors import provider_failure
+from core.errors import AuthorFacingError, INTERNAL_ERROR_MESSAGE
+from core.llm.answers import UnusableAnswer, UnusableReason
+from core.llm.errors import TIMED_OUT_MESSAGE, provider_failure
 from core.llm.openai.stream_parser import StreamChunk
-from core.llm.usage_recording import cancelled_after_recording
+from core.llm.usage_recording import interruptible_calls
 from services.context_truncator import ContextTruncator
-from services.llm_call_provenance import capture_llm_cost
-from services.llm_cost_estimation import as_float
+from services.llm_call_provenance import BilledCall, capture_llm_cost
 from services.token_estimation_service import count_prompt_tokens_for_model
 
 logger = logging.getLogger(__name__)
@@ -41,7 +41,13 @@ REASONING_SUMMARY_DONE = "response.reasoning_summary_text.done"
 RESPONSE_COMPLETED = "response.completed"
 RESPONSE_INCOMPLETE = "response.incomplete"
 
-INTERNAL_ERROR_MESSAGE = "Erreur lors de la génération de nœud."
+TRUNCATED_ANSWER_MESSAGE = (
+    "La réponse du modèle a été coupée : augmentez la longueur maximale dans les Réglages."
+)
+TRUNCATED_FIXED_LENGTH_MESSAGE = (
+    "La réponse du modèle a été coupée avant la fin. Réessayez ou changez de modèle dans les Réglages."
+)
+UNUSABLE_ANSWER_MESSAGE = "La réponse du modèle est inutilisable. Réessayez."
 
 DEFAULT_DRAFT_INTERVAL_SECONDS = 0.15
 """Écart minimal entre deux brouillons publiés : chaque brouillon relit tout le JSON reçu."""
@@ -273,15 +279,6 @@ def extract_partial_node(prefix: str) -> Dict[str, Any]:
 # ---------------------------------------------------------------------------
 
 
-def is_simulated_client(llm_client: Any) -> bool:
-    """Vrai pour un client factice (aucun appel facturé, aucun usage à inscrire)."""
-    try:
-        return getattr(llm_client, "simulated", False) is True
-    except Exception:
-        logger.exception("Nature du client LLM indéterminée, traité comme facturé")
-        return False
-
-
 class GenerationStreamSink:
     """Reçoit les morceaux d'un appel diffusé et en publie brouillon, trace et coût engagé.
 
@@ -290,7 +287,8 @@ class GenerationStreamSink:
 
     Args:
         model_name: Modèle facturé (prix de ``LLMPricingService``).
-        publish: Reçoit chaque événement ``draft`` / ``trace`` (``None`` : rien n'est publié).
+        publish: Reçoit chaque événement ``sent`` / ``draft`` / ``trace`` (``None`` : rien n'est publié).
+        stopped_by_author: Dit si l'auteur a demandé l'arrêt (sinon : panne, délai, arrêt du serveur).
         pricing_service: Service de prix (``calculate_cost``) ; absent = coût 0.
         draft_interval_seconds: Écart minimal entre deux brouillons publiés.
         clock: Horloge monotone (tests).
@@ -301,11 +299,13 @@ class GenerationStreamSink:
         *,
         model_name: str,
         publish: Optional[PublishFn] = None,
+        stopped_by_author: Callable[[], bool] = lambda: False,
         pricing_service: Optional[Any] = None,
         draft_interval_seconds: float = DEFAULT_DRAFT_INTERVAL_SECONDS,
         clock: Callable[[], float] = time.monotonic,
     ) -> None:
         self.model_name = model_name
+        self.stopped_by_author = stopped_by_author
         self._publish = publish
         self._pricing_service = pricing_service
         self._draft_interval = max(0.0, draft_interval_seconds)
@@ -314,7 +314,7 @@ class GenerationStreamSink:
         self.started = False
         self.simulated = False
         self.completed = False
-        self.billed_costs: List[float] = []
+        self.billed_costs: List[BilledCall] = []
         self.prompt_tokens = 0
         self.completion_tokens = 0
         self.json_text = ""
@@ -349,11 +349,11 @@ class GenerationStreamSink:
         beaucoup dès que le prompt sort du cache du fournisseur.
         """
         if self.completed and self.billed_costs:
-            return sum(self.billed_costs)
+            return sum(call.cost_usd for call in self.billed_costs)
         if not self.started or self.simulated or self._pricing_service is None:
             return 0.0
         try:
-            cost = self._pricing_service.calculate_cost(
+            return self._pricing_service.calculate_cost(
                 model_name=self.model_name,
                 prompt_tokens=self.prompt_tokens,
                 completion_tokens=self.completion_tokens,
@@ -361,7 +361,6 @@ class GenerationStreamSink:
         except Exception:
             logger.exception("Coût engagé incalculable pour %s", self.model_name)
             return 0.0
-        return as_float(cost)
 
     @property
     def received_tokens(self) -> int:
@@ -388,7 +387,10 @@ class GenerationStreamSink:
         *,
         simulated: bool = False,
     ) -> None:
-        """Le prompt part : ses tokens sont engagés dès maintenant.
+        """Le prompt part : ses tokens sont engagés dès maintenant, et l'auteur le voit.
+
+        Le premier morceau peut tarder (raisonnement muet) ou ne jamais venir (modèle qui rend sa
+        réponse d'un bloc) : sans cet événement, le coût affiché resterait à 0 jusqu'à la fin.
 
         Args:
             prompt: Prompt utilisateur envoyé.
@@ -400,6 +402,7 @@ class GenerationStreamSink:
         if self._started_at is None:
             self._started_at = self._clock()
         self.prompt_tokens += self._count(prompt or "") + self._count(system_prompt or "")
+        self._emit({"type": "sent"})
 
     def feed(self, chunk: StreamChunk) -> None:
         """Reçoit un morceau du flux et publie ce qui a changé.
@@ -438,13 +441,13 @@ class GenerationStreamSink:
             # Réponse coupée par l'API : le client inscrit son usage réel s'il est donné.
             self.completed = True
 
-    def end_call(self, succeeded: bool) -> None:
-        """Le flux est allé au bout ; s'il a rendu un résultat, le client a inscrit l'usage réel.
+    def end_call(self, answered: bool) -> None:
+        """Le flux est allé au bout ; s'il a rendu une réponse, même inutilisable, le client l'a inscrite.
 
         Args:
-            succeeded: Le flux a rendu une réponse exploitable.
+            answered: Le flux a rendu une réponse.
         """
-        if succeeded:
+        if answered:
             self.completed = True
 
     def fail_call(self, error: BaseException) -> None:
@@ -513,12 +516,13 @@ def stream_generation_to(sink: GenerationStreamSink) -> Iterator[GenerationStrea
     """
     token = _current_sink.set(sink)
     try:
-        with capture_llm_cost() as sink.billed_costs:
-            yield sink
-    except asyncio.CancelledError as exc:
-        # Appel en échec ou client sans diffusion : aucun morceau n'a dit au puits qu'il est compté.
-        sink.completed = sink.completed or cancelled_after_recording(exc)
-        raise
+        with capture_llm_cost() as sink.billed_costs, interruptible_calls(sink.stopped_by_author) as interruption:
+            try:
+                yield sink
+            except asyncio.CancelledError:
+                # Appel en échec ou client sans diffusion : aucun morceau n'a dit au puits qu'il est compté.
+                sink.completed = sink.completed or interruption.recorded
+                raise
     finally:
         _current_sink.reset(token)
 
@@ -537,10 +541,10 @@ def describe_generation_error(exc: BaseException) -> Tuple[str, str]:
     failure = provider_failure(exc)
     if failure is not None:
         return str(failure), failure.event_code
-    if isinstance(exc, APIException):
+    if isinstance(exc, AuthorFacingError):
         return str(exc.detail), str(exc.code).lower()
     if isinstance(exc, (asyncio.TimeoutError, TimeoutError)):
-        return "Le modèle n'a pas répondu à temps.", "timeout"
+        return TIMED_OUT_MESSAGE, "timeout"
     # Les ``ValueError`` de nos services s'adressent à l'auteur. Celles du décodage et de Pydantic
     # héritent du même type mais citent des données internes.
     technical = (UnicodeError, json.JSONDecodeError, ValidationError)
@@ -548,6 +552,19 @@ def describe_generation_error(exc: BaseException) -> Tuple[str, str]:
         return str(exc), "validation"
     # Le détail d'une erreur imprévue reste dans le journal serveur.
     return INTERNAL_ERROR_MESSAGE, "internal"
+
+
+def unusable_answer_message(answer: object, *, length_is_a_setting: bool = True) -> str:
+    """Phrase pour l'auteur quand le modèle a répondu sans rien rendre d'utilisable.
+
+    Args:
+        answer: Ce que le client a rendu à la place de la réponse demandée ; son détail reste au journal.
+        length_is_a_setting: L'appel suit la longueur maximale des Réglages ; sinon, conseiller de
+            l'augmenter ne changerait rien.
+    """
+    if not isinstance(answer, UnusableAnswer) or answer.reason is not UnusableReason.OUTPUT_LIMIT:
+        return UNUSABLE_ANSWER_MESSAGE
+    return TRUNCATED_ANSWER_MESSAGE if length_is_a_setting else TRUNCATED_FIXED_LENGTH_MESSAGE
 
 
 def interrupted_usage_estimate(sink: GenerationStreamSink) -> Optional[Tuple[int, int]]:
@@ -561,6 +578,9 @@ def interrupted_usage_estimate(sink: GenerationStreamSink) -> Optional[Tuple[int
     return sink.prompt_tokens, sink.completion_tokens
 
 
+SERVER_STOPPED_MESSAGE = "Génération interrompue par l'arrêt du serveur"
+
+
 def record_interrupted_usage(
     sink: Optional[GenerationStreamSink],
     usage_service: Optional[Any],
@@ -568,7 +588,6 @@ def record_interrupted_usage(
     request_id: str,
     endpoint: str,
     error_message: str,
-    interrupted: bool = False,
 ) -> Optional[str]:
     """Inscrit au journal d'usage (``success=False``) un appel interrompu ou en erreur.
 
@@ -581,7 +600,6 @@ def record_interrupted_usage(
         request_id: Requête ou job de la génération.
         endpoint: Libellé d'usage.
         error_message: Raison de l'interruption.
-        interrupted: L'auteur a demandé l'arrêt (sinon : panne, délai, arrêt du serveur).
 
     Returns:
         ``call_id`` de la ligne inscrite, ou ``None`` s'il n'y avait rien à inscrire.
@@ -604,7 +622,7 @@ def record_interrupted_usage(
             endpoint=endpoint,
             error_message=error_message,
             response=sink.json_text or None,
-            interrupted=interrupted,
+            interrupted=sink.stopped_by_author(),
         )
     except Exception:
         logger.exception("Usage de la génération interrompue %s non inscrit", request_id)

@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import hashlib
 import logging
+import threading
 from dataclasses import asdict
 from typing import Annotated, Optional
 
@@ -21,7 +22,7 @@ from api.dependencies import (
     require_non_guest,
 )
 from api.routers.auth import get_current_user
-from api.schemas.dialogue import ContextSelection
+from models.context_selection import ContextSelection
 from services.scene_search_context import merge_scene_search
 from services.graph_prompt_preview import PreviewInput, split_prompt_sections
 from services.graph_prompt_context import GraphPromptContextFactory
@@ -35,16 +36,19 @@ from api.schemas.graph import (
     PromptPreviewSection,
 )
 from api.utils.graph_estimation import (
+    GraphEstimatePrompt,
     build_request_prompt,
     count_request_calls,
-    estimate_tokens_per_node,
+    estimate_opening_tokens,
+    request_tokens,
     resolve_model_and_provider,
 )
 from core.context.context_builder import ContextBuilder
 from services.configuration_service import ConfigurationService
 from services.llm_cost_estimation import usd_to_eur
 from services.llm_pricing_service import LLMPricingService
-from services.token_estimation_service import TokenEstimationService, capped_completion_tokens
+from services.opening_request import GenerateUnityDialogueRequest
+from services.token_estimation_service import TokenEstimationService
 
 logger = logging.getLogger(__name__)
 
@@ -55,14 +59,39 @@ _ALTERNATIVE_MODEL: dict[str, str] = {
 }
 
 
-# Cache estimation coût par hash (contexte + instructions + model_id), TTL 60s (AC #1 <1s).
-_estimate_cost_cache: TTLCache[str, dict] = TTLCache(maxsize=200, ttl=60)
+#: Derniers prompts construits : la barre d'état et le tiroir Contexte demandent le même au même moment.
+#: Peu d'entrées, chacune porte le prompt entier.
+_prompt_cache: TTLCache[str, GraphEstimatePrompt] = TTLCache(maxsize=16, ttl=60)
+#: Tenu pendant la construction : la seconde demande attend le prompt de la première au lieu de le refaire.
+_prompt_cache_lock = threading.Lock()
+
+#: Réglages qui changent le coût, pas le prompt.
+_COST_ONLY_FIELDS = {"reasoning_effort", "max_completion_tokens", "intent_notes"}
 
 
-def _estimate_cost_cache_key(request_payload: str, model_id: str, batch_count: int) -> str:
-    """Clé de cache pour estimate-cost : la requête, pas le prompt (coûteux à construire)."""
-    blob = f"{request_payload}|{model_id}|{batch_count}"
-    return hashlib.sha256(blob.encode("utf-8")).hexdigest()
+def _shared_prompt(
+    request_data: EstimateCostRequest,
+    model_id: str,
+    *,
+    prompt_context_factory: GraphPromptContextFactory,
+    context_builder: ContextBuilder,
+) -> GraphEstimatePrompt:
+    """Prompt de cette requête, construit une fois par demande et par version du GDD (bloquant)."""
+    request_key = request_data.model_dump_json(exclude=_COST_ONLY_FIELDS)
+    with _prompt_cache_lock:
+        key = hashlib.sha256(
+            f"{context_builder.gdd_revision}|{model_id}|{request_key}".encode("utf-8")
+        ).hexdigest()
+        prompt = _prompt_cache.get(key)
+        if prompt is None:
+            prompt = build_request_prompt(
+                request_data,
+                model_id,
+                prompt_context_factory=prompt_context_factory,
+                context_builder=context_builder,
+            )
+            _prompt_cache[key] = prompt
+    return prompt
 
 
 router = APIRouter()
@@ -82,7 +111,7 @@ async def estimate_cost(
     prompt_context_factory: Annotated[
         GraphPromptContextFactory, Depends(get_graph_prompt_context_factory)
     ],
-    request_id: Annotated[str, Depends(get_request_id)] = None,
+    request_id: Annotated[str, Depends(get_request_id)],
 ) -> EstimateCostResponse:
     """Estime le coût LLM avant génération (pas d'appel LLM).
 
@@ -91,26 +120,22 @@ async def estimate_cost(
     LLMPricingService.
     """
     try:
-        model_id, provider = resolve_model_and_provider(
-            request_data.llm_model_identifier,
-            config_service,
-        )
+        model_id, provider = resolve_model_and_provider(request_data.llm_model_identifier)
         # Une demande sans rien à écrire reste annoncée au prix d'un nœud.
         batch_count = max(1, count_request_calls(request_data))
-        cache_key = _estimate_cost_cache_key(
-            request_data.model_dump_json(), model_id, batch_count
-        )
-        cached = _estimate_cost_cache.get(cache_key)
-        if cached is not None:
-            return EstimateCostResponse(**cached)
-        prompt_tokens_per_node, completion_tokens_per_node = await asyncio.to_thread(
-            estimate_tokens_per_node,
-            request_data,
-            model_id,
-            token_service=token_service,
-            prompt_context_factory=prompt_context_factory,
-            context_builder=context_builder,
-        )
+
+        def tokens_per_node() -> tuple[int, int]:
+            prompt = _shared_prompt(
+                request_data,
+                model_id,
+                prompt_context_factory=prompt_context_factory,
+                context_builder=context_builder,
+            )
+            return request_tokens(
+                prompt, request_data, model_id, config_service=config_service, token_service=token_service
+            )
+
+        prompt_tokens_per_node, completion_tokens_per_node = await asyncio.to_thread(tokens_per_node)
         # Un nœud = un appel LLM : le prompt complet est renvoyé à chaque fois.
         prompt_tokens = prompt_tokens_per_node * batch_count
         total_completion_tokens = completion_tokens_per_node * batch_count
@@ -157,7 +182,8 @@ async def estimate_cost(
                 else:
                     cost_difference_pct = 0.0
 
-        response = EstimateCostResponse(
+        return EstimateCostResponse(
+            estimated_cost_usd=cost_usd,
             estimated_cost_eur=estimated_cost_eur,
             prompt_tokens=prompt_tokens,
             completion_tokens=total_completion_tokens,
@@ -170,8 +196,6 @@ async def estimate_cost(
             alternative_cost_eur=alternative_cost_eur,
             cost_difference_pct=cost_difference_pct,
         )
-        _estimate_cost_cache[cache_key] = response.model_dump()
-        return response
     except Exception as e:
         logger.exception(
             "Erreur lors de l'estimation de coût (request_id: %s): %s",
@@ -185,24 +209,64 @@ async def estimate_cost(
         )
 
 
+@router.post(
+    "/opening/estimate-cost",
+    response_model=EstimateCostResponse,
+    status_code=status.HTTP_200_OK,
+)
+async def estimate_opening_cost(
+    request_data: GenerateUnityDialogueRequest,
+    config_service: Annotated[ConfigurationService, Depends(get_config_service)],
+    token_service: Annotated[TokenEstimationService, Depends(get_token_estimation_service)],
+    pricing_service: Annotated[LLMPricingService, Depends(get_llm_pricing_service)],
+    prompt_context_factory: Annotated[
+        GraphPromptContextFactory, Depends(get_graph_prompt_context_factory)
+    ],
+) -> EstimateCostResponse:
+    """Estime le coût de la première réplique d'une scène (pas d'appel LLM).
+
+    Reçoit la demande d'``opening/jobs`` et la juge comme lui : même prompt, même calcul que
+    le contrôle de budget, et 422 pour une demande que la génération refuserait.
+    """
+    model_id, provider = resolve_model_and_provider(request_data.llm_model_identifier)
+    prompt_tokens, completion_tokens = await asyncio.to_thread(
+        estimate_opening_tokens,
+        request_data,
+        config_service=config_service,
+        token_service=token_service,
+        prompt_context_factory=prompt_context_factory,
+    )
+    cost_usd = pricing_service.calculate_cost(model_id, prompt_tokens, completion_tokens)
+    return EstimateCostResponse(
+        estimated_cost_usd=cost_usd,
+        estimated_cost_eur=usd_to_eur(cost_usd),
+        prompt_tokens=prompt_tokens,
+        completion_tokens=completion_tokens,
+        model_id=model_id,
+        provider=provider,
+    )
+
+
 def _preview_from_request(
     request_data: EstimateCostRequest,
     model_id: str,
     *,
+    config_service: ConfigurationService,
     token_service: TokenEstimationService,
     pricing_service: LLMPricingService,
     prompt_context_factory: GraphPromptContextFactory,
     context_builder: ContextBuilder,
 ) -> PromptPreviewResponse:
     """Construit l'aperçu (bloquant) : prompt de l'estimation, puis découpage par section."""
-    prompt = build_request_prompt(
+    prompt = _shared_prompt(
         request_data,
         model_id,
         prompt_context_factory=prompt_context_factory,
         context_builder=context_builder,
     )
-    prompt_tokens, completion_tokens = token_service.estimate_tokens(prompt.full_prompt, model_id)
-    completion_tokens = capped_completion_tokens(completion_tokens, request_data.max_completion_tokens)
+    prompt_tokens, completion_tokens = request_tokens(
+        prompt, request_data, model_id, config_service=config_service, token_service=token_service
+    )
     built = prompt.built
     if built is None or prompt.dramatis is None or prompt.prompt_context is None:
         raise ValueError("Aperçu indisponible : contexte de génération non résolu")
@@ -246,9 +310,7 @@ def _preview_from_request(
         context_budget_auto=request_data.max_context_tokens is None,
         reasoning_effort=request_data.reasoning_effort,
         raw_prompt=prompt.full_prompt,
-        structured_prompt=(
-            structured.model_dump() if hasattr(structured, "model_dump") else None
-        ),
+        structured_prompt=structured.model_dump() if structured is not None else None,
         abridged_fiches=cuts.abridged,
         removed_fiches=cuts.removed,
     )
@@ -269,7 +331,7 @@ async def prompt_preview(
     prompt_context_factory: Annotated[
         GraphPromptContextFactory, Depends(get_graph_prompt_context_factory)
     ],
-    request_id: Annotated[str, Depends(get_request_id)] = None,
+    request_id: Annotated[str, Depends(get_request_id)],
 ) -> PromptPreviewResponse:
     """Aperçu du prompt de la prochaine suite, par section (tiroir Contexte, story 20.25).
 
@@ -278,14 +340,12 @@ async def prompt_preview(
     """
     require_non_guest(current_user)
     try:
-        model_id, _provider = resolve_model_and_provider(
-            request_data.llm_model_identifier,
-            config_service,
-        )
+        model_id, _provider = resolve_model_and_provider(request_data.llm_model_identifier)
         return await asyncio.to_thread(
             _preview_from_request,
             request_data,
             model_id,
+            config_service=config_service,
             token_service=token_service,
             pricing_service=pricing_service,
             prompt_context_factory=prompt_context_factory,

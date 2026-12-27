@@ -5,13 +5,18 @@ from datetime import date, datetime, tzinfo, UTC
 from typing import Any, Dict, Iterable, List, Optional, Sequence, Tuple
 from uuid import uuid4
 
-from models.llm_usage import NOT_NODE_GENERATION_ENDPOINTS, LLMUsageRecord
-from services.llm_call_provenance import report_llm_call, report_llm_cost
+from models.llm_usage import LLMUsageRecord
+from services.llm_call_provenance import BilledCall, report_llm_call, report_llm_cost
 from services.llm_cost_estimation import USD_TO_EUR_RATE
 from services.llm_pricing_service import LLMPricingService
 from services.llm_usage_action import action_for_new_call
 from services.llm_usage_stats import UsageCall, aware, calls_in_period, group_calls
-from services.repositories.llm_usage_repository import ILLMUsageRepository, LLMUsageCostLine
+from services.repositories.llm_usage_repository import (
+    ILLMUsageRepository,
+    LLMUsageCostLine,
+    is_same_dialogue,
+    wrote_its_node,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -21,9 +26,7 @@ def _count_generated_nodes(lines: Iterable[LLMUsageCostLine]) -> int:
 
     Un appel réussi jamais rattaché à sa réplique (anciens relevés) compte pour une.
     """
-    generations = [
-        line for line in lines if line.endpoint not in NOT_NODE_GENERATION_ENDPOINTS
-    ]
+    generations = [line for line in lines if wrote_its_node(line)]
     named = {line.node_id for line in generations if line.node_id}
     return len(named) + sum(1 for line in generations if not line.node_id and line.success)
 
@@ -125,7 +128,7 @@ class LLMUsageService:
             Le ``call_id`` du record persisté, ou None si l'enregistrement a échoué.
         """
         try:
-            from api.middleware.billable_user_context import get_billable_user_id
+            from services.billable_user import get_billable_user_id
 
             billable_uid = get_billable_user_id()
             # Coût des tokens facturés, succès ou non. Une erreur API ne rend aucun token :
@@ -177,7 +180,7 @@ class LLMUsageService:
             self.repository.save(record)
             if success:
                 report_llm_call(call_id)
-            report_llm_cost(estimated_cost)
+            report_llm_cost(BilledCall(estimated_cost, prompt_tokens, completion_tokens))
             
             # Mettre à jour le budget dès que l'appel a été facturé : une réponse reçue mais
             # inexploitable (refus, tronquée, mal formée) coûte autant qu'une réussie.
@@ -207,7 +210,7 @@ class LLMUsageService:
         self,
         call_id: str,
         dialogue_id: str,
-        node_id: str,
+        node_id: Optional[str],
         template_id: Optional[str] = None,
         template_name: Optional[str] = None,
     ) -> None:
@@ -219,7 +222,7 @@ class LLMUsageService:
         Args:
             call_id: Identifiant de l'appel LLM déjà tracké.
             dialogue_id: ID du dialogue à associer.
-            node_id: ID du nœud généré à associer.
+            node_id: ID du nœud généré à associer ; ``None`` : l'appel n'a pas produit de nœud.
             template_id: Template appliqué (UUID ou slug), optionnel.
             template_name: Nom snapshoté du template, optionnel.
         """
@@ -269,7 +272,7 @@ class LLMUsageService:
 
     def annotate_calls(
         self,
-        annotations: Sequence[Tuple[str, str]],
+        annotations: Sequence[Tuple[str, Optional[str]]],
         dialogue_id: str,
         template_id: Optional[str] = None,
         template_name: Optional[str] = None,
@@ -342,7 +345,7 @@ class LLMUsageService:
             if r.dialogue_id in accepted
             and r.node_id == node_id
             and not r.deleted
-            and r.endpoint not in NOT_NODE_GENERATION_ENDPOINTS
+            and wrote_its_node(r)
         ]
         if not candidates:
             return NodeGenerationLookup(record=None)
@@ -352,7 +355,7 @@ class LLMUsageService:
         )
         return NodeGenerationLookup(record=chosen, legacy_ambiguous=legacy_ambiguous)
 
-    def mark_node_deleted(self, node_id: str, dialogue_id: Optional[str] = None) -> bool:
+    def mark_node_deleted(self, node_id: str, dialogue_id: str) -> bool:
         """Marque un nœud comme supprimé dans l'historique des coûts.
 
         Passe deleted=True sur tous les records encore actifs du nœud (un nœud régénéré
@@ -360,8 +363,7 @@ class LLMUsageService:
 
         Args:
             node_id: ID du nœud supprimé du graphe.
-            dialogue_id: Limite aux records de ce dialogue (recommandé : les ``node_id``
-                ne sont uniques que dans un dialogue).
+            dialogue_id: Dialogue du nœud : les ``node_id`` ne sont uniques que dans un dialogue.
 
         Returns:
             True si au moins un record a été mis à jour, False sinon.
@@ -397,8 +399,8 @@ class LLMUsageService:
         grouped: Dict[str, List[LLMUsageCostLine]] = {}
         for line in self.repository.get_cost_lines():
             if line.dialogue_id:
-                grouped.setdefault(line.dialogue_id, []).append(line)
-        summaries = []
+                grouped.setdefault(line.dialogue_id.removesuffix(".json"), []).append(line)
+        summaries: List[Dict[str, Any]] = []
         for dialogue_id, lines in grouped.items():
             total_cost_eur = round(
                 sum(line.estimated_cost for line in lines) * USD_TO_EUR_RATE, 8
@@ -432,7 +434,7 @@ class LLMUsageService:
             - breakdown: list[dict] (NodeCostEntry)
         """
         records = sorted(
-            (line for line in self.repository.get_cost_lines() if line.dialogue_id == dialogue_id),
+            (line for line in self.repository.get_cost_lines() if is_same_dialogue(line.dialogue_id, dialogue_id)),
             key=lambda line: line.timestamp,
         )
         
@@ -455,7 +457,7 @@ class LLMUsageService:
                 "cost_eur": round(r.estimated_cost * USD_TO_EUR_RATE, 8),
                 "success": r.success,
                 "deleted": r.deleted,
-                "node_generation": r.endpoint not in NOT_NODE_GENERATION_ENDPOINTS,
+                "node_generation": wrote_its_node(r),
                 "fallback_from": r.fallback_from,
                 "fallback_reason": r.fallback_reason,
             }

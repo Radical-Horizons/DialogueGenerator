@@ -8,6 +8,7 @@ import type { NodeType } from '../../store/types/graphState'
 import { applyNodeFilters } from './graphFilterUtils'
 import { theme } from '../../theme'
 import { redesignBackdrop, redesignShadow } from '../../theme/redesignTokens'
+import { layer } from '../../theme/layers'
 
 const NODE_TYPE_LABELS: Record<NodeType, string> = {
   dialogue: 'Dialogue',
@@ -113,7 +114,7 @@ export function GraphFiltersPanel({ isOpen, onClose }: GraphFiltersPanelProps) {
         alignItems: 'flex-start',
         justifyContent: 'center',
         paddingTop: '15vh',
-        zIndex: 10001,
+        zIndex: layer.dialog,
       }}
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose()

@@ -7,8 +7,9 @@ import { useGddRevisionStore } from '../../store/gddRevisionStore'
 import type { GddNotionSyncUiRunResult } from '../../hooks/useGddNotionSyncUi'
 import { getErrorMessage } from '../../types/errors'
 import { ModalFocusTrap } from '../shared/ModalFocusTrap'
-import { buttonStyle } from './gddNotionSyncStyles'
+import { buttonBox, buttonStyle } from './gddNotionSyncStyles'
 import { redesignBackdrop, redesignShadow } from '../../theme/redesignTokens'
+import { layer } from '../../theme/layers'
 
 export interface GddNotionSyncRestoreModalProps {
   restoreTargetId: string
@@ -40,7 +41,7 @@ export function GddNotionSyncRestoreModal({
         style={{
           position: 'fixed',
           inset: 0,
-          zIndex: 2100,
+          zIndex: layer.nestedModal,
           backgroundColor: redesignBackdrop.a65,
           display: 'flex',
           alignItems: 'center',
@@ -119,7 +120,8 @@ export function GddNotionSyncRestoreModal({
                   }
                 })
               }}
-              style={buttonStyle(busy, true)}
+              className="dg-btn-primary"
+              style={buttonBox}
             >
               Confirmer la restauration
             </button>

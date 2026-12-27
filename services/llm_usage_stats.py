@@ -275,8 +275,8 @@ def models_present(calls: Sequence[UsageCall]) -> List[str]:
 def accounts_present(calls: Sequence[UsageCall]) -> List[Optional[str]]:
     """Comptes qui ont appelé un modèle, par ordre alphabétique ; ``None`` en dernier."""
     accounts = {c.account for c in calls}
-    named: List[Optional[str]] = sorted((a for a in accounts if a is not None), key=str.casefold)
-    return named + ([None] if None in accounts else [])
+    named = sorted((a for a in accounts if a is not None), key=str.casefold)
+    return [*named, *([None] if None in accounts else [])]
 
 
 def account_label(account: Optional[str]) -> str:

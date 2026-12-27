@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import pytest
 
-from api.schemas.dialogue import ContextSelection
+from models.context_selection import ContextSelection
 from core.context.context_builder import ContextBuilder
 from services.context_token_budget import compute_context_selection_token_metrics
 from constants import Defaults

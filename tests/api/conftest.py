@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 from pathlib import Path
-from typing import Iterator
+from typing import Any, Callable, Iterator
 from unittest.mock import MagicMock
 
 import pytest
@@ -15,9 +15,23 @@ from api.dependencies import (
 )
 from api.main import app
 from api.routers.auth import get_current_user
+from core.prompt.prompt_engine import BuiltPrompt
 from services.configuration_service import ConfigurationService
+from services.opening_request import GenerateUnityDialogueRequest
 from services.repositories.sqlite.connection import DatabaseConnection
+from tests.api.guest_support import Site
 from tests.api.llm_usage_support import Usage
+
+
+@pytest.fixture
+def opening_prompt() -> Callable[..., BuiltPrompt]:
+    """Prompt de la première réplique d'une scène, tel que le modèle le reçoit, depuis les champs de la demande."""
+
+    def build(**fields: Any) -> BuiltPrompt:
+        factory = app.state.container.get_graph_prompt_context_factory()
+        return factory.build_opening(GenerateUnityDialogueRequest(**fields))
+
+    return build
 
 
 @pytest.fixture
@@ -49,3 +63,19 @@ def usage(client: TestClient, tmp_path: Path, isolated_app_database: DatabaseCon
             get_current_user,
         ):
             app.dependency_overrides.pop(dependency, None)
+
+
+@pytest.fixture
+def site(seeded_auth_client: TestClient, tmp_path: Path) -> Iterator[Site]:
+    """Site public sans aucune scène, authentification stricte."""
+    scenes = tmp_path / "Assets" / "Dialogue"
+    scenes.mkdir(parents=True)
+    config = MagicMock(spec=ConfigurationService)
+    config.get_unity_dialogues_path.return_value = scenes
+    config.get_unity_layouts_path.return_value = tmp_path / "Assets" / "Layouts"
+    config.get_unity_journal_path.return_value = tmp_path / "Assets" / "Journal"
+    app.dependency_overrides[get_config_service] = lambda: config
+    try:
+        yield Site(seeded_auth_client, scenes)
+    finally:
+        app.dependency_overrides.pop(get_config_service, None)

@@ -11,7 +11,6 @@ import * as graphAPI from '../api/graph'
 vi.mock('../api/graph', () => ({
   generateNode: vi.fn(),
   detectContextDropping: vi.fn(),
-  saveGraphAndWrite: vi.fn(),
   validateGraph: vi.fn(),
 }))
 

@@ -21,7 +21,7 @@ import { useReplyComparisonStore } from '../../../store/replyComparisonStore'
 import { useGraphViewStore } from '../../../store/graphViewStore'
 import { SCRIPT_PATH_STORAGE_PREFIX, useScriptPathStore } from '../../../store/scriptPathStore'
 import type { UnityDialogueMetadata } from '../../../types/api'
-import type { SaveGraphResponse } from '../../../types/graph'
+import type { SaveOutcome } from '../../../types/graph'
 import { GENERAL_SHORTCUTS } from '../../../utils/generalShortcuts'
 import { usePlayStore } from '../../../store/playStore'
 import { resetSceneHomeStore, useSceneHomeStore } from '../../../store/sceneHomeStore'
@@ -370,12 +370,17 @@ describe('SceneShell (story 20.5, lot A)', () => {
     expect(useNewSceneStore.getState().error).toBeNull()
   })
 
-  it('invité : ni « + » ni bouton, la lecture seule est dite', async () => {
+  it('invité : ni « + » ni bouton', async () => {
     useAuthStore.setState({ user: { id: 'g', username: 'guest', role: 'guest', is_active: true } })
     renderShell('/scene')
-    const home = await screen.findByTestId('scene-home')
-    expect(within(home).getByText('Lecture seule : la création de scènes demande un compte.')).toBeInTheDocument()
+    await screen.findByTestId('scene-home')
     expect(screen.queryByRole('button', { name: /Nouvelle scène/ })).toBeNull()
+  })
+
+  it('invité, scène fermée ou absente : le même message, qui propose aussi le compte', async () => {
+    useAuthStore.setState({ user: { id: 'g', username: 'guest', role: 'guest', is_active: true } })
+    renderShell('/scene?scene=disparue&vue=graphe')
+    expect(await screen.findByRole('alert')).toHaveTextContent('Cette scène est introuvable, ou demande un compte.')
   })
 
   it('scène introuvable : message, classeur, graphe jamais monté (rien chargé ni enregistré)', async () => {
@@ -598,6 +603,15 @@ describe('SceneShell (story 20.5, lot A)', () => {
     await waitFor(() => expect(location()).toBe('/scene?scene=forgeron&vue=graphe'))
   })
 
+  it('une demande d’édition que rien n’a servie tombe au clic suivant', async () => {
+    renderShell('/scene?scene=forgeron&vue=graphe')
+    await screen.findByTestId('graph-editor-stub')
+    act(() => useGraphViewStore.getState().requestNodeEdit('hors-ecran'))
+    expect(useGraphViewStore.getState().nodeEditRequest).toBe('hors-ecran')
+    fireEvent.pointerDown(document.body)
+    expect(useGraphViewStore.getState().nodeEditRequest).toBeNull()
+  })
+
   it('Script : CTRL+CLIC sur une réplique absente du graphe montre la vue Graphe seule', async () => {
     useGraphViewStore.getState().clearFocus()
     useGraphStore.setState({
@@ -664,7 +678,7 @@ describe('SceneShell (story 20.5, lot A)', () => {
     // (`useDialogueLoader.leaveScene.test.ts`) ; plus de garde lien par lien.
     renderShell('/scene?scene=forgeron&vue=graphe')
     await screen.findByTestId('graph-editor-stub')
-    const saveDialogue = vi.fn(async () => ({}) as SaveGraphResponse)
+    const saveDialogue = vi.fn(async () => ({}) as SaveOutcome)
     act(() => {
       useGraphStore.setState({ hasUnsavedChanges: true, documentId: 'forgeron.json', clientSeq: 7, saveDialogue })
     })
@@ -680,8 +694,8 @@ describe('SceneShell (story 20.5, lot A)', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Menu utilisateur marc' }))
     expect(screen.getByText('Connecté en tant que')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Changer mon mot de passe' })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Déconnexion' })).toBeInTheDocument()
+    expect(screen.getByRole('menuitem', { name: 'Changer mon mot de passe' })).toBeInTheDocument()
+    expect(screen.getByRole('menuitem', { name: 'Déconnexion' })).toBeInTheDocument()
   })
 
   it('invité : « CONNEXION » au lieu de la pastille, pas de réglages', async () => {
@@ -978,6 +992,8 @@ describe('SceneShell — classeur en rail et en tiroir, CTRL+\\ (story 20.5, lot
     const home = within(header).getByRole('link', { name: 'Toutes les scènes' })
     expect(home).toHaveStyle({ width: '44px', height: '44px' })
     expect(within(header).getByTestId('scene-breadcrumb-title')).toHaveTextContent('Forgeron')
+    // Seul titre de la page : la fiche repliée du téléphone ne le répète pas.
+    expect(screen.getAllByRole('heading', { level: 1 })).toEqual([within(header).getByTestId('scene-breadcrumb-title')])
     expect(within(header).getByTestId('scene-header-search')).toHaveStyle({ width: '44px', height: '44px' })
     // ⋯ prend la place de CLASSEUR et ouvre le même tiroir.
     const more = within(header).getByRole('button', { name: "Plus d'actions" })
@@ -1256,7 +1272,7 @@ describe('SceneShell — palette CTRL+K (story 20.25, lot C)', () => {
     for (const key of shortcuts) expect(table).toContain(key)
   })
 
-  it('invité : ni Réglages, ni Usage et coûts, ni Nouvelle scène, ni Contexte', async () => {
+  it('invité : les vues et la lecture seulement, rien vers un écran fermé', async () => {
     useAuthStore.setState({ user: { id: 'g', username: 'guest', role: 'guest', is_active: true } })
     renderShell('/scene?scene=forgeron&vue=graphe')
     await screen.findByTestId('graph-editor-stub')
@@ -1268,8 +1284,6 @@ describe('SceneShell — palette CTRL+K (story 20.25, lot C)', () => {
       'Vue Jouer',
       'Lentille Technique',
       'Mode focus',
-      'Fiches du GDD',
-      "Profils d'auteur",
     ])
   })
 
@@ -1765,6 +1779,7 @@ describe('SceneShell — revue en série (story 20.12 lot C)', () => {
     prompt_tokens: 0,
     completion_tokens: 0,
     estimated_cost_eur: 0,
+    spent_tokens: 0,
     spent_cost_eur: 0,
   }
 
@@ -2098,8 +2113,16 @@ describe('SceneShell : Comparer deux répliques (story 12.2)', () => {
   const goTo = async (title: string) =>
     fireEvent.click(await screen.findByRole('button', { name: `Aller à « ${title} »` }))
 
-  it.each(['writer', 'guest'])('palette (%s) : réplique sélectionnée, sinon dernière lue', async (role) => {
-    useAuthStore.setState({ user: { id: 'u', username: 'u', role, is_active: true } as never })
+  it('palette, invité : la comparaison est fermée', async () => {
+    useAuthStore.setState({ user: { id: 'g', username: 'guest', role: 'guest', is_active: true } as never })
+    renderShell('/scene?scene=forgeron&vue=script')
+    await screen.findByTestId('script-view')
+    fireEvent.keyDown(window, { key: 'k', ctrlKey: true })
+    expect(within(screen.getByRole('list', { name: 'Commandes de la palette' })).getByText('Vue Script')).toBeInTheDocument()
+    expect(paletteCompare()).toBeUndefined()
+  })
+
+  it('palette : réplique sélectionnée, sinon dernière lue', async () => {
     renderShell('/scene?scene=forgeron&vue=script')
     await screen.findByTestId('script-view')
     act(() => useGraphStore.setState({ selectedNodeId: null }))

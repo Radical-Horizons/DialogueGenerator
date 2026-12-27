@@ -13,11 +13,7 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional
 from uuid import UUID, uuid4
 
-from api.schemas.author_profile import (
-    AuthorProfile,
-    AuthorProfileMetadata,
-    PrebuiltAuthorProfile,
-)
+from models.author_profile import AuthorProfile, AuthorProfileMetadata, PrebuiltAuthorProfile
 from services.atomic_io import write_text_atomic
 
 logger = logging.getLogger(__name__)

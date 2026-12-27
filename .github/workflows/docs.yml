@@ -1,0 +1,33 @@
+# Une PR qui ne touche que la documentation ne lance pas `ci.yml` (`paths-ignore`) : ce contrôle prend
+# le relais, sans charger l'application. Les chemins sont ceux que `ci.yml` ignore, hors GDD
+# (`tests/test_ci_workflows.py` le vérifie).
+name: Documentation
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "docs/**/*.md"
+      - "docs/design/**"
+      - "_bmad-output/**"
+      - "*.md"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: docs-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  liens:
+    name: Liens et règles
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: ./.github/actions/python-deps
+
+      - name: Liens, pages citées et règles du harnais
+        run: python -m pytest --noconftest tests/test_docs_links.py tests/test_claude_rules_frontmatter.py -q --tb=short

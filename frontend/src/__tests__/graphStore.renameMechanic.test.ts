@@ -9,12 +9,12 @@ import { documentToGraph } from '../utils/documentToGraph'
 import { normalizeTestBars } from '../utils/graphNormalizers'
 import { toTextCardsWorkingLayout } from '../utils/syncDocLayout'
 import { buildSavePayload } from '../utils/graphSavePayload'
-import { generatedKey, useWriteSlotStore } from '../store/writeSlotStore'
+import { useWriteSlotStore } from '../store/writeSlotStore'
+import { generatedKey } from '../store/writeSlot/model'
 import { renameMechanicInStore } from '../store/utils/renameMechanic'
 import { parseBindingsFromDocument } from '../utils/dialogueFlagBindings'
 
-vi.mock('../api/graph', () => ({
-}))
+vi.mock('../api/graph', () => ({}))
 
 const DOCUMENT = {
   schemaVersion: '1.1.0',
@@ -64,7 +64,6 @@ function load(edit?: (document: typeof DOCUMENT) => void) {
     document,
     layout,
     dialogueFlagBindings: parseBindingsFromDocument(document),
-    flagsDirty: false,
     undoStack: [],
     redoStack: [],
     hasUnsavedChanges: false,
@@ -99,6 +98,17 @@ describe('graphStore — renommer une mécanique (story 20.19 lot B)', () => {
     expect(state().undoStack).toHaveLength(1)
   })
 
+  it('flag : la condition d’ancien format suit, « NOT » gardé ; une expression reste telle quelle', () => {
+    load((document) => {
+      Object.assign(document.nodes[0].choices![0], { condition: 'NOT dette_reglee' })
+      Object.assign(document.nodes[0].choices![1], { condition: 'startState == 1' })
+    })
+    expect(renameMechanicInStore(state, 'flag', 'DETTE_REGLEE', 'CADRAN_EMPORTE')).toBe(5)
+    const choices = saved().nodes[0].choices as unknown as Array<{ condition?: string }>
+    expect(choices.map((choice) => choice.condition)).toEqual(['NOT CADRAN_EMPORTE', 'startState == 1'])
+    expect(state().undoStack).toHaveLength(1)
+  })
+
   it('flag : condition, effet, POSE et déclaration en une étape ; CTRL+Z rend aussi la déclaration', () => {
     const before = JSON.stringify(saved())
     expect(renameMechanicInStore(state, 'flag', 'DETTE_REGLEE', 'CADRAN_EMPORTE')).toBe(4)
@@ -109,7 +119,7 @@ describe('graphStore — renommer une mécanique (story 20.19 lot B)', () => {
     expect(document.nodes[0].choices![0].choiceEffects![0].flagId).toBe('CADRAN_EMPORTE')
     expect(document.dialogueFlags.map((flag) => flag.flagId)).toEqual(['CADRAN_EMPORTE', 'AUTRE'])
     expect(state().undoStack).toHaveLength(1)
-    expect(state().flagsDirty).toBe(true)
+    expect(state().hasUnsavedChanges).toBe(true)
 
     state().undo()
     expect(JSON.stringify(saved())).toBe(before)

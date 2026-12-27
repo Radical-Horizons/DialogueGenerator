@@ -75,8 +75,7 @@ describe('computeOptionDiagnostics', () => {
     expect(inRange.withinLengthTarget).toBe(true)
   })
 
-  it('lit la forme réelle de la génération : un tableau nu de nœuds', () => {
-    // `render_unity_nodes` renvoie `json.dumps(nodes)`, sans enveloppe.
+  it('lit la forme d’une option : un tableau nu de nœuds', () => {
     const arrayForm = JSON.stringify([
       { id: 'START', speaker: 'Grish', line: 'Salut voyageur', choices: [{ text: 'a' }] },
       { id: 'N2', speaker: 'Autre', line: 'Suite' },

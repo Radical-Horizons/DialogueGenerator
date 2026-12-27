@@ -3,7 +3,8 @@
 Une mécanique est un trait (``choices[].traitRequirements[].trait``), la compétence d'un test
 (partie ``Compétence`` de ``Caractéristique+Compétence:DD``, sur la réponse et sur le nœud) ou un
 flag (``flagId`` des atomes de condition du nœud et de la réponse, des effets de la réponse,
-``consequences.flag`` du nœud et ``dialogueFlags[].flagId``).
+``condition`` de la réponse dans l'ancien format, ``consequences.flag`` du nœud et
+``dialogueFlags[].flagId``).
 
 Ce module est la définition unique des occurrences. Miroir front :
 ``frontend/src/utils/mechanicsOccurrences.ts`` ; attendus partagés
@@ -18,26 +19,28 @@ from __future__ import annotations
 import logging
 import math
 import re
-import unicodedata
 from copy import deepcopy
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Dict, Iterable, List, Literal, Mapping, Optional, Sequence, Tuple
+from typing import Any, Dict, Iterable, Iterator, List, Literal, Mapping, Optional, Sequence, Tuple
 
-from services.document_persistence_service import (
-    DialogueAccessDeniedError,
-    DialogueNotFoundError,
-    DialogueRevisionConflictError,
-)
+from services.dialogue_access import DialogueAccessDeniedError
+from services.scene_files import DialogueNotFoundError, DialogueRevisionConflictError
+from utils.text_folding import comparable_name
 from services.trait_gender_aliases import gender_aliases
+from services.unity_export_normalizer import split_legacy_condition
 
 MechanicKind = Literal["trait", "skill", "flag"]
 
-OccurrenceField = Literal["trait", "test", "condition", "effect", "pose", "declaration"]
+OccurrenceField = Literal[
+    "trait", "test", "condition", "legacy_condition", "effect", "pose", "declaration"
+]
 
 # Longueur de l'extrait d'une réplique (en caractères Unicode, comme ``Array.from`` du front).
 EXCERPT_MAX = 80
 
+#: Format de ``consequences.flag`` dans le schéma Unity.
+_POSED_FLAG = re.compile(r"^[A-Z][A-Z0-9_]*$")
 _WHITESPACE = re.compile(r"\s+")
 
 logger = logging.getLogger(__name__)
@@ -52,9 +55,7 @@ def fold(text: str) -> str:
     Returns:
         La valeur repliée.
     """
-    decomposed = unicodedata.normalize("NFD", text)
-    without_marks = "".join(char for char in decomposed if not unicodedata.combining(char))
-    return _WHITESPACE.sub("", without_marks.lower())
+    return _WHITESPACE.sub("", comparable_name(text))
 
 
 @dataclass(frozen=True)
@@ -66,9 +67,11 @@ class MechanicOccurrence:
         excerpt: Début de la réplique (sinon son titre, sinon son id).
         choice_index: Index de la réponse ; ``None`` sur le nœud.
         choice_key: ``choiceKeyOf`` de la réponse ; ``None`` sur le nœud.
-        field: ``trait`` | ``test`` | ``condition`` | ``effect`` | ``pose`` | ``declaration``.
+        field: ``trait`` | ``test`` | ``condition`` | ``legacy_condition`` | ``effect`` |
+            ``pose`` | ``declaration``.
         path: Chemin pointé dans le document (``nodes.3.choices.0.test``).
-        value: Valeur actuelle (la compétence seule pour un test).
+        value: Valeur actuelle (la compétence seule pour un test, le flag seul, sans ``NOT``,
+            pour une condition d'ancien format).
     """
 
     node_id: Optional[str]
@@ -141,18 +144,57 @@ def split_test(value: str) -> Optional[_TestParts]:
     return _TestParts(prefix=head[: plus + 1], skill=head[plus + 1 :], suffix=suffix)
 
 
-def _atom_flag_paths(
-    block: Any, base: str
-) -> Iterable[Tuple[str, Dict[str, Any]]]:
-    """Atomes porteurs d'un ``flagId`` d'un bloc de conditions ``{combinator, items}``."""
-    if not isinstance(block, dict):
-        return
-    items = block.get("items")
-    if not isinstance(items, list):
-        return
-    for index, atom in enumerate(items):
-        if isinstance(atom, dict) and isinstance(atom.get("flagId"), str):
-            yield f"{base}.items.{index}.flagId", atom
+#: Une mécanique écrite quelque part : champ, chemin dans le document, valeur.
+_Place = Tuple[OccurrenceField, str, Any]
+
+
+def _objects(holder: Any, key: str) -> Iterator[Tuple[int, Mapping[str, Any]]]:
+    """Objets de la liste ``holder[key]`` avec leur rang ; rien si elle est absente ou mal formée."""
+    items = holder.get(key) if isinstance(holder, Mapping) else None
+    for index, item in enumerate(items if isinstance(items, list) else []):
+        if isinstance(item, Mapping):
+            yield index, item
+
+
+def _tested_skill(holder: Mapping[str, Any], base: str) -> Iterator[_Place]:
+    """Compétence du test d'une réplique ou d'une réponse."""
+    test = holder.get("test")
+    parts = split_test(test) if isinstance(test, str) else None
+    if parts is not None:
+        yield "test", f"{base}.test", parts.skill
+
+
+def _condition_flags(holder: Mapping[str, Any], base: str) -> Iterator[_Place]:
+    """Flags lus par les conditions d'une réplique ou d'une réponse."""
+    for index, atom in _objects(holder.get("visibilityConditions"), "items"):
+        yield "condition", f"{base}.visibilityConditions.items.{index}.flagId", atom.get("flagId")
+
+
+def _node_places(node: Mapping[str, Any], kind: MechanicKind, base: str) -> Iterator[_Place]:
+    """Mécaniques de ce type portées par la réplique elle-même."""
+    if kind == "skill":
+        yield from _tested_skill(node, base)
+    elif kind == "flag":
+        yield from _condition_flags(node, base)
+        consequences = node.get("consequences")
+        if isinstance(consequences, Mapping):
+            yield "pose", f"{base}.consequences.flag", consequences.get("flag")
+
+
+def _choice_places(choice: Mapping[str, Any], kind: MechanicKind, base: str) -> Iterator[_Place]:
+    """Mécaniques de ce type portées par une réponse."""
+    if kind == "trait":
+        for index, requirement in _objects(choice, "traitRequirements"):
+            yield "trait", f"{base}.traitRequirements.{index}.trait", requirement.get("trait")
+    elif kind == "skill":
+        yield from _tested_skill(choice, base)
+    else:
+        legacy = split_legacy_condition(choice.get("condition"))
+        if legacy is not None:
+            yield "legacy_condition", f"{base}.condition", legacy[1]
+        yield from _condition_flags(choice, base)
+        for index, effect in _objects(choice, "choiceEffects"):
+            yield "effect", f"{base}.choiceEffects.{index}.flagId", effect.get("flagId")
 
 
 def _matches(raw: Any, source: str, target: Optional[str]) -> bool:
@@ -162,12 +204,6 @@ def _matches(raw: Any, source: str, target: Optional[str]) -> bool:
     if target is not None and raw.strip() == target:
         return False
     return fold(raw) == source
-
-
-def _nodes_of(document: Mapping[str, Any]) -> List[Any]:
-    """Liste ``nodes`` du document (vide si absente ou mal formée)."""
-    nodes = document.get("nodes")
-    return nodes if isinstance(nodes, list) else []
 
 
 def find_occurrences(
@@ -192,95 +228,46 @@ def find_occurrences(
         return []
     found: List[MechanicOccurrence] = []
 
-    def add(
-        node: Optional[Mapping[str, Any]],
-        choice_index: Optional[int],
-        choice: Optional[Mapping[str, Any]],
-        field: OccurrenceField,
-        path: str,
-        value: str,
+    def keep_matching(
+        places: Iterable[_Place],
+        node: Mapping[str, Any],
+        choice_index: Optional[int] = None,
+        choice_key: Optional[str] = None,
     ) -> None:
-        """Ajoute une occurrence, avec l'extrait et la clé de réponse de son nœud."""
-        node_id = node.get("id") if node is not None else None
-        found.append(
-            MechanicOccurrence(
-                node_id=node_id if isinstance(node_id, str) else None,
-                excerpt=node_excerpt(node) if node is not None else "",
-                choice_index=choice_index,
-                choice_key=(
-                    choice_key_of(choice, choice_index)
-                    if choice is not None and choice_index is not None
-                    else None
-                ),
-                field=field,
-                path=path,
-                value=value,
-            )
-        )
+        """Garde les endroits où ``source`` est écrit, avec l'extrait de leur réplique."""
+        node_id = node.get("id")
+        for field, path, value in places:
+            if _matches(value, folded, target):
+                found.append(
+                    MechanicOccurrence(
+                        node_id=node_id if isinstance(node_id, str) else None,
+                        excerpt=node_excerpt(node),
+                        choice_index=choice_index,
+                        choice_key=choice_key,
+                        field=field,
+                        path=path,
+                        value=value,
+                    )
+                )
 
-    for node_index, node in enumerate(_nodes_of(document)):
-        if not isinstance(node, dict):
-            continue
+    for node_index, node in _objects(document, "nodes"):
         base = f"nodes.{node_index}"
-        if kind == "flag":
-            for path, atom in _atom_flag_paths(node.get("visibilityConditions"), f"{base}.visibilityConditions"):
-                if _matches(atom["flagId"], folded, target):
-                    add(node, None, None, "condition", path, atom["flagId"])
-        if kind == "skill" and isinstance(node.get("test"), str):
-            parts = split_test(node["test"])
-            if parts is not None and _matches(parts.skill, folded, target):
-                add(node, None, None, "test", f"{base}.test", parts.skill)
-        if kind == "flag":
-            consequences = node.get("consequences")
-            if isinstance(consequences, dict) and _matches(consequences.get("flag"), folded, target):
-                add(node, None, None, "pose", f"{base}.consequences.flag", consequences["flag"])
-        choices = node.get("choices")
-        if not isinstance(choices, list):
-            continue
-        for choice_index, choice in enumerate(choices):
-            if not isinstance(choice, dict):
-                continue
-            choice_base = f"{base}.choices.{choice_index}"
-            if kind == "trait" and isinstance(choice.get("traitRequirements"), list):
-                for req_index, requirement in enumerate(choice["traitRequirements"]):
-                    if isinstance(requirement, dict) and _matches(requirement.get("trait"), folded, target):
-                        add(
-                            node,
-                            choice_index,
-                            choice,
-                            "trait",
-                            f"{choice_base}.traitRequirements.{req_index}.trait",
-                            requirement["trait"],
-                        )
-            if kind == "skill" and isinstance(choice.get("test"), str):
-                parts = split_test(choice["test"])
-                if parts is not None and _matches(parts.skill, folded, target):
-                    add(node, choice_index, choice, "test", f"{choice_base}.test", parts.skill)
-            if kind == "flag":
-                for path, atom in _atom_flag_paths(
-                    choice.get("visibilityConditions"), f"{choice_base}.visibilityConditions"
-                ):
-                    if _matches(atom["flagId"], folded, target):
-                        add(node, choice_index, choice, "condition", path, atom["flagId"])
-                effects = choice.get("choiceEffects")
-                if isinstance(effects, list):
-                    for effect_index, effect in enumerate(effects):
-                        if isinstance(effect, dict) and _matches(effect.get("flagId"), folded, target):
-                            add(
-                                node,
-                                choice_index,
-                                choice,
-                                "effect",
-                                f"{choice_base}.choiceEffects.{effect_index}.flagId",
-                                effect["flagId"],
-                            )
-
+        keep_matching(_node_places(node, kind, base), node)
+        for choice_index, choice in _objects(node, "choices"):
+            keep_matching(
+                _choice_places(choice, kind, f"{base}.choices.{choice_index}"),
+                node,
+                choice_index,
+                choice_key_of(choice, choice_index),
+            )
     if kind == "flag":
-        declarations = document.get("dialogueFlags")
-        if isinstance(declarations, list):
-            for index, declaration in enumerate(declarations):
-                if isinstance(declaration, dict) and _matches(declaration.get("flagId"), folded, target):
-                    add(None, None, None, "declaration", f"dialogueFlags.{index}.flagId", declaration["flagId"])
+        keep_matching(
+            (
+                ("declaration", f"dialogueFlags.{index}.flagId", declaration.get("flagId"))
+                for index, declaration in _objects(document, "dialogueFlags")
+            ),
+            {},
+        )
     return found
 
 
@@ -292,8 +279,9 @@ def rename_in_document(
 ) -> Tuple[Dict[str, Any], int]:
     """Copie du document où chaque occurrence de ``source`` devient ``target``.
 
-    Pour un test, seule la compétence change (caractéristique et DD intacts). Pour un flag, une
-    déclaration ``dialogueFlags`` renommée vers une cible déjà déclarée disparaît (pas de doublon).
+    Pour un test, seule la compétence change (caractéristique et DD intacts) ; une condition
+    d'ancien format garde son ``NOT``. Pour un flag, une déclaration ``dialogueFlags`` renommée
+    vers une cible déjà déclarée disparaît (pas de doublon).
 
     Args:
         document: Document Unity, jamais modifié.
@@ -317,6 +305,10 @@ def rename_in_document(
             parts = split_test(holder[key])
             if parts is not None:
                 holder[key] = f"{parts.prefix}{target}{parts.suffix}"
+        elif occurrence.field == "legacy_condition":
+            legacy = split_legacy_condition(holder[key])
+            if legacy is not None:
+                holder[key] = f"{legacy[0]}{target}"
         elif occurrence.field == "declaration":
             declarations_dropped.append(int(segments[1]))
         else:
@@ -466,11 +458,15 @@ def skill_catalog_names(entries: Iterable[Any]) -> List[CatalogName]:
 
 
 def flag_catalog_names(definitions: Iterable[Mapping[str, Any]]) -> List[CatalogName]:
-    """Flags de ``FlagCatalog.csv``, désignés par leur id."""
+    """Flags du catalogue qu'une réplique peut poser, désignés par leur id.
+
+    Un renommage touche aussi les flags posés (``consequences.flag``), que le schéma Unity n'accepte
+    qu'en majuscules : un flag du GDD (``Flag_lieu_…``) n'est donc pas une cible.
+    """
     names: List[CatalogName] = []
     for definition in definitions:
         flag_id = str(definition.get("id") or "").strip()
-        if flag_id:
+        if _POSED_FLAG.match(flag_id):
             names.append(CatalogName(value=flag_id, names=(flag_id,)))
     return names
 
@@ -524,7 +520,7 @@ def _excluded_id(document_id: Optional[str]) -> Optional[str]:
 class MechanicsRenameService:
     """Liste et renomme une mécanique dans les dialogues de ``Assets/Dialogue``.
 
-    Les droits viennent de ``DocumentPersistenceService`` : un document non listable n'est pas
+    Les droits viennent de ``DialogueAccess`` : un document non listable n'est pas
     lu ; un document listable mais non modifiable est listé et jamais écrit. Le document ouvert
     dans l'éditeur (``exclude_document_id``) n'est jamais écrit ici : le front le renomme dans son
     store, frappes non enregistrées comprises. Les options masquées gardées au journal d'édition de
@@ -564,12 +560,12 @@ class MechanicsRenameService:
             return
         for attempt in range(2):
             try:
-                persisted = self._persistence.read_edit_journal(
+                persisted = self._persistence.journal.read(
                     self._base_dir, self._journal_base_dir, document_id, current_user
                 )
                 journal, count = rename_in_journal(persisted.journal, kind, source, target)
                 if count:
-                    self._persistence.write_edit_journal(
+                    self._persistence.journal.write(
                         self._base_dir,
                         self._journal_base_dir,
                         document_id,
@@ -644,7 +640,7 @@ class MechanicsRenameService:
             if doc_id.casefold() == excluded:
                 continue
             path = self._base_dir / f"{doc_id}.json"
-            if not path.exists() or not self._persistence.can_list(doc_id, current_user, path):
+            if not path.exists() or not self._persistence.access.can_list(doc_id, current_user, path):
                 continue
             try:
                 persisted = self._persistence.read_document(self._base_dir, doc_id, current_user)
@@ -693,7 +689,7 @@ class MechanicsRenameService:
             if doc_id.casefold() == excluded:
                 continue
             path = self._base_dir / f"{doc_id}.json"
-            if not path.exists() or not self._persistence.can_list(doc_id, current_user, path):
+            if not path.exists() or not self._persistence.access.can_list(doc_id, current_user, path):
                 results.append((doc_id, doc_id, "missing", 0, None))
                 continue
             try:

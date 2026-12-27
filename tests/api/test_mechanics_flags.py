@@ -53,7 +53,7 @@ def mock_flag_service():
 @pytest.fixture
 def client(mock_flag_service):
     """Fixture pour créer un client de test avec mocks."""
-    from api.routers.mechanics_flags import get_flag_catalog_service
+    from api.dependencies import get_flag_catalog_service
     
     # Override la dépendance
     app.dependency_overrides[get_flag_catalog_service] = lambda: mock_flag_service

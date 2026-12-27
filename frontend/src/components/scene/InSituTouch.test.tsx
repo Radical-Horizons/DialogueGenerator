@@ -148,42 +148,52 @@ describe('Champ gardé au-dessus du clavier logiciel (story 20.18 lot B, R7-B3)'
     Object.defineProperty(window, 'visualViewport', { configurable: true, value: original })
   })
 
-  it('le clavier couvre le bas du champ : le conteneur qui défile avance du dépassement', () => {
+  /** L'hôte dans un conteneur qui défile ; `raiseKeyboard` ne laisse que 400 px visibles. */
+  function renderInScroller(host: JSX.Element) {
     render(
       <div data-testid="scroller" style={{ overflowY: 'auto' }}>
-        <TextHost />
+        {host}
       </div>
     )
     const scroller = screen.getByTestId('scroller')
     Object.defineProperty(scroller, 'scrollHeight', { configurable: true, value: 2000 })
     Object.defineProperty(scroller, 'clientHeight', { configurable: true, value: 700 })
+    const raiseKeyboard = () =>
+      act(() => {
+        viewport.height = 400
+        viewport.dispatchEvent(new Event('resize'))
+      })
+    return { scroller, raiseKeyboard }
+  }
+  const placeAt = (element: Element, top: number, bottom: number) => {
+    element.getBoundingClientRect = () => ({ top, bottom }) as DOMRect
+  }
+
+  it('le clavier couvre le bas du champ : le conteneur qui défile avance du dépassement', () => {
+    const { scroller, raiseKeyboard } = renderInScroller(<TextHost />)
     press(screen.getByTestId('line-read'), 'touch')
-    const container = screen.getByTestId('line-field')
-    container.getBoundingClientRect = () => ({ top: 500, bottom: 600 }) as DOMRect
+    placeAt(screen.getByTestId('line-field'), 500, 600)
     expect(scroller.scrollTop).toBe(0)
-    // Le clavier monte : 400 px visibles, le bas du champ (600) + 9 px d'air dépasse de 209 px.
-    act(() => {
-      viewport.height = 400
-      viewport.dispatchEvent(new Event('resize'))
-    })
+    // Le bas du champ (600) + 9 px d'air dépasse de 209 px.
+    raiseKeyboard()
     expect(scroller.scrollTop).toBe(209)
   })
 
+  it('locuteur : c’est son « Terminé », posé sous le champ, qui reste au-dessus du clavier', () => {
+    const { scroller, raiseKeyboard } = renderInScroller(<LineHost />)
+    press(screen.getByTestId('speaker-read'), 'touch')
+    // Le champ tient encore dans les 400 px visibles ; « Terminé », qui en déborde, non.
+    placeAt(screen.getByTestId('speaker-field'), 360, 380)
+    placeAt(doneButton()!.parentElement!, 385, 429)
+    raiseKeyboard()
+    expect(scroller.scrollTop).toBe(38)
+  })
+
   it('ouvert à la souris : rien ne bouge', () => {
-    render(
-      <div data-testid="scroller" style={{ overflowY: 'auto' }}>
-        <TextHost />
-      </div>
-    )
-    const scroller = screen.getByTestId('scroller')
-    Object.defineProperty(scroller, 'scrollHeight', { configurable: true, value: 2000 })
-    Object.defineProperty(scroller, 'clientHeight', { configurable: true, value: 700 })
+    const { scroller, raiseKeyboard } = renderInScroller(<TextHost />)
     press(screen.getByTestId('line-read'), 'mouse')
-    screen.getByTestId('line-field').getBoundingClientRect = () => ({ top: 500, bottom: 600 }) as DOMRect
-    act(() => {
-      viewport.height = 400
-      viewport.dispatchEvent(new Event('resize'))
-    })
+    placeAt(screen.getByTestId('line-field'), 500, 600)
+    raiseKeyboard()
     expect(scroller.scrollTop).toBe(0)
   })
 })

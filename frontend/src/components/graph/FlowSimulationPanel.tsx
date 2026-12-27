@@ -128,19 +128,8 @@ export function FlowSimulationPanel({ onClose }: FlowSimulationPanelProps) {
         data-testid="flow-simulation-run"
         disabled={loading || nodes.length === 0}
         onClick={() => void runSimulation()}
-        style={{
-          padding: '0.5rem 1rem',
-          borderRadius: 6,
-          border: `1px solid ${theme.border.primary}`,
-          backgroundColor:
-            loading || nodes.length === 0
-              ? theme.state.hover.background
-              : theme.button.primary.background,
-          color:
-            loading || nodes.length === 0 ? theme.text.secondary : theme.button.primary.color,
-          cursor: loading || nodes.length === 0 ? 'not-allowed' : 'pointer',
-          marginBottom: '0.75rem',
-        }}
+        className="dg-btn-primary"
+        style={{ padding: '0.5rem 1rem', borderRadius: 6, marginBottom: '0.75rem' }}
       >
         {loading ? 'Simulation…' : 'Simuler le flux'}
       </button>

@@ -15,13 +15,10 @@ Contexte utilisateur : $ARGUMENTS
 
 ## Gate obligatoire (push vers `main`)
 
-Avant tout `git push` vers `main`, exécuter la suite équivalente CI push main (voir `.claude/rules/ci_before_push.md`) :
+Avant tout `git push` vers `main` : `npm run test:ci:local`, la suite que la CI joue sur `main` (étapes :
+`.claude/rules/ci_before_push.md`).
 
-1. `npm run test:backend:full`
-2. `cd frontend && set VITEST_FULL=1&& npx vitest run --max-workers=2`
-3. `npm run test:e2e:pwa`
-
-**Ne pas push** si l'une de ces commandes échoue. Corriger, relancer, prouver le vert.
+**Ne pas push** si elle échoue. Corriger, relancer, prouver le vert.
 
 ## Étapes
 

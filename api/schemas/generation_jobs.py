@@ -1,15 +1,8 @@
-"""Schémas pour les jobs de génération avec SSE streaming."""
+"""Schémas des jobs de génération diffusée."""
 
 from typing import Literal
+
 from pydantic import BaseModel, Field
-
-from api.schemas.dialogue import GenerateUnityDialogueRequest
-
-
-class GenerationJobCreate(GenerateUnityDialogueRequest):
-    """Paramètres de création de job : même contrat que la génération Unity directe."""
-
-    pass
 
 
 class GenerationJobResponse(BaseModel):

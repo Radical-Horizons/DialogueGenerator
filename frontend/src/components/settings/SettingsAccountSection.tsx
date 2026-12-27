@@ -5,6 +5,7 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import * as authAPI from '../../api/auth'
+import { selectIsActiveAdmin } from '../../store/authSelectors'
 import { useAuthStore } from '../../store/authStore'
 import { getErrorMessage } from '../../types/errors'
 import { toastManager } from '../../store/toastStore'
@@ -32,7 +33,7 @@ export function SettingsAccountSection() {
     await logout()
   }
 
-  const isAdmin = user.role === 'admin' && user.is_active
+  const isAdmin = selectIsActiveAdmin({ user })
 
   return (
     <>

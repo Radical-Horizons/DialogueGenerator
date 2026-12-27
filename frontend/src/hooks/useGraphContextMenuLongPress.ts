@@ -2,33 +2,16 @@ import {
   useCallback,
   useEffect,
   useRef,
-  useState,
   type CSSProperties,
   type PointerEvent as ReactPointerEvent,
 } from 'react'
+import { useMediaQuery } from './useMediaQuery'
 
 export const CONTEXT_MENU_LONG_PRESS_MS = 500
 export const CONTEXT_MENU_LONG_PRESS_MOVE_CANCEL_PX = 12
 
-function readCoarsePointer(): boolean {
-  if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') {
-    return false
-  }
-  return window.matchMedia('(pointer: coarse)').matches
-}
-
 export function useCoarsePointerMatch(): boolean {
-  const [coarse, setCoarse] = useState(() => readCoarsePointer())
-
-  useEffect(() => {
-    if (typeof window.matchMedia !== 'function') return
-    const mq = window.matchMedia('(pointer: coarse)')
-    const onChange = () => setCoarse(mq.matches)
-    mq.addEventListener('change', onChange)
-    return () => mq.removeEventListener('change', onChange)
-  }, [])
-
-  return coarse
+  return useMediaQuery('(pointer: coarse)')
 }
 
 /** Texte écrit sur place, rendu ou champ ouvert (story 20.18 lot B) : un appui long y sélectionne. */

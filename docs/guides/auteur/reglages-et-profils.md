@@ -4,11 +4,11 @@ Les réglages et les profils d'auteur s'enregistrent seuls, au fil de la saisie 
 
 ## Ouvrir les réglages
 
-CTRL+, ouvre les réglages depuis la scène, l'écran Fiches ou l'Accueil ; le lien « Réglages » du classeur et la palette aussi. Un invité n'a pas de réglages, sauf la liste des raccourcis.
+CTRL+, ouvre les réglages depuis la scène, l'écran Fiches ou l'Accueil ; le lien « Réglages » du classeur et la palette aussi. Les réglages demandent un compte ; un invité garde la liste des raccourcis de lecture, touche « ? ».
 
 ## Modèles et budget
 
-Le modèle utilisé pour générer, le budget mensuel (quota en dollars) et l'effort de raisonnement. Chaque mois, la dépense repart de zéro et votre quota reste. Quand le budget est atteint, aucun appel ne part : les tiroirs et emplacements le disent avant l'appel, jamais après.
+Le modèle utilisé pour générer, le budget mensuel (quota en dollars) et l'effort de raisonnement. Chaque mois, la dépense repart de zéro et votre quota reste. Seul l'administrateur change un quota : le sien ici, celui de chaque auteur dans Administration › Utilisateurs. Quand le budget est atteint, aucun appel ne part : les tiroirs et emplacements le disent avant l'appel, jamais après.
 
 Le segment MODÈLE de la barre d'état ouvre aussi ce choix.
 
@@ -25,13 +25,13 @@ Ces réglages valent pour toutes les générations de scène : suite, test, lot,
 
 ## Notion et GDD
 
-La connexion à Notion, la synchronisation des fiches et les règles de contexte (quels champs de chaque catégorie partent au modèle).
+La connexion à Notion, la synchronisation des fiches et les règles de contexte (quels champs de chaque catégorie partent au modèle). Seul l'administrateur règle et lance la synchronisation ; un auteur en voit l'état, exporte le GDD et actualise une fiche avec « Synchroniser », sur l'écran Fiches.
 
 ## Sauvegardes
 
 Toutes les scènes sont sauvegardées chaque nuit, à 4 h, sans rien faire. Réglages › Sauvegardes montre la dernière archive, l'état de la copie hors du serveur et la liste des archives gardées : les 14 derniers jours, et la première de chacun des 6 derniers mois. Un invité n'y a pas accès.
 
-« Sauvegarder maintenant » fait une archive tout de suite ; l'écriture continue pendant ce temps. « Télécharger » donne le fichier.
+« Sauvegarder maintenant » fait une archive tout de suite ; l'écriture continue pendant ce temps. « Télécharger », réservé à l'administrateur, donne le fichier : il contient les scènes de tous les auteurs.
 
 Pour retrouver une scène supprimée ou un état ancien, ouvrir « Récupérer une scène » sur l'archive voulue :
 

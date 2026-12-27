@@ -21,7 +21,6 @@ vi.mock('../api/graph', () => ({
   generateNode: vi.fn(),
   detectContextDropping: vi.fn(),
   validateGraph: vi.fn(),
-  saveGraphAndWrite: vi.fn(),
 }))
 vi.mock('../utils/graphJournal', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../utils/graphJournal')>()),
@@ -153,7 +152,7 @@ describe('lecture et enregistrement de la fiche', () => {
     expect(useGraphStore.getState().scene?.place?.name).toBe('Lieu serveur')
   })
 
-  it('409, fiche changée ici : la nôtre est renvoyée', async () => {
+  it('409, fiche changée des deux côtés : chaque champ garde celui qui l’a écrit', async () => {
     await open('a', documentOf([STRAIGHT], sheetOf(STRAIGHT, 'Ancien lieu')))
     vi.mocked(documentsAPI.putDocument).mockRejectedValueOnce({
       response: {
@@ -165,8 +164,9 @@ describe('lecture et enregistrement de la fiche', () => {
     useGraphStore.getState().updateScene((sheet) => ({ ...sheet, brief: 'Ici' }))
     await useGraphStore.getState().saveDialogue()
 
-    expect(putBody(1).document.scene).toMatchObject({ brief: 'Ici', tones: ['conservé'] })
-    expect(useGraphStore.getState().scene?.place?.name).toBe('Ancien lieu')
+    const merged = { brief: 'Ici', place: { name: 'Lieu serveur' }, tones: ['conservé'] }
+    expect(putBody(1).document.scene).toMatchObject(merged)
+    expect(useGraphStore.getState().scene).toMatchObject(merged)
   })
 
   it('sans droit d’écriture ou en invité, la fiche ne change pas', async () => {
@@ -188,6 +188,157 @@ describe('lecture et enregistrement de la fiche', () => {
 
     expect(useGraphStore.getState().scene).toBeNull()
     expect(useGraphStore.getState().sceneDirty).toBe(false)
+  })
+})
+
+describe('CTRL+Z sur la fiche', () => {
+  const SEARCH = {
+    elements: {},
+    searchedAt: '2026-12-26T10:00:00Z',
+    costEur: 0.01,
+    start: { npcs: [], pc: null, place: null, tones: [], brief: '' },
+  }
+  const state = () => useGraphStore.getState()
+  const place = (name: string) => state().updateScene((sheet) => ({ ...sheet, place: { name, entryId: null } }))
+  const type = (brief: string) => state().updateScene((sheet) => ({ ...sheet, brief }), 'brief')
+
+  afterEach(() => vi.useRealTimers())
+
+  it('un geste est une étape : annulé, rétabli, annoncé, enregistré', async () => {
+    await open('a', documentOf([STRAIGHT], sheetOf(STRAIGHT, 'Forge')))
+    place('Caravane')
+    await state().saveDialogue()
+
+    state().undo()
+    expect(state().scene?.place?.name).toBe('Forge')
+    expect(state().historyAnnouncement?.message).toBe('Annulé : fiche de scène')
+    await state().saveDialogue()
+    expect(putBody(1).document.scene).toMatchObject({ place: { name: 'Forge' } })
+
+    state().redo()
+    expect(state().scene?.place?.name).toBe('Caravane')
+    expect(state().historyAnnouncement?.message).toBe('Rétabli : fiche de scène')
+  })
+
+  it('premier geste annulé : la fiche redevient déduite, et le serveur oublie celle qu’il avait reçue', async () => {
+    await open('a', documentOf([STRAIGHT]))
+    place('Caravane')
+    await state().saveDialogue()
+
+    state().undo()
+    await state().saveDialogue()
+
+    expect(state().scene).toBeNull()
+    expect(putBody(1).document).toHaveProperty('scene', null)
+  })
+
+  it('graphe et fiche se défont chacun à leur tour, sans revenir l’un sur l’autre', async () => {
+    await open('a', documentOf([STRAIGHT, STRAIGHT], sheetOf(STRAIGHT, 'Forge')))
+    state().deleteNode('node-1')
+    place('Caravane')
+    state().addNode({
+      id: 'node-9',
+      type: 'dialogueNode',
+      position: { x: 0, y: 0 },
+      data: { id: 'node-9', speaker: STRAIGHT, line: '', choices: [] },
+    })
+    const ids = () => state().nodes.map((node) => node.id)
+
+    state().undo()
+    expect([ids(), state().scene?.place?.name]).toEqual([['START'], 'Caravane'])
+    state().undo()
+    expect([ids(), state().scene?.place?.name]).toEqual([['START'], 'Forge'])
+    state().undo()
+    expect([ids(), state().scene?.place?.name]).toEqual([['START', 'node-1'], 'Forge'])
+  })
+
+  it('après une fusion : mon geste se défait, ce que l’autre a écrit dans la fiche reste', async () => {
+    await open('a', documentOf([STRAIGHT], sheetOf(STRAIGHT, 'Ancien lieu')))
+    vi.mocked(documentsAPI.putDocument).mockRejectedValueOnce({
+      response: {
+        status: 409,
+        data: { revision: 9, document: documentOf([STRAIGHT], sheetOf(STRAIGHT, 'Lieu serveur')) },
+      },
+    })
+    type('Ici')
+    await state().saveDialogue()
+
+    state().undo()
+    expect(state().scene).toMatchObject({ brief: '', place: { name: 'Lieu serveur' } })
+  })
+
+  it('brief : une rafale de frappe est une étape, une pause en ouvre une autre', async () => {
+    await open('a', documentOf([STRAIGHT], sheetOf(STRAIGHT, 'Forge')))
+    vi.useFakeTimers()
+    for (const text of ['U', 'Un', 'Un marché']) type(text)
+    vi.advanceTimersByTime(1500)
+    type('Un marché perdu')
+    expect(state().undoStack).toHaveLength(2)
+
+    state().undo()
+    expect(state().scene?.brief).toBe('Un marché')
+    state().undo()
+    expect(state().scene?.brief).toBe('')
+  })
+
+  it('résultat arrivé en arrière-plan : ni étape ni pile « rétablir » vidée, et chaque étape le garde', async () => {
+    await open('a', documentOf([STRAIGHT]))
+    place('Forge')
+    place('Caravane')
+    state().undo()
+    state().receiveInScene((sheet) => ({ ...sheet, gddSearch: SEARCH }))
+    expect([state().undoStack.length, state().redoStack.length]).toEqual([1, 1])
+
+    state().redo()
+    expect(state().scene).toMatchObject({ place: { name: 'Caravane' }, gddSearch: SEARCH })
+    state().undo()
+    state().undo()
+    // La fiche était déduite : elle garde ce que la recherche a trouvé.
+    expect(state().scene).toMatchObject({ npcs: [{ name: STRAIGHT, entryId: null }], gddSearch: SEARCH })
+    expect(state().scene).not.toHaveProperty('castDeduced')
+    expect(state().scene?.place ?? null).toBeNull()
+
+    await open('b', documentOf([STRAIGHT]))
+    expect(state().sheetArrivals).toEqual([])
+  })
+
+  it('résultat reçu puis remplacé par celui d’un autre auteur : annuler garde le dernier', async () => {
+    const other = { ...SEARCH, costEur: 0.02 }
+    await open('a', documentOf([STRAIGHT], sheetOf(STRAIGHT, 'Forge')))
+    place('Caravane')
+    state().receiveInScene((sheet) => ({ ...sheet, gddSearch: SEARCH }))
+    await state().saveDialogue()
+    vi.mocked(documentsAPI.putDocument).mockRejectedValueOnce({
+      response: {
+        status: 409,
+        data: { revision: 9, document: documentOf([STRAIGHT], { ...sheetOf(STRAIGHT, 'Caravane'), gddSearch: other }) },
+      },
+    })
+    state().markDirty()
+    await state().saveDialogue()
+
+    state().undo()
+    expect(state().scene).toMatchObject({ place: { name: 'Forge' }, gddSearch: { costEur: 0.02 } })
+  })
+
+  it('version restaurée puis annulée : le résultat arrivé entre-temps reste', async () => {
+    await open('a', documentOf([STRAIGHT], sheetOf(STRAIGHT, 'Forge')))
+    state().restoreSceneVersion({ document: documentOf([STRAIGHT]), scene: sheetOf(STRAIGHT, 'Ancien lieu'), layout: {} } as never)
+    state().receiveInScene((sheet) => ({ ...sheet, gddSearch: SEARCH }))
+
+    state().undo()
+    expect(state().scene).toMatchObject({ place: { name: 'Forge' }, gddSearch: SEARCH })
+  })
+
+  it('valeur inchangée, ou fiche déduite enregistrée par une génération : aucune étape', async () => {
+    await open('a', documentOf([STRAIGHT], sheetOf(STRAIGHT, 'Forge')))
+    place('Forge')
+    expect(state()).toMatchObject({ undoStack: [], hasUnsavedChanges: false })
+
+    await open('b', documentOf([STRAIGHT]))
+    state().ensureSceneStored()
+    expect(state().scene?.npcs).toEqual([{ name: STRAIGHT, entryId: null }])
+    expect(state()).toMatchObject({ undoStack: [], sceneDirty: true, hasUnsavedChanges: true })
   })
 })
 
@@ -232,7 +383,7 @@ describe('écritures concurrentes', () => {
     expect(useGraphStore.getState().sceneDirty).toBe(false)
   })
 
-  it('409 après une retouche faite pendant le PUT : la fiche locale est gardée', async () => {
+  it('409 après une retouche faite pendant le PUT : elle part avec la fiche du serveur', async () => {
     await open('a', documentOf([STRAIGHT], sheetOf(STRAIGHT, 'Ancien lieu')))
     useGraphStore.getState().markDirty()
     const put = heldPut()
@@ -243,11 +394,10 @@ describe('écritures concurrentes', () => {
     put.conflict(documentOf([STRAIGHT], sheetOf(STRAIGHT, 'Lieu serveur')))
     await saving
 
-    expect(useGraphStore.getState().scene).toMatchObject({
-      brief: 'Écrit pendant le PUT',
-      place: { name: 'Ancien lieu' },
-    })
-    expect(useGraphStore.getState().sceneDirty).toBe(true)
+    const merged = { brief: 'Écrit pendant le PUT', place: { name: 'Lieu serveur' } }
+    expect(putBody(1).document.scene).toMatchObject(merged)
+    expect(useGraphStore.getState().scene).toMatchObject(merged)
+    expect(useGraphStore.getState().sceneDirty).toBe(false)
   })
 
   it('409 d’un dialogue quitté : sa fiche serveur ne se pose pas sur le nouveau', async () => {
@@ -296,16 +446,26 @@ describe('générations du dialogue ouvert', () => {
   const generatedNode = () =>
     useGraphStore.getState().nodes.find((node) => node.id === 'node-gen')?.data
 
-  it('suite : le nœud écrit garde le contexte envoyé', async () => {
+  it('suite : le nœud écrit garde les fiches et l’empreinte que le serveur a notées', async () => {
+    const noted = { locations_full: ['Forge'], searched_fiches: { species: ['x'] } }
+    vi.mocked(graphAPI.generateNode).mockResolvedValue({
+      node: { id: 'node-gen', speaker: STRAIGHT, line: '« Bien. »' },
+      suggested_connections: [],
+      parent_node_id: 'START',
+      context_gdd_content_fingerprint: 'v2:abc',
+      context_gdd_selections: noted,
+    })
     await open('a', documentOf([STRAIGHT], sheetOf(STRAIGHT, 'Forge')))
 
     await useGraphStore.getState().generateFromNode('START', 'Suite', {})
 
-    const sent = vi.mocked(graphAPI.generateNode).mock.calls[0][0].context_selections
-    expect(generatedNode()?.gddContextSelectionsSnapshot).toEqual(sent)
+    expect(generatedNode()).toMatchObject({
+      contextGddContentFingerprint: 'v2:abc',
+      gddContextSelectionsSnapshot: noted,
+    })
   })
 
-  it('la recherche de la scène part avec la génération, jamais dans le nœud (15.4)', async () => {
+  it('la recherche de la scène part avec la génération (15.4)', async () => {
     const element = { id: 'x', mode: 'full', section_filters: null, justification: { reason: 'deduction', proof: null } }
     await open('a', documentOf([STRAIGHT], {
       ...sheetOf(STRAIGHT, 'Forge'),
@@ -321,9 +481,6 @@ describe('générations du dialogue ouvert', () => {
 
     const sent = vi.mocked(graphAPI.generateNode).mock.calls[0][0].context_selections
     expect(sent?.gdd_search).toEqual({ selected_elements: { species: { Moribandons: element } } })
-    const kept = generatedNode()?.gddContextSelectionsSnapshot
-    expect(kept).not.toHaveProperty('gdd_search')
-    expect({ ...kept, gdd_search: sent?.gdd_search }).toEqual(sent)
   })
 
   it('budget de la fiche et raisonnement de session partent avec la génération (20.25)', async () => {

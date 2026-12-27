@@ -7,6 +7,8 @@
  */
 import type { RefObject } from 'react'
 import { Link } from 'react-router-dom'
+import { selectIsGuest } from '../../../store/authSelectors'
+import { useAuthStore } from '../../../store/authStore'
 import { useCommandPaletteStore } from '../../../store/commandPaletteStore'
 import {
   redesignAccent,
@@ -23,6 +25,7 @@ import { SCENE_PATH } from '../../../utils/sceneRoute'
 import { SCENE_TOUCH_TARGET_PX } from './binderStyles'
 
 export const SCENE_SEARCH_LABEL = 'Rechercher, aller à, demander…'
+export const SCENE_SEARCH_GUEST_LABEL = 'Rechercher, aller à…'
 
 export interface SceneHeaderProps {
   sceneTitle: string | null
@@ -78,13 +81,15 @@ function PhoneSceneHeader({
       <Link to={SCENE_PATH} aria-label="Toutes les scènes" data-testid="scene-header-home" style={{ ...square, fontSize: '22px' }}>
         <span aria-hidden="true">‹</span>
       </Link>
-      <span
+      <h1
         data-testid="scene-breadcrumb-title"
         aria-current="page"
         style={{
           flex: 1,
           minWidth: 0,
+          margin: 0,
           fontFamily: redesignFont.serif,
+          fontWeight: 400,
           fontSize: '19px',
           lineHeight: 1.1,
           color: redesignText.strong,
@@ -94,7 +99,7 @@ function PhoneSceneHeader({
         }}
       >
         {sceneTitle}
-      </span>
+      </h1>
       <SceneSearchButton compact />
       {onOpenBinder && (
         <button
@@ -133,13 +138,14 @@ function SearchIcon() {
  */
 export function SceneSearchButton({ compact = false }: { compact?: boolean }) {
   const openPalette = useCommandPaletteStore((s) => s.open)
+  const label = useAuthStore(selectIsGuest) ? SCENE_SEARCH_GUEST_LABEL : SCENE_SEARCH_LABEL
   return compact ? (
     <button
       type="button"
       onClick={openPalette}
       aria-keyshortcuts="Control+K"
-      aria-label={`${SCENE_SEARCH_LABEL} CTRL+K`}
-      title={`${SCENE_SEARCH_LABEL} CTRL+K`}
+      aria-label={`${label} CTRL+K`}
+      title={`${label} CTRL+K`}
       data-testid="scene-header-search"
       style={{
         width: SCENE_TOUCH_TARGET_PX,
@@ -184,7 +190,7 @@ export function SceneSearchButton({ compact = false }: { compact?: boolean }) {
         cursor: 'pointer',
       }}
     >
-      <span style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>{SCENE_SEARCH_LABEL}</span>
+      <span style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>{label}</span>
       <span
         style={{
           fontFamily: redesignFont.mono,

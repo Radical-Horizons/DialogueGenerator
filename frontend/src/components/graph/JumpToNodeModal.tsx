@@ -9,6 +9,7 @@ import { useNarrowInlineSize } from '../../hooks/useNarrowInlineSize'
 import { modalTypography } from '../../theme/responsiveChrome'
 import { scrollBehavior } from '../../utils/appearance'
 import { redesignBackdrop, redesignShadow } from '../../theme/redesignTokens'
+import { layer } from '../../theme/layers'
 
 const DEBOUNCE_MS = 200
 
@@ -164,7 +165,7 @@ export function JumpToNodeModal({ isOpen, onClose, onSelectNodeId }: JumpToNodeM
         alignItems: 'flex-start',
         justifyContent: 'center',
         paddingTop: '15vh',
-        zIndex: 10001,
+        zIndex: layer.dialog,
       }}
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose()

@@ -27,11 +27,11 @@ function LocationProbe() {
   return <output data-testid="location">{`${location.pathname}${location.search}`}</output>
 }
 
-function renderHeader() {
+function renderHeader(path = '/usage') {
   return render(
-    <MemoryRouter initialEntries={['/usage']}>
+    <MemoryRouter initialEntries={[path]}>
       <Routes>
-        <Route path="/usage" element={<Header />} />
+        <Route path={path} element={<Header />} />
         <Route path="/reglages" element={<div>Écran Réglages</div>} />
       </Routes>
       <LocationProbe />
@@ -53,14 +53,14 @@ describe('Header — raccourcis annoncés', () => {
     await waitFor(() => expect(screen.getByTestId('location')).toHaveTextContent('/reglages?section=modeles'))
   })
 
-  it('CTRL+, : un invité reste où il est, sans lien Réglages', async () => {
+  it('sur /login, un invité : ni lien Réglages ni CTRL+,', async () => {
     signInAs('guest')
-    renderHeader()
+    renderHeader('/login')
     expect(screen.queryByTestId('header-settings-link')).toBeNull()
 
     fireEvent.keyDown(window, { key: ',', ctrlKey: true })
     await new Promise((resolve) => setTimeout(resolve, 20))
-    expect(screen.getByTestId('location')).toHaveTextContent(/^\/usage$/)
+    expect(screen.getByTestId('location')).toHaveTextContent(/^\/login$/)
   })
 
   it('CTRL+K ouvre la palette que l’en-tête annonce', () => {
@@ -69,9 +69,10 @@ describe('Header — raccourcis annoncés', () => {
     expect(useCommandPaletteStore.getState().isOpen).toBe(true)
   })
 
-  it('sans session, CTRL+K reste sans effet', () => {
+  it('sans session, ni lien Réglages ni CTRL+K', () => {
     signInAs(null)
     renderHeader()
+    expect(screen.queryByTestId('header-settings-link')).toBeNull()
     fireEvent.keyDown(window, { key: 'k', ctrlKey: true })
     expect(useCommandPaletteStore.getState().isOpen).toBe(false)
   })

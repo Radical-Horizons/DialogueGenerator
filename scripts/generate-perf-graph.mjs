@@ -6,6 +6,9 @@
  * (la Nef centrale fournit la réplique la plus longue, 2 437 caractères). Voknir, import
  * Notion hors modèle, est écarté.
  *
+ * À part, des renvois à poser sur cet arbre (`PERF_RENVOIS=1`) : une réponse libre sur six ramène
+ * à une réplique tirée au hasard. L'arbre reste celui des mesures précédentes, donc comparable.
+ *
  * Usage : node scripts/generate-perf-graph.mjs
  */
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs'
@@ -21,8 +24,11 @@ const SOURCES = [
   'offre-sous-les-braises.json',
   'rencontre-plis-ossements.json',
 ]
+const RENVOIS_OUTPUT = join(ROOT, 'e2e', 'fixtures', 'perf-graph-500-renvois.json')
 const NODE_COUNT = 500
 const SEED = 20202
+const RENVOIS_SEED = 20208
+const RENVOI_EVERY = 6
 const OUTCOME_FIELDS = [
   'testCriticalFailureNode',
   'testFailureNode',
@@ -100,6 +106,20 @@ for (const node of nodes) {
 mkdirSync(dirname(OUTPUT), { recursive: true })
 writeFileSync(OUTPUT, `${JSON.stringify({ schemaVersion: '1.1.0', nodes }, null, 1)}\n`, 'utf-8')
 
+const randomRenvoi = mulberry32(RENVOIS_SEED)
+/** `choiceId` d'une réponse qui finissait la scène → réplique où elle ramène. */
+const renvois = Object.fromEntries(
+  nodes
+    .flatMap((node) => node.choices.map((choice) => ({ node, choice })))
+    .filter(({ choice }) => choice.targetNode === 'END')
+    .filter((_, index) => index % RENVOI_EVERY === 0)
+    .map(({ node, choice }) => {
+      const others = nodes.filter((candidate) => candidate !== node)
+      return [choice.choiceId, others[Math.floor(randomRenvoi() * others.length)].id]
+    })
+)
+writeFileSync(RENVOIS_OUTPUT, `${JSON.stringify(renvois, null, 1)}\n`, 'utf-8')
+
 const quantile = (values, p) => {
   const sorted = [...values].sort((a, b) => a - b)
   return sorted[Math.min(sorted.length - 1, Math.ceil(p * sorted.length) - 1)]
@@ -110,6 +130,7 @@ console.log(
   JSON.stringify({
     nodes: nodes.length,
     choices: allChoices.length,
+    renvois: Object.keys(renvois).length,
     testedChoices: allChoices.filter((c) => c.test).length,
     lineMedian: quantile(lineLengths, 0.5),
     lineP90: quantile(lineLengths, 0.9),

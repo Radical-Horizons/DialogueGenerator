@@ -104,7 +104,7 @@ select:focus {
 
 /*
  * Bouton par défaut = bouton secondaire de la refonte : contour, fond transparent.
- * Le seul bouton plein d'un écran porte ses styles inline (theme.button.primary).
+ * Le seul bouton plein d'un écran prend `dg-btn-primary` ou `dg-btn-danger` (interactions.css).
  * Pas de transition : le survol des contrôles est immédiat.
  */
 button {

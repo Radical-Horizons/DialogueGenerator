@@ -169,7 +169,7 @@ export function useCanvasCards(
     [nodes, dragPositions]
   )
   // Palier « situer » (board `Paliers`) : un cadre par paquet de répliques jamais atteintes,
-  // calculé dans le document, sans redisposition. Dessous les cartes, rien ne s'y clique.
+  // calculé dans le document, sans redisposition. Rien ne s'y clique : les cartes restent à portée.
   const unreachedGroups = useMemo(
     () => (zoomTier === 'situate' ? findUnreachedGroups(documentNodes) : []),
     [zoomTier, documentNodes]

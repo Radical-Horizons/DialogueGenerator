@@ -12,7 +12,6 @@ import { ReactFlowProvider } from 'reactflow'
 import { NodeContextMenu } from '../components/graph/NodeContextMenu'
 import { useGraphViewStore } from '../store/graphViewStore'
 import { useGraphStore } from '../store/graphStore'
-import { useAuthStore } from '../store/authStore'
 import { useDiscussionStore } from '../store/discussionStore'
 
 const mockSetSelectedNode = vi.fn()
@@ -47,13 +46,11 @@ const realGraph = useGraphStore.getState()
 
 beforeEach(() => {
   useGraphStore.setState({ setSelectedNode: mockSetSelectedNode, duplicateNode: mockDuplicateNode, nodes: TESTED_NODES, documentId: 'forge' })
-  useAuthStore.setState({ isAuthenticated: true, user: { id: 1, username: 'marc', role: 'admin' } as never })
   useDiscussionStore.getState().reset('forge')
 })
 
 afterEach(() => {
   useGraphStore.setState({ setSelectedNode: realGraph.setSelectedNode, duplicateNode: realGraph.duplicateNode, nodes: [], documentId: null })
-  useAuthStore.setState({ isAuthenticated: false, user: null })
 })
 
 function renderMenu(id = 'node-abc', onClose = vi.fn()) {
@@ -160,12 +157,6 @@ describe('NodeContextMenu — Voir le prompt', () => {
     expect(entry()).toBeDisabled()
     expect(entry()).toHaveAttribute('title', expect.stringContaining('Aucune génération enregistrée'))
   })
-
-  it('invité : absente', () => {
-    useAuthStore.setState({ user: { id: 2, username: 'invite', role: 'guest' } as never })
-    renderMenu()
-    expect(entry()).toBeNull()
-  })
 })
 
 describe('NodeContextMenu — Régénérer en scène (story 20.11 lot C)', () => {
@@ -174,7 +165,7 @@ describe('NodeContextMenu — Régénérer en scène (story 20.11 lot C)', () =>
     mockGetNode.mockReturnValue({ type: 'dialogueNode' })
   })
 
-  it('sans `onRegenerate` (invité, lecture seule) : pas de « Régénérer »', () => {
+  it('sans `onRegenerate` (lecture seule) : pas de « Régénérer »', () => {
     renderMenu()
     expect(screen.queryByText('Régénérer')).toBeNull()
   })
@@ -209,8 +200,7 @@ describe('NodeContextMenu — Régénérer en scène (story 20.11 lot C)', () =>
     expect(onClose).toHaveBeenCalled()
   })
 
-  it('« Comparer avec… » d’une réplique, invité compris, appelle `onCompareWith(id)` puis ferme le menu (12.2)', () => {
-    useAuthStore.setState({ isAuthenticated: false, user: null })
+  it('« Comparer avec… » d’une réplique appelle `onCompareWith(id)` puis ferme le menu (12.2)', () => {
     const onCompareWith = vi.fn()
     const onClose = vi.fn()
     render(

@@ -4,8 +4,13 @@ import userEvent from '@testing-library/user-event'
 import React from 'react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter } from 'react-router-dom'
+import { useAuthStore } from '../store/authStore'
 import { GraphEditor } from '../components/graph/GraphEditor'
 import { useGraphStore } from '../store/graphStore'
+import { previewUnityDialogueExport } from '../api/dialogues'
+import { getDocument, getLayout } from '../api/documents'
+import { validateGraph } from '../api/graph'
+import { renderedExport } from '../testFixtures/unityExport'
 
 const { toastMock } = vi.hoisted(() => ({ toastMock: vi.fn() }))
 
@@ -36,13 +41,8 @@ vi.mock('../hooks/useKeyboardShortcuts', async (importOriginal) => ({
   useKeyboardShortcuts: () => undefined,
 }))
 
-const { getUnityDialogueMock } = vi.hoisted(() => ({
-  getUnityDialogueMock: vi.fn(),
-}))
-
 vi.mock('../api/unityDialogues', () => ({
   listUnityDialogues: vi.fn().mockResolvedValue({ dialogues: [], total: 0 }),
-  getUnityDialogue: (...args: unknown[]) => getUnityDialogueMock(...args),
   deleteUnityDialogue: vi.fn().mockResolvedValue(undefined),
 }))
 
@@ -53,14 +53,12 @@ vi.mock('../api/documents', () => ({
   putLayout: vi.fn().mockResolvedValue({ revision: 2 }),
 }))
 
-const { validateSchemaMock, saveGraphAndWriteMock } = vi.hoisted(() => ({
-  validateSchemaMock: vi.fn(),
-  saveGraphAndWriteMock: vi.fn(),
+vi.mock('../api/dialogues', () => ({
+  previewUnityDialogueExport: vi.fn(),
+  validateDocumentSchema: vi.fn(),
 }))
 
 vi.mock('../api/graph', () => ({
-  saveGraphAndWrite: (...args: unknown[]) => saveGraphAndWriteMock(...args),
-  validateSchema: (...args: unknown[]) => validateSchemaMock(...args),
   generateNode: vi.fn(),
   validateGraph: vi.fn(),
 }))
@@ -83,9 +81,8 @@ function renderGraphEditor(props?: Partial<React.ComponentProps<typeof GraphEdit
 describe('GraphEditor, dialogue désigné par l’adresse (scène)', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    useAuthStore.setState({ isAuthenticated: true, user: { id: 'w', username: 'marc', role: 'writer', is_active: true } })
     toastMock.mockReset()
-    validateSchemaMock.mockReset()
-    saveGraphAndWriteMock.mockReset()
     useGraphStore.getState().resetGraph()
   })
 
@@ -93,82 +90,21 @@ describe('GraphEditor, dialogue désigné par l’adresse (scène)', () => {
     vi.restoreAllMocks()
   })
 
-  it("charge un dialogue depuis l'adresse de la scène", async () => {
-    const loadDialogueByDocumentIdMock = vi.fn().mockRejectedValue({
-      response: { status: 404 },
+  it.each(['route dialogue', 'Réussite 50%'])('charge la scène de l’adresse, telle quelle : %s', async (sceneId) => {
+    vi.mocked(getDocument).mockResolvedValueOnce({
+      document: { nodes: [{ id: 'START', speaker: 'PNJ', line: 'Bonjour', choices: [] }] },
+      schemaVersion: '1.2.0',
+      revision: 1,
     })
-    const validateGraphMock = vi.fn().mockResolvedValue(undefined)
+    vi.mocked(getLayout).mockResolvedValueOnce({ layout: {}, revision: 1 })
+    vi.mocked(validateGraph).mockResolvedValueOnce({ valid: true, errors: [], warnings: [] })
 
-    getUnityDialogueMock.mockResolvedValue({
-      json_content: '[{"id":"START","speaker":"PNJ","line":"Bonjour","choices":[]}]',
-    })
+    renderGraphEditor({ routeDialogueId: sceneId })
 
-    useGraphStore.setState(
-      {
-        ...useGraphStore.getState(),
-        nodes: [],
-        edges: [],
-        dialogueMetadata: {
-          title: 'Nouveau Dialogue',
-          node_count: 0,
-          edge_count: 0,
-        },
-        loadDialogueByDocumentId: loadDialogueByDocumentIdMock,
-        validateGraph: validateGraphMock,
-      },
-      true
-    )
-
-    renderGraphEditor({ routeDialogueId: 'route%20dialogue.json' })
-
-    await waitFor(() => {
-      expect(getUnityDialogueMock).toHaveBeenCalledWith('route dialogue.json')
-    })
-    expect(loadDialogueByDocumentIdMock).toHaveBeenCalled()
-    await waitFor(() => {
-      expect(useGraphStore.getState().nodes.some((n) => n.id === 'START')).toBe(true)
-    })
-    expect(useGraphStore.getState().dialogueMetadata.filename).toBe('route dialogue')
-    expect(validateGraphMock).toHaveBeenCalled()
-  })
-
-  it("fallback vers un dialogue Unity legacy quand l'adresse est sans extension", async () => {
-    const loadDialogueByDocumentIdMock = vi.fn().mockRejectedValue({
-      response: { status: 404 },
-    })
-    const validateGraphMock = vi.fn().mockResolvedValue(undefined)
-
-    getUnityDialogueMock.mockResolvedValue({
-      json_content: '[{"id":"START","speaker":"Guide","line":"Fallback","choices":[]}]',
-    })
-
-    useGraphStore.setState(
-      {
-        ...useGraphStore.getState(),
-        nodes: [],
-        edges: [],
-        dialogueMetadata: {
-          title: 'Nouveau Dialogue',
-          node_count: 0,
-          edge_count: 0,
-        },
-        loadDialogueByDocumentId: loadDialogueByDocumentIdMock,
-        validateGraph: validateGraphMock,
-      },
-      true
-    )
-
-    renderGraphEditor({ routeDialogueId: 'route-dialogue' })
-
-    await waitFor(() => {
-      expect(loadDialogueByDocumentIdMock).toHaveBeenCalledWith('route-dialogue')
-    })
-    expect(getUnityDialogueMock).toHaveBeenCalledWith('route-dialogue.json')
-    await waitFor(() => {
-      expect(useGraphStore.getState().nodes.some((n) => n.id === 'START')).toBe(true)
-    })
-    expect(useGraphStore.getState().dialogueMetadata.filename).toBe('route-dialogue')
-    expect(validateGraphMock).toHaveBeenCalled()
+    await waitFor(() => expect(useGraphStore.getState().nodes.map((n) => n.id)).toContain('START'))
+    expect(getDocument).toHaveBeenCalledExactlyOnceWith(sceneId)
+    expect(useGraphStore.getState().dialogueMetadata.filename).toBe(sceneId)
+    await waitFor(() => expect(validateGraph).toHaveBeenCalled())
   })
 
   it('exporte le JSON Unity courant via bannière Télécharger (Story 5.4)', async () => {
@@ -193,12 +129,9 @@ describe('GraphEditor, dialogue désigné par l’adresse (scène)', () => {
       revokeObjectURL: revokeObjectURLMock,
     })
 
-    validateSchemaMock.mockResolvedValue({ is_valid: true, errors: [], error_count: 0 })
-    saveGraphAndWriteMock.mockResolvedValue({
-      success: true,
-      filename: 'quest_arc.json',
-      json_content: '{"schemaVersion":"1.1.0","nodes":[{"id":"START"}]}',
-    })
+    vi.mocked(previewUnityDialogueExport).mockResolvedValue(
+      renderedExport({ filename: 'quest_arc.json' }),
+    )
 
     useGraphStore.setState(
       {
@@ -223,6 +156,8 @@ describe('GraphEditor, dialogue désigné par l’adresse (scène)', () => {
             data: { line: '' },
           },
         ],
+        documentId: 'quest_arc',
+        hasUnsavedChanges: false,
         dialogueMetadata: {
           title: 'Quest Arc',
           filename: 'quest_arc',
@@ -234,14 +169,14 @@ describe('GraphEditor, dialogue désigné par l’adresse (scène)', () => {
     )
 
     const viewBar = document.body.appendChild(document.createElement('div'))
-    renderGraphEditor({ sceneViewBarSlot: viewBar })
+    const notices = document.body.appendChild(document.createElement('div'))
+    renderGraphEditor({ sceneViewBarSlot: viewBar, sceneNoticeSlot: notices })
 
     const user = userEvent.setup()
     await user.click(screen.getByRole('button', { name: /actions/i }))
     await user.click(screen.getByRole('menuitem', { name: /export unity/i }))
 
-    const downloadBanner = await screen.findByTestId('export-download-banner')
-    expect(downloadBanner).toBeTruthy()
+    expect(notices).toContainElement(await screen.findByTestId('export-download-banner'))
     expect(screen.getByTestId('export-download-filename')).toHaveTextContent('quest_arc.json')
 
     await user.click(screen.getByTestId('export-download-button'))
@@ -253,5 +188,6 @@ describe('GraphEditor, dialogue désigné par l’adresse (scène)', () => {
     createElementSpy.mockRestore()
     vi.unstubAllGlobals()
     viewBar.remove()
+    notices.remove()
   })
 })

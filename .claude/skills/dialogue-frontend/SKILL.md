@@ -34,7 +34,7 @@ Ce skill couvre :
 | Sujet | Règle |
 |-------|--------|
 | Logique métier | API `/api/v1/*` + services backend — pas de duplication métier dans le front |
-| Déterminisme | Liaison parent→nœud via choix utilisateur = **front** (`connectNodes`, `target_choice_index`), pas suggestion API |
+| Déterminisme | Liaison parent→nœud via choix utilisateur = **front** (`placeReplies`, `target_choice_index`), pas suggestion API |
 | État | Zustand (`frontend/src/store/`) ; graphe = store contrôlé (ADR-007), pas de `useState` local pour nodes/edges |
 | Positions graphe | Backend layout uniquement — **pas** de positions dans `localStorage` |
 | Types | `frontend/src/types/api.ts` alignés Pydantic |

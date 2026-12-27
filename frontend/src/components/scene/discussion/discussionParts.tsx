@@ -16,10 +16,10 @@ import {
   redesignText,
 } from '../../../theme/redesignTokens'
 import { BudgetReachedNotice } from '../../graph/BudgetReachedNotice'
+import { closedPrimaryStyle } from '../sceneStyles'
 import { monoCaps } from '../shell/contextDrawerStyles'
 import { DISCUSSION_LABELS as L, RAISED, dollarsLabel, messageTimeLabel } from './discussionLabels'
 import { useModelLabel } from './useModelLabel'
-import { theme } from '../../../theme'
 
 export { DrawerFrame } from '../shell/DrawerFrame'
 
@@ -129,8 +129,6 @@ export interface LockTexts {
   lock: string
   text: string
   hint: string
-  /** Lien de connexion (invité seulement). */
-  link?: string
   foot: string
 }
 
@@ -159,11 +157,6 @@ export function LockSection({ texts, testId }: { texts: LockTexts; testId: strin
         </span>
         <span style={{ fontSize: '13.5px', lineHeight: 1.55, color: redesignText.body }}>{texts.text}</span>
         <span style={{ fontSize: '12.5px', lineHeight: 1.5, color: redesignText.secondary }}>{texts.hint}</span>
-        {texts.link && (
-          <Link to="/login" style={{ alignSelf: 'flex-start', fontSize: '12.5px', color: redesignAccent.text, textDecoration: 'none' }}>
-            {texts.link}
-          </Link>
-        )}
       </section>
       <p style={{ margin: '0 20px', fontSize: '12.5px', lineHeight: 1.5, color: redesignText.secondary }}>{texts.foot}</p>
     </>
@@ -328,12 +321,12 @@ export function MessageList({
 /** « GPT-6.2 SOL RÉPOND… » pendant le tour, puis l'échec réessayable. */
 export function TurnStatus({
   sending,
-  failed,
+  error,
   modelLabel,
   testIdPrefix,
 }: {
   sending: boolean
-  failed: boolean
+  error: string | null
   modelLabel: string
   testIdPrefix: string
 }) {
@@ -350,7 +343,7 @@ export function TurnStatus({
           {L.answering(modelLabel)}
         </div>
       )}
-      {failed && !sending && (
+      {error && !sending && (
         <div
           role="alert"
           data-testid={`${testIdPrefix}-error`}
@@ -364,7 +357,11 @@ export function TurnStatus({
           }}
         >
           <span style={monoCaps(10, '0.06em', redesignState.error)}>{L.errorTitle}</span>
-          <span style={{ fontSize: '13px', lineHeight: 1.5, color: redesignText.body }}>{L.errorText}</span>
+          <span style={{ fontSize: '13px', lineHeight: 1.5, color: redesignText.body }}>
+            {error}
+            <br />
+            {L.errorText}
+          </span>
         </div>
       )}
     </>
@@ -505,6 +502,7 @@ export function QuestionComposer({
           onClick={() => {
             if (canSend) onSend()
           }}
+          className="dg-btn-primary"
           style={{
             height: 32,
             flex: 'none',
@@ -512,14 +510,10 @@ export function QuestionComposer({
             alignItems: 'center',
             gap: 9,
             padding: '0 14px',
-            border: 'none',
             borderRadius: 6,
-            background: fieldLocked ? redesignSurface.nodeHeader : redesignAccent.fill,
-            color: fieldLocked ? redesignText.muted : theme.button.primary.color,
-            fontFamily: 'inherit',
             fontSize: '13px',
-            fontWeight: 600,
-            cursor: canSend ? 'pointer' : 'not-allowed',
+            cursor: canSend ? undefined : 'not-allowed',
+            ...(fieldLocked ? closedPrimaryStyle : null),
           }}
         >
           {retry ? L.retry : L.send}
@@ -529,7 +523,7 @@ export function QuestionComposer({
               fontSize: '10px',
               fontWeight: 400,
               letterSpacing: '0.05em',
-              color: fieldLocked ? redesignText.label : theme.button.primary.color,
+              color: fieldLocked ? redesignText.label : undefined,
             }}
           >
             {L.shortcut}

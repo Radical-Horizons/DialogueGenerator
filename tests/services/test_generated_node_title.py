@@ -4,6 +4,7 @@ from typing import Any, Dict, List, Optional
 
 import pytest
 
+from core.llm.llm_client import ILLMClient
 from models.dialogue_structure.unity_dialogue_node import (
     UnityDialogueGenerationResponse,
     UnityDialogueNodeContent,
@@ -13,7 +14,7 @@ from services.json_renderer.unity_json_renderer import UnityJsonRenderer
 from services.unity_dialogue_generation_service import UnityDialogueGenerationService
 
 
-class LabelClient:
+class LabelClient(ILLMClient):
     """Client LLM simulé : rend les libellés donnés, un par appel, dans l'ordre."""
 
     def __init__(self, labels: List[Optional[str]]) -> None:
@@ -22,10 +23,6 @@ class LabelClient:
     async def generate_variants(self, prompt: str, k: int = 1, **_kwargs: Any) -> List[Any]:
         """Rend une réplique dont seul le libellé varie."""
         return [_response(self.labels.pop(0))]
-
-    def get_max_tokens(self) -> int:
-        """Plafond factice."""
-        return 1000
 
 
 def _response(label: Optional[str]) -> UnityDialogueGenerationResponse:
@@ -105,8 +102,8 @@ def test_no_label_means_no_title_key(label: Optional[str]) -> None:
 def test_title_survives_the_unity_rendering() -> None:
     """Le rendu normalisé garde le titre à côté du ``displayName``."""
     nodes = UnityDialogueGenerationService().enrich_with_ids(_response("Refus du pacte"))
-    rendered = UnityJsonRenderer().render_unity_nodes(nodes=nodes, normalize=True)
-    assert '"title": "Refus du pacte"' in rendered
+    [rendered] = UnityJsonRenderer().normalized_nodes(nodes)
+    assert rendered["title"] == "Refus du pacte"
 
 
 def test_label_description_asks_for_a_subject() -> None:

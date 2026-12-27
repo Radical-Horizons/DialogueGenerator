@@ -65,14 +65,16 @@ function quote(value: string): string {
 /**
  * « Annulé : réplique de Grish — « … » » quand un seul texte change, « Annulé : 3 textes » quand
  * plusieurs changent, « Annulé » seul pour un geste structurel. Le nœud de test reprend le
- * texte de son choix : il n'est pas compté deux fois.
+ * texte de son choix : il n'est pas compté deux fois. `sceneSheet` : l'étape portait sur la fiche.
  */
 export function describeHistoryChange(
   kind: HistoryChangeKind,
   before: readonly Node[],
   after: readonly Node[],
+  sceneSheet = false,
 ): string {
   const verb = kind === 'undo' ? 'Annulé' : 'Rétabli'
+  if (sceneSheet) return `${verb} : fiche de scène`
   const beforeById = new Map(before.map((n) => [n.id, n]))
   const changes: TextChange[] = []
   for (const node of after) {

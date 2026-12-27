@@ -1,13 +1,10 @@
 /**
- * E2E : dialogue minimal avec branche (choix) + export Unity JSON.
+ * E2E : export Unity depuis la scène (vue Graphe → Actions ▾ → Export Unity).
  *
- * Valide le flux scène (vue Graphe) → Actions ▾ → Export Unity (validate-schema bloquant puis
- * écriture serveur — Story 5.1).
- *
- * Le document existe déjà sur disque : l'écriture passe par PUT /documents/{id}
- * avec sa révision. `save-and-write` ne crée que des documents neufs et répond
- * 409 `canonical_revision_required` sur un fichier existant (ADR-008).
+ * Le texte tapé à l'instant est enregistré, le serveur rend le document enregistré, et le fichier
+ * téléchargé est ce rendu. Refusé par le schéma, il ne se télécharge pas : ses erreurs s'affichent.
  */
+import { readFile } from 'node:fs/promises'
 import { test, expect, type Page } from '@playwright/test'
 import { uniqueE2EDocumentId, seedDocumentWithRetry, gotoSceneGraphAndWaitForDocument } from './helpers'
 import { E2E_MS, E2E_TEST_TIMEOUT_MS } from './timeouts'
@@ -19,7 +16,7 @@ const NODE_A = 'node-a1b2c3d4e5f6789012345678abcdef01'
 const NODE_B = 'node-b2c3d4e5f678901234567890abcdef12'
 
 const FIXTURE_DOC = {
-  schemaVersion: '1.1.0',
+  schemaVersion: '1.2.0',
   nodes: [
     {
       id: NODE_A,
@@ -82,10 +79,7 @@ test.describe('Graph — petit dialogue + export Unity', () => {
     await deleteFixture(request, uniqueE2EDocumentId(FIXTURE_PREFIX, testInfo))
   })
 
-  test('graphe avec choix : Export Unity via API + toast succès', async ({
-    page,
-    request,
-  }, testInfo) => {
+  test('le fichier téléchargé est le rendu serveur du texte tapé à l’instant', async ({ page, request }, testInfo) => {
     const fixtureId = uniqueE2EDocumentId(FIXTURE_PREFIX, testInfo)
     await seedDocumentWithRetry(request, API_BASE, fixtureId, FIXTURE_DOC)
     await openSceneGraphOfFixture(page, fixtureId)
@@ -94,45 +88,50 @@ test.describe('Graph — petit dialogue + export Unity', () => {
     await expect(graphEditor.locator('.react-flow__node')).toHaveCount(2, { timeout: E2E_MS.graphCanvas })
     await expect(graphEditor.locator('.react-flow__edge')).not.toHaveCount(0)
 
+    const card = page.locator(`.react-flow__node[data-id="${NODE_A}"]`)
+    await card.getByTestId('dialogue-choice-read').first().click()
+    await expect(card.getByRole('textbox', { name: 'Réponse 01' })).toBeFocused()
+    await page.keyboard.press('End')
+    await page.keyboard.type(', tout de suite')
+    await page.keyboard.press('Escape')
+
     // En scène, ↶ ↷ et Actions ▾ vivent dans la barre de vue, hors du conteneur du graphe.
     await page.getByTestId('btn-actions-dropdown').click()
-
-    const validatePromise = page.waitForResponse(
-      (r) => r.url().includes('/validate-schema') && r.request().method() === 'POST',
-      { timeout: E2E_MS.graphField }
-    )
-    const documentPath = `/api/v1/documents/${encodeURIComponent(fixtureId)}`
-    const writePromise = page.waitForResponse(
-      (r) => new URL(r.url()).pathname === documentPath && r.request().method() === 'PUT',
-      { timeout: E2E_MS.graphField }
-    )
-    const legacyWrites: string[] = []
-    page.on('request', (r) => {
-      if (r.url().includes('/save-and-write')) legacyWrites.push(r.url())
-    })
-
     await page.getByTestId('btn-export-unity').click()
 
-    const validateResponse = await validatePromise
-    expect(validateResponse.ok()).toBe(true)
-    const validateBody = (await validateResponse.json()) as { is_valid: boolean }
-    expect(validateBody.is_valid).toBe(true)
-
-    const writeResponse = await writePromise
-    expect(writeResponse.ok()).toBe(true)
-    const { revision } = (await writeResponse.json()) as { revision: number }
-    expect(revision).toBeGreaterThan(1)
-
     await expect(page.getByText(/Dialogue exporté/i)).toBeVisible({ timeout: E2E_MS.ui })
-    expect(legacyWrites).toEqual([])
+    await expect(page.getByTestId('schema-status-badge')).toHaveText('✓ conforme')
 
-    const persisted = await request.get(`${API_BASE}${documentPath}`)
-    expect(persisted.ok()).toBe(true)
-    const { document } = (await persisted.json()) as {
-      document: { schemaVersion?: string; nodes?: unknown[] }
-    }
-    expect(document.schemaVersion).toBe('1.1.0')
-    expect(Array.isArray(document.nodes)).toBe(true)
-    expect(document.nodes!.length).toBeGreaterThanOrEqual(2)
+    const downloadPromise = page.waitForEvent('download')
+    await page.getByTestId('export-download-button').click()
+    const downloaded = await readFile(await (await downloadPromise).path(), 'utf-8')
+
+    const served = await request.get(`${API_BASE}/api/v1/dialogues/${encodeURIComponent(fixtureId)}/download`)
+    expect(served.ok()).toBe(true)
+    expect(downloaded).toBe(await served.text())
+    const document = JSON.parse(downloaded) as { schemaVersion: string; nodes: { choices?: { text: string }[] }[] }
+    expect(document.schemaVersion).toBe('1.2.0')
+    expect(document.nodes[0].choices?.map((choice) => choice.text)).toEqual(['Aller au nœud suivant, tout de suite'])
+  })
+
+  test('refusé par le schéma : les erreurs s’affichent, rien ne se télécharge', async ({ page, request }, testInfo) => {
+    const fixtureId = uniqueE2EDocumentId(FIXTURE_PREFIX, testInfo)
+    // Un id hors du format Unity : accepté à l'enregistrement, refusé à l'export.
+    await seedDocumentWithRetry(request, API_BASE, fixtureId, {
+      schemaVersion: '1.2.0',
+      nodes: [{ id: 'racine', displayName: 'Racine', speaker: 'E2E', line: 'Réplique' }],
+    })
+    await openSceneGraphOfFixture(page, fixtureId)
+    await expect(page.getByTestId('graph-editor').locator('.react-flow__node')).toHaveCount(1, {
+      timeout: E2E_MS.graphCanvas,
+    })
+
+    await page.getByTestId('btn-actions-dropdown').click()
+    await page.getByTestId('btn-export-unity').click()
+
+    await expect(page.getByTestId('schema-status-badge')).toContainText('1 erreur', { timeout: E2E_MS.ui })
+    await expect(page.getByTestId('schema-validation-panel')).toContainText('racine')
+    await expect(page.getByTestId('export-download-banner')).toHaveCount(0)
+    await expect(page.getByText(/Dialogue exporté/i)).toHaveCount(0)
   })
 })

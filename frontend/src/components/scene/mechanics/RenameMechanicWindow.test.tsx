@@ -18,8 +18,7 @@ import { traitCatalogResource } from '../../../hooks/useTraitCatalog'
 import { flagCatalogResource } from '../../../hooks/useFlagCatalog'
 import { applyMechanicRename, previewMechanicRename } from '../../../api/mechanicsRename'
 
-vi.mock('../../../api/graph', () => ({
-}))
+vi.mock('../../../api/graph', () => ({}))
 vi.mock('../../../api/traitCatalog', () => ({
   getTraitCatalog: vi.fn().mockResolvedValue({
     traits: [

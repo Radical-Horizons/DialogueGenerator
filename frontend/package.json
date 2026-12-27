@@ -58,6 +58,7 @@
     "fake-indexeddb": "^6.2.9",
     "globals": "^17.15.1",
     "jsdom": "^29.1.1",
+    "openapi-typescript": "^7.13.0",
     "terser": "^5.51.4",
     "typescript": "^5.9.3",
     "typescript-eslint": "^8.77.0",
@@ -66,5 +67,10 @@
     "vitest": "^5.1.2",
     "workbox-build": "^7.4.1",
     "workbox-window": "^7.4.1"
+  },
+  "overrides": {
+    "workbox-build": {
+      "glob": "^15.0.15"
+    }
   }
 }

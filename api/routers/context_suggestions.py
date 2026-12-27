@@ -8,7 +8,7 @@ from api.schemas.context import (
     SuggestionsResponse,
     SuggestionItem,
 )
-from api.schemas.dialogue import ContextSelection
+from models.context_selection import ContextSelection
 from api.dependencies import (
     get_context_builder,
     get_request_id,
@@ -92,7 +92,7 @@ def _filter_suggestions_by_types(
     response_model=SuggestionsResponse,
     status_code=status.HTTP_200_OK,
 )
-async def get_context_suggestions(
+def get_context_suggestions(
     request_data: SuggestionsRequest,
     request: Request,
     context_builder: Annotated[ContextBuilder, Depends(get_context_builder)],

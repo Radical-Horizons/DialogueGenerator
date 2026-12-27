@@ -119,6 +119,19 @@ def test_get_by_dialogue_and_node_prefers_the_kept_option(repository, sample_rec
     assert repository.get_by_dialogue_and_node("Dialogue_A", "START").call_id == "call-1"
 
 
+def test_get_by_dialogue_and_node_ignores_unkept_variants(repository, sample_record):
+    """Texte d'origine gardé face à une variante plus récente : la génération reste la sienne."""
+    for second, action in enumerate(["continuation", "variant"]):
+        record = sample_record.model_copy()
+        record.call_id = f"call-{action}"
+        record.dialogue_id = "Dialogue_A"
+        record.node_id = "NODE_1"
+        record.action = action
+        record.timestamp = sample_record.timestamp + timedelta(seconds=second)
+        repository.save(record)
+    assert repository.get_by_dialogue_and_node("Dialogue_A", "NODE_1").call_id == "call-continuation"
+
+
 def test_save_and_load_record_with_prompt_and_response(repository, sample_record):
     """Story 1.15: sauvegarde et rechargement d'un record avec prompt et response."""
     sample_record.prompt = "System: You are a writer."
@@ -279,19 +292,21 @@ def test_mark_node_deleted_reports_real_write(
     """mark_node_deleted rend True quand l'écriture a lieu, False quand la cible est ambiguë."""
     copies = sample_record.model_copy()
     copies.node_id = "NODE_COPIES"
+    copies.dialogue_id = "D"
     repository.save(copies)
     repository.save(copies.model_copy())
-    assert repository.mark_node_deleted("NODE_COPIES") is True
+    assert repository.mark_node_deleted("NODE_COPIES", "D") is True
     assert all(r.deleted for r in repository.get_all())
 
     ambiguous_a = sample_record.model_copy()
     ambiguous_a.request_id = "req_ambiguous"
     ambiguous_a.node_id = "NODE_AMBIGUOUS"
+    ambiguous_a.dialogue_id = "D"
     ambiguous_b = ambiguous_a.model_copy()
     ambiguous_b.prompt = "différent"
     repository.save(ambiguous_a)
     repository.save(ambiguous_b)
-    assert repository.mark_node_deleted("NODE_AMBIGUOUS") is False
+    assert repository.mark_node_deleted("NODE_AMBIGUOUS", "D") is False
 
 
 def test_update_many_loads_and_saves_each_daily_file_once(

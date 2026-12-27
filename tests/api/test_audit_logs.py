@@ -12,7 +12,9 @@ from fastapi.testclient import TestClient
 from api.dependencies import get_config_service
 from api.main import app
 from api.routers.auth import get_current_user, get_current_user_or_none
+from services import audit_log_service
 from services.configuration_service import ConfigurationService
+from services.repositories.sqlite.audit_logs_repository import AuditLogsRepository
 from services.repositories.sqlite.connection import DatabaseConnection
 
 
@@ -316,12 +318,92 @@ def test_audit_repository_has_no_update_delete_api(
     isolated_app_database: DatabaseConnection,
 ) -> None:
     """Le repository n'expose que insert et lecture filtrée."""
-    from services.repositories.sqlite.audit_logs_repository import (
-        AuditLogsRepository,
-    )
-
     repository = AuditLogsRepository(isolated_app_database)
     assert not hasattr(repository, "update")
     assert not hasattr(repository, "delete")
     assert callable(repository.insert)
     assert callable(repository.list_filtered)
+
+
+def _save_as(client: TestClient, user_id: str, document_id: str, revision: int) -> int:
+    """Enregistre une scène au nom d'un compte et rend la révision écrite."""
+    app.dependency_overrides[get_current_user] = lambda: {
+        "id": user_id, "username": user_id, "role": "admin", "is_active": True,
+    }
+    saved = client.put(
+        f"/api/v1/documents/{document_id}",
+        json={
+            "document": {"schemaVersion": "1.2.0", "title": f"r{revision}", "nodes": []},
+            "revision": revision,
+        },
+    )
+    assert saved.status_code == 200, saved.text
+    return int(saved.json()["revision"])
+
+
+def _saved_entries(client: TestClient, document_id: str) -> list[tuple[str, bool]]:
+    """Auteur et caractère de création de chaque enregistrement inscrit, du plus ancien au plus récent."""
+    items = client.get("/api/v1/audit-logs", params={"action": "dialogue.saved"}).json()["items"]
+    return [
+        (item["actor_username"], item["metadata"]["created"])
+        for item in reversed(items)
+        if item["target_id"] == document_id
+    ]
+
+
+def test_a_writing_session_leaves_one_audit_line_per_author_and_window(
+    audit_client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """L'enregistrement automatique n'inonde pas le journal ; qui et quand s'y lisent encore."""
+    clock = MagicMock()
+    clock.monotonic.return_value = 1000.0
+    monkeypatch.setattr(audit_log_service, "time", clock)
+
+    revision = 1
+    for _ in range(20):
+        revision = _save_as(audit_client, "writer-a", "scene", revision)
+    revision = _save_as(audit_client, "writer-b", "scene", revision)
+    _save_as(audit_client, "writer-a", "autre", 1)
+    assert _saved_entries(audit_client, "scene") == [("writer-a", True), ("writer-b", False)]
+    assert _saved_entries(audit_client, "autre") == [("writer-a", True)]
+
+    clock.monotonic.return_value += audit_log_service.SAVE_WINDOW_SECONDS
+    _save_as(audit_client, "writer-a", "scene", revision)
+    assert _saved_entries(audit_client, "scene")[2:] == [("writer-a", False)]
+
+
+def test_a_scene_deleted_then_recreated_is_logged_again(audit_client: TestClient) -> None:
+    """Une naissance s'inscrit toujours, même dans la tranche d'un enregistrement précédent."""
+    _save_as(audit_client, "writer-a", "scene", 1)
+    assert audit_client.delete("/api/v1/documents/scene").status_code == 204
+    _save_as(audit_client, "writer-a", "scene", 1)
+    assert _saved_entries(audit_client, "scene") == [("writer-a", True), ("writer-a", True)]
+
+
+def test_audit_total_and_page_describe_the_same_moment(
+    isolated_app_database: DatabaseConnection,
+) -> None:
+    """Une ligne inscrite par une autre connexion entre les deux lectures n'entre dans aucune."""
+    repository = AuditLogsRepository(isolated_app_database)
+    other = DatabaseConnection(isolated_app_database.database_path)
+
+    def insert(connection: DatabaseConnection, entry_id: str) -> None:
+        connection.execute(
+            "INSERT INTO audit_logs(id, created_at, actor_username, action, target_type, target_id) "
+            "VALUES (?, 'x', 'lea', 'user.created', 'user', 'u1')",
+            (entry_id,),
+        )
+
+    def interleave(statement: str) -> None:
+        if "LIMIT" in statement:
+            isolated_app_database._connection.set_trace_callback(None)
+            insert(other, "pendant")
+
+    insert(isolated_app_database, "avant")
+    isolated_app_database._connection.set_trace_callback(interleave)
+    try:
+        page = repository.list_filtered()
+        assert (page.total, [entry.id for entry in page.items]) == (1, ["avant"])
+        assert repository.list_filtered().total == 2
+    finally:
+        other.close()

@@ -10,13 +10,8 @@ import { OptionsActions } from './OptionsBar'
 import { estimateCost } from '../../../api/graph'
 import { useAuthStore } from '../../../store/authStore'
 import { useGraphStore } from '../../../store/graphStore'
-import {
-  generatedKey,
-  useReplyOptions,
-  useWriteSlotStore,
-  variantKey,
-  type ReplyOption,
-} from '../../../store/writeSlotStore'
+import { useReplyOptions, useWriteSlotStore } from '../../../store/writeSlotStore'
+import { generatedKey, variantKey, type ReplyOption } from '../../../store/writeSlot/model'
 import { GRAPH_DEFAULT_REPLY_INSTRUCTION } from '../../../utils/sceneSheet'
 
 vi.mock('../../../api/costs', () => ({
@@ -28,6 +23,7 @@ vi.mock('../../../api/graph', async (importOriginal) => ({
   estimateCost: vi.fn().mockResolvedValue({
     prompt_tokens: 12000,
     completion_tokens: 500,
+    estimated_cost_usd: 0.05,
     estimated_cost_eur: 0.05,
     provider: 'openai',
     model_id: 'gpt-6.1-terra',

@@ -194,11 +194,6 @@ def _choice_has_numeric_mechanic(choice: Dict[str, Any]) -> bool:
     test = choice.get("test")
     if isinstance(test, str) and _DIGIT_RE.search(test):
         return True
-    skill = choice.get("skillCheckConfig")
-    if isinstance(skill, dict):
-        for key in ("difficulty", "dd", "target"):
-            if isinstance(skill.get(key), (int, float)):
-                return True
     for key in ("influenceDelta", "respectDelta"):
         if isinstance(choice.get(key), (int, float)):
             return True

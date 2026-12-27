@@ -8,7 +8,6 @@ class FilePaths:
     CONFIG_DIR = Path("config")
     DATA_DIR = Path("data")
     APP_DATABASE = DATA_DIR / "app.db"
-    INTERACTIONS_DIR = DATA_DIR / "interactions"
     LLM_USAGE_DIR = DATA_DIR / "llm_usage"
     COST_BUDGETS_FILE = DATA_DIR / "cost_budgets.json"
     CONTEXT_RULES_FILE = DATA_DIR / "context-rules" / "rules.json"
@@ -17,10 +16,6 @@ class FilePaths:
     GDD_NOTION_SYNC_CONFIG_FILE = GDD_NOTION_SYNC_DIR / "settings.json"
     GDD_NOTION_SYNC_TOKEN_FILE = GDD_NOTION_SYNC_DIR / "notion_token.secret"
     GDD_NOTION_SYNC_MANIFEST_FILE = DATA_DIR / ".gdd_snapshot" / "manifest.json"
-    GDD_NOTION_FULL_SYNC_CHECKPOINT_FILE = GDD_NOTION_SYNC_DIR / "full_sync_checkpoint.json"
-    GDD_NOTION_FULL_SYNC_CHECKPOINT_MANIFEST_FILE = (
-        GDD_NOTION_SYNC_DIR / "full_sync_checkpoint.manifest.json"
-    )
     LOGS_DIR = DATA_DIR / "logs"
     LLM_CONFIG = "llm_config.json"
 
@@ -84,28 +79,6 @@ class ModelNames:
     GPT_5_6_LUNA = "gpt-5.6-luna"
     GPT_5_6 = "gpt-5.6"
 
-    # Alias de code historiques — préférer les rôles
-    GPT_5_4 = PREMIUM
-    GPT_5_2 = STANDARD
-    GPT_5_2_PRO = PREMIUM
-    GPT_5_2_THINKING = STANDARD
-    GPT_5_MINI = ECONOMY
-    GPT_5_NANO = ECONOMY
-
-    # Modèles obsolètes (pour référence)
-    GPT_4_TURBO = "gpt-4-turbo"
-    GPT_3_5_TURBO = "gpt-3.5-turbo"
-
-    # Modèle de test
-    DUMMY = "dummy"
-
-    # OpenRouter — seed Aion 2.0
-    AION_2_0 = "aion-labs/aion-2.0"
-
-    # Mistral Large 4 (docs.mistral.ai/models/mistral-large-4-0) : hors catalogue tant que
-    # l'abonnement Mistral ne le donne pas (403 « tier_not_allowed », 429 sur les autres, 2026-11-19).
-    MISTRAL_LARGE_4 = "mistral-large-4"
-
     # Anciens slugs → rôle courant (presets, localStorage, réglages enregistrés, tests).
     # Par rôle : l'ancien défaut suit le défaut courant, un choix « haut de gamme » reste sur Sol.
     LEGACY_MODEL_ID_MAP: dict[str, str] = {
@@ -131,12 +104,7 @@ class ModelNames:
 
     CURRENT_OPENAI_MODELS: tuple[str, ...] = (GPT_6_2_SOL, GPT_6_1_TERRA, GPT_6_LUNA)
 
-    # Liste des modèles qui nécessitent max_completion_tokens (au lieu de max_tokens)
-    MODELS_USING_MAX_COMPLETION_TOKENS = [
-        *CURRENT_OPENAI_MODELS, GPT_5_6_SOL, GPT_5_6_TERRA, GPT_5_6_LUNA, GPT_5_6,
-    ]
-
-    # temperature / top_p jamais envoyés : rejetés par GPT-5.6 (400, preuve runtime 2026-07-17),
+    # temperature jamais envoyée : rejetée par GPT-5.6 (400, preuve runtime 2026-07-17),
     # à omettre pour GPT-6.x (guide latest-model, migration). Omettre l'effort → défaut medium.
     MODELS_WITHOUT_CUSTOM_TEMPERATURE = [
         *CURRENT_OPENAI_MODELS, GPT_5_6_SOL, GPT_5_6_TERRA, GPT_5_6_LUNA, GPT_5_6,
@@ -151,9 +119,6 @@ class ModelNames:
         {*CURRENT_OPENAI_MODELS, GPT_5_6_SOL, GPT_5_6_TERRA, GPT_5_6_LUNA, GPT_5_6}
     )
 
-    # Tous les modèles courants supportent structured outputs (fiches officielles)
-    MODELS_WITH_STRUCTURED_OUTPUT_ISSUES: list[str] = []
-
     UNITY_STRUCTURED_OUTPUT_MODELS = CURRENT_OPENAI_MODELS
 
     @classmethod
@@ -161,6 +126,12 @@ class ModelNames:
         """True pour les familles à raisonnement sans temperature : GPT-5.6 et GPT-6.x."""
         normalized = cls.normalize_model_id(model_name).lower()
         return normalized.startswith(("gpt-5.6", "gpt-6"))
+
+    @classmethod
+    def sent_reasoning_effort(cls, model_name: str, effort: str) -> str:
+        """Effort réellement envoyé : « minimal » (ancien) et un « none » que le modèle refuse valent « low »."""
+        refused = effort == "none" and cls.normalize_model_id(model_name) in cls.MODELS_WITHOUT_REASONING_NONE
+        return "low" if effort == "minimal" or refused else effort
 
 class PlayableCharacters:
     """PJ jouables Alteir — source de vérité partagée backend/frontend."""
@@ -178,22 +149,12 @@ class Defaults:
     # 10 000 jusqu'au 2026-11-18 (on avait confondu défaut et plancher) : la fiche du PNJ
     # remplissait seule le budget. 40 000 = petit contexte pour les modèles actuels.
     CONTEXT_TOKENS = 40000
-    VARIANTS_COUNT = 2
-    TEMPERATURE = 0.7
     MODEL_ID = ModelNames.ECONOMY  # Défaut économique (volume / expand-tree)
-    MAX_TOKENS_FOR_CONTEXT_BUILDING = 32000
-    SAVE_SETTINGS_DELAY_MS = 1000
-    MAIN_SPLITTER_STRETCH_FACTOR_LEFT_PANEL = 1
-    MAIN_SPLITTER_STRETCH_FACTOR_GENERATION_PANEL = 3
-    MAX_TOKENS_MODEL = 32000  # Recommandation OpenAI: 25000+ tokens pour reasoning summary
-    INTERACTION_AUTOSAVE_INTERVAL_MS = 300000 # 5 minutes (nouvelle constante)
     # Limites pour les tokens de contexte (utilisées par l'API et le frontend)
     MAX_CONTEXT_TOKENS = 300000  # Maximum autorisé pour max_context_tokens
     MIN_CONTEXT_TOKENS = 10000  # Plancher sérieux contexte LLM + budget FR20 (Pydantic ge=, UI slider min)
     # Plafond API max_completion_tokens (aligné capacités modèles GPT-5.x ~128k ; UI slider peut être plus bas)
     MAX_COMPLETION_TOKENS = 128000
-    # Valeur par défaut pour max_completion_tokens (quand None)
-    DEFAULT_MAX_COMPLETION_TOKENS = 5000  # Valeur par défaut pour la génération de dialogues
     # Plafond mensuel par défaut (USD) pour un utilisateur sans entrée dans cost_budgets.json (0 = illimité si défini explicitement)
     DEFAULT_MONTHLY_LLM_QUOTA_USD = 10.0
     # Plafond batch export / download / preview Unity (FR50–FR53)

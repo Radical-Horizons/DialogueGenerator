@@ -16,6 +16,7 @@ import {
   redesignSurface,
   redesignText,
 } from '../../../theme/redesignTokens'
+import { layer } from '../../../theme/layers'
 
 interface ValidationError {
   type: string
@@ -101,7 +102,7 @@ export const EndNode = memo(function EndNode({
             justifyContent: 'center',
             fontSize: '0.75rem',
             fontWeight: 'bold',
-            zIndex: 10,
+            zIndex: layer.canvasControl,
             boxShadow: `0 2px 4px ${redesignShadow.a30}`,
           }}
           title={errors.map((e) => e.message).join('\n')}
@@ -127,7 +128,7 @@ export const EndNode = memo(function EndNode({
             justifyContent: 'center',
             fontSize: '0.75rem',
             fontWeight: 'bold',
-            zIndex: 10,
+            zIndex: layer.canvasControl,
             boxShadow: `0 2px 4px ${redesignShadow.a30}`,
           }}
           title={warnings.map((w) => w.message).join('\n')}

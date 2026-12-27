@@ -117,6 +117,7 @@ export async function mockSceneLots(page: Page, specs: SceneLotSlotSpec[]): Prom
       prompt_tokens: 1000 * slots.length,
       completion_tokens: 200 * slots.length,
       estimated_cost_eur: 0.028,
+      spent_tokens: 0,
       spent_cost_eur: 0,
       model_id: 'gpt-e2e',
     }

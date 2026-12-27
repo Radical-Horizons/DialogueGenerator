@@ -25,7 +25,7 @@ from services.batch_validation_service import (
     BatchValidationReport,
     BatchValidationService,
 )
-from services.document_persistence_service import DialogueAccessDeniedError
+from services.dialogue_access import DialogueAccessDeniedError
 
 
 def _user(user_id: str = "writer-1", role: str = "writer") -> dict[str, object]:
@@ -45,7 +45,7 @@ def batch_client(tmp_path: Path) -> Iterator[tuple[TestClient, MagicMock, MagicM
     config = MagicMock()
     config.get_unity_dialogues_path.return_value = dialogue_dir
     persistence = MagicMock()
-    persistence.require_access.return_value = None
+    persistence.access.require_access.return_value = None
     batch_service = MagicMock()
     job_manager = BatchValidationJobManager()
 
@@ -133,7 +133,7 @@ def test_sync_rejects_large_batch(
         "/api/v1/dialogues/batch-validate",
         json={"document_ids": [f"d{i}" for i in range(20)]},
     )
-    assert response.status_code in (400, 422)
+    assert response.status_code == 422
 
 
 def test_job_large_batch_returns_202(
@@ -184,25 +184,6 @@ def test_cancel_job(
     assert cancel.json()["cancelled"] is True or cancel.json()["status"] == "cancelled"
 
 
-def test_service_lore_absent_is_warning(tmp_path: Path) -> None:
-    """Sans contexte lore : warning lore_not_applicable, pas d'échec lore seul."""
-    dialogue_dir = tmp_path / "Dialogues"
-    dialogue_dir.mkdir()
-    doc = {"schemaVersion": "1.1.0", "nodes": [{"id": "START", "line": "Bonjour", "speaker": "A"}]}
-    (dialogue_dir / "scene.json").write_text(json.dumps(doc), encoding="utf-8")
-    config = MagicMock()
-    config.get_unity_dialogues_path.return_value = dialogue_dir
-    service = BatchValidationService(config_service=config)
-    item = service.validate_one("scene", access_allowed=True)
-    lore_warnings = [
-        i for i in item.issues if i.type == "lore_not_applicable"
-    ]
-    assert lore_warnings
-    assert lore_warnings[0].severity == "warning"
-    # Pas d'erreur lore seule
-    assert not any(i.source == "lore" and i.severity == "error" for i in item.issues)
-
-
 def test_validate_batch_cancel_marks_remaining(tmp_path: Path) -> None:
     """should_cancel laisse un rapport partiel avec cancelled."""
     dialogue_dir = tmp_path / "Dialogues"
@@ -245,36 +226,15 @@ def test_service_denied(tmp_path: Path) -> None:
     assert item.status == "denied"
 
 
-def test_service_lore_present_contradiction(tmp_path: Path) -> None:
-    """Avec faits lore contradictoires, une issue lore est signalée."""
-    dialogue_dir = tmp_path / "Dialogues"
-    dialogue_dir.mkdir()
-    doc = {
-        "schemaVersion": "1.1.0",
-        "nodes": [
-            {
-                "id": "START",
-                "line": "Marc est mort hier.",
-                "speaker": "Narrateur",
-            }
-        ],
-        "gdd_lore_facts": [
-            {
-                "entity_name": "Marc",
-                "category": "Personnages",
-                "gdd_path": "Personnages/Marc",
-                "vitality": "alive",
-            }
-        ],
-    }
-    (dialogue_dir / "lore.json").write_text(json.dumps(doc), encoding="utf-8")
+def test_an_item_keeps_the_name_it_was_asked_by(tmp_path: Path) -> None:
+    """Le rapport d'un job se recompose par les noms demandés : un nom réécrit en perdait la ligne."""
     config = MagicMock()
-    config.get_unity_dialogues_path.return_value = dialogue_dir
+    config.get_unity_dialogues_path.return_value = tmp_path
     service = BatchValidationService(config_service=config)
-    item = service.validate_one("lore", access_allowed=True)
-    assert not any(i.type == "lore_not_applicable" for i in item.issues)
-    # Au minimum pas de crash ; la détection lore dépend des regex
-    assert item.status in ("valid", "invalid")
+
+    report = service.validate_batch([" accueil "], can_access=lambda _: True)
+
+    assert [item.document_id for item in report.items] == [" accueil "]
 
 
 def test_rbac_denied_via_access_callback(
@@ -301,7 +261,7 @@ def test_rbac_denied_via_access_callback(
             raise DialogueAccessDeniedError("no")
         return None
 
-    persistence.require_access.side_effect = require_access
+    persistence.access.require_access.side_effect = require_access
     batch_service.validate_batch.side_effect = validate_batch
     response = client.post(
         "/api/v1/dialogues/batch-validate",
@@ -310,6 +270,24 @@ def test_rbac_denied_via_access_callback(
     assert response.status_code == 200
     statuses = {i["document_id"]: i["status"] for i in response.json()["items"]}
     assert statuses["secret"] == "denied"
+
+
+def test_an_unusable_name_is_skipped_in_a_batch_and_refused_alone(
+    batch_client: tuple[TestClient, MagicMock, MagicMock],
+) -> None:
+    """Dans un lot, un nom impossible n'est pas un refus de droit ; seul, il répond comme un refus."""
+    client, _, batch_service = batch_client
+    batch_service.validate_batch.side_effect = BatchValidationService(
+        config_service=app.dependency_overrides[get_config_service]()
+    ).validate_batch
+
+    batch = client.post("/api/v1/dialogues/batch-validate", json={"document_ids": ["CON"]})
+    export = client.get("/api/v1/dialogues/CON/preview-export")
+    metadata = client.get("/api/v1/dialogues/CON/metadata")
+
+    [item] = batch.json()["items"]
+    assert (item["status"], item["issues"][0]["type"]) == ("skipped", "invalid_document_id")
+    assert (export.status_code, metadata.status_code) == (403, 404)
 
 
 def test_batch_validate_job_idor_cross_user(
@@ -343,46 +321,29 @@ def test_batch_validate_job_idor_cross_user(
         app.dependency_overrides[get_current_user] = lambda: _user("writer-1")
 
 
-def test_batch_validate_job_idor_guest_sessions(
-    batch_client: tuple[TestClient, MagicMock, MagicMock],
-) -> None:
-    """Deux sessions guest avec sid distincts ne partagent pas les jobs."""
-    from api.main import app
-    from api.routers.auth import get_current_user
-
-    client, _, batch_service = batch_client
-    batch_service.validate_batch.return_value = _report(
-        [
-            BatchValidationItem(document_id=f"d{i}", status="valid", validated_at="t")
-            for i in range(20)
-        ]
-    )
-
-    guest_a = {
-        "id": "guest",
-        "username": "guest",
-        "role": "guest",
-        "is_active": True,
-        "session_id": "session-aaa",
+def test_service_schema_issues_are_readable_and_point_to_their_node(tmp_path: Path) -> None:
+    """Un avertissement s'affiche en phrase ; deux répliques fautives gardent chacune leur identifiant."""
+    dialogue_dir = tmp_path / "Dialogues"
+    dialogue_dir.mkdir()
+    follow_up = f"node-{'a' * 32}"
+    doc = {
+        "schemaVersion": "1.2.0",
+        "nodes": [
+            {"id": "START", "line": "Bonjour", "speaker": "A", "nextNode": 4},
+            {"id": follow_up, "line": "Oui", "speaker": "A", "nextNode": 4},
+        ],
+        "dialogueFlags": [
+            {"id": f"compteur_{rank}", "type": "compteur", "access": "write"} for rank in range(4)
+        ],
     }
-    guest_b = {
-        "id": "guest",
-        "username": "guest",
-        "role": "guest",
-        "is_active": True,
-        "session_id": "session-bbb",
-    }
-    app.dependency_overrides[get_current_user] = lambda: guest_a
-    created = client.post(
-        "/api/v1/dialogues/batch-validate/jobs",
-        json={"document_ids": [f"d{i}" for i in range(20)]},
-    )
-    assert created.status_code == 202
-    job_id = created.json()["job_id"]
+    (dialogue_dir / "scene.json").write_text(json.dumps(doc), encoding="utf-8")
+    config = MagicMock()
+    config.get_unity_dialogues_path.return_value = dialogue_dir
 
-    app.dependency_overrides[get_current_user] = lambda: guest_b
-    try:
-        status = client.get(f"/api/v1/dialogues/batch-validate/jobs/{job_id}")
-        assert status.status_code == 404
-    finally:
-        app.dependency_overrides[get_current_user] = lambda: _user()
+    issues = BatchValidationService(config_service=config).validate_one("scene", access_allowed=True).issues
+
+    warnings = [issue.message for issue in issues if issue.type == "schema_warning"]
+    assert warnings == ["Compteurs liés : 4 (repère GDD ≤ 3)."]
+    errors = [issue for issue in issues if issue.type == "schema_error" and "nextNode" in issue.message]
+    assert [issue.node_id for issue in errors] == ["START", follow_up]
+    assert errors[0].message == errors[1].message

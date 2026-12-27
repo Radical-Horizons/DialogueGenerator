@@ -1,7 +1,7 @@
 /**
  * Menu contextuel d'une scène dans l'Accueil.
  */
-import { useCallback, useEffect, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 
 import { useGraphStore } from '../../store/graphStore'
 import { theme } from '../../theme'
@@ -9,8 +9,10 @@ import type { UnityDialogueMetadata } from '../../types/api'
 import { getErrorMessage } from '../../types/errors'
 import { clampContextMenuToViewport } from '../../utils/contextMenuPlacement'
 import { getDialogueDisplayTitle } from '../../utils/formatDialogueTitle'
+import { moveMenuFocus } from '../../utils/menuKeyboard'
 import { confirmDialogueDeletion, deleteDialogueAndNotify } from '../../utils/dialogueDeletion'
 import { redesignShadow } from '../../theme/redesignTokens'
+import { layer } from '../../theme/layers'
 
 export interface DialogueListContextMenuState {
   dialogue: UnityDialogueMetadata
@@ -31,22 +33,7 @@ interface DialogueListContextMenuProps {
   autoFocusFirstItem?: boolean
 }
 
-/** Flèches, Début et Fin entre les entrées du menu. */
-function moveMenuFocus(event: ReactKeyboardEvent<HTMLDivElement>): void {
-  const items = Array.from(
-    event.currentTarget.querySelectorAll<HTMLButtonElement>('[role="menuitem"]:not([disabled])'),
-  )
-  if (items.length === 0) return
-  const index = items.indexOf(document.activeElement as HTMLButtonElement)
-  let next: number | null = null
-  if (event.key === 'ArrowDown') next = index < 0 ? 0 : (index + 1) % items.length
-  else if (event.key === 'ArrowUp') next = index < 0 ? items.length - 1 : (index - 1 + items.length) % items.length
-  else if (event.key === 'Home') next = 0
-  else if (event.key === 'End') next = items.length - 1
-  if (next === null) return
-  event.preventDefault()
-  items[next].focus()
-}
+const MENU_ITEM_SIZE = { padding: '0.5rem 0.75rem', fontSize: '0.85rem' } as const
 
 export function DialogueListContextMenu({
   state,
@@ -129,18 +116,6 @@ export function DialogueListContextMenu({
     title,
   ])
 
-  const menuItemStyle: CSSProperties = {
-    display: 'block',
-    width: '100%',
-    padding: '0.5rem 0.75rem',
-    border: 'none',
-    background: 'transparent',
-    color: theme.text.primary,
-    textAlign: 'left',
-    fontSize: '0.85rem',
-    cursor: 'pointer',
-  }
-
   return (
     <div
       ref={menuRef}
@@ -152,7 +127,7 @@ export function DialogueListContextMenu({
         position: 'fixed',
         top,
         left,
-        zIndex: 10050,
+        zIndex: layer.contextMenu,
         minWidth: '200px',
         backgroundColor: theme.background.tertiary,
         border: `1px solid ${theme.border.primary}`,
@@ -165,16 +140,11 @@ export function DialogueListContextMenu({
         <button
           type="button"
           role="menuitem"
-          style={menuItemStyle}
+          className="dg-menu-item"
+          style={MENU_ITEM_SIZE}
           onClick={() => {
             onSelect(dialogue)
             onClose()
-          }}
-          onMouseEnter={(e) => {
-            e.currentTarget.style.backgroundColor = theme.state.hover.background
-          }}
-          onMouseLeave={(e) => {
-            e.currentTarget.style.backgroundColor = 'transparent'
           }}
         >
           Ouvrir le dialogue
@@ -185,16 +155,11 @@ export function DialogueListContextMenu({
           type="button"
           role="menuitem"
           data-testid="dialogue-list-context-validate-schema"
-          style={menuItemStyle}
+          className="dg-menu-item"
+          style={MENU_ITEM_SIZE}
           onClick={() => {
             onValidateSchema(dialogue)
             onClose()
-          }}
-          onMouseEnter={(e) => {
-            e.currentTarget.style.backgroundColor = theme.state.hover.background
-          }}
-          onMouseLeave={(e) => {
-            e.currentTarget.style.backgroundColor = 'transparent'
           }}
         >
           Valider le schéma Unity
@@ -205,16 +170,11 @@ export function DialogueListContextMenu({
           type="button"
           role="menuitem"
           data-testid="dialogue-list-context-download"
-          style={menuItemStyle}
+          className="dg-menu-item"
+          style={MENU_ITEM_SIZE}
           onClick={() => {
             onDownload(dialogue)
             onClose()
-          }}
-          onMouseEnter={(e) => {
-            e.currentTarget.style.backgroundColor = theme.state.hover.background
-          }}
-          onMouseLeave={(e) => {
-            e.currentTarget.style.backgroundColor = 'transparent'
           }}
         >
           Télécharger
@@ -225,19 +185,10 @@ export function DialogueListContextMenu({
         role="menuitem"
         data-testid="dialogue-list-context-delete"
         disabled={isDeleting}
-        style={{
-          ...menuItemStyle,
-          color: theme.state.error.color,
-          cursor: isDeleting ? 'not-allowed' : 'pointer',
-          opacity: isDeleting ? 0.6 : 1,
-        }}
+        className="dg-menu-item"
+        data-tone="danger"
+        style={MENU_ITEM_SIZE}
         onClick={() => void handleDelete()}
-        onMouseEnter={(e) => {
-          if (!isDeleting) e.currentTarget.style.backgroundColor = theme.state.hover.background
-        }}
-        onMouseLeave={(e) => {
-          e.currentTarget.style.backgroundColor = 'transparent'
-        }}
       >
         {isDeleting ? 'Suppression…' : 'Supprimer le dialogue'}
       </button>}

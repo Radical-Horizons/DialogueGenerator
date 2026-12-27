@@ -16,6 +16,7 @@ function renderBar(props: Partial<SceneHomeFilterBarProps> = {}) {
         { value: 'u2', label: 'zoe' },
       ]}
       counts={{ pending: 2, openSlots: 3 }}
+      collectionActions={{ create: vi.fn(), update: vi.fn(), delete: vi.fn() }}
       {...props}
     />,
   )
@@ -125,5 +126,15 @@ describe('SceneHomeFilterBar', () => {
     useSceneHomeStore.getState().setFilters({ character: 'inconnu' })
     renderBar()
     expect(screen.getByTestId('scene-home-character-skin')).toHaveTextContent('Personnagetous')
+  })
+
+  it('invité, sans action de collection : recherche, Personnage et Tri seulement', () => {
+    renderBar({ collectionActions: undefined })
+    expect(screen.getAllByRole('combobox').map((select) => select.getAttribute('aria-label'))).toEqual([
+      'Personnage',
+      'Tri',
+    ])
+    expect(screen.getByTestId('scene-home-search')).toBeInTheDocument()
+    expect(screen.queryAllByRole('button')).toHaveLength(0)
   })
 })

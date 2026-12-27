@@ -3,7 +3,8 @@
  */
 import type { CSSProperties } from 'react'
 import { theme } from '../../../theme'
-import { redesignFont, redesignShadow, redesignText } from '../../../theme/redesignTokens'
+import { redesignFont, redesignRadius, redesignShadow, redesignSurface, redesignText } from '../../../theme/redesignTokens'
+import { SCENE_TOUCH_TARGET_PX } from './binderStyles'
 
 /** Ombre du popover du board `Problemes`. */
 export const STATUS_POPOVER_SHADOW = `0 18px 48px ${redesignShadow.a50}, 0 2px 6px ${redesignShadow.a30}`
@@ -25,6 +26,25 @@ export const statusBarButtonStyle: CSSProperties = {
   color: redesignText.muted,
   cursor: 'pointer',
 }
+
+/**
+ * Bouton de segment (santé, contexte, modèle, lot, « ? ») : 20 px dans la barre de 28 px, toute la
+ * barre de 44 px au doigt. À la souris, le fond déborde de 9 px pour que les libellés gardent
+ * l'écart de la barre ; au doigt, deux cibles ne se chevauchent pas.
+ */
+export const statusSegmentStyle = (open: boolean, touch: boolean): CSSProperties => ({
+  ...statusBarButtonStyle,
+  height: touch ? SCENE_TOUCH_TARGET_PX : 20,
+  minWidth: touch ? SCENE_TOUCH_TARGET_PX : undefined,
+  display: 'flex',
+  alignItems: 'center',
+  gap: 7,
+  margin: touch ? 0 : '0 -9px',
+  padding: '0 9px',
+  borderRadius: redesignRadius.control,
+  background: open ? redesignSurface.nodeHeader : 'transparent',
+  whiteSpace: 'nowrap',
+})
 
 /** Lien d'action du popover (« aller à », « ÉCHAP »). */
 export const popoverLinkStyle: CSSProperties = {

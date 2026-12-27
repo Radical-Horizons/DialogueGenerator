@@ -1,6 +1,10 @@
 """Tests unitaires pour LLMClientFactory."""
+import json
 import os
+from pathlib import Path
+
 import pytest
+from dotenv import dotenv_values
 from unittest.mock import patch, MagicMock
 from factories.llm_factory import (
     LLMClientFactory,
@@ -8,6 +12,22 @@ from factories.llm_factory import (
     create_llm_client_with_configured_fallback,
 )
 from core.llm.llm_client import DummyLLMClient
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def test_env_example_copie_tel_quel_ne_donne_aucune_cle() -> None:
+    """`cp .env.example .env` mène au modèle factice : un texte d'exemple passerait pour une clé."""
+    config = json.loads((ROOT / "config" / "llm_config.json").read_text(encoding="utf-8"))
+    exemple = {k: v for k, v in dotenv_values(ROOT / ".env.example").items() if v is not None}
+
+    with patch.dict(os.environ, exemple):
+        client = LLMClientFactory.create_client(
+            config["default_model"], config, config["available_models"]
+        )
+
+    assert isinstance(client, DummyLLMClient)
+    assert not [nom for cle, nom in config.items() if cle.endswith("api_key_env_var") and exemple.get(nom)]
 
 
 class TestLLMClientFactory:
@@ -186,29 +206,24 @@ class TestLLMClientFactory:
         # Si on arrive ici sans exception, c'est que client_type="openai" a été utilisé
         assert mock_openai.called
     
-    @patch('factories.llm_factory.OpenAIClient')
-    def test_create_client_openai_exception_falls_back_to_dummy(self, mock_openai_client_class):
-        """Test qu'une exception lors de la création d'OpenAIClient retourne DummyLLMClient."""
-        mock_openai_client_class.side_effect = ValueError("Test error")
-        
-        config = {"api_key_env_var": "OPENAI_API_KEY"}
-        available_models = [
-            {
-                "api_identifier": "gpt-6-luna",
-                "display_name": "GPT-4o Mini",
-                "client_type": "openai"
-            }
-        ]
-        
-        with patch.dict(os.environ, {"OPENAI_API_KEY": "test-key"}):
-            client = LLMClientFactory.create_client(
-                model_id="gpt-6-luna",
-                config=config,
-                available_models=available_models
-            )
-        
-        assert isinstance(client, DummyLLMClient)
     
+    @pytest.mark.parametrize(
+        ("client_type", "class_name", "key_setting"),
+        [("openai", "OpenAIClient", "api_key_env_var"), ("mistral", "MistralClient", "mistral_api_key_env_var")],
+    )
+    def test_client_that_cannot_be_built_is_an_error(self, client_type, class_name, key_setting):
+        """Avec une clé en place, l'auteur ne reçoit jamais de texte factice sans le savoir."""
+        with (
+            patch(f"factories.llm_factory.{class_name}", side_effect=ValueError("réglage illisible")),
+            patch.dict(os.environ, {"CLE_DE_TEST": "test-key"}),
+            pytest.raises(ValueError, match="réglage illisible"),
+        ):
+            LLMClientFactory.create_client(
+                model_id="modele",
+                config={key_setting: "CLE_DE_TEST"},
+                available_models=[{"api_identifier": "modele", "client_type": client_type}],
+            )
+
     def test_create_client_unknown_client_type(self):
         """Test qu'un DummyLLMClient est retourné pour un type de client inconnu."""
         config = {"api_key_env_var": "OPENAI_API_KEY"}
@@ -333,29 +348,6 @@ class TestLLMClientFactory:
                 available_models=available_models
             )
         
-        assert isinstance(client, DummyLLMClient)
-
-    @patch('factories.llm_factory.MistralClient')
-    def test_create_mistral_client_exception_falls_back_to_dummy(self, mock_mistral_client_class):
-        """Test qu'une exception lors de la création de MistralClient retourne DummyLLMClient."""
-        mock_mistral_client_class.side_effect = ValueError("Test error")
-
-        config = {"mistral_api_key_env_var": "MISTRAL_API_KEY"}
-        available_models = [
-            {
-                "api_identifier": "mistral-large-4",
-                "display_name": "Mistral Small Creative",
-                "client_type": "mistral",
-            }
-        ]
-
-        with patch.dict(os.environ, {"MISTRAL_API_KEY": "test-key"}):
-            client = LLMClientFactory.create_client(
-                model_id="mistral-large-4",
-                config=config,
-                available_models=available_models,
-            )
-
         assert isinstance(client, DummyLLMClient)
 
     @patch('factories.llm_factory.OpenRouterClient')

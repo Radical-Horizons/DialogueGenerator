@@ -48,7 +48,6 @@ const reply = (id: string, choices: unknown[]): Node => ({
 function open(nodes: Node[]): void {
   useGraphStore.setState({
     documentId: 'dette',
-    documentPersisted: true,
     canEditDocument: true,
     nodes,
     edges: [],
@@ -165,6 +164,7 @@ describe('lot de sélection : la scène change pendant l’enregistrement ou se 
     useBatchNodeGenerationJobStore.setState({
       dialogue: { documentId: 'dette', label: 'La dette' },
       choiceKeys: { P1: ['P1-a'], P2: ['P2-a'] },
+      contexts: {},
       pendingApplyReport: {
         items: ['P1', 'P2'].map((parent, rank) => ({
           parent_node_id: parent,

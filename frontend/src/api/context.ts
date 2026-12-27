@@ -139,14 +139,6 @@ export async function listNarrativeContexts(): Promise<NarrativeContextListRespo
 }
 
 /**
- * Liste les noms du catalogue lieux (régions typées ou toutes les fiches selon le GDD).
- */
-export async function listRegions(): Promise<RegionListResponse> {
-  const response = await apiClient.get<RegionListResponse>('/api/v1/context/locations/regions')
-  return response.data
-}
-
-/**
  * Régions pour la scène principale (typées / parents avec Contient, pas le catalogue plat).
  */
 export async function listSceneRegions(): Promise<RegionListResponse> {

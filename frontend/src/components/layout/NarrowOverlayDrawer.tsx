@@ -3,10 +3,8 @@ import { createPortal } from 'react-dom'
 import { theme } from '../../theme'
 import { TOUCH_TARGET_MIN_PX } from '../../constants'
 import { redesignBackdrop, redesignShadow } from '../../theme/redesignTokens'
+import { layer } from '../../theme/layers'
 import { ModalFocusTrap } from '../shared/ModalFocusTrap'
-
-const DRAWER_Z_BACKDROP = 200
-const DRAWER_Z_PANEL = 210
 
 export type NarrowOverlayDrawerProps = {
   open: boolean
@@ -53,7 +51,7 @@ export function NarrowOverlayDrawer({
           position: 'fixed',
           inset: 0,
           backgroundColor: redesignBackdrop.a48,
-          zIndex: DRAWER_Z_BACKDROP,
+          zIndex: layer.narrowDrawerScrim,
         }}
       />
       <ModalFocusTrap onClose={onClose}>
@@ -70,7 +68,7 @@ export function NarrowOverlayDrawer({
             width: 'min(100vw, 420px)',
             maxWidth: '100%',
             backgroundColor: theme.background.secondary,
-            zIndex: DRAWER_Z_PANEL,
+            zIndex: layer.narrowDrawer,
             display: 'flex',
             flexDirection: 'column',
             boxShadow: `-4px 0 24px ${redesignShadow.a35}`,

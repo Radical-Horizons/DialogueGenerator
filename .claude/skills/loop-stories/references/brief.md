@@ -20,7 +20,8 @@ autre exemplaire du skill. Les sous-agents que le workflow demande sont autoris�
 **Lot d'une story découpée.** La story est déjà découpée ; les lots <livrés> sont faits
 (<PR>). Construis le seul lot <lot> : « <contenu noté dans
 `_bmad-output/initiative-dialoguegenerator/deferred-work.md`> ». Ne code aucun des lots
-suivants (<restants, ou « aucun »>), et retire de `deferred-work.md` ce que tu livres. Le plan
+suivants (<restants, ou « aucun »>), et clos dans `deferred-work.md` ce que tu livres, comme
+le dit l'en-tête du fichier (ligne `status:`, puis `scripts/archive_deferred_work.py`). Le plan
 du ticket existe déjà : `bmad-build` le reprend, son build précédent va sous « Prior builds ».
 
 **Contraintes du poste.** Des modèles IA y tournent presque toujours : aucune mesure ni

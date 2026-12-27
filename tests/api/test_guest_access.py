@@ -40,55 +40,6 @@ def test_guest_login_and_me(seeded_auth_client: TestClient, guest_token: str) ->
     assert data["is_active"] is True
 
 
-def test_guest_can_read_document(
-    seeded_auth_client: TestClient,
-    guest_token: str,
-    tmp_path: Path,
-    isolated_app_database: DatabaseConnection,
-) -> None:
-    """Un invité lit un document existant en bibliothèque."""
-    dialogue_dir = tmp_path / "Dialogues"
-    layout_dir = tmp_path / "Layouts"
-    dialogue_dir.mkdir()
-    layout_dir.mkdir()
-    doc_id = "demo-guest"
-    document = {"schemaVersion": "1.1.0", "nodes": []}
-    (dialogue_dir / f"{doc_id}.json").write_text(
-        json.dumps(document),
-        encoding="utf-8",
-    )
-    isolated_app_database.execute(
-        """
-        INSERT INTO users(id, username, role, is_active, created_at, updated_at)
-        VALUES ('writer-a', 'writer-a', 'writer', 1, datetime('now'), datetime('now'))
-        """
-    )
-    isolated_app_database.execute(
-        """
-        INSERT INTO dialogues_index(
-            document_id, owner_id, storage_path, last_modified_by, created_at, updated_at
-        ) VALUES (?, 'writer-a', ?, 'writer-a', datetime('now'), datetime('now'))
-        """,
-        (doc_id, str(dialogue_dir / f"{doc_id}.json")),
-    )
-    config = MagicMock(spec=ConfigurationService)
-    config.get_unity_dialogues_path.return_value = dialogue_dir
-    config.get_unity_layouts_path.return_value = layout_dir
-    app.dependency_overrides[get_config_service] = lambda: config
-    try:
-        response = seeded_auth_client.get(
-            f"/api/v1/documents/{doc_id}",
-            headers={"Authorization": f"Bearer {guest_token}"},
-        )
-        assert response.status_code == 200
-        payload = response.json()
-        assert payload["capabilities"]["can_read"] is True
-        assert payload["capabilities"]["can_edit"] is False
-        assert payload["capabilities"]["can_delete"] is False
-    finally:
-        app.dependency_overrides.pop(get_config_service, None)
-
-
 def test_guest_cannot_mutate_document(
     seeded_auth_client: TestClient,
     guest_token: str,

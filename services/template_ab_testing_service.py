@@ -7,26 +7,20 @@ import logging
 import time
 from datetime import date, datetime, timezone
 from pathlib import Path
-from typing import Any, Callable, Dict, List, Optional, Tuple
+from typing import Any, Callable, Dict, Iterator, List, Optional, Tuple
 from uuid import UUID, uuid4
 
-from api.exceptions import public_error_message
-from api.schemas.dialogue import ContextSelection
-from api.schemas.dialogue_quality import EvaluateDialogueQualityResponse
-from api.schemas.template import TemplateConfiguration
+from core.errors import public_error_message
+from models.context_selection import ContextSelection
+from models.dialogue_quality import EvaluateDialogueQualityResponse
+from models.template import TemplateConfiguration
 from constants import ModelNames
 from models.llm_usage import TEMPLATE_TEST_ENDPOINT
 from services.dialogue_tree_expansion_service import (
     DialogueTreeExpansionService,
-    TreeExpansionError,
     TreeExpansionResult,
 )
-from api.schemas.template import (
-    MAX_GENERATIONS,
-    MAX_MAX_DEPTH,
-    MIN_GENERATIONS,
-    MIN_MAX_DEPTH,
-)
+from models.template import MAX_GENERATIONS, MAX_MAX_DEPTH, MIN_GENERATIONS, MIN_MAX_DEPTH
 from services.generation_stream import describe_generation_error
 from services.graph_conversion_service import GraphConversionService
 from services.llm_cost_estimation import USD_TO_EUR_RATE
@@ -34,7 +28,6 @@ from services.llm_quality_judge_service import LLMQualityJudgeService
 from services.llm_usage_service import LLMUsageService
 from services.scene_dramatis import context_has_location
 from services.template_service import TemplateService
-from services.unity_dialogue_orchestrator import UnityDialogueOrchestrator
 
 logger = logging.getLogger(__name__)
 
@@ -44,6 +37,9 @@ DEFAULT_GENERATIONS = 3
 DEFAULT_MAX_DEPTH = 2
 DEFAULT_MAX_CHOICES = 3
 WINNER_MODES = frozenset({"score", "score_thumbs", "score_cost"})
+#: Un essai dans un de ces états attend encore des générations.
+ACTIVE_STATUSES = ("queued", "running")
+INTERRUPTED_MESSAGE = "Essai coupé par un arrêt du serveur. Les générations déjà payées sont gardées."
 
 DIALOGUE_GENERATOR_DIR = Path(__file__).resolve().parent.parent
 DEFAULT_AB_TESTS_DIR = DIALOGUE_GENERATOR_DIR / "data" / "ab-tests"
@@ -76,6 +72,29 @@ class TemplateABTestingService:
         self._template_service = template_service
         self._storage_dir = storage_dir or DEFAULT_AB_TESTS_DIR
         self._storage_dir.mkdir(parents=True, exist_ok=True)
+        self._mark_interrupted_tests()
+
+    def _mark_interrupted_tests(self) -> None:
+        """Un essai encore actif sur disque quand le service se crée n'a plus de tâche : l'arrêt du serveur l'a coupé.
+
+        Un seul processus sert l'API (``gunicorn.conf.py``), et c'est lui qui joue les essais.
+        """
+        for payload in self._stored_tests():
+            if payload.get("status") in ACTIVE_STATUSES:
+                payload["status"] = "interrupted"
+                payload["error"] = INTERRUPTED_MESSAGE
+                self._write_results(str(payload["testId"]), payload)
+
+    def _stored_tests(self) -> Iterator[Dict[str, Any]]:
+        """Essais lisibles du dossier ; un fichier illisible est nommé au journal."""
+        for path in self._storage_dir.glob("*/results.json"):
+            try:
+                payload = json.loads(path.read_text(encoding="utf-8"))
+            except (OSError, json.JSONDecodeError):
+                logger.warning("A/B results.json illisible: %s", path)
+                continue
+            if isinstance(payload, dict) and payload.get("testId"):
+                yield payload
 
     def resolve_template(
         self, template_id: str
@@ -234,25 +253,11 @@ class TemplateABTestingService:
         self, *, owner_key: Optional[str] = None, is_admin: bool = False
     ) -> List[Dict[str, Any]]:
         """Liste les tests (plus récent d'abord)."""
-        items: List[Dict[str, Any]] = []
-        if not self._storage_dir.exists():
-            return items
-        for child in self._storage_dir.iterdir():
-            if not child.is_dir():
-                continue
-            path = child / "results.json"
-            if not path.exists():
-                continue
-            try:
-                payload = json.loads(path.read_text(encoding="utf-8"))
-            except (OSError, json.JSONDecodeError):
-                logger.warning("A/B results.json illisible: %s", path)
-                continue
-            if not isinstance(payload, dict) or not payload.get("testId"):
-                continue
-            if not self._is_visible(payload, owner_key=owner_key, is_admin=is_admin):
-                continue
-            items.append(self._history_item(payload))
+        items = [
+            self._history_item(payload)
+            for payload in self._stored_tests()
+            if self._is_visible(payload, owner_key=owner_key, is_admin=is_admin)
+        ]
         items.sort(key=lambda row: str(row.get("createdAt") or ""), reverse=True)
         return items
 
@@ -326,7 +331,7 @@ class TemplateABTestingService:
         if thumb not in ("up", "down", "none"):
             raise TemplateABTestValidationError("thumb doit être up, down ou none")
         payload = self._read_results(test_id)
-        if payload.get("status") not in ("completed", "failed"):
+        if payload.get("status") in ACTIVE_STATUSES:
             raise TemplateABTestValidationError(
                 "Le pouce n'est disponible qu'une fois le test terminé"
             )
@@ -371,7 +376,6 @@ class TemplateABTestingService:
         test_id: str,
         *,
         expansion_service: DialogueTreeExpansionService,
-        unity_orchestrator: UnityDialogueOrchestrator,
         generation_llm_client: Any,
         judge_llm_client: Any,
         judge_service: LLMQualityJudgeService,
@@ -384,7 +388,6 @@ class TemplateABTestingService:
         Args:
             test_id: Test queued.
             expansion_service: Expand-tree (persist=false).
-            unity_orchestrator: Orchestrateur START.
             generation_llm_client: Client Luna (ou dummy).
             judge_llm_client: Client juge 4.7.
             judge_service: ``LLMQualityJudgeService``.
@@ -423,7 +426,6 @@ class TemplateABTestingService:
                         index=index,
                         max_depth=max_depth,
                         expansion_service=expansion_service,
-                        unity_orchestrator=unity_orchestrator,
                         generation_llm_client=generation_llm_client,
                         judge_llm_client=judge_llm_client,
                         judge_service=judge_service,
@@ -458,7 +460,6 @@ class TemplateABTestingService:
         index: int,
         max_depth: int,
         expansion_service: DialogueTreeExpansionService,
-        unity_orchestrator: UnityDialogueOrchestrator,
         generation_llm_client: Any,
         judge_llm_client: Any,
         judge_service: LLMQualityJudgeService,
@@ -488,23 +489,17 @@ class TemplateABTestingService:
         }
         try:
             result: TreeExpansionResult = await expansion_service.expand(
-                unity_orchestrator=unity_orchestrator,
                 llm_client=generation_llm_client,
                 user_instructions=instructions,
                 context_selections=context,
                 max_depth=max_depth,
                 max_choices=max_choices,
                 llm_model_identifier=ModelNames.ECONOMY,
-                title=f"A/B {template_name} #{index + 1}",
                 scene_type=config.sceneType or None,
                 include_narrative_guides=True,
                 organization_mode="narrative",
                 allow_partial=False,
             )
-            if result.failed_parents or result.expansion_status not in ("complete",):
-                raise TreeExpansionError(
-                    f"Expansion partielle ({result.expansion_status})"
-                )
             nodes, edges = GraphConversionService.unity_json_to_graph(
                 json.dumps(result.document, ensure_ascii=False)
             )

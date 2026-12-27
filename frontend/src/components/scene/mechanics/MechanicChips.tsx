@@ -13,6 +13,7 @@
  * ici, au rendu, sur les catalogues en cache de module : jamais dans le modèle de disposition.
  */
 import { useCallback, useEffect, useId, useRef, type CSSProperties, type ReactNode, type SyntheticEvent } from 'react'
+import { useAuthStore } from '../../../store/authStore'
 import { useGraphViewStore } from '../../../store/graphViewStore'
 import { chainStopProps } from '../fieldChain'
 import type { MechanicChipItem } from '../../../utils/textCardLayout'
@@ -39,10 +40,11 @@ const outOfCatalogChipStyle: CSSProperties = {
   border: `1px dashed ${redesignState.pending}`,
 }
 
-/** Catalogues lus par la rangée, chargés seulement si elle porte un trait ou un test. */
+/** Catalogues lus par la rangée, chargés seulement si elle porte un trait ou un test ; fermés à l'invité. */
 function useOutOfCatalog(items: MechanicChipItem[], editable: boolean): (item: MechanicChipItem) => CatalogKind | null {
-  const hasTrait = items.some((item) => item.catalog?.kind === 'trait')
-  const hasTest = items.some((item) => item.catalog?.kind === 'test')
+  const isGuest = useAuthStore((s) => s.user?.role === 'guest')
+  const hasTrait = !isGuest && items.some((item) => item.catalog?.kind === 'trait')
+  const hasTest = !isGuest && items.some((item) => item.catalog?.kind === 'test')
   // Rangée écrivable : les trois catalogues partent dès maintenant (cache de module), pour que le
   // popover vérifie la première frappe au lieu de la tenir en attente.
   const { traits } = useTraitCatalog(hasTrait || editable)

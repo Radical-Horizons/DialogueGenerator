@@ -84,7 +84,7 @@ class TestFullGenerationFlow:
         is_valid, errors = renderer.validate_nodes(enriched_nodes)
         
         # WHEN: Rendu JSON
-        json_output = renderer.render_unity_nodes(enriched_nodes)
+        json_output = json.dumps(renderer.normalized_nodes(enriched_nodes))
         
         # THEN: Validation doit réussir
         assert is_valid is True, f"Erreurs de validation: {errors}"
@@ -356,20 +356,3 @@ class TestErrorHandlingAndFallback:
         error_messages = " ".join(errors).lower()
         assert "id" in error_messages or "manquant" in error_messages
         assert any("targetNode" in err or "référence" in err.lower() for err in errors)
-
-    @pytest.mark.integration
-    @pytest.mark.p3
-    @pytest.mark.skip(reason="Fallback multi-provider pas encore implémenté (Epic 1 Story 1.16)")
-    def test_llm_provider_fallback(self):
-        """TEST INTÉGRATION : Fallback automatique entre providers LLM (à implémenter).
-        
-        Feature Epic 1 Story 1.16 : Fallback OpenAI → Mistral si OpenAI échoue.
-        Ce test documente ce qui devrait être testé quand la feature sera implémentée.
-        
-        Scénarios à tester:
-        - OpenAI échoue (500/timeout) → bascule vers Mistral
-        - Les deux providers échouent → erreur claire
-        - Fallback réussi → résultat normal
-        - Logs indiquent le fallback
-        """
-        pass  # Test documentaire pour feature future

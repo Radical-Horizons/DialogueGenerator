@@ -1,9 +1,10 @@
-"""Router contexte GDD — règles de sélection de contexte (écriture, lecture par type de dialogue)."""
+"""Règles de sélection de contexte, communes à tous : un auteur les lit, l'administrateur les change."""
 import logging
 from typing import Annotated
 from fastapi import APIRouter, Depends, Request, status
+from api.authz import require_admin_user
 from api.routers.auth import get_current_user
-from api.schemas.context_rules import (
+from models.context_rules import (
     ContextRule,
     CreateRuleRequest,
     UpdateRuleRequest,
@@ -23,8 +24,9 @@ router = APIRouter(dependencies=[Depends(get_current_user)])
     response_model=ContextRule,
     response_model_by_alias=True,
     status_code=status.HTTP_201_CREATED,
+    dependencies=[Depends(require_admin_user)],
 )
-async def create_context_rule(
+def create_context_rule(
     request_data: CreateRuleRequest,
     request: Request,
     rule_service: Annotated[ContextRuleService, Depends(get_context_rule_service)],
@@ -54,11 +56,12 @@ async def create_context_rule(
 
 @router.put(
     "/rules/{rule_id}",
+    dependencies=[Depends(require_admin_user)],
     response_model=ContextRule,
     response_model_by_alias=True,
     status_code=status.HTTP_200_OK,
 )
-async def update_context_rule(
+def update_context_rule(
     rule_id: str,
     request_data: UpdateRuleRequest,
     request: Request,
@@ -92,9 +95,10 @@ async def update_context_rule(
 
 @router.delete(
     "/rules/{rule_id}",
+    dependencies=[Depends(require_admin_user)],
     status_code=status.HTTP_204_NO_CONTENT,
 )
-async def delete_context_rule(
+def delete_context_rule(
     rule_id: str,
     request: Request,
     rule_service: Annotated[ContextRuleService, Depends(get_context_rule_service)],
@@ -126,7 +130,7 @@ async def delete_context_rule(
     response_model_by_alias=True,
     status_code=status.HTTP_200_OK,
 )
-async def get_context_rules_by_dialogue_type(
+def get_context_rules_by_dialogue_type(
     dialogue_type: str,
     request: Request,
     rule_service: Annotated[ContextRuleService, Depends(get_context_rule_service)],

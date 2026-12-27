@@ -110,7 +110,7 @@ export function useChoiceDrop(nodes: ReactFlowNode[]) {
     if (!dropped || !port) return undefined
     if (!outcomeConfig) {
       const key = choiceKeyOf(choiceOfNode(dropped.sourceNodeId, port.choiceIndex), port.choiceIndex)
-      return resolveTargetIndex(dropped.sourceNodeId, key, null) === undefined ? null : undefined
+      return resolveTargetIndex(useGraphStore.getState().nodes, dropped.sourceNodeId, key, null) === undefined ? null : undefined
     }
     const target = shownChoice(dropped.sourceNodeId, port.choiceIndex)?.[outcomeConfig.field]
     return isOpenTarget(target) ? `Générer l’issue ${outcomeConfig.label} (IA)…` : null

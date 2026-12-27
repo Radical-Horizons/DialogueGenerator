@@ -7,7 +7,7 @@ from uuid import UUID
 
 import pytest
 
-from api.schemas.preset import PresetValidationResult
+from models.preset import PresetValidationResult
 from services.preset_service import PresetService
 from services.template_service import TemplateService
 
@@ -234,7 +234,7 @@ class TestTemplateServiceValidationReuse:
         sample_template_data: Dict[str, Any],
     ) -> None:
         """Given un alias GDD résolu, when create, then remap + llmProvider conservé."""
-        from api.schemas.preset import Preset
+        from models.preset import Preset
 
         sample_template_data["configuration"]["characters"] = ["char-alias"]
         mock_preset = Mock(spec=PresetService)
@@ -397,9 +397,9 @@ class TestTemplateServicePrebuilt:
         self,
         template_service: TemplateService,
     ) -> None:
-        """Given le JSON versionné, when list/get, then 7 fiches et slug OK."""
+        """Given le JSON versionné, when list/get, then les fiches livrées et slug OK."""
         listed = template_service.list_prebuilt_templates()
-        assert len(listed) == 10
+        assert len(listed) == 16
         loaded = template_service.get_prebuilt_template("confrontation")
         assert loaded.name == "Confrontation"
         assert loaded.configuration.characters == []

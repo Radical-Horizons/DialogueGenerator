@@ -9,7 +9,7 @@ import httpx
 from services.gdd_notion_sync_utils import redact_notion_token_from_text
 
 # Erreurs attendues côté Notion / IO : pas de catch ``Exception`` fourre-tout.
-SYNC_RECOVERABLE_ERRORS: Tuple[Type[BaseException], ...] = (
+SYNC_RECOVERABLE_ERRORS: Tuple[Type[Exception], ...] = (
     httpx.HTTPError,
     httpx.RequestError,
     json.JSONDecodeError,
@@ -27,6 +27,9 @@ class GddNotionSyncUserCancelled(Exception):
 
 class NotionTokenRefusedError(Exception):
     """Notion refuse le jeton (401) : toute autre demande du run échouerait de même."""
+
+
+SYNC_FATAL_ERRORS: Tuple[Type[Exception], ...] = (NotionTokenRefusedError, *SYNC_RECOVERABLE_ERRORS)
 
 
 def stop_if_token_refused(exc: BaseException) -> None:

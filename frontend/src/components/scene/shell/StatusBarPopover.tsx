@@ -11,7 +11,9 @@ import {
   redesignSurface,
   redesignText,
 } from '../../../theme/redesignTokens'
-import { STATUS_POPOVER_SHADOW, popoverLinkStyle, statusBarButtonStyle } from './statusBarStyles'
+import { useSceneTouchTargets } from '../../../hooks/useSceneBinderLayout'
+import { layer } from '../../../theme/layers'
+import { STATUS_POPOVER_SHADOW, popoverLinkStyle, statusSegmentStyle } from './statusBarStyles'
 import { SCENE_TOUCH_TARGET_PX } from './binderStyles'
 
 export interface StatusBarPopoverProps {
@@ -30,14 +32,13 @@ export interface StatusBarPopoverProps {
   align?: 'left' | 'right'
   width: number
   /**
-   * Barre d'état réduite (< 768 px) : popover fixé au-dessus de la barre de 28 px, à 9 px des
-   * deux bords, sans pointe — ancré au bouton il sortirait d'une fenêtre de 375 px.
+   * Barre d'état réduite (< 768 px) : popover fixé au-dessus de la barre, à 9 px des deux bords,
+   * sans pointe — ancré au bouton il sortirait d'une fenêtre de 375 px.
    */
   compact?: boolean
   /**
-   * Barre réduite : le bouton cède de la largeur (libellé en points de suspension, jamais sous
-   * 44 px) pour que « ? » tienne dans 375 px (story 20.18 lot A). Le libellé passe par
-   * `ShrinkableLabel`.
+   * Barre trop pleine : le bouton cède de la largeur (libellé en points de suspension, jamais sous
+   * 44 px) pour que « ? » reste dans la fenêtre. Le libellé passe par `ShrinkableLabel`.
    */
   shrinkable?: boolean
   children: ReactNode
@@ -64,7 +65,7 @@ export function StatusBarPopover({
   shrinkable = false,
   children,
 }: StatusBarPopoverProps) {
-  const shrink = compact && shrinkable
+  const touch = useSceneTouchTargets()
   const buttonRef = useRef<HTMLButtonElement>(null)
   const popoverRef = useRef<HTMLElement>(null)
   const [buttonWidth, setButtonWidth] = useState(0)
@@ -126,7 +127,8 @@ export function StatusBarPopover({
         position: 'relative',
         display: 'flex',
         alignItems: 'center',
-        ...(shrink ? { minWidth: SCENE_TOUCH_TARGET_PX, flex: '0 1 auto' } : {}),
+        flex: 'none',
+        ...(shrinkable ? { minWidth: SCENE_TOUCH_TARGET_PX, flex: '0 1 auto' } : {}),
       }}
     >
       <button
@@ -138,21 +140,10 @@ export function StatusBarPopover({
         aria-controls={id}
         onClick={handleClick}
         style={{
-          ...statusBarButtonStyle,
-          // Au téléphone, la barre fait 44 px et le bouton la prend toute (story 20.18 lot A).
-          height: compact ? SCENE_TOUCH_TARGET_PX : 20,
-          minWidth: compact ? SCENE_TOUCH_TARGET_PX : undefined,
+          ...statusSegmentStyle(open, touch),
           justifyContent: 'center',
-          display: 'flex',
-          alignItems: 'center',
-          gap: 7,
-          margin: '0 -9px',
-          padding: '0 9px',
-          borderRadius: redesignRadius.control,
-          background: open ? redesignSurface.nodeHeader : 'transparent',
           color: buttonColor ?? redesignText.muted,
-          whiteSpace: 'nowrap',
-          ...(shrink ? { flex: '0 1 auto', minWidth: 0, overflow: 'hidden' } : {}),
+          ...(shrinkable ? { flex: '0 1 auto', minWidth: 0, overflow: 'hidden' } : {}),
         }}
       >
         {buttonContent}
@@ -164,6 +155,7 @@ export function StatusBarPopover({
           role="dialog"
           aria-label={label}
           tabIndex={-1}
+          className="dg-focus-panel"
           style={{
             ...(compact
               ? { position: 'fixed' as const, bottom: SCENE_TOUCH_TARGET_PX + 9, left: 9, right: 9, maxWidth: width }
@@ -186,8 +178,7 @@ export function StatusBarPopover({
             whiteSpace: 'normal',
             textAlign: 'left',
             color: redesignText.body,
-            outline: 'none',
-            zIndex: 1000,
+            zIndex: layer.popover,
           }}
         >
           {!compact && <span

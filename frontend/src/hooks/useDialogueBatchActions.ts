@@ -1,14 +1,16 @@
 /**
  * Gestes de lot de l'Accueil des scènes (`SceneHome`, story 20.26 lot C) : sélection, validation, aperçu,
- * export et ses options, téléchargement, journal, collections (créer avec la sélection,
+ * export, téléchargement et ses options, journal, collections (créer avec la sélection,
  * modifier, supprimer, ajouter la sélection), ouverture depuis le rapport de validation.
  * Fenêtres qui vont avec : `DialogueBatchDialogs`.
  */
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import * as collectionsAPI from '../api/collections'
 import type { CollectionWritePayload, DialogueCollection } from '../api/collections'
+import { validateDocumentSchema as fetchDocumentVerdict } from '../api/dialogues'
 import type { UseToastFn } from '../store/toastStore'
 import { useGraphStore } from '../store/graphStore'
+import { savePendingText } from '../store/utils/savedDialogueRender'
 import type { UnityDialogueMetadata } from '../types/api'
 import { getErrorMessage } from '../types/errors'
 import {
@@ -16,28 +18,13 @@ import {
   saveDownloadExportOptions,
   type DownloadExportOptions,
 } from '../utils/downloadExportOptions'
-import { normalizeDialogueFilenameKey } from '../utils/formatDialogueTitle'
+import { dialogueDocumentId, normalizeDialogueFilenameKey } from '../utils/formatDialogueTitle'
+import { EXPORT_VALIDATION_BLOCKED_MESSAGE, extractValidationErrors } from '../utils/graphApiErrors'
 import { downloadAllExportedFiles, downloadPersistedUnityDialogue } from '../utils/unityExportDownload'
-import { toDocumentId, useBatchUnityExport, type UseBatchUnityExportResult } from './useBatchUnityExport'
+import { useBatchUnityExport, type UseBatchUnityExportResult } from './useBatchUnityExport'
 import { useBatchDialogueValidation, type UseBatchDialogueValidationResult } from './useBatchDialogueValidation'
-import { useDocumentSchemaValidation } from './useDocumentSchemaValidation'
-import { useUnityExportPreview, type UseUnityExportPreviewResult } from './useUnityExportPreview'
-
-export const BATCH_UNSAVED_WARNING =
-  'Le dialogue ouvert a des modifications non sauvegardées. Sauvegardez avant de l’inclure dans l’export batch.'
-
-// La liste n'a pas de panneau de schéma pour l'aperçu de lot, ni de bandeau de téléchargement :
-// constantes de module, pour que le hook d'aperçu ne reçoive pas de nouvelles fonctions à chaque rendu.
-const NO_SCHEMA_PANEL = {
-  setShowSchemaValidationPanel: () => undefined,
-  setSchemaValidationLoading: () => undefined,
-  setSchemaValidationIsValid: () => undefined,
-  setSchemaValidationErrors: () => undefined,
-  setSchemaValidationErrorCount: () => undefined,
-  setSchemaValidationWarnings: () => undefined,
-  setSchemaValidationStructuredErrors: () => undefined,
-}
-const NO_DOWNLOAD_BANNER = { registerSuccessfulExport: () => undefined }
+import { useBatchExportPreview, type UseBatchExportPreviewResult } from './useBatchExportPreview'
+import { useSchemaValidationPanel, type SchemaValidationPanelControls } from './useSchemaValidationPanel'
 
 function plural(count: number, word: string): string {
   return `${count} ${word}${count > 1 ? 's' : ''}`
@@ -60,8 +47,8 @@ export interface UseDialogueBatchActionsOptions {
 export interface DialogueBatchActions {
   batch: UseBatchUnityExportResult
   batchValidation: UseBatchDialogueValidationResult
-  batchPreview: UseUnityExportPreviewResult
-  docSchemaValidation: ReturnType<typeof useDocumentSchemaValidation>
+  batchPreview: UseBatchExportPreviewResult
+  schemaPanel: SchemaValidationPanelControls
   checkedCount: number
   isChecked: (documentId: string) => boolean
   setChecked: (documentId: string, checked: boolean) => void
@@ -69,9 +56,9 @@ export interface DialogueBatchActions {
   toggleSelectAll: () => void
   allVisibleChecked: boolean
   clearSelection: () => void
-  startValidate: () => void
+  startValidate: () => Promise<void>
   startPreview: () => Promise<void>
-  startExport: () => void
+  startExport: () => Promise<void>
   showValidationReport: boolean
   closeValidationReport: () => void
   openFromValidationReport: (documentId: string, focusNodeId?: string) => void
@@ -84,7 +71,7 @@ export interface DialogueBatchActions {
   isBatchDownloading: boolean
   downloadAllExported: () => Promise<void>
   downloadDialogue: (dialogue: UnityDialogueMetadata) => Promise<void>
-  validateDocumentSchema: (dialogue: UnityDialogueMetadata) => void
+  validateDocumentSchema: (dialogue: UnityDialogueMetadata) => Promise<void>
   isAddingToCollection: boolean
   /** Vrai si la sélection a été ajoutée. */
   addCheckedToCollection: (collectionId: string) => Promise<boolean>
@@ -104,8 +91,8 @@ export function useDialogueBatchActions({
 }: UseDialogueBatchActionsOptions): DialogueBatchActions {
   const batch = useBatchUnityExport(toast)
   const batchValidation = useBatchDialogueValidation(toast)
-  const docSchemaValidation = useDocumentSchemaValidation()
-  const batchPreview = useUnityExportPreview(toast, NO_SCHEMA_PANEL, NO_DOWNLOAD_BANNER)
+  const schemaPanel = useSchemaValidationPanel()
+  const batchPreview = useBatchExportPreview(toast)
   const [showValidationReport, setShowValidationReport] = useState(false)
   const [downloadOptions, setDownloadOptionsState] = useState<DownloadExportOptions>(() =>
     loadDownloadExportOptions(),
@@ -114,9 +101,6 @@ export function useDialogueBatchActions({
   const [showExportLogsPanel, setShowExportLogsPanel] = useState(false)
   const [isBatchDownloading, setIsBatchDownloading] = useState(false)
   const [isAddingToCollection, setIsAddingToCollection] = useState(false)
-  const hasUnsavedChanges = useGraphStore((s) => s.hasUnsavedChanges)
-  const openDocumentId = useGraphStore((s) => s.documentId)
-  const openFilename = useGraphStore((s) => s.dialogueMetadata.filename)
 
   const { checkedDocumentIds, setCheckedDocumentIds } = batch
 
@@ -149,32 +133,45 @@ export function useDialogueBatchActions({
     else selectAllFiltered(visibleDocumentIds)
   }, [allVisibleChecked, visibleDocumentIds, clearChecks, selectAllFiltered])
 
-  const startValidate = useCallback(() => {
-    const ids = Array.from(checkedDocumentIds)
-    if (ids.length === 0) return
-    setShowValidationReport(true)
-    void batchValidation.startBatchValidation(ids)
-  }, [checkedDocumentIds, batchValidation])
+  /**
+   * Validation, aperçu et export lisent les fichiers. Le dialogue quitté à l'instant finit peut-être de s'enregistrer :
+   * s'il est du lot, son dernier texte y passe d'abord. Faux : il n'a pas pu l'être.
+   */
+  const savePendingAmong = useCallback(
+    async (ids: string[]) => {
+      const openKey = normalizeDialogueFilenameKey(useGraphStore.getState().documentId ?? '')
+      if (!ids.some((id) => normalizeDialogueFilenameKey(id) === openKey)) return true
+      try {
+        await savePendingText()
+        return true
+      } catch (err) {
+        toast(getErrorMessage(err), 'error')
+        return false
+      }
+    },
+    [toast],
+  )
 
+  const { startBatchValidation } = batchValidation
+  const startValidate = useCallback(async () => {
+    const ids = Array.from(checkedDocumentIds)
+    if (ids.length === 0 || !(await savePendingAmong(ids))) return
+    setShowValidationReport(true)
+    await startBatchValidation(ids)
+  }, [checkedDocumentIds, savePendingAmong, startBatchValidation])
+
+  const { open: openBatchPreview } = batchPreview
   const startPreview = useCallback(async () => {
     const ids = Array.from(checkedDocumentIds)
-    if (ids.length === 0) return
-    await batchPreview.handleBatchPreviewExport(ids)
-  }, [checkedDocumentIds, batchPreview])
+    if (ids.length === 0 || !(await savePendingAmong(ids))) return
+    await openBatchPreview(ids)
+  }, [checkedDocumentIds, savePendingAmong, openBatchPreview])
 
-  const startExport = useCallback(() => {
+  const { startBatchExport } = batch
+  const startExport = useCallback(async () => {
     const ids = Array.from(checkedDocumentIds)
-    const currentDocKey = normalizeDialogueFilenameKey(openDocumentId ?? openFilename ?? '')
-    if (
-      hasUnsavedChanges &&
-      currentDocKey &&
-      ids.some((id) => normalizeDialogueFilenameKey(id) === currentDocKey)
-    ) {
-      toast(BATCH_UNSAVED_WARNING, 'warning')
-      return
-    }
-    void batch.startBatchExport(ids)
-  }, [batch, checkedDocumentIds, hasUnsavedChanges, openDocumentId, openFilename, toast])
+    if (await savePendingAmong(ids)) await startBatchExport(ids)
+  }, [checkedDocumentIds, savePendingAmong, startBatchExport])
 
   const closeValidationReport = useCallback(() => {
     setShowValidationReport(false)
@@ -186,38 +183,54 @@ export function useDialogueBatchActions({
     saveDownloadExportOptions(options)
   }, [])
 
+  const { showErrors: showSchemaErrors, run: runSchemaValidation } = schemaPanel
+  const reportDownloadFailure = useCallback(
+    (err: unknown) => {
+      const refusals = extractValidationErrors(err)
+      if (refusals) {
+        showSchemaErrors(refusals)
+        toast(EXPORT_VALIDATION_BLOCKED_MESSAGE, 'error')
+        return
+      }
+      toast(`Erreur téléchargement : ${getErrorMessage(err)}`, 'error')
+    },
+    [showSchemaErrors, toast],
+  )
+
   const downloadAllExported = useCallback(async () => {
     if (!batch.batchSummary || batch.batchSummary.exportedFilenames.length === 0) return
     try {
       await downloadAllExportedFiles(batch.batchSummary.exportedFilenames, downloadOptions, setIsBatchDownloading)
     } catch (err) {
-      toast(`Erreur téléchargement : ${getErrorMessage(err)}`, 'error')
+      reportDownloadFailure(err)
     }
-  }, [batch.batchSummary, downloadOptions, toast])
+  }, [batch.batchSummary, downloadOptions, reportDownloadFailure])
 
   const downloadDialogue = useCallback(
     async (dialogue: UnityDialogueMetadata) => {
+      const documentId = dialogueDocumentId(dialogue.filename)
+      if (!(await savePendingAmong([documentId]))) return
       try {
         await downloadPersistedUnityDialogue(
-          toDocumentId(dialogue.filename),
+          documentId,
           dialogue.filename,
           downloadOptions,
           setIsBatchDownloading,
           dialogue.title,
         )
       } catch (err) {
-        toast(`Erreur téléchargement : ${getErrorMessage(err)}`, 'error')
+        reportDownloadFailure(err)
       }
     },
-    [downloadOptions, toast],
+    [downloadOptions, reportDownloadFailure, savePendingAmong],
   )
 
-  const { validateDocument } = docSchemaValidation
   const validateDocumentSchema = useCallback(
-    (dialogue: UnityDialogueMetadata) => {
-      void validateDocument(toDocumentId(dialogue.filename))
+    async (dialogue: UnityDialogueMetadata) => {
+      const documentId = dialogueDocumentId(dialogue.filename)
+      if (await savePendingAmong([documentId])) await runSchemaValidation(() => fetchDocumentVerdict(documentId))
     },
-    [validateDocument],
+    [runSchemaValidation, savePendingAmong],
   )
 
   const addCheckedToCollection = useCallback(
@@ -285,7 +298,7 @@ export function useDialogueBatchActions({
       batch,
       batchValidation,
       batchPreview,
-      docSchemaValidation,
+      schemaPanel,
       checkedCount: checkedDocumentIds.size,
       isChecked,
       setChecked,
@@ -318,7 +331,7 @@ export function useDialogueBatchActions({
       batch,
       batchValidation,
       batchPreview,
-      docSchemaValidation,
+      schemaPanel,
       checkedDocumentIds,
       isChecked,
       setChecked,

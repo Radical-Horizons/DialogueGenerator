@@ -1,5 +1,5 @@
 /**
- * Une réponse asynchrone (LLM, accept, reject) n'est jamais appliquée à un autre
+ * Une réponse asynchrone (génération, enregistrement d'une réplique gardée ou rejetée) n'est jamais appliquée à un autre
  * dialogue que celui de la demande : les ids de nœuds (`START`…) s'y répètent.
  */
 import { describe, it, expect, beforeEach, vi } from 'vitest'
@@ -7,12 +7,11 @@ import type { Edge, Node } from 'reactflow'
 import { useGraphStore } from '@/store/graphStore'
 import { useTemplateSessionStore } from '@/store/templateSessionStore'
 import * as graphAPI from '@/api/graph'
+import { putDocument } from '@/api/documents'
 import { markNodeDeleted } from '@/api/llmUsage'
 import { toastManager } from '../store/toastStore'
 
 vi.mock('@/api/graph', () => ({
-  acceptNode: vi.fn(),
-  rejectNode: vi.fn(),
   generateNode: vi.fn(),
   detectContextDropping: vi.fn(),
   validateGraph: vi.fn(),
@@ -78,6 +77,12 @@ function openDialogue(documentId: string, prefix: string): void {
     documentId,
     documentRevision: 1,
     layoutRevision: 1,
+    acknowledgedLayout: null,
+    acknowledgedScene: null,
+    scene: null,
+    canEditDocument: true,
+    canDeleteDocument: false,
+    isDocumentOwner: false,
     loadSeq,
   })
 }
@@ -112,6 +117,7 @@ describe('dialogue changé pendant un appel', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     useGraphStore.getState().resetGraph()
+    useGraphStore.setState({ rejectedNodeIds: {} })
     useTemplateSessionStore.getState().setContextDroppingRulesOverlay(null)
     vi.mocked(graphAPI.validateGraph).mockResolvedValue({ errors: [], warnings: [], valid: true })
     openDialogue('dialogue-a', 'A')
@@ -160,28 +166,42 @@ describe('dialogue changé pendant un appel', () => {
     })
   })
 
-  describe('rejectNode', () => {
-    it("ne supprime pas le nœud de même id de l'autre dialogue", async () => {
-      const call = deferred<void>()
-      vi.mocked(graphAPI.rejectNode).mockReturnValue(call.promise)
+  /** Enregistrement de la scène A en vol, le temps d'ouvrir la scène B. */
+  function holdSave() {
+    const call = deferred<{ revision: number }>()
+    vi.mocked(putDocument).mockReturnValueOnce(call.promise)
+    return call
+  }
 
+  describe('rejectNode', () => {
+    it("rejet enregistré scène quittée : l'autre scène est intacte, le coût est marqué dans la sienne", async () => {
+      const call = holdSave()
       const pending = useGraphStore.getState().rejectNode('REPONSE')
       openDialogue('dialogue-b', 'B')
       const before = snapshotOfOpenDialogue()
-      call.resolve()
+      call.resolve({ revision: 2 })
       await pending
 
       expect(snapshotOfOpenDialogue()).toEqual(before)
+      expect(markNodeDeleted).toHaveBeenCalledExactlyOnceWith('REPONSE', 'dialogue-a')
+    })
+
+    it("scène quittée avant que l'envoi ne parte : aucun coût marqué tant qu'elle n'est pas enregistrée", async () => {
+      const call = holdSave()
+      const inFlight = useGraphStore.getState().saveDialogue()
+      const pending = useGraphStore.getState().rejectNode('REPONSE')
+      openDialogue('dialogue-b', 'B')
+      call.resolve({ revision: 2 })
+      await Promise.all([inFlight, pending])
+
+      expect(vi.mocked(putDocument).mock.calls.map(([id]) => id)).toEqual(['dialogue-a', 'dialogue-b'])
       expect(markNodeDeleted).not.toHaveBeenCalled()
-      expect(shownMessages()).toContain('dialogue-a')
     })
   })
 
   describe('acceptNode', () => {
-    it("ne remet pas en attente le nœud de l'autre dialogue quand l'appel échoue", async () => {
-      const call = deferred<void>()
-      vi.mocked(graphAPI.acceptNode).mockReturnValue(call.promise)
-
+    it("ne remet pas en attente la réplique de l'autre scène quand l'enregistrement échoue", async () => {
+      const call = holdSave()
       const pending = useGraphStore.getState().acceptNode('REPONSE')
       openDialogue('dialogue-b', 'B')
       useGraphStore.setState({
@@ -191,20 +211,6 @@ describe('dialogue changé pendant un appel', () => {
       call.reject(new Error('réseau'))
 
       await expect(pending).rejects.toThrow('réseau')
-      expect(snapshotOfOpenDialogue()).toEqual(before)
-      expect(shownMessages()).toContain('dialogue-a')
-    })
-
-    it("signale l'acceptation arrivée après le changement sans toucher l'autre dialogue", async () => {
-      const call = deferred<void>()
-      vi.mocked(graphAPI.acceptNode).mockReturnValue(call.promise)
-
-      const pending = useGraphStore.getState().acceptNode('REPONSE')
-      openDialogue('dialogue-b', 'B')
-      const before = snapshotOfOpenDialogue()
-      call.resolve()
-      await pending
-
       expect(snapshotOfOpenDialogue()).toEqual(before)
       expect(shownMessages()).toContain('dialogue-a')
     })

@@ -6,7 +6,8 @@ from fastapi.testclient import TestClient
 from unittest.mock import MagicMock
 
 from core.context.context_builder import ContextBuilder
-from api.schemas.dialogue import ContextSelection, OptimizeContextResponse
+from models.context_optimization import OptimizeContextResponse
+from models.context_selection import ContextSelection
 from services.context_token_budget import ContextSelectionTokenMetrics
 
 
@@ -15,7 +16,7 @@ def mock_context_builder_opt():
     mock_builder = MagicMock(spec=ContextBuilder)
     mock_builder.build_context_json = MagicMock(return_value=MagicMock())
     mock_builder.serialize_context_to_text = MagicMock(return_value="ctx")
-    mock_builder._count_tokens = MagicMock(return_value=10)
+    mock_builder.count_tokens = MagicMock(return_value=10)
     return mock_builder
 
 
@@ -33,9 +34,7 @@ def optimize_client(monkeypatch, mock_context_builder_opt):
     def fake_metrics(_b, *, full_selection, **kwargs):
         return ContextSelectionTokenMetrics(
             selection_tokens=token_fn(full_selection),
-            context_tokens=token_fn(full_selection),
             breakdown=[],
-            breakdown_note="test",
         )
 
     import services.context_selection_optimizer as opt_mod

@@ -60,11 +60,17 @@ Les fiches choisies s'ajoutent à la suite des vôtres, chacune avec sa raison ;
 
 CTRL+Z annule, même dans un champ de la scène ; CTRL+Y ou CTRL+MAJ+Z rétablit. Les frappes d'une même rafale forment une seule étape. Supprimer une réponse affiche un message « Annuler » quelques secondes.
 
+## Écrire à deux dans la même scène
+
+Deux personnes qui partagent une scène en écriture, ou deux onglets, peuvent y écrire en même temps. Le texte de l'autre n'arrive pas en direct : il apparaît à votre prochain enregistrement, avec le message « LES DEUX VERSIONS SONT RÉUNIES ». Rien n'est à faire, et CTRL+Z n'annule que vos gestes.
+
+« ÉCRIT DES DEUX CÔTÉS » signale la même réplique, ou la même réponse, écrite par les deux. Votre texte reste dans la scène ; l'autre se lit dans « Versions de la scène », sous « Avant un conflit ». « SUPPRESSION IGNORÉE » signale un texte supprimé d'un côté et réécrit de l'autre : il est gardé.
+
 ## Retrouver une version précédente de la scène
 
-L'outil garde seul des versions de la scène entière : une toutes les 10 minutes d'écriture au plus, et une avant chaque suppression de réplique, lot, renommage de mécanique ou restauration. « Versions de la scène » les ouvre, depuis « fiche de scène ▾ », « Actions ▾ » ou la palette CTRL+K.
+L'outil garde seul des versions de la scène entière : une toutes les 10 minutes d'écriture au plus, et une avant chaque suppression de réplique, lot, renommage de mécanique, restauration ou conflit. « Versions de la scène » les ouvre, depuis « fiche de scène ▾ », « Actions ▾ » ou la palette CTRL+K.
 
-Choisissez une version pour lire ce qui a changé depuis : répliques retirées, ajoutées ou modifiées, mot à mot quand vous en ouvrez une. « Nommer… » lui donne un nom ; une version nommée est gardée tant que la scène existe, les autres jusqu'à 50.
+Choisissez une version pour lire ce qui a changé depuis : répliques retirées, ajoutées ou modifiées, mot à mot quand vous en ouvrez une. « Nommer… » lui donne un nom ; une version nommée est gardée tant que la scène existe, les autres jusqu'à 50, et 50 de plus pour les conflits.
 
 « Restaurer cette version » remet toute la scène dans cet état : répliques, liens, titre, fiche et positions. CTRL+Z, ou « Annuler » dans le message, revient en arrière, et l'état remplacé est lui aussi gardé comme version. Une scène supprimée ne se retrouve pas ainsi, car ses versions partent avec elle : la récupérer dans Réglages › Sauvegardes.
 
@@ -72,6 +78,8 @@ Choisissez une version pour lire ce qui a changé depuis : répliques retirées,
 
 CTRL+\ replie le classeur et la fiche pour laisser toute la place au texte. Le même raccourci les rouvre.
 
-## Invité et lecture seule
+## Montrer une scène aux invités
 
-Un invité lit les scènes sans pouvoir écrire : les champs ne s'ouvrent pas, et l'interface le dit au lieu de laisser taper pour rien. Une scène partagée en lecture se lit de la même façon. Le bouton Connexion, en haut à droite, ouvre une session.
+Un visiteur du site, sans compte, ne voit que les scènes qu'on lui a ouvertes. « Partager », dans « fiche de scène ▾ », porte l'interrupteur « Visible par les invités » : il prend effet au clic et se referme de même. Une scène est fermée par défaut, et le redevient si elle est supprimée puis récupérée.
+
+L'invité lit le Script, le Graphe et la vue Jouer, sans pouvoir écrire. Le brief, les fiches choisies pour l'IA, les versions et les consignes de génération ne lui sont pas envoyés. À l'Accueil, « OUVERTE AUX INVITÉS » signale vos scènes ouvertes.
