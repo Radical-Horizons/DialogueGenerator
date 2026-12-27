@@ -16,7 +16,7 @@ Le détail de chaque règle vit dans `.claude/rules/` ; les procédures, dans `d
 
 ## Premier déploiement
 
-- **Python 3.12 attendu sur le serveur** (`.python-version`). Le script s'arrête avant de toucher à quoi que ce
+- **Python 3.13 attendu sur le serveur** (`.python-version`). Le script s'arrête avant de toucher à quoi que ce
   soit si la version diffère. À vérifier avant : `/opt/DialogueGeneratorV2/.venv/bin/python --version`.
 - Ne pas changer de modèle, de tarif ni lancer de synchro Notion pendant ce déploiement.
 - Un onglet resté ouvert sur l'ancienne version peut échouer à générer une ouverture et écrase encore l'autre
@@ -72,20 +72,15 @@ Routes retirées, sans appelant dans l'interface : `GET /unity-dialogues/{filena
 
 | Sujet | Pourquoi |
 |---|---|
-| Synchro des Flags | Notion n'a plus qu'une page par flag depuis le 2026-12-27, mais `Flags.json` porte encore les doublons. Une synchro ordinaire ne les retire pas : en local, synchro complète limitée à cette base (commande ci-dessous), puis PR et déploiement |
 | Catalogue CSV de Unity | Non régénéré : `python -m scripts.generate_unity_catalogs_from_gdd --flags` |
 | Fluidité du glisser à 500 répliques | Demande une machine avec carte graphique : `PERF_STRICT=1 npm run test:perf:graph` |
 | openai 3, mistralai 3, sentry-sdk 3 | Versions majeures écartées, sans gain pour l'application |
 | Trois entrées de `deferred-work.md` | Fonctions à décider, pas des défauts : extrait surligné dans la recherche, lignes de diagnostic qualitatives, forçage par influence dans Jouer |
 
-Dans Notion, 30 pages en double sont à la corbeille, leur contenu réuni dans la page gardée. Deux flags mal nommés
-ont repris leur nom : `Flag_perso_laios_arc_outcome` (il portait celui du Premier) et
-`Flag_quete_textes_effaces_arc_outcome` (celui du Glossaire). Jusqu'à la synchro, l'application garde, pour chaque
-nom en double, la fiche « Défini » au plus grand numéro.
-
-```powershell
-pwsh -File scripts/Invoke-DialogueApi.ps1 -Method POST -Path /api/v1/gdd-notion-sync/sync -QueryString "full=true&category_file=Flags.json"
-```
+Dans Notion, 30 pages de flags en double sont à la corbeille, leur contenu réuni dans la page gardée. Deux flags mal
+nommés ont repris leur nom : `Flag_perso_laios_arc_outcome` (il portait celui du Premier) et
+`Flag_quete_textes_effaces_arc_outcome` (celui du Glossaire). `Flags.json` a suivi par une synchro complète limitée à cette
+base, le 2026-12-27 : 994 flags, aucun nom en double.
 
 Limites connues, sans correctif prévu :
 
