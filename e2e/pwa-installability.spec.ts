@@ -45,8 +45,12 @@ test.describe('PWA installability (prod build smoke)', () => {
     // Sans l'API, l'app affiche quand même son cadre : seul le service worker compte ici.
     await page.goto('/')
     await page.waitForFunction(() => navigator.serviceWorker.controller !== null, undefined, { timeout: 30_000 })
+    // Une requête encore ouverte (appels du démarrage, coupés par le rechargement) retient l'ancien service worker :
+    // le nouveau attendrait sa fin avant de prendre la main.
+    await page.waitForLoadState('networkidle')
     await page.reload()
     await page.waitForFunction(() => navigator.serviceWorker.controller !== null, undefined, { timeout: 30_000 })
+    await page.waitForLoadState('networkidle')
     await page.evaluate(() => {
       ;(window as unknown as { sameTab: boolean }).sameTab = true
     })
