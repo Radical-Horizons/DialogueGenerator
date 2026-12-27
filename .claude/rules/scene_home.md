@@ -11,6 +11,7 @@ paths:
   - "services/unity_dialogue_search_fields.py"
   - "api/routers/unity_dialogues.py"
   - "e2e/scene-{home,old-links}.spec.ts"
+  - "frontend/src/utils/createScene.ts"
 ---
 # Accueil des scènes
 
@@ -20,3 +21,4 @@ paths:
 - **Ancien éditeur supprimé** (2026-12-25) : anciens favoris `/?section=edition|graph[&dialogue=X]` → (replace) Script ou vue Graphe de X, sinon l'Accueil. « Actions ▾ » ouvre Simulation flow, Systèmes de jeu et Règles de contexte. Un arbre d'essai A/B (Profils › Templates) se lit dans la fenêtre de l'essai (`ABTreeReading`, chemin en état local, jamais le store du graphe) ; « Garder comme scène » en crée une scène (`useNewScene` → `createScene({ document, title })`). Tout l'atelier du template est réservé aux comptes.
 - **Alerte de sauvegarde** : `home/HomeBackupAlert`, sous le titre et dans l'état vide, pour l'administrateur seulement (aucune requête sinon) ; règles dans `scene_backups.md`.
 - **Ouverture aux invités** (2026-12-26) : interrupteur « Visible par les invités » dans la fenêtre de partage (`unityDialogues/GuestVisibilityField`), enregistré au clic, liste des scènes relue. À l'Accueil, « OUVERTE AUX INVITÉS » dans la méta de la scène, seulement pour qui peut la refermer (`capabilities.can_delete`). L'invité ne voit que ces scènes, sans collections, réglages, sélection ni menu de ligne ; aucune ouverte : une phrase et « Connexion ». Droits : `guest_first_auth.md`.
+- **Un fichier de scène est un objet** `{schemaVersion, nodes: [...]}`, pas un tableau nu : lu comme un tableau, il rendait `title` à `null` dans tout le listing. Passer par `count_nodes` (`services/unity_dialogue_search_fields.py`).

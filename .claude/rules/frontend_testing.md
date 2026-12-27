@@ -19,6 +19,9 @@ paths:
 - **Budget e2e = budget réel du poste.** `data/cost_budgets.json` (ignoré par git) est celui du compte `admin` local : toute spec qui modifie le quota le restaure à sa valeur **exacte** d'avant, dans un `finally` (cf. `cost-governance.spec.ts`). Un quota laissé à 0,001 $ bloque toute génération suivante.
 - **Remplir le store d'une scène (Vitest)** : `loadScene(document, id)` (`testFixtures/loadScene.ts`) l'ouvre par la voie de l'app, `api/documents` simulé ; `openScene({ nodes, edges })` pose des cartes toutes faites. Pas d'action de store réservée aux tests.
 - **Formulaires (react-hook-form) + Playwright** : `page.fill()` met à jour le DOM mais RHF peut ne pas mettre à jour son store interne (il écoute le `change` natif). Pour vérifier la persistance après save : soit blur explicite (Tab ou clic canvas) avant de déclencher la sauvegarde, soit asserter via API (GET du fichier sauvegardé) plutôt que via reload de la page.
+- **Mocks de store et sélecteurs.** Un store remplacé par `mockReturnValue` ignore le
+  sélecteur et renvoie l'objet entier : simuler le store par une fonction qui applique
+  le sélecteur (`mockImplementation((selector) => selector(state))`).
 - **Seed E2E (PUT document)** : en cas de 409 (optimistic locking), réessayer le PUT avec la `revision` renvoyée dans le corps de la réponse jusqu'à succès. Convention utilisée dans `e2e/documents-layout-adr008.spec.ts`.
 - **Vérifications automatiques après modification frontend**:
   1. Typecheck : `cd frontend && npm run typecheck` (`tsc --noEmit`, fichiers de test inclus) — **le seul** contrôle de types du dépôt. ⚠️ `npm run build` = `vite build` : esbuild transpile sans vérifier les types, il ne détecte **aucune** erreur TS ; Vitest non plus. C'est ainsi que 119 erreurs se sont accumulées avant l'ajout du job CI.

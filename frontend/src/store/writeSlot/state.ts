@@ -24,6 +24,8 @@ export interface WriteSlotData {
   generations: Record<string, WriteSlotGeneration>
   /** Refus du serveur au POST (429 sous le plafond) : la raison, par emplacement. */
   blocked: Record<string, string>
+  /** Générations demandées pendant la lecture du lot de la scène : elles partent à la fin de cette lecture. */
+  held: Record<string, true>
   /** Plafond atteint : dit en place dans chaque emplacement. */
   reachedBudget: BudgetResponse | null
   /** Emplacement ouvert dans le Graphe par « À ÉCRIRE ». */
@@ -46,6 +48,8 @@ export interface WriteSlotActions {
   refreshBudget: () => Promise<void>
   /** CTRL+↵ : vrai si un job est demandé. */
   generate: (target: WriteSlotTarget, options?: { expectedTokens?: number | null }) => Promise<boolean>
+  /** Renonce à une génération retenue par la lecture du lot : rien n'était parti. */
+  cancelHeld: (key: string) => void
   interrupt: (key: string) => Promise<void>
   /** Réplique créée depuis le brouillon (ou le résultat en attente), reliée comme « taper ». */
   keepWritten: (key: string) => Promise<string | null>
@@ -93,6 +97,7 @@ export const emptySlots = (): WriteSlotData => ({
   instructions: {},
   generations: {},
   blocked: {},
+  held: {},
   reachedBudget: null,
   graphSlot: null,
   generated: {},
@@ -140,7 +145,7 @@ export const isGraphSlot = (graphSlot: WriteSlotData['graphSlot'], key: string):
 /** Rien n'est écrit pour une clé absente : personne n'est prévenu pour rien. */
 export function dropKey(
   store: SlotStore,
-  field: 'instructions' | 'generations' | 'blocked' | 'generated' | 'replies',
+  field: 'instructions' | 'generations' | 'blocked' | 'held' | 'generated' | 'replies',
   key: string,
 ): void {
   store.setState((state) => (key in state[field] ? { [field]: omitKey<unknown>(state[field], key) } : state))

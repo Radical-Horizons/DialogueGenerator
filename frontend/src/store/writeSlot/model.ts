@@ -165,6 +165,8 @@ export function optionWithText({ options, shown }: Pick<ReplyOptions, 'options' 
 
 export const TARGET_CHANGED_MESSAGE =
   'La réponse visée a changé : rien n’a été généré.'
+/** CTRL+↵ pendant la lecture du lot de la scène : la demande est gardée. */
+export const LOT_READING_MESSAGE = 'Lecture du lot de cette scène : la génération part dès qu’elle est finie.'
 /** Suite déjà demandée sous un autre rang (réponse déplacée pendant l'écriture) : pas de second appel. */
 export const SLOT_BUSY_MESSAGE = 'Cette suite est déjà en cours de génération : rien n’est relancé.'
 /** Consigne d'une première réplique quand l'auteur n'en écrit pas. */

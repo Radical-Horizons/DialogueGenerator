@@ -57,7 +57,10 @@ export const useSceneLotStore = create<SceneLotState>((set, get, store) => {
   }
 })
 
-registerLotSlotGuard((slot) => slotRefusal(runtime, useSceneLotStore.getState().job, slot))
+registerLotSlotGuard({
+  refusal: (slot) => slotRefusal(runtime, useSceneLotStore.getState().job, slot),
+  reading: (dialogueId) => (runtime.reading?.dialogueId === dialogueId ? runtime.reading.done : null),
+})
 
 // Lot fini ou interrompu : ses refus d'emplacement ne valent plus.
 useSceneLotStore.subscribe((state, previous) => {

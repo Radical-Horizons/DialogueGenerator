@@ -1,8 +1,8 @@
 ---
 description: Refonte UI 2026 — prototypes HTML de référence, où les lire et comment s'en servir
 paths:
-  - "frontend/src/**"
   - "docs/design/refonte-ui-2026/**"
+  - "frontend/src/components/scene/slot/{OptionsCompareDialog,optionsModel}*"
 ---
 # Refonte UI 2026 — la maquette est dans le dépôt
 
@@ -59,33 +59,7 @@ puis http://localhost:8972/accueil-1c.dc.html et http://localhost:8972/etats-2a-
 **Haute.** Couleurs, tailles, espacements, largeurs et libellés se reprennent tels quels. Seules
 libertés : données factices (noms, chiffres de tokens) et placement des nœuds dans le canvas.
 
-Invariants transverses (détail dans le README) :
-
-- Un **seul** bouton plein par écran, par la classe `dg-btn-primary` (`#3d6ae8`, libellé blanc à 4,75:1) — jamais `redesignAccent.base`, réservé aux marques (sélection, jauge, filet d'onglet). Sinon bordure `#2e2e36`, fond transparent.
-- Champs de saisie : cadre `redesignControl.inputBorder` (`#6a6a78`, 3:1), pas `#2e2e36`.
-- **Aucun chiffre en sans-serif** : tokens, coûts, compteurs, horodatages, ids → mono.
-- Espacements : **5 / 9 / 14 / 20 / 34 px**, rien entre.
-- Rayons : 6 (contrôles) · 8 (nœuds) · 99 (chips).
-- Chaque panneau vide porte une phrase disant ce qui s'y affichera.
-- Tokens applicatifs : les composants importent `frontend/src/theme/redesignTokens.ts` — ne pas
-  redéfinir de valeur en dur quand le token existe. Les **valeurs** sont dans
-  `frontend/src/theme/tokenValues.ts`, publiées en variables CSS `--dg-…` sur `:root` : un nouveau
-  token s'écrit là (une nouvelle famille s'exporte aussi dans `redesignTokens.ts`). Couleurs et
-  ombre arrivent en `var(--dg-…)` : pas d'alpha concaténé, et `resolveToken` là où la valeur sort du CSS.
-
-## Ne pas supprimer une fonctionnalité pour « faire comme la maquette »
-
-La maquette est une image : elle ne montre pas toujours les affordances nécessaires. Quand un
-élément de l'app n'apparaît pas dans l'écran cible, **lui trouver sa place** (repli, pied de
-colonne, onglet) plutôt que le retirer. Cas déjà rencontrés :
-
-- La case à cocher des fiches GDD : absente de 1c, mais le clic sur la rangée ouvre le détail —
-  sans elle, plus aucun moyen de sélectionner. Conservée au format discret de 1a/1b.
-- Le bouton « Rafraîchir le contexte » et le CTA du tiroir mobile : supprimés par erreur en
-  déplaçant l'action primaire, restaurés après échec des tests.
-
-Corollaire : quand un test préexistant tombe pendant la refonte, vérifier **d'abord** si une
-fonctionnalité a disparu (cf. `.claude/rules/tests.md`), avant de corriger l'assertion.
+Charte et invariants d'interface, valables hors de la maquette : `.claude/rules/ui_charter.md`.
 
 ## État d'avancement
 
@@ -95,37 +69,6 @@ Branche `refonte-ui-2026`. **Les cinq écrans de la maquette sont implémentés*
 
 Où vivent les fonctions de ces écrans aujourd'hui : `docs/design/refonte-scene/README.md` § 13. Un seul écran de la
 maquette sert encore tel quel : **2b**, la vue côte à côte des options d'une réplique (`OptionsCompareDialog`).
-
-## Pièges rencontrés — ne pas les refaire
-
-- **Deux formes de JSON Unity coexistent.** Une option se lit en **tableau nu**
-  de nœuds (`optionsModel.ts`) ; les fichiers persistés sont
-  des documents `{schemaVersion, nodes: [...]}`. Supposer une seule forme casse
-  silencieusement : côté front l'aperçu des options restait vide, côté back le `title`
-  du listing était `null` pour tous les dialogues du disque. Voir `firstUnityNode`
-  (front) et `count_nodes` (`services/unity_dialogue_search_fields.py`).
-- **Barre d'onglets : le filet appartient au libellé, pas au bouton.** Un
-  `borderBottom` posé sur le `<button role="tab">` se fait arrondir par le rayon des
-  contrôles et rend un **arc** au lieu d'un filet. Le motif unique est
-  `redesignTab.buttonStyle()` + `redesignTab.labelStyle()` (mono capitales,
-  `letter-spacing: 0.08em`, `box-shadow: inset 0 -1px 0` sur un `<span>` interne).
-  Ne pas restyler une barre à la main (vécu en août 2026).
-- **Jamais un `set` Zustand par delta SSE.** `EventSource` livre tous les messages d'une
-  lecture réseau dans la même tâche, et chaque `set` y déclenche un rendu synchrone des
-  abonnés sans sélecteur. Dès que le rendu dépasse l'intervalle entre
-  deltas, plus aucune image : mesuré sur le build de prod (novembre 2026), 247 deltas à
-  25 ms, tâche unique de 9 s, zéro texte peint. L'emplacement à écrire coalesce brouillon et trace à l'image (`writeSlotStore`, `requestAnimationFrame`).
-- **`hidden` ne masque pas un élément qui porte un `display` inline.** La règle UA
-  `[hidden] { display: none }` perd en spécificité. Calculer le `display`.
-- **`useNarrowInlineSize` : le `ResizeObserver` vit dans un effet**, pas dans la
-  callback ref. Sous `React.StrictMode` le cleanup le déconnecterait sans jamais le
-  recréer — hook aveugle après le premier paint.
-- **Mocks de store et sélecteurs.** Un store remplacé par `mockReturnValue` ignore le
-  sélecteur et renvoie l'objet entier : simuler le store par une fonction qui applique
-  le sélecteur (`mockImplementation((selector) => selector(state))`).
-- **« NŒUDS » de la toolbar ≠ « RÉPLIQUES » de la liste.** Le canvas compte aussi les
-  nœuds de test et de fin dérivés ; le fichier compte les nœuds écrits. Deux mesures,
-  deux mots — ne pas les uniformiser sans changer la logique.
 
 ## Diagnostic : uniquement du calculable
 

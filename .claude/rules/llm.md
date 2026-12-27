@@ -11,6 +11,8 @@ paths:
   - "services/llm_catalog_service.py"
   - "services/llm_pricing_service.py"
   - "scripts/llm_probes/**"
+  - "services/{llm_cost_estimation,llm_call_provenance,generation_stream,context_truncator,gdd_passage_selector,gdd_passages}.py"
+  - "frontend/src/store/utils/conversationErrors.ts"
 ---
 # LLM / OpenAI — invariants
 

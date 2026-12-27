@@ -11,6 +11,7 @@ import { choiceKeyOf } from '../../utils/stableChoiceId'
 import { useGraphStore } from '../graphStore'
 import type { GraphState } from '../types/graphState'
 import { captureDialogueOrigin, openDialogueId } from '../utils/dialogueOrigin'
+import { isSceneReadOnly } from '../utils/sceneAccess'
 import type { Jobs, LaunchFields, LaunchScene } from './jobs'
 import {
   ACTIVE_STATUSES,
@@ -82,7 +83,7 @@ export function createLaunches(
    * génération (ou reçue) sous un autre rang. `key` : l'emplacement demandé, que `launch` juge.
    */
   const refusalOf = (key: string | null, slot: SlotIdentity): string | null => {
-    const lot = runtime.lotGuard(slot)
+    const lot = runtime.lotGuard.refusal(slot)
     if (lot) return lot
     const busy = Object.entries(store.getState().generations).some(
       ([other, generation]) =>
@@ -95,6 +96,35 @@ export function createLaunches(
         (ACTIVE_STATUSES.has(generation.status) || generation.status === 'ready' || holdsText(generation)),
     )
     return busy ? SLOT_BUSY_MESSAGE : null
+  }
+
+  /**
+   * Garde la demande jusqu'à ce que le lot de la scène soit lu : avant, rien ne dit s'il écrit déjà
+   * cette suite. Faux si elle ne vaut plus : retirée par l'auteur, scène quittée, réponse changée.
+   */
+  const waitForLot = async (dialogueId: string, target: WriteSlotTarget): Promise<boolean> => {
+    const key = writeSlotKey(dialogueId, target)
+    const isHeld = () => store.getState().held[key] === true
+    if (isHeld()) return false
+    const targetKey = () => {
+      const { choiceIndex, parentNodeId } = target
+      if (choiceIndex === null) return null
+      return choiceKeyOf(choicesOf(useGraphStore.getState().nodes, parentNodeId)?.[choiceIndex], choiceIndex)
+    }
+    const asked = targetKey()
+    dropKey(store, 'blocked', key)
+    store.setState((state) => ({ held: { ...state.held, [key]: true } }))
+    for (let reading = runtime.lotGuard.reading(dialogueId); reading && isHeld(); ) {
+      await reading
+      reading = runtime.lotGuard.reading(dialogueId)
+    }
+    if (!isHeld()) return false
+    dropKey(store, 'held', key)
+    const graph = useGraphStore.getState()
+    if (openDialogueId(graph) !== dialogueId || isSceneReadOnly(graph)) return false
+    if (targetKey() === asked) return true
+    blockSlot(store, key, TARGET_CHANGED_MESSAGE)
+    return false
   }
 
   /**
@@ -163,6 +193,8 @@ export function createLaunches(
     target: WriteSlotTarget,
     { expectedTokens = null }: { expectedTokens?: number | null } = {},
   ): Promise<boolean> => {
+    const opened = openDialogueId(useGraphStore.getState())
+    if (opened && runtime.lotGuard.reading(opened) && !(await waitForLot(opened, target))) return false
     const graph = useGraphStore.getState()
     if (isGroupTarget(graph.nodes, target)) return launchGroup(graph, target, expectedTokens)
     const dialogueId = openDialogueId(graph)
@@ -227,5 +259,7 @@ export function createLaunches(
     return generate(generation.target, { expectedTokens })
   }
 
-  return { generate, generateOpening, retry } satisfies Partial<WriteSlotActions>
+  const cancelHeld = (key: string): void => dropKey(store, 'held', key)
+
+  return { generate, generateOpening, retry, cancelHeld } satisfies Partial<WriteSlotActions>
 }

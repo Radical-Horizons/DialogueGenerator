@@ -48,20 +48,10 @@ export function matchDocumentJsonGetResponse(documentId: string, response: Respo
   return false
 }
 
-/** Lecture du lot de la scène à son ouverture (`GET …/graph/scene-lots?dialogue_id=`). */
-function matchSceneLotReadResponse(stem: string, response: Response): boolean {
-  const url = new URL(response.url())
-  return (
-    response.request().method() === 'GET' &&
-    url.pathname.endsWith('/graph/scene-lots') &&
-    url.searchParams.get('dialogue_id') === stem
-  )
-}
-
 /**
  * Ouvre le dialogue dans sa scène, vue Graphe (cartes de texte), en attendant le GET du
- * document JSON (pas le layout) et la lecture du lot de la scène : tant qu'elle dure, l'app
- * refuse CTRL+↵ dans un emplacement, et une frappe trop tôt n'envoyait rien.
+ * document JSON (pas le layout). La lecture du lot de la scène peut durer encore : l'app garde
+ * un CTRL+↵ jusqu'à sa fin (`write-slot-streaming.spec.ts`), rien n'est à attendre ici.
  *
  * @param page Page Playwright.
  * @param documentId Identifiant document (stem, sans extension obligatoire).
@@ -70,7 +60,6 @@ export async function gotoSceneGraphAndWaitForDocument(page: Page, documentId: s
   const stem = documentId.replace(/\.json$/i, '')
   await Promise.all([
     page.waitForResponse((r) => matchDocumentJsonGetResponse(stem, r), { timeout: E2E_MS.documentLoad }),
-    page.waitForResponse((r) => matchSceneLotReadResponse(stem, r), { timeout: E2E_MS.documentLoad }),
     page.goto(`/scene?scene=${encodeURIComponent(stem)}&vue=graphe`, { waitUntil: 'domcontentloaded' }),
   ])
   await expect(page.getByText(/Chargement du graphe/i)).toBeHidden({ timeout: E2E_MS.documentLoad })

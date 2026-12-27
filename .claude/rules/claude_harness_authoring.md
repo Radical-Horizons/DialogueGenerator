@@ -110,7 +110,8 @@ ou répertoire.
 
 - Dupliquer dans `CLAUDE.md` le contenu d'une règle : `CLAUDE.md` **route**, il ne recopie pas.
 - Ajouter un « fait technique appris » à `CLAUDE.md` : il va dans la règle de son thème, ou dans une nouvelle règle à `paths` précis plus sa ligne de routage. Vécu : cette section avait atteint 80 Ko chargés à chaque session (99 Ko en tout), répartis en règles le 2026-12-26. Garde : `test_claude_md_reste_court`.
-- Gonfler une règle à chemin large (`frontend.md`, `graph_editor.md`) avec un fait qui ne concerne qu'un écran : elle se charge à chaque fichier ouvert.
+- Gonfler une règle à chemin large (`frontend.md`, `ui_charter.md`) avec un fait qui ne concerne qu'un écran : elle se charge à chaque fichier ouvert. Une règle qui dépasse le plafond de taille du test se découpe par sujet (`graph_editor.md` l'a été en cinq le 2026-12-27).
+- Écrire un fait sur un fichier que le `paths:` de la règle ne couvre pas : qui ouvre ce fichier ne verra jamais le fait. Le test de couverture refuse tout fichier nommé qui ne charge pas la règle ; élargir le `paths:`, ou, pour un simple renvoi, l'inscrire dans `RENVOIS` avec les autres.
 - Écrire un `paths:` dont aucun motif ne matche : la règle ne se déclenche jamais, et rien ne le signale. Vérifier avec `pytest tests/test_claude_rules_frontmatter.py`.
 - Conditionner à un chemin une règle qui gouverne une **action** (pousser, ouvrir une PR) : voir le critère de tri plus haut.
 - Un skill dont la `description` décrit le domaine au lieu du déclencheur.

@@ -759,21 +759,23 @@ describe('constats de revue', () => {
     expect(createGenerateNodeJob).toHaveBeenCalledTimes(1)
   })
 
-  it('lot de la scène pas encore lu : génération isolée refusée jusqu’à la réponse', async () => {
+  it('lot de la scène pas encore lu : génération isolée retenue jusqu’à la réponse, puis lancée une fois', async () => {
     let answer!: (job: null) => void
     vi.mocked(getSceneLotForDialogue).mockImplementation(() => new Promise((resolve) => { answer = resolve }))
     let resumed!: Promise<void>
     await act(async () => {
       resumed = useSceneLotStore.getState().resumeForDialogue(SCENE)
     })
-    await generateAt(1)
+    const asked = generateAt(1)
+    await vi.waitFor(() => expect(slots().held[KEY]).toBe(true))
     expect(createGenerateNodeJob).not.toHaveBeenCalled()
     await act(async () => {
       answer(null)
       await resumed
     })
+    await asked
+    expect(slots().held[KEY]).toBeUndefined()
     expect(slots().blocked[KEY]).toBeUndefined()
-    await generateAt(1)
     expect(createGenerateNodeJob).toHaveBeenCalledTimes(1)
   })
 
