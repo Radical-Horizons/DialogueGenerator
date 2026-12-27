@@ -190,4 +190,39 @@ describe('GraphEditor, dialogue désigné par l’adresse (scène)', () => {
     viewBar.remove()
     notices.remove()
   })
+
+  it('bannière Télécharger : fermée en passant à une autre scène', async () => {
+    vi.mocked(getDocument).mockResolvedValue({
+      document: { nodes: [{ id: 'START', speaker: 'PNJ', line: 'Bonjour', choices: [] }] },
+      schemaVersion: '1.2.0',
+      revision: 1,
+    })
+    vi.mocked(getLayout).mockResolvedValue({ layout: {}, revision: 1 })
+    vi.mocked(validateGraph).mockResolvedValue({ valid: true, errors: [], warnings: [] })
+    vi.mocked(previewUnityDialogueExport).mockResolvedValue(renderedExport({ filename: 'forgeron.json' }))
+    const viewBar = document.body.appendChild(document.createElement('div'))
+    const notices = document.body.appendChild(document.createElement('div'))
+    const queryClient = makeQueryClient()
+    const editor = (sceneId: string) => (
+      <QueryClientProvider client={queryClient}>
+        <MemoryRouter>
+          <GraphEditor onShowGraphView={() => {}} sceneViewBarSlot={viewBar} sceneNoticeSlot={notices} routeDialogueId={sceneId} />
+        </MemoryRouter>
+      </QueryClientProvider>
+    )
+    try {
+      const { rerender } = render(editor('forgeron'))
+      await waitFor(() => expect(useGraphStore.getState().dialogueMetadata.filename).toBe('forgeron'))
+      const user = userEvent.setup()
+      await user.click(await screen.findByRole('button', { name: /actions/i }))
+      await user.click(screen.getByRole('menuitem', { name: /export unity/i }))
+      expect(await screen.findByTestId('export-download-banner')).toBeInTheDocument()
+
+      rerender(editor('taverne'))
+      await waitFor(() => expect(screen.queryByTestId('export-download-banner')).toBeNull())
+    } finally {
+      viewBar.remove()
+      notices.remove()
+    }
+  })
 })
