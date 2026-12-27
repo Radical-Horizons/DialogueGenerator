@@ -839,8 +839,8 @@ Charge le journal d'édition du dialogue (story 20.17, architecture A12) : versi
 provenance et notes écartées par réplique. Jamais lu par l'export Unity.
 
 **Response:** `EditJournalGetResponse` — `{ journal: { entries }, revision }` ; journal absent →
-`{ journal: { entries: {} }, revision: 1 }`. Lecture ouverte à qui peut lire le document
-(invité compris). `404` si le document n'existe pas.
+`{ journal: { entries: {} }, revision: 1 }`. Lecture ouverte à tout compte qui peut lire le document ;
+invité : `403`, même sur une scène ouverte. `404` si le document n'existe pas.
 
 ### PUT `/documents/{document_id}/journal`
 Enregistre le journal avec son **propre** compteur de révision : ni la révision ni la date de
@@ -863,8 +863,8 @@ l'export Unity.
 
 **Response:** `SceneVersionListResponse` — `{ current: { at, by } | null, versions: [{ id, at, by, origin,
 name, replyCount }] }`, `origin` ∈ `writing|deletion|lot|rename|restore|merge|conflict|backup`
-(`backup` : ajoutée depuis une archive). Lecture ouverte à qui peut lire
-le document. `404` si le document n'existe pas.
+(`backup` : ajoutée depuis une archive). Lecture ouverte à tout compte qui peut lire
+le document ; invité : `403`, même sur une scène ouverte. `404` si le document n'existe pas.
 
 ### GET `/documents/{document_id}/versions/{version_id}`
 **Response:** `SceneVersionResponse` — `{ version, document, scene, layout }`. `404` version inconnue,
