@@ -79,6 +79,7 @@ describe('PagePalette', () => {
       "Profils d'auteur",
       'Usage et coûts',
       'RéglagesCTRL+,',
+      "Ouvrir l'aideGuides et recherche",
     ])
   })
 

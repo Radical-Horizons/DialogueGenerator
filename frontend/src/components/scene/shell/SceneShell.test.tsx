@@ -76,6 +76,7 @@ vi.mock('../../graph/GraphEditor', () => ({
   GraphEditor: (props: Record<string, unknown>) => {
     graphEditorProps.last = props
     const slot = props.sceneViewBarSlot as HTMLElement | null
+    const bannerSlot = props.sceneNoticeSlot as HTMLElement | null
     return (
       <div
         data-testid="graph-editor-stub"
@@ -92,6 +93,7 @@ vi.mock('../../graph/GraphEditor', () => ({
             </button>,
             slot,
           )}
+        {bannerSlot && createPortal(<p data-testid="export-download-banner">Télécharger</p>, bannerSlot)}
       </div>
     )
   },
@@ -142,7 +144,12 @@ const SCENES = [
 
 function LocationProbe() {
   const location = useLocation()
-  return <output data-testid="location">{`${location.pathname}${location.search}`}</output>
+  return (
+    <>
+      <output data-testid="location">{`${location.pathname}${location.search}`}</output>
+      <output data-testid="location-state">{JSON.stringify(location.state)}</output>
+    </>
+  )
 }
 
 function renderShell(entry: string) {
@@ -237,11 +244,13 @@ describe('SceneShell (story 20.5, lot A)', () => {
       "Profils d'auteur",
       'Usage et coûts',
       'RéglagesCTRL+,',
+      'Aide',
     ])
     expect(aroundLinks[0]).toHaveAttribute('href', '/fiches')
     expect(aroundLinks[1]).toHaveAttribute('href', '/profils?section=voix')
     expect(aroundLinks[2]).toHaveAttribute('href', '/usage')
     expect(aroundLinks[3]).toHaveAttribute('href', '/reglages?section=modeles')
+    expect(aroundLinks[4]).toHaveAttribute('href', '/aide')
 
     const viewNav = screen.getByRole('navigation', { name: 'Vue de la scène' })
     expect(within(viewNav).getByRole('button', { name: 'GRAPHE' })).toHaveAttribute('aria-current', 'page')
@@ -2175,5 +2184,103 @@ describe('SceneShell : Comparer deux répliques (story 12.2)', () => {
     expect(screen.queryByRole('dialog', { name: 'Comparer deux répliques' })).toBeNull()
     act(() => useReplyComparisonStore.getState().openPicker('START'))
     expect(useReplyComparisonStore.getState().firstId).toBeNull()
+  })
+})
+
+describe('Bandeaux au-dessus des trois vues (story 11.2)', () => {
+  beforeEach(() => {
+    viewport = mockViewportWidth(1440)
+    vi.mocked(unityDialoguesAPI.listUnityDialogues).mockResolvedValue({ dialogues: SCENES, total: 3 })
+    useAuthStore.setState({ user: { id: 'w', username: 'marc', role: 'writer', is_active: true }, isAuthenticated: true })
+    useGraphStore.getState().resetGraph()
+  })
+  afterEach(() => {
+    useGraphStore.setState({ journalRecovery: null })
+    viewport.restore()
+  })
+
+  it.each(['script', 'graphe', 'jouer'])('vue %s : « Télécharger » et « Reprendre / Écarter » visibles, une fois chacun', async (view) => {
+    renderShell(`/scene?scene=forgeron&vue=${view}`)
+    await screen.findByTestId('graph-editor-stub')
+    act(() =>
+      useGraphStore.setState({
+        documentId: 'forgeron',
+        journalRecovery: {
+          documentId: 'forgeron',
+          conflict: false,
+          recovered: null,
+          base: null,
+          entry: {
+            userId: 'w',
+            documentId: 'forgeron',
+            seq: 4,
+            baseRevision: 3,
+            savedAt: Date.now(),
+            document: { schemaVersion: '1.2.0', nodes: [] },
+            scene: null,
+            layout: {},
+            flagBindings: [],
+            dirty: { scene: false, title: false, flags: false },
+          },
+        },
+      }),
+    )
+    expect(screen.getAllByTestId('journal-recovery-banner')).toHaveLength(1)
+    expect(screen.getByRole('button', { name: 'Reprendre' })).toBeVisible()
+    expect(screen.getByRole('button', { name: 'Écarter' })).toBeVisible()
+    expect(screen.getAllByTestId('export-download-banner')).toHaveLength(1)
+    expect(screen.getByTestId('export-download-banner')).toBeVisible()
+  })
+})
+
+describe('Aide depuis la scène (story 11.2)', () => {
+  beforeEach(() => {
+    viewport = mockViewportWidth(1440)
+    vi.mocked(unityDialoguesAPI.listUnityDialogues).mockResolvedValue({ dialogues: SCENES, total: 3 })
+    useAuthStore.setState({ user: { id: 'w', username: 'marc', role: 'writer', is_active: true }, isAuthenticated: true })
+    useGraphStore.getState().resetGraph()
+  })
+  const from = () => (JSON.parse(screen.getByTestId('location-state').textContent!) as { from: unknown }).from
+
+  afterEach(() => viewport.restore())
+
+  it('invité : aucun lien vers l’aide', async () => {
+    useAuthStore.setState({ user: { id: 'g', username: 'g', role: 'guest', is_active: true } as never })
+    renderShell('/scene?scene=forgeron&vue=graphe')
+    await screen.findByTestId('graph-editor-stub')
+    act(() => useGraphStore.setState({ documentId: 'forgeron.json' }))
+    expect(screen.queryByTestId('scene-binder-help')).toBeNull()
+    fireEvent.click(screen.getByTestId('scene-shortcuts-button'))
+    expect(await screen.findByRole('searchbox')).toBeInTheDocument()
+    expect(screen.queryByTestId('shortcuts-help-link')).toBeNull()
+  })
+
+  it('lien du classeur : scène et vue retenues', async () => {
+    renderShell('/scene?scene=forgeron&vue=graphe')
+    await screen.findByTestId('graph-editor-stub')
+    fireEvent.click(await screen.findByTestId('scene-binder-help'))
+    expect(location()).toBe('/aide')
+    expect(from()).toMatchObject({ path: '/scene?scene=forgeron&vue=graphe', label: 'Retour à la scène' })
+  })
+
+  it('classeur replié : « ? » du rail ; sans scène, retour à toutes les scènes', async () => {
+    act(() => viewport.setWidth(1100))
+    renderShell('/scene')
+    fireEvent.click(await screen.findByTestId('scene-binder-rail-help'))
+    expect(location()).toBe('/aide')
+    expect(from()).toEqual({ path: '/scene?vue=graphe', label: 'Toutes les scènes' })
+  })
+
+  it('mode Focus : liste des raccourcis, puis « Aide »', async () => {
+    renderShell('/scene?scene=forgeron&vue=script')
+    await screen.findByTestId('graph-editor-stub')
+    act(() => {
+      useGraphStore.setState({ documentId: 'forgeron.json' })
+      useSceneFocusStore.setState({ active: true, block: null })
+    })
+    expect(screen.queryByTestId('scene-binder-help')).toBeNull()
+    fireEvent.click(screen.getByTestId('scene-shortcuts-button'))
+    fireEvent.click(await screen.findByTestId('shortcuts-help-link'))
+    expect(location()).toBe('/aide')
   })
 })

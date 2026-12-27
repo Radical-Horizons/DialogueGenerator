@@ -197,7 +197,7 @@ export function buildPaletteModel(sources: PaletteSources): PaletteModel {
       kind: 'command',
       segments: [],
       name: c.label,
-      sub: '',
+      sub: c.sub ?? '',
       meta: paletteShortcutLabel(c.shortcut),
       target: { type: 'command', command: c },
     }))

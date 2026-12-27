@@ -1,85 +1,116 @@
 # Scène et vues
 
-Une scène est un dialogue complet : sa distribution, son contexte et toutes ses répliques. On ouvre une scène, puis on la lit, l'écrit, la structure ou la joue dans l'une de ses trois vues. Rien ne s'enregistre à la main : tout ce que vous écrivez part seul, au fil de la saisie.
+Une scène : une fiche, un dialogue, trois vues. Sauvegarde automatique.
 
 ## Ouvrir une scène
 
-L'Accueil liste les scènes. Un clic sur une scène l'ouvre dans la vue Graphe ; « REPRENDRE » rouvre la dernière scène dans la vue où vous l'aviez laissée, au même endroit du chemin lu.
+- Accueil : cliquer sur la scène. Détails : [L'Accueil des scènes](accueil.md).
+- Classeur, à gauche : cliquer sur la scène (vue en cours conservée).
+- Palette (CTRL+K) : taper le titre.
 
-Le classeur, à gauche, liste aussi les scènes : un clic en ouvre une autre sans repasser par l'Accueil. Sous 1280 px de large, le classeur se replie en rail ; sous 1024 px, il devient un tiroir ouvert par le bouton du haut.
+Créer une scène : **Nouvelle scène** sur l'Accueil, **+** dans le classeur ou ALT+N.
 
-Pour créer une scène : « Nouvelle scène » dans le classeur ou sur l'Accueil, ou ALT+N.
+Classeur : replié sous 1280 px de large, bouton **CLASSEUR** sous 1024 px, « ⋯ » au téléphone.
 
 ## La fiche de scène
 
-En haut de la scène, la fiche résume ce que le modèle saura : titre, PNJ, PJ, lieu, brief, tons et profil d'auteur. Dépliée, elle s'écrit directement ; tapez @ dans le brief pour citer une fiche du GDD.
+Titre, PNJ, PJ, lieu, teinte, brief, tons, profil d'auteur et fiches liées : contexte de toutes les générations. **déplier la fiche ▾** pour la modifier. @ dans le brief : citer une fiche du GDD.
 
-Ce qui est dans la fiche sert à toutes les générations de la scène : le PNJ qui parle est celui de la réplique précédente s'il est dans la fiche, sinon le premier PNJ de la fiche.
+Locuteur d'une suite générée : PNJ de la réplique précédente s'il est dans la fiche, sinon premier PNJ de la fiche.
 
-Le menu « fiche de scène ▾ » rassemble les versions de la scène, les flags du dialogue, « Appliquer un template… », « Enregistrer comme template », le partage, les permissions et la suppression.
+**fiche de scène ▾** : versions, flags, templates, métadonnées, partage, permissions, suppression.
+
+## Partager une scène
+
+1. **fiche de scène ▾**, puis **Partager** (propriétaire ou administrateur).
+2. Saisir le nom d'utilisateur et cliquer sur **Inviter**.
+
+Co-éditeur : lecture et écriture, sans suppression ni partage. **Révoquer** : retirer l'accès. Pas de partage en lecture seule.
+
+**Permissions** : propriétaire et co-éditeurs de la scène.
 
 ## Les trois vues
 
-La barre de vue, sous la fiche, passe d'une vue à l'autre ; elle reste à la même place dans les trois.
+- **SCRIPT** (ALT+1) : dialogue le long d'un chemin.
+- **GRAPHE** (ALT+2) : toutes les répliques en cartes reliées.
+- **JOUER** (ALT+3) : [partie choix par choix](jouer.md).
 
-- **SCRIPT** (ALT+1) : la scène se lit comme un scénario, le long d'un chemin. Chaque bloc montre le locuteur, la réplique et ses réponses.
-- **GRAPHE** (ALT+2) : la même scène en cartes reliées, de gauche à droite. Chaque carte porte le texte de sa réplique.
-- **JOUER** (ALT+3) : la scène se joue comme dans le jeu, choix après choix, sans rien écrire dans le document.
-
-ALT+2 sélectionne dans le graphe la dernière réplique lue dans le Script ; ALT+1 fait défiler le Script jusqu'à la carte sélectionnée.
+Script vers Graphe : dernière réplique lue sélectionnée. Graphe vers Script : défilement jusqu'à la carte sélectionnée.
 
 ## La vue Script
 
-Le Script suit un chemin dans l'arbre de la scène. Sous chaque réplique, choisissez la réponse à suivre ; le Script continue sur sa suite. Le fil, à droite (ou dans la barre de vue sur un écran plus étroit), montre le chemin et les compteurs de la scène.
-
-TAB, sans champ ouvert, va à la suite vide suivante : la prochaine réponse sans réplique, par le plus court chemin. MAJ+TAB revient à la précédente.
-
-CTRL+CLIC sur une réplique l'ouvre dans le graphe.
+- Cliquer sur une réponse : afficher sa suite.
+- TAB, hors d'un champ : suite vide suivante, ou réplique suivante à valider après un lot. MAJ+TAB : précédente.
+- CTRL+clic sur une réplique : l'ouvrir dans le Graphe.
+- Fil, à droite : chemin lu et compteurs.
 
 ## La vue Graphe
 
-Les cartes se lisent par paliers de zoom : à 100 % (« ÉCRIRE ») tout s'écrit dans la carte ; vers 60 % (« LIRE ») le texte reste lisible ; vers 30 % (« SITUER ») on voit la structure, et les répliques jamais atteintes depuis l'ouverture sont encadrées.
+Une carte par réplique. Issues d'un test : à droite de la réponse.
 
-Une carte se sélectionne d'un clic sur son en-tête, et se déplace en glissant cet en-tête. Au clavier, une carte est un seul arrêt de TAB : ENTRÉE ou ESPACE y entre, TAB passe à la carte suivante dans l'ordre du flux, ÉCHAP en sort.
+| Zoom | Affichage |
+|---|---|
+| ÉCRIRE, à partir de 75 % | Texte et réponses modifiables |
+| LIRE, de 40 à 75 % | Texte lisible |
+| SITUER, sous 40 % | Structure, répliques jamais atteintes encadrées |
 
-La touche L bascule la lentille TEXTE · TECHNIQUE : la vue technique montre les identifiants, tags, conditions et effets au palier « écrire ».
+- Sélectionner ou déplacer une carte : cliquer sur l'en-tête, ou le glisser.
+- Clavier : ENTRÉE entre dans la carte, TAB passe à la suivante, ÉCHAP désélectionne.
+- **TEXTE · TECHNIQUE** (L) : identifiants, tags, conditions et effets, à partir de 75 % de zoom.
+- **Disposer ▾** : de gauche à droite ou de haut en bas, espacement.
 
-« Disposer ▾ » range les cartes de gauche à droite, ou de haut en bas comme avant.
+Au téléphone : lecture seule.
 
 ## Barre d'état
 
-En bas de la scène, la barre d'état dit si tout est enregistré (« ENREGISTRÉ · 11:24 »), compte les problèmes, ouvre le tiroir Contexte, indique le modèle, les suites à écrire, le lot en cours, le nombre de mots et le temps de lecture. « ? RACCOURCIS » ouvre l'aide clavier ; la touche ? aussi, hors d'un champ.
+De gauche à droite : enregistrement, problèmes, contexte, modèle, suites à écrire, lot en cours, mots, temps de lecture, raccourcis (?).
+
+Cliquer sur un segment pour l'ouvrir.
 
 ## Chercher les fiches utiles
 
-Dans le tiroir Contexte, « Chercher les fiches utiles » fait lire la fiche de scène à un modèle économique : il choisit dans le GDD les passages, flags et règles du jeu utiles à la scène. Le coût au plus est écrit à côté du bouton, et rien ne part sans ce clic. La recherche dure en général moins de 10 secondes ; vous pouvez fermer le tiroir et continuer à écrire, ou l'interrompre.
+Recherche par l'IA des passages du GDD utiles à la scène, dans le tiroir **CONTEXTE** (coût maximum affiché, environ 10 secondes).
 
-Les fiches choisies s'ajoutent à la suite des vôtres, chacune avec sa raison ; un clic sur la raison montre les passages envoyés. Toutes les générations de la scène s'en servent ensuite. « Refaire la recherche » remplace le résultat, « Effacer » rend le contexte d'avant.
+Détails : [Chercher les fiches utiles](fiches-et-contexte.md#rechercher-les-fiches-utiles).
 
 ## Annuler et rétablir
 
-CTRL+Z annule, même dans un champ de la scène ; CTRL+Y ou CTRL+MAJ+Z rétablit. Les frappes d'une même rafale forment une seule étape. Supprimer une réponse affiche un message « Annuler » quelques secondes.
+CTRL+Z : annuler, y compris dans un champ. CTRL+Y ou CTRL+MAJ+Z : rétablir. Frappes rapprochées : une seule étape.
+
+Supprimer une réplique ou une réponse : sans confirmation, **Annuler** pendant 6 secondes.
+
+Fiche de scène : annulable, sauf le titre.
 
 ## Écrire à deux dans la même scène
 
-Deux personnes qui partagent une scène en écriture, ou deux onglets, peuvent y écrire en même temps. Le texte de l'autre n'arrive pas en direct : il apparaît à votre prochain enregistrement, avec le message « LES DEUX VERSIONS SONT RÉUNIES ». Rien n'est à faire, et CTRL+Z n'annule que vos gestes.
+Écriture possible à deux personnes, ou dans deux onglets. Texte de l'autre reçu au prochain enregistrement, avec un message :
 
-« ÉCRIT DES DEUX CÔTÉS » signale la même réplique, ou la même réponse, écrite par les deux. Votre texte reste dans la scène ; l'autre se lit dans « Versions de la scène », sous « Avant un conflit ». « SUPPRESSION IGNORÉE » signale un texte supprimé d'un côté et réécrit de l'autre : il est gardé.
+- « LES DEUX VERSIONS SONT RÉUNIES » : aucune action requise.
+- « ÉCRIT DES DEUX CÔTÉS » : même texte modifié par les deux. Votre texte est gardé ; celui de l'autre est dans **Versions de la scène**, « Avant un conflit ».
+- « SUPPRESSION IGNORÉE » : texte supprimé d'un côté, modifié de l'autre. Il est gardé.
+
+CTRL+Z : annule vos modifications seulement.
 
 ## Retrouver une version précédente de la scène
 
-L'outil garde seul des versions de la scène entière : une toutes les 10 minutes d'écriture au plus, et une avant chaque suppression de réplique, lot, renommage de mécanique, restauration ou conflit. « Versions de la scène » les ouvre, depuis « fiche de scène ▾ », « Actions ▾ » ou la palette CTRL+K.
+Ouvrir : **Versions de la scène**, dans **fiche de scène ▾**, **Actions ▾** ou la palette. Hors téléphone.
 
-Choisissez une version pour lire ce qui a changé depuis : répliques retirées, ajoutées ou modifiées, mot à mot quand vous en ouvrez une. « Nommer… » lui donne un nom ; une version nommée est gardée tant que la scène existe, les autres jusqu'à 50, et 50 de plus pour les conflits.
+- Versions automatiques : une toutes les 10 minutes d'écriture au maximum, et une avant chaque suppression de réplique, lot, renommage de mécanique, restauration, fusion ou conflit.
+- Versions gardées : 50, plus 50 pour les conflits et toutes les versions nommées (**Nommer…**).
+- Cliquer sur une version : répliques ajoutées, retirées ou modifiées depuis.
+- **Restaurer cette version** : répliques, liens, titre, fiche et positions. Annulable avec CTRL+Z.
 
-« Restaurer cette version » remet toute la scène dans cet état : répliques, liens, titre, fiche et positions. CTRL+Z, ou « Annuler » dans le message, revient en arrière, et l'état remplacé est lui aussi gardé comme version. Une scène supprimée ne se retrouve pas ainsi, car ses versions partent avec elle : la récupérer dans Réglages › Sauvegardes.
+Scène supprimée : [Sauvegardes](reglages-et-profils.md#sauvegardes).
 
 ## Mode Focus
 
-CTRL+\ replie le classeur et la fiche pour laisser toute la place au texte. Le même raccourci les rouvre.
+CTRL+\ ou **Focus** dans la barre du Script : classeur, fiche et fil masqués. ÉCHAP ou CTRL+\ pour sortir. Hors téléphone.
 
-## Montrer une scène aux invités
+## Montrer une scène aux invités {#invite-et-lecture-seule}
 
-Un visiteur du site, sans compte, ne voit que les scènes qu'on lui a ouvertes. « Partager », dans « fiche de scène ▾ », porte l'interrupteur « Visible par les invités » : il prend effet au clic et se referme de même. Une scène est fermée par défaut, et le redevient si elle est supprimée puis récupérée.
+1. **fiche de scène ▾**, puis **Partager** (propriétaire ou administrateur).
+2. Activer **Visible par les invités** (désactivé par défaut).
 
-L'invité lit le Script, le Graphe et la vue Jouer, sans pouvoir écrire. Le brief, les fiches choisies pour l'IA, les versions et les consignes de génération ne lui sont pas envoyés. À l'Accueil, « OUVERTE AUX INVITÉS » signale vos scènes ouvertes.
+Invité : visiteur sans compte. Lecture des vues Script, Graphe et Jouer. Brief, fiches liées, versions et consignes de génération masqués.
+
+« OUVERTE AUX INVITÉS » : scènes ouvertes, sur l'Accueil (propriétaire et administrateur). Scène supprimée puis récupérée : de nouveau fermée.

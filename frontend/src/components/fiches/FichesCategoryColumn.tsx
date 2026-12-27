@@ -4,10 +4,12 @@
  */
 import { Link } from 'react-router-dom'
 import type { CSSProperties } from 'react'
+import { TOUCH_TARGET_MIN_PX } from '../../constants'
 import { redesignAccent, redesignFont, redesignText } from '../../theme/redesignTokens'
 import type { GddFicheCategory } from '../../types/gddFiches'
 import { SCENE_PATH } from '../../utils/sceneRoute'
 import { settingsHref } from '../../utils/settingsModel'
+import { HelpLink } from '../help/HelpLink'
 import { profilesHref } from '../profiles/profilesModel'
 import { fichesHref } from './gddFichesModel'
 import { fichesHairline, fichesMonoLabel } from './fichesStyles'
@@ -118,6 +120,12 @@ export function FichesCategoryColumn({ total, categories, currentKey, stacked }:
           Réglages
           <span style={{ fontFamily: redesignFont.mono, fontSize: '10px', color: redesignText.label }}>CTRL+,</span>
         </Link>
+        <HelpLink
+          data-testid="fiches-help-link"
+          style={stacked ? { ...navLinkStyle, minHeight: TOUCH_TARGET_MIN_PX, boxSizing: 'border-box', alignItems: 'center' } : navLinkStyle}
+        >
+          Aide
+        </HelpLink>
       </nav>
     </aside>
   )

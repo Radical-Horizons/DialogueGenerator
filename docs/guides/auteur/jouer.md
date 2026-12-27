@@ -1,35 +1,49 @@
 # Jouer une scène
 
-La vue Jouer (ALT+3) fait jouer la scène comme dans le jeu, choix après choix. Elle n'écrit rien dans la scène : la partie reste en mémoire pendant la session.
+Parcours de la scène choix par choix. Aucun changement dans la scène.
 
 ## Ouvrir la vue Jouer
 
-ALT+3, l'onglet JOUER de la barre de vue, la touche P depuis le Graphe ou le Script, ou « Jouer » dans la barre du graphe. La partie reprend où vous l'aviez laissée ; R la recommence depuis le début.
+- Onglet **JOUER** (ALT+3).
+- P, ou **Jouer** dans la barre du graphe.
+
+Partie gardée jusqu'au rechargement de la page. **Rejouer depuis le début** : R.
 
 ## Choisir
 
-Les touches 1 à 9 choisissent une réponse ; un clic aussi. RETOUR ARRIÈRE revient d'un choix. ENTRÉE continue quand il n'y a qu'une suite.
+- Réponse : clic, ou touches 1 à 9.
+- Réplique sans réponse : **Continuer** (ENTRÉE).
+- Choix précédent : RETOUR ARRIÈRE.
 
-Une réponse verrouillée dit pourquoi : trait insuffisant, condition non remplie. Une réplique dont la condition d'entrée échoue est signalée, sans bloquer la partie.
+Réponse verrouillée, avec sa raison : trait insuffisant, effort insuffisant ou condition non remplie. Réponse sans texte : ouverture dans le Script.
+
+Condition d'entrée non remplie : signalée, sans bloquer la partie.
 
 ## Tests et issues
 
-Sur une réponse testée, l'issue est calculée sans dé : le score du personnage contre la difficulté. Le rail permet d'imposer une issue, pour jouer la branche voulue ; forcer tronque la suite de la partie.
+Issue calculée sans dé : caractéristique + compétence contre la difficulté.
+
+- **SCORES DES TESTS D'ICI** : régler les scores (0 par défaut).
+- **TESTS À VENIR** : imposer une issue avant le test.
+- **FORCER L'ISSUE** : changer l'issue d'un test joué. La suite de la partie est effacée.
+
+![Vue Jouer : issue d'un test et rail de l'état de la partie](jouer-test "Test joué et état de la partie, vue Jouer.")
 
 ## L'état de la partie
 
-Le rail, à droite, montre et règle l'état : effort, réputation (respect et influence par personnage), flags, traits du personnage joueur, historique. La touche D le replie ou le déplie. Ces réglages ne sont pas des choix : revenir avant le moment où vous les avez faits les retire.
+Rail « ÉTAT DE LA PARTIE » (D pour le replier) : flags, respect et influence du PNJ qui parle, traits du PJ, scores, effort, réputation, visibilité, effets, couverture.
 
-Les traits de départ du personnage joueur viennent de sa fiche (« Axes de caractère »).
+- Flag ou réputation réglé : effacé en revenant avant ce réglage. Traits, relations et effort : gardés.
+- Traits de départ : « Axes de caractère » de la fiche du PJ. Sans fiche : 0.
 
 ## Aller ailleurs
 
-- J va à une réplique : la partie suit le plus court chemin jusqu'à elle ;
-- G ouvre la réplique en cours dans le graphe ;
-- CTRL+CLIC sur une réplique l'ouvre dans le Script.
+- J : jouer jusqu'à une réplique, par le plus court chemin. Réplique jamais atteinte ou chemin bloqué : nouveau début de la partie (R pour revenir à l'ouverture).
+- G : ouvrir la réplique dans le Graphe.
+- CTRL+clic sur une réplique : l'ouvrir dans le Script.
 
-Le chemin joué devient le chemin lu par le Script.
+Chemin joué repris par le Script.
 
 ## Au téléphone
 
-Sous 768 px de large, la vue Jouer est plein écran : sans rail, choix épinglés en bas, cibles de 44 px. La barre d'état rappelle que la partie n'écrit rien dans la scène.
+Réponses épinglées en bas de l'écran. Rail absent : scores, flags et traits non réglables.

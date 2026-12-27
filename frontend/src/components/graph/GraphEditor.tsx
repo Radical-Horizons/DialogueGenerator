@@ -3,7 +3,7 @@
  * Orchestrateur léger : délègue la logique aux hooks et les blocs JSX aux composants dédiés. Le
  * classeur, le titre, la fiche et l'état d'enregistrement appartiennent à l'enveloppe (`SceneShell`).
  */
-import { memo, useCallback, useLayoutEffect } from 'react'
+import { memo, useCallback, useEffect, useLayoutEffect } from 'react'
 import { createPortal } from 'react-dom'
 import { ReactFlowProvider } from 'reactflow'
 import { useQueryClient } from '@tanstack/react-query'
@@ -102,6 +102,9 @@ export const GraphEditor = memo(function GraphEditor({
     layoutDirection
   )
   useSceneCheckRequest(toolbar)
+  // Au-dessus des vues, le bandeau d'une autre scène passerait pour celui de la scène ouverte.
+  const { dismissExportDownload } = toolbar
+  useEffect(() => dismissExportDownload, [routeDialogueId, dismissExportDownload])
 
   const isGuest = useAuthStore((s) => s.user?.role === 'guest')
   const graphReady = hasActiveDialogue && !isLoading

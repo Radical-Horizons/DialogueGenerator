@@ -14,6 +14,7 @@ import { useGraphStore } from '../../../store/graphStore'
 import { useAmbianceLevel } from '../../../hooks/useSceneAmbiance'
 import { placeTint, tintAccent, type PlaceLike } from '../../../utils/sceneAmbiance'
 import { SCENE_TOUCH_TARGET_PX, binderIconButtonStyle } from './binderStyles'
+import { HelpLink } from '../../help/HelpLink'
 import { FICHES_PATH } from '../../fiches/gddFichesModel'
 import { settingsHref } from '../../../utils/settingsModel'
 import { profilesHref } from '../../profiles/profilesModel'
@@ -310,6 +311,9 @@ export function SceneBinder({
               CTRL+,
             </span>
           </Link>
+          <HelpLink data-testid="scene-binder-help" style={{ ...footerLinkStyle, ...touchRow }}>
+            Aide
+          </HelpLink>
         </nav>
       )}
     </aside>

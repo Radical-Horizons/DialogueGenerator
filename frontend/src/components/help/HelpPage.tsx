@@ -1,289 +1,340 @@
 /**
- * Page d'aide `/aide?guide=…#section` (story 20.22) : un guide d'auteur de la liste blanche
- * (`docs/guides/auteur/`) en lecture, dans la coque des Réglages (en-tête 48 px, colonne 252 px,
- * barre d'état 28 px). C'est là que mènent les puces SOURCES d'une question sur l'outil.
+ * Page d'aide `/aide?guide=…#section` (stories 20.22 et 11.2, board `Aide`) : guides d'auteur de la
+ * liste blanche (`docs/guides/auteur/`), recherche locale dans `?q=`, retour à l'écran quitté gardé
+ * dans l'historique. Une seule requête, les guides entiers. Compte requis.
  */
-import { useEffect, useMemo, useState, type CSSProperties } from 'react'
-import { Link, useLocation, useSearchParams } from 'react-router-dom'
-import { getHelpGuide, listHelpGuides, type HelpGuide, type HelpGuideSummary } from '../../api/help'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useLocation, useNavigate, useNavigationType, useSearchParams } from 'react-router-dom'
+import { listHelpGuides, type HelpGuide } from '../../api/help'
 import { TOUCH_TARGET_MIN_PX } from '../../constants'
+import { useAppPageSize } from '../../hooks/useAppPageSize'
+import { useKeyboardShortcuts } from '../../hooks/useKeyboardShortcuts'
 import { useMediaQuery } from '../../hooks/useMediaQuery'
-import { redesignAccent, redesignFont, redesignSurface, redesignText } from '../../theme/redesignTokens'
-import { AccountMenu } from '../layout/AccountMenu'
-import { SCENE_PATH } from '../../utils/sceneRoute'
+import { useNewScene } from '../../hooks/useNewScene'
+import { useAskStore } from '../../store/askStore'
+import type { PaletteCommand } from '../../store/commandPaletteStore'
+import { useDrawerStore } from '../../store/drawerStore'
+import { redesignDisclosureArrow, redesignFont, redesignText } from '../../theme/redesignTokens'
+import {
+  HELP_DEFAULT_GUIDE,
+  HELP_GUIDE_PARAM,
+  HELP_HOME_RETURN,
+  HELP_PATH,
+  HELP_QUERY_PARAM,
+  helpAnchorFromHash,
+  helpHref,
+  readHelpOrigin,
+} from '../../utils/helpRoute'
+import { FICHES_PATH } from '../fiches/gddFichesModel'
+import { AppPageShell } from '../layout/AppPageShell'
+import { profilesHref } from '../profiles/profilesModel'
+import { openScenePaletteUnlessSelection } from '../scene/palette/paletteCommands'
 import { settingsHref } from '../../utils/settingsModel'
-import { settingsHairline, settingsMonoLabel } from '../settings/settingsStyles'
-import { HELP_DEFAULT_GUIDE, HELP_GUIDE_PARAM, helpAnchorFromHash, helpHref, parseHelpInline, parseHelpText } from './helpModel'
+import { settingsHairline, settingsMonoLabel, settingsOutlineButton } from '../settings/settingsStyles'
+import { HelpGuideArticle, HelpSummary } from './HelpGuideArticle'
+import { HelpGuideList, HelpGuidesColumn, HelpReturnLink } from './HelpGuidesColumn'
+import { HelpNoResult, HelpResults, HelpSearchBar } from './HelpSearchView'
+import { buildHelpIndex, searchHelp, summarySections } from './helpSearch'
+import { useReadingSection } from './useReadingSection'
 
-const HELP_WIDE_QUERY = '(min-width: 1024px)'
+/** Sommaire à droite de l'article ; en dessous, il se déplie au-dessus. */
+const HELP_SUMMARY_RAIL_QUERY = '(min-width: 1280px)'
 
-type GuideState =
-  | { status: 'loading' }
-  | { status: 'ready'; guide: HelpGuide }
-  | { status: 'missing' }
-  | { status: 'error' }
+type GuidesState = { status: 'loading' } | { status: 'ready'; guides: HelpGuide[] } | { status: 'error' }
 
-function httpStatus(error: unknown): number | undefined {
-  return (error as { response?: { status?: number } } | null)?.response?.status
-}
+const NO_GUIDES: HelpGuide[] = []
 
 export function HelpPage() {
   const [searchParams] = useSearchParams()
+  const location = useLocation()
+  const navigate = useNavigate()
+  const navigationType = useNavigationType()
+  const { stacked, compact } = useAppPageSize()
+  const summaryRail = useMediaQuery(HELP_SUMMARY_RAIL_QUERY)
+  const askAllowed = useDrawerStore((s) => s.allowed.ask)
+  const { canCreate, createNewScene } = useNewScene()
+
   const guideId = searchParams.get(HELP_GUIDE_PARAM) || HELP_DEFAULT_GUIDE
-  const { hash } = useLocation()
-  const stacked = !useMediaQuery(HELP_WIDE_QUERY)
+  const query = searchParams.get(HELP_QUERY_PARAM) ?? ''
+  const anchor = helpAnchorFromHash(location.hash)
+  const from = useMemo(() => readHelpOrigin(location.state), [location.state])
+  const linkState = useMemo(() => ({ from }), [from])
+  const origin = from ?? HELP_HOME_RETURN
 
-  const [guides, setGuides] = useState<HelpGuideSummary[] | null>(null)
-  useEffect(() => {
-    let alive = true
-    listHelpGuides()
-      .then((list) => alive && setGuides(list))
-      .catch(() => alive && setGuides([]))
-    return () => {
-      alive = false
-    }
-  }, [])
-
-  const [state, setState] = useState<GuideState>({ status: 'loading' })
+  const [state, setState] = useState<GuidesState>({ status: 'loading' })
+  const [attempt, setAttempt] = useState(0)
   useEffect(() => {
     let alive = true
     setState({ status: 'loading' })
-    getHelpGuide(guideId)
-      .then((guide) => alive && setState({ status: 'ready', guide }))
-      .catch((error: unknown) => alive && setState({ status: httpStatus(error) === 404 ? 'missing' : 'error' }))
+    listHelpGuides()
+      .then((guides) => alive && setState({ status: 'ready', guides }))
+      .catch(() => alive && setState({ status: 'error' }))
     return () => {
       alive = false
     }
-  }, [guideId])
+  }, [attempt])
 
-  // L'ancre n'existe qu'une fois le guide rendu : on y va à chaque guide ou ancre nouveaux.
-  const anchor = helpAnchorFromHash(hash)
+  const guides = state.status === 'ready' ? state.guides : NO_GUIDES
+  const guide = guides.find((candidate) => candidate.id === guideId) ?? null
+  const index = useMemo(() => buildHelpIndex(guides), [guides])
+  const results = useMemo(() => (state.status === 'ready' ? searchHelp(index, query) : null), [state.status, index, query])
+  const searching = results !== null
+  const exists = useCallback(
+    (id: string, sectionId: string | null) => {
+      const target = guides.find((candidate) => candidate.id === id)
+      return Boolean(target) && (sectionId === null || target!.sections.some((section) => section.id === sectionId))
+    },
+    [guides],
+  )
+
+  // Le routeur met l'adresse à jour en transition : le champ garde la frappe, sinon le curseur
+  // sauterait en fin de texte. Toute autre navigation (résultat ouvert, « précédent ») la remplace.
+  const [typed, setTyped] = useState(query)
   useEffect(() => {
-    if (state.status !== 'ready' || !anchor) return
-    document.getElementById(anchor)?.scrollIntoView?.({ block: 'start' })
-  }, [state, anchor])
+    if (navigationType !== 'REPLACE') setTyped(query)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [location.key])
+  // La frappe remplace l'adresse : « précédent » rend les résultats, pas chaque lettre.
+  const setQuery = (next: string) => {
+    setTyped(next)
+    const params = new URLSearchParams()
+    if (searchParams.has(HELP_GUIDE_PARAM)) params.set(HELP_GUIDE_PARAM, guideId)
+    if (next) params.set(HELP_QUERY_PARAM, next)
+    const search = params.toString()
+    navigate({ pathname: HELP_PATH, search: search ? `?${search}` : '' }, { replace: true, state: location.state })
+  }
+  const openFirst = () => {
+    const first = searchHelp(index, typed)?.[0]
+    if (first) navigate(helpHref(first.guideId, first.sectionId), { state: linkState })
+  }
 
-  const title = state.status === 'ready' ? state.guide.title : ''
+  const scrollRef = useRef<HTMLDivElement>(null)
+  const shownGuide = searching ? null : guide
+  // Guides et résultats défilent dans la même zone : un nouveau contenu part du haut, « précédent »
+  // rend la position quittée, une lettre tapée sous un guide n'y change rien.
+  const positions = useRef(new Map<string, number>())
+  const shownContent = searching ? `q:${query}` : (guide?.id ?? '')
+  const lastContent = useRef('')
+  useLayoutEffect(() => {
+    const box = stacked ? document.scrollingElement : scrollRef.current
+    if (!box || !shownContent) return
+    const changed = lastContent.current !== shownContent
+    lastContent.current = shownContent
+    if (changed && !anchor) box.scrollTop = navigationType === 'POP' ? (positions.current.get(location.key) ?? 0) : 0
+    const source: Element | Window = stacked ? window : box
+    const remember = () => void positions.current.set(location.key, box.scrollTop)
+    remember()
+    source.addEventListener('scroll', remember, { passive: true })
+    return () => source.removeEventListener('scroll', remember)
+  }, [shownContent, anchor, location.key, navigationType, stacked])
+  const sectionIds = useMemo(() => (shownGuide ? summarySections(shownGuide).map((section) => section.id) : []), [shownGuide])
+  const readingId = useReadingSection({
+    scrollRef: stacked ? null : scrollRef,
+    sectionIds,
+    anchor: shownGuide ? anchor : '',
+    navigationKey: location.key,
+  })
 
-  return (
-    <div
-      data-testid="help-page"
-      style={{
-        height: stacked ? 'auto' : '100vh',
-        minHeight: '100vh',
-        display: 'flex',
-        flexDirection: 'column',
-        overflow: stacked ? 'visible' : 'hidden',
-        overflowX: 'hidden',
-        background: redesignSurface.base,
-        color: redesignText.body,
-        fontFamily: redesignFont.sans,
-      }}
-    >
-      <header
+  const [open, setOpen] = useState<'guides' | 'summary' | null>(null)
+  // Un guide ou une section choisis replient les listes ; une réponse de l'IA qui y mène s'efface.
+  const firstKey = useRef(location.key)
+  useEffect(() => {
+    if (firstKey.current === location.key) return
+    firstKey.current = location.key
+    setOpen(null)
+    useDrawerStore.getState().closeDrawer('ask')
+  }, [location.key])
+
+  useKeyboardShortcuts(
+    [
+      { key: 'ctrl+k', handler: openScenePaletteUnlessSelection, description: 'Ouvrir la palette de commandes' },
+      { key: 'ctrl+,', handler: () => navigate(settingsHref()), description: 'Ouvrir les réglages' },
+    ],
+    [navigate],
+  )
+  const commands = useMemo<PaletteCommand[]>(() => {
+    const list: PaletteCommand[] = []
+    if (canCreate) {
+      list.push({ id: 'scene.new', label: 'Nouvelle scène', shortcut: 'alt+n', run: () => void createNewScene() })
+    }
+    list.push({ id: 'nav.fiches', label: 'Fiches du GDD', run: () => navigate(FICHES_PATH) })
+    list.push({ id: 'nav.profiles', label: "Profils d'auteur", run: () => navigate(profilesHref()) })
+    list.push({ id: 'nav.usage', label: 'Usage et coûts', run: () => navigate('/usage') })
+    list.push({ id: 'nav.settings', label: 'Réglages', shortcut: 'ctrl+,', run: () => navigate(settingsHref()) })
+    return list
+  }, [canCreate, createNewScene, navigate])
+
+  const askAI = askAllowed ? () => useAskStore.getState().open({ mode: 'ui', text: query.trim(), screen: 'aide' }) : undefined
+  const currentId = searching ? null : guideId
+  const summary = (layout: 'rail' | 'list') =>
+    guide && (
+      <HelpSummary
+        guide={guide}
+        readingId={readingId}
+        layout={layout}
+        touch={stacked}
+        linkState={linkState}
+        onPick={() => setOpen(null)}
+      />
+    )
+
+  let content: ReactNode
+  if (state.status === 'loading') {
+    content = <p style={{ ...settingsMonoLabel, margin: 0, padding: stacked ? '20px 16px' : '26px 40px' }}>LECTURE DES GUIDES…</p>
+  } else if (state.status === 'error') {
+    content = (
+      <div role="alert" data-testid="help-error" style={{ padding: stacked ? '20px 16px' : '26px 40px', fontSize: '14px', color: redesignText.body }}>
+        <p style={{ margin: '0 0 14px' }}>Guides illisibles.</p>
+        <button
+          type="button"
+          onClick={() => setAttempt((n) => n + 1)}
+          style={{ ...settingsOutlineButton, minHeight: stacked ? TOUCH_TARGET_MIN_PX : 32 }}
+        >
+          Réessayer
+        </button>
+      </div>
+    )
+  } else if (results) {
+    content = results.length ? (
+      <HelpResults results={results} linkState={linkState} stacked={stacked} />
+    ) : (
+      <HelpNoResult query={query} stacked={stacked} onAsk={askAI} />
+    )
+  } else if (!guide) {
+    content = (
+      <p data-testid="help-missing" style={{ margin: 0, padding: stacked ? '20px 16px' : '26px 40px', fontSize: '14px', color: redesignText.body }}>
+        Guide introuvable.
+      </p>
+    )
+  } else {
+    const article = (
+      <HelpGuideArticle guide={guide} anchor={anchor} compact={compact} linkState={linkState} exists={exists} />
+    )
+    content = (
+      <div
         style={{
-          height: 48,
-          flex: 'none',
-          boxSizing: 'border-box',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          gap: 20,
-          padding: stacked ? '0 16px' : '0 20px',
-          borderBottom: settingsHairline,
+          display: 'grid',
+          gridTemplateColumns: summaryRail ? 'minmax(0, 1fr) 248px' : 'minmax(0, 1fr)',
+          alignItems: 'start',
         }}
       >
-        <div style={{ display: 'flex', alignItems: 'baseline', gap: 20, minWidth: 0, overflow: 'hidden' }}>
-          {!stacked && (
-            <Link
-              to={SCENE_PATH}
-              style={{ fontFamily: redesignFont.serif, fontSize: '19px', lineHeight: 1, color: redesignText.strong, whiteSpace: 'nowrap', textDecoration: 'none' }}
-            >
-              Dialogue<span style={{ fontStyle: 'italic', color: redesignAccent.base }}>Generator</span>
-            </Link>
-          )}
-          <nav aria-label="Fil d'Ariane" style={{ display: 'flex', alignItems: 'baseline', gap: 9, minWidth: 0 }}>
-            <Link to={helpHref()} style={{ ...settingsMonoLabel, letterSpacing: '0.1em', whiteSpace: 'nowrap', textDecoration: 'none' }}>
-              AIDE
-            </Link>
-            <span aria-hidden="true" style={{ color: redesignText.label }}>
-              /
-            </span>
-            <span
-              aria-current="page"
-              data-testid="help-breadcrumb-guide"
-              style={{ fontSize: '13px', color: redesignText.strong, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}
-            >
-              {title}
-            </span>
-          </nav>
-        </div>
-        <AccountMenu variant="scene" />
-      </header>
-
-      <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: stacked ? 'column' : 'row' }}>
-        <GuidesColumn guides={guides} currentId={guideId} stacked={stacked} />
-        <main
-          aria-label={title || 'Aide'}
-          style={{ flex: 1, minWidth: 0, minHeight: 0, overflowY: stacked ? 'visible' : 'auto', padding: stacked ? '20px 16px 34px' : '26px 40px 34px' }}
-        >
-          {state.status === 'loading' && <p style={{ ...settingsMonoLabel, margin: 0 }}>LECTURE DU GUIDE…</p>}
-          {state.status === 'missing' && (
-            <p data-testid="help-missing" style={{ margin: 0, fontSize: '13.5px', lineHeight: 1.55, color: redesignText.secondary }}>
-              Ce guide n'existe pas. Les guides d'auteur sont listés à gauche.
-            </p>
-          )}
-          {state.status === 'error' && (
-            <p role="alert" style={{ margin: 0, fontSize: '13.5px', lineHeight: 1.55, color: redesignText.secondary }}>
-              Le guide n'a pas pu être lu. Recharger la page pour réessayer.
-            </p>
-          )}
-          {state.status === 'ready' && <GuideBody guide={state.guide} anchor={anchor} />}
-        </main>
+        <div style={{ padding: stacked ? '20px 16px 34px' : '26px 40px 34px', minWidth: 0 }}>{article}</div>
+        {summaryRail && (
+          <div style={{ position: 'sticky', top: 0, maxHeight: 'calc(100vh - 132px)', overflowY: 'auto', boxSizing: 'border-box', padding: '30px 20px 14px 0' }}>
+            {summary('rail')}
+          </div>
+        )}
       </div>
+    )
+  }
 
-      <footer
-        aria-label="État"
-        style={{
-          minHeight: 28,
-          flex: 'none',
-          boxSizing: 'border-box',
-          display: 'flex',
-          alignItems: 'center',
-          gap: 20,
-          padding: '0 20px',
-          borderTop: settingsHairline,
-          fontFamily: redesignFont.mono,
-          fontSize: '10.5px',
-          letterSpacing: '0.05em',
-          color: redesignText.muted,
-        }}
-      >
-        <span>GUIDES D'AUTEUR · LECTURE</span>
-        <span style={{ flex: 1 }} />
-        <Link
-          to={settingsHref('raccourcis')}
-          style={{ color: redesignText.muted, textDecoration: 'none', minHeight: 24, display: 'flex', alignItems: 'center' }}
-        >
-          ? RACCOURCIS
-        </Link>
-      </footer>
-    </div>
-  )
-}
-
-function GuidesColumn({ guides, currentId, stacked }: { guides: HelpGuideSummary[] | null; currentId: string; stacked: boolean }) {
   return (
-    <aside
-      aria-label="Guides d'auteur"
-      style={{
-        width: stacked ? '100%' : 252,
-        flex: 'none',
-        boxSizing: 'border-box',
-        borderRight: stacked ? 'none' : settingsHairline,
-        borderBottom: stacked ? settingsHairline : 'none',
-        display: 'flex',
-        flexDirection: 'column',
-        minHeight: 0,
-        overflowY: stacked ? 'visible' : 'auto',
-      }}
-    >
-      <div style={{ display: 'flex', alignItems: 'center', height: 51, boxSizing: 'border-box', padding: '14px 20px 9px' }}>
-        <span style={settingsMonoLabel}>GUIDES D'AUTEUR</span>
-      </div>
-      <nav aria-label="Guides" style={{ display: 'flex', flexDirection: 'column' }}>
-        {(guides ?? []).map((guide) => {
-          const current = guide.id === currentId
-          return (
-            <Link
-              key={guide.id}
-              to={helpHref(guide.id)}
-              aria-current={current ? 'page' : undefined}
-              data-testid={`help-nav-${guide.id}`}
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                padding: '7px 20px',
-                minHeight: stacked ? TOUCH_TARGET_MIN_PX : 32,
-                boxSizing: 'border-box',
-                fontSize: '13.5px',
-                color: current ? redesignText.strong : redesignText.secondary,
-                textDecoration: 'none',
-                borderTop: settingsHairline,
-                background: current ? redesignAccent.selectedBg : 'transparent',
-                boxShadow: current ? `inset 2px 0 0 ${redesignAccent.base}` : 'none',
-              }}
-            >
-              {guide.title}
-            </Link>
-          )
-        })}
-      </nav>
-    </aside>
-  )
-}
-
-function Inline({ text }: { text: string }) {
-  return (
-    <>
-      {parseHelpInline(text).map((part, i) =>
-        part.strong ? (
-          <strong key={i} style={{ fontWeight: 600, color: redesignText.strong }}>
-            {part.text}
-          </strong>
-        ) : part.code ? (
-          <code key={i} style={{ fontFamily: redesignFont.mono, fontSize: '12.5px' }}>
-            {part.text}
-          </code>
+    <AppPageShell
+      testId="help-page"
+      stacked={stacked}
+      compact={compact}
+      home={{ label: 'AIDE', to: helpHref(), state: linkState }}
+      sectionLabel={searching ? 'Recherche' : (guide?.title ?? 'Guides')}
+      sectionTestId="help-breadcrumb-guide"
+      column={
+        stacked ? (
+          <HelpReturnLink origin={origin} stacked />
         ) : (
-          <span key={i}>{part.text}</span>
-        ),
+          <HelpGuidesColumn origin={origin} guides={guides} currentId={currentId} linkState={linkState} />
+        )
+      }
+      status={<span>AIDE</span>}
+      commands={commands}
+      askScreen="aide"
+      bare
+      ownSearch
+    >
+      <HelpSearchBar
+        query={typed}
+        count={results ? results.length : null}
+        stacked={stacked}
+        onQuery={setQuery}
+        onSubmit={openFirst}
+      />
+      {stacked && guides.length > 0 && !searching && (
+        <HelpDisclosure
+          label="Tous les guides"
+          count={guides.length}
+          open={open === 'guides'}
+          onToggle={() => setOpen(open === 'guides' ? null : 'guides')}
+          touch
+        >
+          <HelpGuideList guides={guides} currentId={currentId} linkState={linkState} stacked />
+        </HelpDisclosure>
       )}
-    </>
+      {!summaryRail && shownGuide && sectionIds.length > 0 && (
+        <HelpDisclosure
+          label="Dans ce guide"
+          count={sectionIds.length}
+          open={open === 'summary'}
+          onToggle={() => setOpen(open === 'summary' ? null : 'summary')}
+          touch={stacked}
+        >
+          {summary('list')}
+        </HelpDisclosure>
+      )}
+      <div
+        ref={scrollRef}
+        data-testid="help-scroll"
+        style={stacked ? undefined : { flex: 1, minHeight: 0, overflowY: 'auto' }}
+      >
+        {content}
+      </div>
+    </AppPageShell>
   )
 }
 
-const paragraphStyle: CSSProperties = { margin: '0 0 9px', fontSize: '14px', lineHeight: 1.6, color: redesignText.body, maxWidth: 720 }
-
-function GuideBody({ guide, anchor }: { guide: HelpGuide; anchor: string }) {
-  const sections = useMemo(() => guide.sections.map((s) => ({ ...s, blocks: parseHelpText(s.text) })), [guide])
+function HelpDisclosure({
+  label,
+  count,
+  open,
+  onToggle,
+  touch,
+  children,
+}: {
+  label: string
+  count: number
+  open: boolean
+  onToggle: () => void
+  touch: boolean
+  children: ReactNode
+}) {
   return (
-    <article data-testid="help-guide" data-guide={guide.id}>
-      <h1 style={{ margin: '0 0 20px', fontFamily: redesignFont.serif, fontWeight: 400, fontSize: '34px', lineHeight: 1, color: redesignText.strong }}>
-        {guide.title}
-      </h1>
-      {sections.map((section) => (
-        <section
-          key={section.id}
-          id={section.id}
-          data-testid={`help-section-${section.id}`}
-          aria-current={section.id === anchor ? 'location' : undefined}
-          style={{
-            scrollMarginTop: 14,
-            padding: '14px 0 5px',
-            borderTop: settingsHairline,
-            boxShadow: section.id === anchor ? `inset 2px 0 0 ${redesignAccent.base}` : 'none',
-            paddingLeft: section.id === anchor ? 14 : 0,
-          }}
-        >
-          <h2 style={{ margin: '0 0 9px', fontSize: '16px', fontWeight: 500, color: redesignText.strong }}>{section.title}</h2>
-          {section.blocks.map((block, i) =>
-            block.kind === 'list' ? (
-              <ul key={i} style={{ ...paragraphStyle, paddingLeft: 20 }}>
-                {block.items.map((item, j) => (
-                  <li key={j} style={{ marginBottom: 5 }}>
-                    <Inline text={item} />
-                  </li>
-                ))}
-              </ul>
-            ) : (
-              <p key={i} style={paragraphStyle}>
-                <Inline text={block.text} />
-              </p>
-            ),
-          )}
-        </section>
-      ))}
-    </article>
+    <div style={{ flex: 'none', borderBottom: settingsHairline, ...(touch ? {} : { maxHeight: '60%', overflowY: 'auto' }) }}>
+      <button
+        type="button"
+        aria-expanded={open}
+        onClick={onToggle}
+        style={{
+          width: '100%',
+          minHeight: touch ? TOUCH_TARGET_MIN_PX : 34,
+          boxSizing: 'border-box',
+          display: 'flex',
+          justifyContent: 'space-between',
+          alignItems: 'center',
+          padding: touch ? '0 16px' : '0 40px',
+          border: 'none',
+          background: 'transparent',
+          fontFamily: 'inherit',
+          fontSize: touch ? '14px' : '13px',
+          color: open ? redesignText.strong : redesignText.body,
+          cursor: 'pointer',
+        }}
+      >
+        {label}
+        <span style={{ fontFamily: redesignFont.mono, fontSize: '11px', color: redesignText.label }}>
+          {count}{' '}
+          <span aria-hidden="true" style={{ fontSize: redesignDisclosureArrow.small, lineHeight: 1, verticalAlign: '-3px' }}>
+            {open ? '▴' : '▾'}
+          </span>
+        </span>
+      </button>
+      {open && <div style={touch ? undefined : { padding: '0 26px 9px' }}>{children}</div>}
+    </div>
   )
 }

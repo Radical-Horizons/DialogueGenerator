@@ -10,6 +10,7 @@ import type { AIConversationSource } from '../../../api/aiConversations'
 import { ASK_DEFAULT_MAX_MESSAGES, askMessageCount, useAskStore } from '../../../store/askStore'
 import { redesignAccent, redesignHairline, redesignText } from '../../../theme/redesignTokens'
 import { monoCaps } from '../shell/contextDrawerStyles'
+import { useHelpLinkState } from '../../../hooks/useOpenHelp'
 import { useModalDrawer } from '../../../hooks/useModalDrawer'
 import { ASK_DRAWER_ID, ASK_LABELS as A, extractsLabel, foundLabel, sourceHref } from './askLabels'
 import { DISCUSSION_LABELS as L, eurosEstimateLabel, tokensEstimateLabel } from './discussionLabels'
@@ -35,6 +36,7 @@ const LOCK_TEXTS: LockTexts = { lock: A.readerLock, text: A.readerText, hint: A.
 
 function ExtractList({ mode, sources, screenLabel }: { mode: 'gdd' | 'ui'; sources: readonly AIConversationSource[]; screenLabel: string | null }) {
   const labels = A[mode]
+  const helpState = useHelpLinkState()
   return (
     <section
       aria-label={A.extractsAria}
@@ -62,7 +64,7 @@ function ExtractList({ mode, sources, screenLabel }: { mode: 'gdd' | 'ui'; sourc
             return (
               <li key={source.key} style={{ display: 'flex', alignItems: 'baseline', gap: 9, padding: '5px 0' }}>
                 {href ? (
-                  <Link to={href} style={{ fontSize: '13.5px', color: redesignAccent.text, textDecoration: 'none', overflowWrap: 'anywhere' }}>
+                  <Link to={href} state={source.kind === 'guide' ? helpState : undefined} style={{ fontSize: '13.5px', color: redesignAccent.text, textDecoration: 'none', overflowWrap: 'anywhere' }}>
                     {source.name}
                   </Link>
                 ) : (

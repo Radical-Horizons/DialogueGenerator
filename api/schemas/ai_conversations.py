@@ -20,6 +20,7 @@ UiHelpScreen = Literal[
     "fiches",
     "reglages",
     "profils",
+    "aide",
 ]
 
 

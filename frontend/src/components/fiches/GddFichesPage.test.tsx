@@ -276,6 +276,7 @@ describe('GddFichesPage', () => {
       "Profils d'auteur",
       'Usage et coûts',
       'RéglagesCTRL+,',
+      'Aide',
     ])
     expect(links[0]).toHaveAttribute('href', '/scene')
     expect(links[1]).toHaveAttribute('aria-current', 'page')
@@ -401,13 +402,13 @@ describe('GddFichesPage', () => {
       "Profils d'auteur",
       'Usage et coûts',
       'RéglagesCTRL+,',
+      "Ouvrir l'aideGuides et recherche",
     ])
 
     fireEvent.click(within(screen.getByRole('group', { name: 'FICHES DU GDD' })).getByText('Grish T’vok'))
     expect(screen.getByTestId('location')).toHaveTextContent('/fiches?cat=personnages&fiche=grish')
     useGraphStore.getState().resetGraph()
   })
-
 })
 
 describe('GddFichesPage — image de la fiche (story 20.20 lot B)', () => {

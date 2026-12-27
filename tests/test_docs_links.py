@@ -11,12 +11,19 @@ from urllib.parse import unquote
 
 import pytest
 
+from services.help_guides import read_guide
+
 pytestmark = [pytest.mark.unit, pytest.mark.p0]
 
 ROOT = Path(__file__).resolve().parents[1]
 MAQUETTES = ROOT / "docs" / "design"
 #: Études datées : elles nomment les pages telles qu'elles étaient ce jour-là.
 ETUDES = ROOT / "docs" / "analysis"
+
+#: Lus dans l'app, qui donne leurs ancres : pas celles de GitHub.
+GUIDES_AUTEUR = ROOT / "docs" / "guides" / "auteur"
+#: Image d'un guide d'auteur : un nom de la table `HELP_IMAGES`, contrôlé par `tests/api/test_help_guides.py`.
+_IMAGE_DE_GUIDE = re.compile(r"!\[[^\]\n]*\]\([a-z0-9-]+(?=[\s)])[^)\n]*\)")
 
 _BLOC = re.compile(r"^(`{3,}|~{3,})[^\n]*\n.*?^\1[^\n]*$", re.M | re.S)
 _CODE = re.compile(r"(`+)(?!`)[^\n]+?(?<!`)\1(?!`)")
@@ -89,6 +96,14 @@ def ancres(texte: str) -> set[str]:
     return set(vues)
 
 
+def ancres_de_la_page(page: Path) -> set[str]:
+    """Rend les ancres d'une page, telles que les donne l'endroit où elle se lit : l'app ou GitHub."""
+    guide = read_guide(GUIDES_AUTEUR, page.stem) if page.resolve().parent == GUIDES_AUTEUR else None
+    if guide is not None:
+        return {section.id for section in guide.sections}
+    return ancres(page.read_text(encoding="utf-8"))
+
+
 def liens_morts(texte: str, dossier: Path) -> list[str]:
     """Rend les cibles relatives de ``texte`` qui ne mènent nulle part depuis ``dossier``.
 
@@ -109,8 +124,7 @@ def liens_morts(texte: str, dossier: Path) -> list[str]:
             return True
         if not ancre or (chemin and not chemin.endswith(".md")):
             return False
-        visee = (dossier / chemin).read_text(encoding="utf-8") if chemin else texte
-        return ancre not in ancres(visee)
+        return ancre not in (ancres_de_la_page(dossier / chemin) if chemin else ancres(texte))
 
     return [cible for cible in cibles if not _ADRESSE.match(cible) and morte(cible)]
 
@@ -156,7 +170,10 @@ def code_absent(texte: str, racine: Path) -> list[str]:
 @pytest.mark.parametrize("page", _pages(), ids=_nom)
 def test_aucun_lien_mort(page: Path) -> None:
     """Chaque lien relatif de la page mène à un fichier présent, et à un titre qui existe."""
-    morts = liens_morts(page.read_text(encoding="utf-8"), page.parent)
+    texte = page.read_text(encoding="utf-8")
+    if page.parent == GUIDES_AUTEUR:
+        texte = _IMAGE_DE_GUIDE.sub("", texte)
+    morts = liens_morts(texte, page.parent)
     assert not morts, f"{_nom(page)} : liens morts {morts}"
 
 

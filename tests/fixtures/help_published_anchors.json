@@ -1,0 +1,84 @@
+{
+  "discussion-et-questions": [
+    "en-bref",
+    "pourquoi-cette-replique",
+    "demander-au-gdd",
+    "demander-comment-faire-dans-l-outil",
+    "envoyer-et-suivre-le-cout"
+  ],
+  "ecrans": [
+    "en-bref",
+    "scene-vue-script",
+    "scene-vue-graphe",
+    "scene-vue-jouer",
+    "accueil",
+    "fiches-du-gdd",
+    "reglages",
+    "profils-d-auteur"
+  ],
+  "ecrire-et-generer": [
+    "en-bref",
+    "ecrire-une-replique",
+    "les-reponses",
+    "relier-une-reponse-a-une-replique",
+    "mecaniques-d-une-reponse",
+    "l-emplacement-a-ecrire",
+    "options-variantes-et-validation",
+    "reecrire-une-selection",
+    "problemes-de-la-scene",
+    "export-unity"
+  ],
+  "fiches-et-contexte": [
+    "en-bref",
+    "l-ecran-fiches-du-gdd",
+    "synchroniser-une-fiche",
+    "chercher-une-fiche-depuis-la-palette",
+    "ce-que-le-modele-saura-le-tiroir-contexte",
+    "citer-une-fiche-dans-le-brief",
+    "regles-de-contexte",
+    "demander-au-gdd"
+  ],
+  "jouer": [
+    "en-bref",
+    "ouvrir-la-vue-jouer",
+    "choisir",
+    "tests-et-issues",
+    "l-etat-de-la-partie",
+    "aller-ailleurs",
+    "au-telephone"
+  ],
+  "lot-et-revue": [
+    "en-bref",
+    "ouvrir-le-tiroir-lot",
+    "choisir-la-portee",
+    "estimation-et-lancement",
+    "la-revue-en-serie",
+    "selection-multiple-dans-le-graphe"
+  ],
+  "reglages-et-profils": [
+    "en-bref",
+    "ouvrir-les-reglages",
+    "modeles-et-budget",
+    "generation-des-scenes",
+    "notion-et-gdd",
+    "sauvegardes",
+    "raccourcis",
+    "compte",
+    "profils-d-auteur",
+    "usage-et-couts"
+  ],
+  "scene-et-vues": [
+    "en-bref",
+    "ouvrir-une-scene",
+    "la-fiche-de-scene",
+    "les-trois-vues",
+    "la-vue-script",
+    "la-vue-graphe",
+    "barre-d-etat",
+    "chercher-les-fiches-utiles",
+    "annuler-et-retablir",
+    "retrouver-une-version-precedente-de-la-scene",
+    "mode-focus",
+    "invite-et-lecture-seule"
+  ]
+}

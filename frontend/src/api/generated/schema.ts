@@ -1,5 +1,5 @@
 // Généré par `npm run api:contract` ; ne pas éditer.
-// Schéma : c0019a35ef9a1203
+// Schéma : 9c75a221923537c1
 
 export type paths = Record<string, never>;
 export type webhooks = Record<string, never>;
@@ -1603,7 +1603,7 @@ export interface components {
             detail?: components["schemas"]["ValidationError"][];
         };
         HelpGuideListResponse: {
-            guides: components["schemas"]["HelpGuideSummaryResponse"][];
+            guides: components["schemas"]["HelpGuideResponse"][];
         };
         HelpGuideResponse: {
             id: string;
@@ -1614,13 +1614,6 @@ export interface components {
             id: string;
             title: string;
             text: string;
-        };
-        HelpGuideSummaryResponse: {
-            id: string;
-            title: string;
-            sections: {
-                [key: string]: string;
-            }[];
         };
         ItemListResponse: {
             items: components["schemas"]["ItemResponse"][];
@@ -2800,7 +2793,7 @@ export interface components {
             kind: "ui_help";
             question: string;
             /** @enum {string} */
-            screen: "scene.script" | "scene.graphe" | "scene.jouer" | "accueil" | "fiches" | "reglages" | "profils";
+            screen: "scene.script" | "scene.graphe" | "scene.jouer" | "accueil" | "fiches" | "reglages" | "profils" | "aide";
             shortcuts?: string[];
         };
         "UiHelpSubject-Output": {
@@ -2811,7 +2804,7 @@ export interface components {
             kind: "ui_help";
             question: string;
             /** @enum {string} */
-            screen: "scene.script" | "scene.graphe" | "scene.jouer" | "accueil" | "fiches" | "reglages" | "profils";
+            screen: "scene.script" | "scene.graphe" | "scene.jouer" | "accueil" | "fiches" | "reglages" | "profils" | "aide";
             shortcuts: string[];
         };
         UnityDialogueListResponse: {

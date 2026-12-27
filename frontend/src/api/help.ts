@@ -1,6 +1,7 @@
 /**
- * Guides d'auteur (story 20.22) : `GET /api/v1/help/guides/{id}`. Seuls les guides de la liste
- * blanche `docs/guides/auteur/` sont servis ; tout autre identifiant répond 404.
+ * Guides d'auteur (stories 20.22 et 11.2) : `GET /api/v1/help/guides`, sections comprises, dans
+ * l'ordre de lecture. Seuls les guides de la liste blanche `docs/guides/auteur/` sont servis.
+ * Compte requis.
  */
 import apiClient from './client'
 
@@ -8,7 +9,7 @@ export interface HelpGuideSection {
   /** Ancre de la section (`/aide?guide=…#ancre`). */
   id: string
   title: string
-  /** Markdown simple : paragraphes et listes. */
+  /** Markdown simple, découpé par `parseHelpText`. */
   text: string
 }
 
@@ -18,18 +19,7 @@ export interface HelpGuide {
   sections: HelpGuideSection[]
 }
 
-export interface HelpGuideSummary {
-  id: string
-  title: string
-  sections: { id: string; title: string }[]
-}
-
-export async function getHelpGuide(guideId: string): Promise<HelpGuide> {
-  const response = await apiClient.get<HelpGuide>(`/api/v1/help/guides/${encodeURIComponent(guideId)}`)
-  return response.data
-}
-
-export async function listHelpGuides(): Promise<HelpGuideSummary[]> {
-  const response = await apiClient.get<{ guides: HelpGuideSummary[] }>('/api/v1/help/guides')
+export async function listHelpGuides(): Promise<HelpGuide[]> {
+  const response = await apiClient.get<{ guides: HelpGuide[] }>('/api/v1/help/guides')
   return response.data.guides
 }

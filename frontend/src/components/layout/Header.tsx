@@ -8,6 +8,7 @@ import { useAuthStore } from '../../store/authStore'
 import { useCommandPaletteStore } from '../../store/commandPaletteStore'
 import { useKeyboardShortcuts } from '../../hooks/useKeyboardShortcuts'
 import { settingsHref } from '../../utils/settingsModel'
+import { HelpLink } from '../help/HelpLink'
 import { useOpenSettings } from '../../hooks/useOpenSettings'
 import { AccountMenu } from './AccountMenu'
 import { theme } from '../../theme'
@@ -163,6 +164,13 @@ export function Header() {
       {/* Section droite : Reglages, Utilisateur. Base `auto`, sinon le contenu deborde par-dessus
           le titre en dessous de ~400 px. */}
       <div style={{ flex: '1 1 auto', display: 'flex', justifyContent: 'flex-end', alignItems: 'center', gap: '0.75rem', minWidth: 0, flexWrap: 'wrap' }}>
+        <HelpLink
+          data-testid="header-help-link"
+          className="dg-label-btn"
+          style={{ ...headerMonoLinkStyle, textDecoration: 'none' }}
+        >
+          Aide
+        </HelpLink>
         {canOpenSettings && (
           <Link
             to={settingsHref()}

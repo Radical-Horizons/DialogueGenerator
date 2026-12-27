@@ -32,6 +32,7 @@ from services.help_guides import (
     SCREENS_GUIDE_ID,
     Guide,
     GuideSection,
+    plain_guide_text,
     read_all_guides,
     screen_section,
 )
@@ -45,7 +46,9 @@ MAX_SHORTCUT_LENGTH = 160
 GDD_QUERY_MAX_FICHES = 5
 # Budgets des extraits, en tokens (4 caractères par token, comme l'estimation des tours).
 GDD_QUERY_EXCERPT_TOKENS = 6000
-UI_HELP_GUIDE_TOKENS = 9000
+# Tous les guides livrés doivent y tenir (`test_shipped_guides_all_reach_the_model`) : une section
+# qui n'y tient pas serait écartée sans que rien ne le dise.
+UI_HELP_GUIDE_TOKENS = 14000
 _CHARS_PER_TOKEN = 4
 _TITLE_MAX_LENGTH = 120
 _ELLIPSIS = "…"
@@ -61,6 +64,7 @@ SCREEN_LABELS: Dict[str, str] = {
     "fiches": "Fiches du GDD",
     "reglages": "Réglages",
     "profils": "Profils d'auteur",
+    "aide": "Aide",
 }
 
 _SOURCES_LINE_RE = re.compile(r"^\s*[*_`]*\s*sources?\s*[*_`]*\s*:\s*(.*?)\s*[*_`]*\s*$", re.IGNORECASE)
@@ -305,7 +309,7 @@ def _shortcuts(subject: Mapping[str, Any]) -> List[str]:
 def _section_score(section: GuideSection, words: Sequence[str]) -> int:
     """Pertinence d'une section pour la question : occurrences des mots porteurs."""
     title = fold_search_text(section.title)
-    body = fold_search_text(section.text)
+    body = fold_search_text(plain_guide_text(section.text))
     return sum(5 * title.count(word) + body.count(word) for word in words)
 
 
@@ -356,7 +360,7 @@ class UiHelpSubjectResolver:
         blocks: List[str] = []
         remaining = self._budget_chars
         for guide, section in chosen:
-            block_body = section.text
+            block_body = plain_guide_text(section.text)
             if len(block_body) > remaining:
                 if blocks:
                     continue

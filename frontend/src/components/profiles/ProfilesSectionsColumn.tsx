@@ -9,6 +9,7 @@ import { redesignAccent, redesignFont, redesignText } from '../../theme/redesign
 import { FICHES_PATH } from '../fiches/gddFichesModel'
 import { SCENE_PATH } from '../../utils/sceneRoute'
 import { settingsHref } from '../../utils/settingsModel'
+import { HelpLink } from '../help/HelpLink'
 import { settingsHairline, settingsMonoLabel } from '../settings/settingsStyles'
 import { PROFILES_SECTIONS, profilesHref, type ProfilesSectionId } from './profilesModel'
 
@@ -115,6 +116,9 @@ export function ProfilesSectionsColumn({ currentId, subtitles, stacked }: Profil
           Réglages
           <span style={{ fontFamily: redesignFont.mono, fontSize: '10px', color: redesignText.label }}>CTRL+,</span>
         </Link>
+        <HelpLink data-testid="profiles-help-link" style={navLinkStyle}>
+          Aide
+        </HelpLink>
       </nav>
     </aside>
   )

@@ -15,6 +15,7 @@ import {
   redesignSurface,
   redesignText,
 } from '../../../theme/redesignTokens'
+import { useHelpLinkState } from '../../../hooks/useOpenHelp'
 import { BudgetReachedNotice } from '../../graph/BudgetReachedNotice'
 import { closedPrimaryStyle } from '../sceneStyles'
 import { monoCaps } from '../shell/contextDrawerStyles'
@@ -189,6 +190,7 @@ export function SourceChips({
   hrefOf: (source: AIConversationSource) => string | null
   testId: string
 }) {
+  const helpState = useHelpLinkState()
   if (sources.length === 0) return null
   return (
     <span data-testid={testId} style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 5 }}>
@@ -204,7 +206,7 @@ export function SourceChips({
           </>
         )
         return href ? (
-          <Link key={source.key} to={href} style={sourceChipStyle}>
+          <Link key={source.key} to={href} state={source.kind === 'guide' ? helpState : undefined} style={sourceChipStyle}>
             {content}
           </Link>
         ) : (

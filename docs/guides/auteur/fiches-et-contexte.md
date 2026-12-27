@@ -1,35 +1,77 @@
 # Fiches du GDD et contexte
 
-Le GDD est le document de conception du jeu, rédigé dans Notion : personnages, lieux, objets, espèces, communautés. L'application en garde une copie, synchronisée, que le modèle lit pour écrire.
+GDD (document de conception du jeu) rédigé dans Notion, copié dans l'application et envoyé à l'IA pour écrire.
 
 ## L'écran Fiches du GDD
 
-Le lien « Fiches du GDD » du classeur (ou la palette CTRL+K) ouvre l'écran des fiches, en cinq catégories : Personnages, Lieux, Objets, Espèces, Communautés. Le filtre cherche dans les noms ; une fiche ouverte montre ses faits, ses sections et les scènes qui l'utilisent (« utilisée dans »), en PNJ, PJ, lieu ou fiche liée.
+Ouvrir : **Fiches du GDD** dans le classeur, ou palette (CTRL+K).
 
-L'écran est en lecture seule : les fiches s'écrivent dans Notion.
+- Catégories : Personnages, Lieux, Objets, Espèces, Communautés.
+- Filtre : nom, épithète, occupation, type.
+- Fiche ouverte : faits, sections, scènes qui l'utilisent.
+
+Texte des fiches modifiable dans Notion seulement.
 
 ## Synchroniser une fiche
 
-Une fiche modifiée dans Notion se resynchronise depuis son détail. Après une synchronisation, une carte dont la génération a utilisé une ancienne version de la fiche montre le badge GDD↑ dans la lentille Technique.
+Sur la fiche ouverte, cliquer sur **Synchroniser**.
+
+GDD↑ sur une carte ([lentille Technique](scene-et-vues.md#la-vue-graphe)) : GDD modifié depuis la génération de la réplique.
+
+## Images des fiches
+
+- Ajouter : **Image…**, sur la fiche ouverte, ou à côté du PNJ, du PJ ou du lieu dans la fiche de scène dépliée (PNG, JPEG, WebP ou GIF, 10 Mo au maximum).
+- Retirer : **Retirer l'image**, écran Fiches, images ajoutées à la main seulement.
+- Sans image ajoutée : première image de la page Notion, à la synchronisation.
+
+Images affichées avec l'[ambiance](reglages-et-profils.md#ambiance) Pleine.
 
 ## Chercher une fiche depuis la palette
 
-Dans la palette CTRL+K, le groupe FICHES DU GDD liste les fiches dont le nom ou le texte contient ce que vous tapez ; ENTRÉE ouvre la fiche dans l'écran Fiches.
+Palette (CTRL+K), 2 caractères au minimum : groupe FICHES DU GDD (nom, épithète, texte). ENTRÉE ouvre la fiche.
 
 ## Ce que le modèle saura : le tiroir Contexte
 
-Le segment CONTEXTE de la barre d'état ouvre le tiroir Contexte : les fiches envoyées au modèle pour la prochaine génération, leur poids en tokens et le budget. On peut y retirer une fiche liée, choisir COMPLET ou EXTRAIT, ajouter une fiche avec « + Ajouter une fiche @ », et voir le prompt complet de la prochaine suite.
+Ouvrir : **CONTEXTE** dans la barre d'état, ou palette (hors téléphone).
 
-Les fiches du PNJ qui parle, du PJ et du lieu passent en premier ; au-delà du budget, chaque fiche trop longue est coupée par la fin.
+- **Voir le prompt complet ›** : prompt de la prochaine suite.
+- **BUDGET** : taille maximale du contexte, en tokens.
+- **+ Ajouter une fiche @** : lier une fiche à la scène.
+- **COMPLET** / **EXTRAIT** : fiche entière ou résumé.
+- **RAISONNEMENT** : effort de réflexion du modèle.
+
+Budget dépassé : fiches longues coupées par la fin, puis fiches retirées. Priorité au PNJ qui parle, au PJ et au lieu. Fiches coupées ou retirées nommées dans le tiroir.
+
+## Chercher les fiches utiles {#rechercher-les-fiches-utiles}
+
+Recherche par l'IA des passages du GDD, flags et règles utiles à la scène.
+
+1. Remplir le **Brief** de la scène (sinon, recherche à partir des premières répliques).
+2. Dans le tiroir Contexte, cliquer sur **Chercher les fiches utiles** (coût maximum affiché, environ 10 secondes).
+
+Résultat joint à toutes les générations de la scène. Sur chaque fiche trouvée :
+
+- Raison : cliquer pour lire les passages envoyés.
+- **PASSAGES**, **SECTIONS**, **EXTRAIT** ou **COMPLET** : partie envoyée. Cliquer pour envoyer la fiche entière, ou revenir aux passages.
+- **garder** : fiche conservée après une nouvelle recherche ou « Effacer ».
+- **écarter** : fiche ni envoyée ni proposée. **remettre** : la reprendre.
+
+**Refaire la recherche** : remplacer les fiches non gardées. **Effacer** : les retirer.
+
+« RECHERCHE À REFAIRE » : brief, PNJ, PJ, lieu ou tons modifiés, ou fiche disparue du GDD. Résultat précédent toujours envoyé.
+
+« INTROUVABLE » : fiche disparue du GDD, non envoyée.
 
 ## Citer une fiche dans le brief
 
-Dans le brief de la fiche de scène, tapez @ puis le début d'un nom : la fiche citée rejoint les fiches liées de la scène.
+Taper @ dans le brief, puis le début du nom. La fiche est ajoutée aux fiches liées.
 
 ## Règles de contexte
 
-Les règles de contexte (quels champs de chaque catégorie partent au modèle) se règlent dans Réglages › Notion et GDD, ou depuis le tiroir Contexte.
+Suggestions de types de fiches selon le type de dialogue (Salutation, Confrontation, Révélation). Ouvrir : tiroir Contexte ou **Actions ▾**, puis **Règles de contexte**. Aucune fiche ajoutée automatiquement. Modification : administrateur.
+
+Champs des fiches envoyés à l'IA : [Notion et GDD](reglages-et-profils.md#notion-et-gdd).
 
 ## Demander au GDD
 
-Pour une question sur le monde du jeu, tapez-la dans la palette CTRL+K puis choisissez « Demander au GDD ». Le modèle répond à partir des seules fiches trouvées, et cite ses sources : un clic sur une source ouvre sa fiche.
+Question à l'IA sur le monde du jeu : [Demander au GDD](discussion-et-questions.md#demander-au-gdd).

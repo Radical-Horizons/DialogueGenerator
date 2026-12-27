@@ -8,6 +8,7 @@ import { TOUCH_TARGET_MIN_PX } from '../../constants'
 import { redesignAccent, redesignFont, redesignText } from '../../theme/redesignTokens'
 import { FICHES_PATH } from '../fiches/gddFichesModel'
 import { SCENE_PATH } from '../../utils/sceneRoute'
+import { HelpLink } from '../help/HelpLink'
 import { profilesHref } from '../profiles/profilesModel'
 import { SETTINGS_SECTIONS, settingsHref, type SettingsSectionId } from '../../utils/settingsModel'
 import { settingsHairline, settingsMonoLabel } from './settingsStyles'
@@ -119,6 +120,9 @@ export function SettingsSectionsColumn({ currentId, subtitles, stacked }: Settin
           Réglages
           <span style={{ fontFamily: redesignFont.mono, fontSize: '10px', color: redesignText.label }}>CTRL+,</span>
         </Link>
+        <HelpLink data-testid="settings-help-link" style={navLinkStyle}>
+          Aide
+        </HelpLink>
       </nav>
     </aside>
   )

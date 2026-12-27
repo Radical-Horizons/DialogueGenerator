@@ -28,6 +28,7 @@ import {
 } from '../../../theme/redesignTokens'
 import { layer } from '../../../theme/layers'
 import { useMediaQuery } from '../../../hooks/useMediaQuery'
+import { useOpenHelp } from '../../../hooks/useOpenHelp'
 import { useVisualViewportBottomInsetPx } from '../../../hooks/useVisualViewportBottomInsetPx'
 import { fichesHref } from '../../fiches/gddFichesModel'
 import { ASK_LABELS } from '../discussion/askLabels'
@@ -110,6 +111,7 @@ function ScenePaletteDialog({
   askScreen,
 }: Required<ScenePaletteProps>) {
   const navigate = useNavigate()
+  const { openHelp } = useOpenHelp()
   const close = useCommandPaletteStore((s) => s.close)
   const sources = useCommandPaletteStore((s) => s.commandSources)
   const [query, setQuery] = useState('')
@@ -153,8 +155,9 @@ function ScenePaletteDialog({
     const published = Object.values(sources).flat()
     const jump = published.filter((c) => c.id === GRAPH_JUMP_PALETTE_ID)
     const rest = published.filter((c) => c.id !== GRAPH_JUMP_PALETTE_ID)
-    return [...jump, ...commands, ...rest, ...trailingCommands]
-  }, [sources, commands, trailingCommands])
+    const help: PaletteCommand = { id: 'nav.help', label: "Ouvrir l'aide", sub: 'Guides et recherche', run: () => openHelp() }
+    return [...jump, ...commands, ...rest, ...trailingCommands, ...(guest ? [] : [help])]
+  }, [sources, commands, trailingCommands, openHelp, guest])
 
   // DEMANDER : compte, tiroir possible (hôte monté, hors téléphone).
   const askDrawerAllowed = useDrawerStore((s) => s.allowed.ask)

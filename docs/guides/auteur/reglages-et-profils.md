@@ -1,66 +1,107 @@
 # Réglages et profils d'auteur
 
-Les réglages et les profils d'auteur s'enregistrent seuls, au fil de la saisie : il n'y a pas de bouton Enregistrer.
+Réglages, voix d'écriture, templates, usage et sauvegardes. Enregistrement automatique.
 
 ## Ouvrir les réglages
 
-CTRL+, ouvre les réglages depuis la scène, l'écran Fiches ou l'Accueil ; le lien « Réglages » du classeur et la palette aussi. Les réglages demandent un compte ; un invité garde la liste des raccourcis de lecture, touche « ? ».
+**Réglages** dans le classeur, CTRL+, ou palette (CTRL+K).
+
+## Apparence
+
+- **Thème** : Nuit, Papier, Suivre le système.
+- **Contraste** : Normal, Élevé (textes et bords plus marqués), Suivre le système.
+- **Ambiance** : Pleine, Réduite, Aucune.
+- **Taille des répliques** : 16 à 24 px (aussi A− et A+ dans le Script).
+- **Mesure de lecture** : 64, 72 ou 80 caractères par ligne.
+- **Densité** : Confortable, Compacte.
+- **Mouvement réduit** : Suivre le système, Toujours réduire.
+
+Taille et mesure : Script et vue Jouer seulement.
+
+## Ambiance
+
+- Pleine : teinte du lieu, portraits et couvertures.
+- Réduite : teinte et initiales, sans image.
+- Aucune : ni teinte ni image.
+
+Changer la teinte d'une scène : déplier la fiche de scène, ligne **Teinte** (lieu requis).
+
+Images : [Images des fiches](fiches-et-contexte.md#images-des-fiches).
 
 ## Modèles et budget
 
-Le modèle utilisé pour générer, le budget mensuel (quota en dollars) et l'effort de raisonnement. Chaque mois, la dépense repart de zéro et votre quota reste. Seul l'administrateur change un quota : le sien ici, celui de chaque auteur dans Administration › Utilisateurs. Quand le budget est atteint, aucun appel ne part : les tiroirs et emplacements le disent avant l'appel, jamais après.
+- Modèle par défaut (aussi **MODÈLE** dans la barre d'état d'une scène).
+- Quota mensuel du compte, en dollars (0 : pas de plafond), réglé par l'administrateur. Dépense remise à zéro chaque mois.
 
-Le segment MODÈLE de la barre d'état ouvre aussi ce choix.
+Appel refusé si dépense du mois + coût estimé atteint le quota. Écriture sans IA toujours possible.
+
+Raisonnement : [tiroir Contexte](fiches-et-contexte.md#ce-que-le-modele-saura-le-tiroir-contexte).
 
 ## Génération des scènes
 
-Dans Réglages › Modèles et budget › Génération des scènes :
+**Réglages › Modèles et budget › Génération des scènes** :
 
-- les règles du jeu, envoyées au modèle à chaque génération ;
-- le prompt système (vide = celui du serveur) ;
-- le nombre de réponses par réplique (libre ou plafonné de 0 à 8) ;
-- la longueur maximale d'une génération (AUTO, ou de 100 à 128 000 tokens).
-
-Ces réglages valent pour toutes les générations de scène : suite, test, lot, régénération et estimation.
+- Règles du jeu, envoyées à chaque génération.
+- Prompt système (vide : prompt du serveur).
+- Nombre de réponses par réplique : libre, ou 0 à 8 au maximum.
+- Longueur maximale : AUTO, ou 100 à 128 000 tokens.
+- **Notes d'intention** (désactivées par défaut) : intention écrite par l'IA avant la réplique, lisible avec **Pourquoi ?**.
 
 ## Notion et GDD
 
-La connexion à Notion, la synchronisation des fiches et les règles de contexte (quels champs de chaque catégorie partent au modèle). Seul l'administrateur règle et lance la synchronisation ; un auteur en voit l'état, exporte le GDD et actualise une fiche avec « Synchroniser », sur l'écran Fiches.
+- Synchronisation des fiches (administrateur, token Notion requis). Actualiser une seule fiche : [Fiches du GDD](fiches-et-contexte.md#l-ecran-fiches-du-gdd).
+- **CONTEXTE** et **MÉTADONNÉES** : champs des fiches envoyés à l'IA.
+- **VOCABULAIRE & GUIDES** : termes et guides envoyés à l'IA (choix gardé dans ce navigateur). Synchronisation : administrateur.
+- **Réinitialiser** : configuration par défaut des champs, de l'organisation du prompt et de l'optimisation du contexte.
 
 ## Sauvegardes
 
-Toutes les scènes sont sauvegardées chaque nuit, à 4 h, sans rien faire. Réglages › Sauvegardes montre la dernière archive, l'état de la copie hors du serveur et la liste des archives gardées : les 14 derniers jours, et la première de chacun des 6 derniers mois. Un invité n'y a pas accès.
+Archive de toutes les scènes chaque nuit à 4 h (heure de Paris). Archives gardées : 14 derniers jours, et la première de chacun des 6 derniers mois.
 
-« Sauvegarder maintenant » fait une archive tout de suite ; l'écriture continue pendant ce temps. « Télécharger », réservé à l'administrateur, donne le fichier : il contient les scènes de tous les auteurs.
+- **Sauvegarder maintenant** : nouvelle archive.
+- **Télécharger** : archive ZIP des scènes de tous les auteurs (administrateur).
+- **Récupérer une scène ▾** : chercher la scène dans l'archive.
 
-Pour retrouver une scène supprimée ou un état ancien, ouvrir « Récupérer une scène » sur l'archive voulue :
+Scène supprimée : **Récupérer la scène** la remet à l'Accueil de son propriétaire, avec sa fiche et ses versions.
 
-- une scène absente revient à l'Accueil de son propriétaire, avec sa fiche, ses positions, son journal et ses versions ;
-- une scène encore présente ne change pas : son état d'alors s'ajoute à ses versions sous « Sauvegarde du … ». La restaurer se fait ensuite dans « Versions de la scène ».
+Scène existante : **Ajouter à ses versions**, puis la restaurer dans [Versions de la scène](scene-et-vues.md#retrouver-une-version-precedente-de-la-scene).
 
 ## Raccourcis
 
-La liste complète des raccourcis, cherchable. La même liste s'ouvre dans la scène avec la touche ?, hors d'un champ.
+Liste des raccourcis et de l'endroit où ils agissent. Dans une scène : touche ? (avec recherche).
 
 ## Compte
 
-Votre compte et la déconnexion.
+Identifiant, mot de passe, déconnexion (cet appareil ou tous). Administrateur : lien **Administration** (comptes, quotas).
 
 ## Profils d'auteur
 
-L'écran Profils d'auteur (lien du classeur, ou palette) a deux sections :
+Ouvrir : classeur ou palette (CTRL+K).
 
-- **Voix** : la voix d'écriture de l'auteur, que le modèle reprend ;
-- **Templates** : les templates de scène (distribution, lieu, brief, fiches liées), partagés ou privés.
+**Voix d'écriture** : consignes de style envoyées à l'IA.
 
-Un template s'applique depuis « fiche de scène ▾ › Appliquer un template… » et s'enregistre depuis « fiche de scène ▾ › Enregistrer comme template ». Chaque séance d'écriture d'un template garde une version ; une version se restaure sans perdre l'actuelle.
+- Créer : **Nouvelle voix** (partagée ou privée).
+- Utiliser : la choisir dans la fiche de scène.
+- Voix fournie, en lecture seule : **Dupliquer en voix** pour la modifier.
+
+**Templates** : distribution, lieu, brief et fiches liées d'une scène.
+
+- Créer : **fiche de scène ▾**, puis **Enregistrer comme template**.
+- Utiliser : **fiche de scène ▾**, puis **Appliquer un template…** Répliques, tons et profil conservés.
+- Versions : 10 au maximum, une par séance d'écriture.
+- **A/B tester** : générer et noter des dialogues à partir de deux templates.
+
+Partagé : lisible et modifiable par toute l'équipe. Privé : visible de son auteur.
 
 ## Usage et coûts
 
-L'écran Usage et coûts (palette ou classeur, et aussi dans Réglages › Modèles et budget) montre les appels au modèle de toute l'équipe : durées, échecs et coût. Quatre filtres (du, au, modèle, compte) s'appliquent à tout l'écran, sauf au budget du mois, qui est celui de votre compte. Un jour va de minuit à minuit à l'heure de votre ordinateur.
+Appels à l'IA de toute l'équipe : durées, échecs, coûts. Ouvrir : classeur ou palette (CTRL+K).
 
-- **Six chiffres**, chacun avec son écart sur la période d'avant : le même nombre de jours, juste avant, avec les mêmes filtres. Sous 20 appels réussis, la durée « 95 % des appels sous » n'est pas donnée.
-- **Trois graphiques par jour** : durée médiane, appels et échecs, coût par modèle. Passez la souris, touchez un jour, ou utilisez ← → Début Fin pour lire sa valeur. « Voir en tableau » donne la liste de tous les jours. Au-delà de trois modèles, les moins chers sont réunis sous « Autres modèles ».
-- **Durées** par type d'action et par modèle, puis **l'historique** des appels, avec un lien vers la réplique écrite.
+- Filtres : **DU**, **AU** (30 derniers jours par défaut), **MODÈLE**, **COMPTE**.
+- **BUDGET DU MOIS** : votre compte seulement, sans effet des filtres.
+- Six chiffres, avec l'écart sur la période précédente de même longueur. « 95 % DES APPELS SOUS » : 20 appels réussis au minimum.
+- Graphiques par jour : durée médiane, appels et échecs, coût par modèle. ← → : jour précédent ou suivant. **Voir en tableau** : tous les jours.
+- Durées par action et par modèle.
+- Historique : lien vers la réplique écrite.
 
-« Exporter en CSV » télécharge tous les appels de la période, une ligne par appel, dans un fichier qui s'ouvre dans un tableur français. Il donne les titres des scènes et des répliques, jamais leur texte.
+**Exporter en CSV** : une ligne par appel. Titres des scènes et des répliques, sans leur texte.

@@ -138,8 +138,9 @@ describe('ScenePalette (story 20.25, lot C)', () => {
       'Vue Graphe' + 'ALT+2',
       'Mode focus' + 'CTRL+\\',
       'Nouveau nœud',
+      "Ouvrir l'aide" + 'Guides et recherche',
     ])
-    expect(screen.getByTestId('scene-palette-total')).toHaveTextContent('0 RÉSULTATS · 4 COMMANDES')
+    expect(screen.getByTestId('scene-palette-total')).toHaveTextContent('0 RÉSULTATS · 5 COMMANDES')
     expect(screen.getByText(/NAVIGUER/)).toHaveTextContent('↑↓ NAVIGUER · ↵ OUVRIR · ÉCHAP FERMER')
     expect(gddFichesAPI.searchGddFiches).not.toHaveBeenCalled()
   })
@@ -175,7 +176,7 @@ describe('ScenePalette (story 20.25, lot C)', () => {
     ])
     expect(gddFichesAPI.searchGddFiches).toHaveBeenCalledTimes(1)
     expect(vi.mocked(gddFichesAPI.searchGddFiches).mock.calls[0].slice(0, 2)).toEqual(['cicat', 3])
-    expect(screen.getByTestId('scene-palette-total')).toHaveTextContent('7 RÉSULTATS · 4 COMMANDES')
+    expect(screen.getByTestId('scene-palette-total')).toHaveTextContent('7 RÉSULTATS · 5 COMMANDES')
   })
 
   it('recherche GDD en échec : pas de groupe FICHES, le reste marche', async () => {
@@ -297,7 +298,7 @@ describe('ScenePalette (story 20.25, lot C)', () => {
     openWithFocusOn('avant')
     type('cicat')
 
-    await waitFor(() => expect(groupLabels()).toEqual(['SCÈNES', 'FICHES DU GDD']))
+    await waitFor(() => expect(groupLabels()).toEqual(['SCÈNES', 'FICHES DU GDD', 'COMMANDES']))
     expect(within(group('SCÈNES')).getAllByRole('option').map((o) => o.textContent)).toEqual([
       'Les Cicatrices du col4 RÉPLIQUES↵',
     ])
@@ -335,7 +336,7 @@ describe('ScenePalette (story 20.25, lot C)', () => {
     expect(useGraphStore.getState().selectedNodeId).toBe('node-3836')
   })
 
-  it('aucune rangée : ↓ ne sort pas de la liste, et pas de message vide tant que les scènes chargent', async () => {
+  it('scènes en chargement : pas de message vide, puis la première scène trouvée est sélectionnée', async () => {
     let resolveScenes: (value: { dialogues: UnityDialogueMetadata[]; total: number }) => void = () => {}
     vi.mocked(unityDialoguesAPI.listUnityDialogues).mockImplementation(
       () => new Promise((resolve) => { resolveScenes = resolve }),
@@ -347,9 +348,8 @@ describe('ScenePalette (story 20.25, lot C)', () => {
     type('plis')
     await waitFor(() => expect(gddFichesAPI.searchGddFiches).toHaveBeenCalled())
     await act(async () => {})
-    expect(screen.queryAllByRole('option')).toHaveLength(0)
+    expect(screen.getAllByRole('option').map((o) => o.firstChild?.textContent)).toEqual(["Ouvrir l'aide"])
     expect(screen.queryByTestId('scene-palette-empty')).toBeNull()
-    fireEvent.keyDown(screen.getByRole('dialog'), { key: 'ArrowDown' })
 
     await act(async () => resolveScenes({ dialogues: SCENES, total: 3 }))
 
@@ -380,9 +380,18 @@ describe('ScenePalette (story 20.25, lot C)', () => {
       'Mode focus',
       'Nouveau nœud',
       'Usage et coûts',
+      "Ouvrir l'aide",
     ])
     fireEvent.click(screen.getByText('Usage et coûts'))
     expect(trailing).toHaveBeenCalledTimes(1)
+    expect(useCommandPaletteStore.getState().isOpen).toBe(false)
+  })
+
+  it('« Ouvrir l’aide » : la page d’aide, avec la scène quittée', () => {
+    renderPalette()
+    openWithFocusOn('avant')
+    fireEvent.click(screen.getByText("Ouvrir l'aide"))
+    expect(screen.getByTestId('location')).toHaveTextContent('/aide')
     expect(useCommandPaletteStore.getState().isOpen).toBe(false)
   })
 
