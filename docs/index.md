@@ -28,6 +28,7 @@ Ces pages s'affichent aussi dans l'aide de l'application (`/aide`).
 - [Intégration continue](deployment/CI.md)
 - [Vérifications d'une PR sur le graphe](pr-checklist-graph.md)
 - [Versions et tags](releases/semver-and-tags.md)
+- [Chantier dette technique, décembre 2026](releases/2026-12-dette-technique.md) : à lire avant de déployer cette version
 
 ## Comprendre
 
