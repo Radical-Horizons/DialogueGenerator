@@ -1,7 +1,7 @@
 """Images des fiches du GDD (story 20.20 lot B, architecture A16).
 
 Seul siège du stockage et de la retouche : un dossier par fiche (``notion_page_id`` en 32 hex),
-trois WebP tirés d'une même retouche (portrait, couverture, filigrane) et ``meta.json``. Les
+deux WebP tirés d'une même retouche (portrait, couverture) et ``meta.json``. Les
 images arrivent par dépôt manuel (route ``PUT /api/v1/gdd-images/{id}``) ou par la synchro
 Notion, qui ne remplace jamais un dépôt manuel.
 """
@@ -26,20 +26,16 @@ from services.gdd_fiches_service import normalize_id
 
 logger = logging.getLogger(__name__)
 
-ImageVariant = Literal["portrait", "cover", "filigrane"]
-IMAGE_VARIANTS: tuple[ImageVariant, ...] = ("portrait", "cover", "filigrane")
+ImageVariant = Literal["portrait", "cover"]
+IMAGE_VARIANTS: tuple[ImageVariant, ...] = ("portrait", "cover")
 ImageSource = Literal["manual", "notion"]
 
 PORTRAIT_SIZE = (192, 192)
 COVER_SIZE = (960, 540)
-# 2× du filigrane de 260 × 56 px du board `Ambiance`.
-FILIGRANE_SIZE = (520, 112)
-# Opacité du filigrane à droite ; le fondu part de 0 à gauche.
-FILIGRANE_MAX_OPACITY = 0.55
 # Retouche commune à toutes les images (A16) : même désaturation, même assombrissement.
 RETOUCH_COLOR_FACTOR = 0.8
 RETOUCH_BRIGHTNESS_FACTOR = 0.85
-# Centre vertical des recadrages portrait et filigrane : le tiers haut (visage).
+# Centre vertical du recadrage portrait : le tiers haut (visage).
 UPPER_THIRD = 1 / 3
 
 MAX_WEBP_BYTES = 200 * 1024
@@ -237,15 +233,6 @@ def _fit(image: Image.Image, size: tuple[int, int], center_y: float) -> Image.Im
     return image.crop(box).resize(size, Image.Resampling.LANCZOS)
 
 
-def _horizontal_fade(size: tuple[int, int]) -> Image.Image:
-    """Masque alpha du filigrane : transparent à gauche, ``FILIGRANE_MAX_OPACITY`` à droite."""
-    width, height = size
-    top = round(255 * FILIGRANE_MAX_OPACITY)
-    row = Image.new("L", (width, 1))
-    row.putdata([round(top * x / max(1, width - 1)) for x in range(width)])
-    return row.resize((width, height), Image.Resampling.NEAREST)
-
-
 def _encode_webp(image: Image.Image) -> bytes:
     """WebP de 200 Ko au plus : qualité décroissante, puis réduction d'échelle.
 
@@ -322,13 +309,13 @@ def retouch(image: Image.Image) -> Image.Image:
 
 
 def render_variants(data: bytes) -> dict[ImageVariant, bytes]:
-    """Les trois WebP d'un fichier déposé.
+    """Les deux WebP d'un fichier déposé.
 
     Args:
         data: Octets du fichier.
 
     Returns:
-        ``{portrait, cover, filigrane}`` en WebP, chacun ≤ 200 Ko.
+        ``{portrait, cover}`` en WebP, chacun ≤ 200 Ko.
 
     Raises:
         GddImageError: Fichier refusé.
@@ -336,12 +323,9 @@ def render_variants(data: bytes) -> dict[ImageVariant, bytes]:
     image = retouch(_decode(data))
     portrait = _fit(image, PORTRAIT_SIZE, UPPER_THIRD)
     cover = _fit(image, COVER_SIZE, 0.5)
-    filigrane = _fit(image, FILIGRANE_SIZE, UPPER_THIRD).convert("RGBA")
-    filigrane.putalpha(_horizontal_fade(FILIGRANE_SIZE))
     return {
         "portrait": _encode_webp(portrait),
         "cover": _encode_webp(cover),
-        "filigrane": _encode_webp(filigrane),
     }
 
 
@@ -405,7 +389,7 @@ class GddImageService:
 
         Args:
             entry_id: Id Notion.
-            variant: ``portrait``, ``cover`` ou ``filigrane``.
+            variant: ``portrait`` ou ``cover``.
         """
         if variant not in IMAGE_VARIANTS:
             raise ValueError(f"Variante inconnue : {variant!r}")
@@ -433,9 +417,9 @@ class GddImageService:
         source: ImageSource = "manual",
         notion_source_key_value: Optional[str] = None,
     ) -> dict[str, Any]:
-        """Retouche et enregistre une image : les trois WebP et ``meta.json``, d'un bloc.
+        """Retouche et enregistre une image : les deux WebP et ``meta.json``, d'un bloc.
 
-        Le dossier est écrit à part puis mis en place : un lecteur ne voit jamais un trio
+        Le dossier est écrit à part puis mis en place : un lecteur ne voit jamais un jeu
         incomplet.
 
         Args:

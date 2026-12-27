@@ -1,5 +1,5 @@
 // Généré par `npm run api:contract` ; ne pas éditer.
-// Schéma : 9c75a221923537c1
+// Schéma : 0b1ae5293aa4c815
 
 export type paths = Record<string, never>;
 export type webhooks = Record<string, never>;

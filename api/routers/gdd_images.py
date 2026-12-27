@@ -95,7 +95,7 @@ async def list_gdd_images(
 @router.get("/{entry_id}/{variant}")
 async def get_gdd_image(
     entry_id: str,
-    variant: Literal["portrait", "cover", "filigrane"],
+    variant: Literal["portrait", "cover"],
     service: Annotated[GddImageService, Depends(get_gdd_image_service)],
     shown: GuestShownEntries,
     v: Annotated[str | None, Query(description="Version attendue (index)")] = None,

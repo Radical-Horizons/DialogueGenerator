@@ -64,7 +64,7 @@ def _upload(client: TestClient, data: bytes, entry: str = ENTRY, name: str = "po
 
 
 def test_depot_puis_index_et_lecture(client: TestClient, images: GddImageService, writer: None) -> None:
-    """Un dépôt rend version et source ; l'index et les trois variantes suivent."""
+    """Un dépôt rend version et source ; l'index et les deux variantes suivent."""
     response = _upload(client, _png())
     assert response.status_code == 200, response.text
     body = response.json()
@@ -73,7 +73,7 @@ def test_depot_puis_index_et_lecture(client: TestClient, images: GddImageService
     index = client.get("/api/v1/gdd-images").json()
     assert index == {"images": {ENTRY_KEY: {"version": body["version"], "source": "manual"}}}
 
-    for variant in ("portrait", "cover", "filigrane"):
+    for variant in ("portrait", "cover"):
         image = client.get(f"/api/v1/gdd-images/{ENTRY}/{variant}?v={body['version']}")
         assert image.status_code == 200
         assert image.headers["content-type"] == "image/webp"

@@ -564,11 +564,15 @@ describe('SceneSheetBar — images des fiches (story 20.20 lot B)', () => {
     expect(within(screen.getAllByTestId('scene-sheet-chip')[1]).queryByTestId('scene-sheet-portrait')).toBeNull()
     const filigrane = await screen.findByTestId('scene-sheet-filigrane')
     expect(filigrane).toHaveAttribute('alt', '')
-    expect(filigrane).toHaveStyle({ position: 'absolute', right: '290px', top: '0px', width: '260px', height: '56px' })
+    expect(filigrane).toHaveStyle({ position: 'absolute', right: '290px', top: '0px', width: '184px', height: '72px' })
+    // Posé au milieu du bandeau, il se fond à gauche, à droite et en bas : aucun bord net.
+    const mask = filigrane.style.maskImage || filigrane.style.webkitMaskImage
+    expect(mask).toMatch(/to right, transparent.*transparent 97%\), linear-gradient\(to bottom.*transparent 97%\)/)
     spy.mockRestore()
     expect(gddImageApi.getGddImageIndex).toHaveBeenCalledTimes(1)
     expect(gddImageApi.getGddImageBlob).toHaveBeenCalledWith(GRISH, 'portrait', 'v1')
-    expect(gddImageApi.getGddImageBlob).toHaveBeenCalledWith(GRISH, 'filigrane', 'v1')
+    // La puce et le filigrane partagent la même image : une seule lecture.
+    expect(gddImageApi.getGddImageBlob).toHaveBeenCalledTimes(1)
   })
 
   it.each(['reduite', 'aucune'] as const)('%s : ni portrait, ni filigrane, ni requête', (level) => {

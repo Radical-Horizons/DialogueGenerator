@@ -18,6 +18,11 @@ type Exception = { file: string; literal: string; reason: string }
 /** Littéraux voulus : chacun dit pourquoi il ne suit pas le thème. */
 const EXCEPTIONS: Exception[] = [
   {
+    file: 'components/scene/SceneSheetBand.tsx',
+    literal: '#000',
+    reason: 'masque (`mask-image`) : seule l’opacité compte, pas la teinte',
+  },
+  {
     file: 'components/scene/script/ScriptView.tsx',
     literal: '#000',
     reason: 'masque (`mask-image`) : seule l’opacité compte, pas la teinte',

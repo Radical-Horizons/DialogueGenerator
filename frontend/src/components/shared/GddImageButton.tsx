@@ -1,6 +1,6 @@
 /**
  * « Image… » d'une fiche du GDD (story 20.20 lot B) : choisit un fichier et le dépose ; le serveur
- * le retouche une fois et en tire portrait, couverture et filigrane. Un dépôt n'est jamais écrasé
+ * le retouche une fois et en tire portrait et couverture. Un dépôt n'est jamais écrasé
  * par la synchro Notion. Écrivain seulement : l'appelant ne le rend pas pour un invité ni en lecture
  * seule. « Retirer l'image » n'apparaît que pour un dépôt manuel connu de l'index.
  */
