@@ -11,6 +11,8 @@ import { GDD_FULL_SYNC_CHECKPOINT_QUERY_KEY, getGddFullSyncCheckpoint } from '..
 import { useKeyboardShortcuts } from '../../hooks/useKeyboardShortcuts'
 import { useAppPageSize } from '../../hooks/useAppPageSize'
 import { useContextConfigStore } from '../../store/contextConfigStore'
+import { useAuthStore } from '../../store/authStore'
+import { selectIsActiveAdmin } from '../../store/authSelectors'
 import { useLLMStore } from '../../store/llmStore'
 import { redesignText } from '../../theme/redesignTokens'
 import { AppPageSaveState, AppPageShell, AppPageTitle } from '../layout/AppPageShell'
@@ -65,12 +67,15 @@ export function SettingsPage() {
   const modelLabel = (availableModels.find((m) => m.api_identifier === model)?.display_name ?? model).toUpperCase()
 
   const fichesQuery = useQuery({ queryKey: GDD_FICHES_QUERY_KEY, queryFn: listGddFiches })
+  // Une synchronisation interrompue ne se reprend que par l'administrateur.
+  const canSync = useAuthStore(selectIsActiveAdmin)
   const checkpointQuery = useQuery({
+    enabled: canSync,
     queryKey: GDD_FULL_SYNC_CHECKPOINT_QUERY_KEY,
     queryFn: getGddFullSyncCheckpoint,
     staleTime: 10_000,
   })
-  const notionResumeAvailable = checkpointQuery.data?.resumable === true
+  const notionResumeAvailable = canSync && checkpointQuery.data?.resumable === true
   const fichesTotal = fichesQuery.data?.total
 
   const appearance = useAppearanceStore((s) => s.appearance)

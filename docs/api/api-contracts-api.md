@@ -581,7 +581,7 @@ Persistance des **règles** utilisées par défaut lors d’un `POST .../detect-
 | Méthode | Chemin | Rôle |
 |--------|--------|------|
 | `GET` | `/validation/rules/context-dropping` | Lire les règles (défauts si fichier absent). JSON corrompu → `422` avec message explicite |
-| `PUT` | `/validation/rules/context-dropping` | Remplacer les règles (`ContextDroppingRulesSchema` dans `models/validation_rules.py`) |
+| `PUT` | `/validation/rules/context-dropping` | Remplacer les règles ; administrateur seulement (`ContextDroppingRulesSchema` dans `models/validation_rules.py`) |
 
 **Corps `PUT` (champs principaux)** : `rules_profile` (`strict` \| `light`), `tolerance` optionnelle `[0,1]`, `mandatory_info` (liste de labels obligatoires dans le graphe), `dialogue_type_overrides`, `schema_version`.
 
@@ -598,8 +598,8 @@ Préfixe `/api`, sans `v1`. Le contenu (termes, texte des guides) ne sort pas pa
 | Méthode | Chemin | Rôle |
 |--------|--------|------|
 | `GET` | `/api/vocabulary/stats` | `VocabularyStatsResponse` : `total` et nombre de termes par popularité (`by_popularité`) |
-| `POST` | `/api/vocabulary/sync` | Relit le vocabulaire dans Notion. `VocabularySyncResponse` : `success`, `terms_count`, `last_sync`, `error` |
-| `POST` | `/api/narrative-guides/sync` | Relit les guides dans Notion. `NarrativeGuidesSyncResponse` : `success`, longueur de chaque guide, `last_sync`, `error` |
+| `POST` | `/api/vocabulary/sync` | Relit le vocabulaire dans Notion ; administrateur seulement. `VocabularySyncResponse` : `success`, `terms_count`, `last_sync`, `error` |
+| `POST` | `/api/narrative-guides/sync` | Relit les guides dans Notion ; administrateur seulement. `NarrativeGuidesSyncResponse` : `success`, longueur de chaque guide, `last_sync`, `error` |
 
 ---
 
@@ -930,6 +930,8 @@ Schémas : `api/schemas/config.py` et `api/schemas/dialogue.py`. Les écritures 
 
 All routes require JWT (`Authorization: Bearer <token>`). Schémas : `api/schemas/gdd_notion_sync.py`.
 
+**Droits** : toute écriture est réservée à l'administrateur (`403` sinon), sauf `POST /gdd-notion-sync/sync-entity`, ouverte aux auteurs. Les lectures demandent un compte.
+
 ### GET `/gdd-notion-sync/config`
 
 **Response:** `GddNotionSyncConfigResponse` — `config` (sources, `included_categories`, `sync_interval_minutes`, `auto_sync_enabled`, `archive_retention_count`, `token_configured`, etc.) ; **aucun secret** dans le corps.
@@ -1120,9 +1122,9 @@ Routes non détaillées ci-dessus. Corps et réponses : `/api/docs`, généré d
 | `POST` | `/context/suggestions` | Fiches liées à une fiche, filtrées par les règles |
 | `POST` | `/context/gdd-content-fingerprint` | Empreinte des fiches d'une sélection |
 | `GET` | `/context/gdd-entity-history` | Modifications d'une fiche vues par la synchro Notion |
-| `POST` | `/context/rules` | Crée une règle de sélection |
-| `PUT` | `/context/rules/{rule_id}` | Modifie une règle |
-| `DELETE` | `/context/rules/{rule_id}` | Supprime une règle |
+| `POST` | `/context/rules` | Crée une règle de sélection ; administrateur seulement |
+| `PUT` | `/context/rules/{rule_id}` | Modifie une règle ; administrateur seulement |
+| `DELETE` | `/context/rules/{rule_id}` | Supprime une règle ; administrateur seulement |
 | `GET` | `/context/rules/by-dialogue-type/{dialogue_type}` | Règles d'un type de dialogue, sinon les règles globales |
 
 ### Dialogues et bibliothèque

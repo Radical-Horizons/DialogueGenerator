@@ -1,4 +1,4 @@
-"""Endpoints REST sync GDD depuis Notion (FR18)."""
+"""Sync GDD depuis Notion (FR18) : l'administrateur règle et lance, un auteur lit et actualise une fiche."""
 from __future__ import annotations
 
 import asyncio
@@ -8,6 +8,7 @@ from typing import Annotated, List, Literal, Optional
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from fastapi.responses import Response
 
+from api.authz import require_admin_user
 from api.dependencies import (
     get_gdd_notion_sync_service,
     get_request_id,
@@ -57,7 +58,11 @@ def get_gdd_notion_config(
     )
 
 
-@router.put("/config", response_model=GddNotionSyncConfigResponse)
+@router.put(
+    "/config",
+    response_model=GddNotionSyncConfigResponse,
+    dependencies=[Depends(require_admin_user)],
+)
 def put_gdd_notion_config(
     body: GddNotionSyncConfigUpdate,
     svc: Annotated[GddNotionSyncService, Depends(get_gdd_notion_sync_service)],
@@ -78,7 +83,11 @@ def put_gdd_notion_config(
     )
 
 
-@router.post("/test-connection", response_model=GddNotionConnectionTestResponse)
+@router.post(
+    "/test-connection",
+    response_model=GddNotionConnectionTestResponse,
+    dependencies=[Depends(require_admin_user)],
+)
 async def test_gdd_notion_connection(
     svc: Annotated[GddNotionSyncService, Depends(get_gdd_notion_sync_service)],
     request_id: Annotated[str, Depends(get_request_id)],
@@ -91,6 +100,7 @@ async def test_gdd_notion_connection(
 @router.post(
     "/preview-database-row",
     response_model=GddNotionPreviewDatabaseResponse,
+    dependencies=[Depends(require_admin_user)],
 )
 async def preview_gdd_notion_database_row(
     body: GddNotionPreviewDatabaseRequest,
@@ -105,7 +115,11 @@ async def preview_gdd_notion_database_row(
     return GddNotionPreviewDatabaseResponse.model_validate(raw)
 
 
-@router.post("/sync", response_model=GddNotionSyncRunResponse)
+@router.post(
+    "/sync",
+    response_model=GddNotionSyncRunResponse,
+    dependencies=[Depends(require_admin_user)],
+)
 async def run_gdd_notion_sync(
     svc: Annotated[GddNotionSyncService, Depends(get_gdd_notion_sync_service)],
     request_id: Annotated[str, Depends(get_request_id)],
@@ -272,6 +286,7 @@ def get_gdd_full_sync_checkpoint(
 @router.delete(
     "/full-sync-checkpoint",
     response_model=GddFullSyncCheckpointAbandonResponse,
+    dependencies=[Depends(require_admin_user)],
 )
 def delete_gdd_full_sync_checkpoint(
     svc: Annotated[GddNotionSyncService, Depends(get_gdd_notion_sync_service)],
@@ -284,6 +299,7 @@ def delete_gdd_full_sync_checkpoint(
 @router.post(
     "/full-sync/pause",
     response_model=GddFullSyncPauseResponse,
+    dependencies=[Depends(require_admin_user)],
 )
 async def pause_gdd_full_sync(
     svc: Annotated[GddNotionSyncService, Depends(get_gdd_notion_sync_service)],
@@ -297,6 +313,7 @@ async def pause_gdd_full_sync(
 @router.post(
     "/full-sync/unpause",
     response_model=GddFullSyncPauseResponse,
+    dependencies=[Depends(require_admin_user)],
 )
 async def unpause_gdd_full_sync(
     svc: Annotated[GddNotionSyncService, Depends(get_gdd_notion_sync_service)],
@@ -310,6 +327,7 @@ async def unpause_gdd_full_sync(
 @router.post(
     "/full-sync/cancel",
     response_model=GddFullSyncPauseResponse,
+    dependencies=[Depends(require_admin_user)],
 )
 async def cancel_gdd_full_sync(
     svc: Annotated[GddNotionSyncService, Depends(get_gdd_notion_sync_service)],
@@ -401,6 +419,7 @@ def list_gdd_notion_archives(
 @router.post(
     "/archives/{archive_id}/restore",
     response_model=GddArchiveRestoreResponse,
+    dependencies=[Depends(require_admin_user)],
 )
 async def restore_gdd_notion_archive(
     archive_id: str,

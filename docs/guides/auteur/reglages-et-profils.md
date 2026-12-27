@@ -25,7 +25,7 @@ Ces réglages valent pour toutes les générations de scène : suite, test, lot,
 
 ## Notion et GDD
 
-La connexion à Notion, la synchronisation des fiches et les règles de contexte (quels champs de chaque catégorie partent au modèle).
+La connexion à Notion, la synchronisation des fiches et les règles de contexte (quels champs de chaque catégorie partent au modèle). Seul l'administrateur règle et lance la synchronisation ; un auteur en voit l'état, exporte le GDD et actualise une fiche avec « Synchroniser », sur l'écran Fiches.
 
 ## Sauvegardes
 

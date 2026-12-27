@@ -5,6 +5,7 @@
 import { useEffect, useState } from 'react'
 import { getBudget, updateBudget, type BudgetResponse } from '../../api/costs'
 import { selectIsActiveAdmin } from '../../store/authSelectors'
+import { AdminOnlyNote } from '../shared/AdminOnlyNote'
 import { useAuthStore } from '../../store/authStore'
 import { theme } from '../../theme'
 import { getErrorMessage } from '../../types/errors'
@@ -129,9 +130,7 @@ export function BudgetSettings({ onSaveStateChange }: BudgetSettingsProps) {
               onSaveStateChange={onSaveStateChange}
             />
           ) : (
-            <p style={{ margin: 0, fontSize: '12px', color: redesignText.muted }}>
-              Seul l&apos;administrateur peut changer ce plafond.
-            </p>
+            <AdminOnlyNote>Seul l&apos;administrateur peut changer ce plafond.</AdminOnlyNote>
           )}
         </>
       )}

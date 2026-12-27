@@ -3,6 +3,7 @@ import logging
 from typing import Annotated
 from fastapi import APIRouter, Depends, status
 
+from api.authz import require_admin_user
 from api.routers.auth import get_current_user
 from datetime import datetime
 
@@ -33,7 +34,8 @@ router = APIRouter(
 @router.post(
     "/sync",
     response_model=VocabularySyncResponse,
-    status_code=status.HTTP_200_OK
+    status_code=status.HTTP_200_OK,
+    dependencies=[Depends(require_admin_user)],
 )
 async def sync_vocabulary(
     notion_service: Annotated[NotionImportService, Depends(get_notion_import_service)],

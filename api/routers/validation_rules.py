@@ -11,6 +11,7 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, status
 
+from api.authz import require_admin_user
 from api.dependencies import get_cd_rules_service
 from models.validation_rules import ContextDroppingRulesSchema
 from services.context_dropping_rules_service import ContextDroppingRulesService
@@ -50,7 +51,8 @@ def get_context_dropping_rules(
     "/context-dropping",
     response_model=ContextDroppingRulesSchema,
     status_code=status.HTTP_200_OK,
-    summary="Sauvegarder les règles de détection anti-context-dropping",
+    summary="Sauvegarder les règles de détection anti-context-dropping (administrateur)",
+    dependencies=[Depends(require_admin_user)],
 )
 def put_context_dropping_rules(
     body: ContextDroppingRulesSchema,

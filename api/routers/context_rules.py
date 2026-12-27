@@ -1,7 +1,8 @@
-"""Router contexte GDD — règles de sélection de contexte (écriture, lecture par type de dialogue)."""
+"""Règles de sélection de contexte, communes à tous : un auteur les lit, l'administrateur les change."""
 import logging
 from typing import Annotated
 from fastapi import APIRouter, Depends, Request, status
+from api.authz import require_admin_user
 from api.routers.auth import get_current_user
 from models.context_rules import (
     ContextRule,
@@ -23,6 +24,7 @@ router = APIRouter(dependencies=[Depends(get_current_user)])
     response_model=ContextRule,
     response_model_by_alias=True,
     status_code=status.HTTP_201_CREATED,
+    dependencies=[Depends(require_admin_user)],
 )
 def create_context_rule(
     request_data: CreateRuleRequest,
@@ -54,6 +56,7 @@ def create_context_rule(
 
 @router.put(
     "/rules/{rule_id}",
+    dependencies=[Depends(require_admin_user)],
     response_model=ContextRule,
     response_model_by_alias=True,
     status_code=status.HTTP_200_OK,
@@ -92,6 +95,7 @@ def update_context_rule(
 
 @router.delete(
     "/rules/{rule_id}",
+    dependencies=[Depends(require_admin_user)],
     status_code=status.HTTP_204_NO_CONTENT,
 )
 def delete_context_rule(

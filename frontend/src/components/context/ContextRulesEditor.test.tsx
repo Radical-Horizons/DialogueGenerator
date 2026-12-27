@@ -1,11 +1,12 @@
 /**
  * Tests du composant ContextRulesEditor (Story 3.4 — Task 4).
  */
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { ContextRulesEditor } from './ContextRulesEditor'
 import { useContextRulesStore } from '../../store/contextRulesStore'
+import { signInAs, signOut } from '../../testFixtures/accounts'
 import type { ContextRule } from '../../types/api'
 
 vi.mock('../../store/contextRulesStore')
@@ -41,6 +42,23 @@ const makeStoreMock = (rules: ContextRule[]) => ({
 describe('ContextRulesEditor', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    signInAs('admin')
+  })
+  afterEach(signOut)
+
+  it("un auteur lit les règles sans pouvoir les changer", () => {
+    signInAs('writer')
+    mockStore.mockReturnValue(makeStoreMock([makeRule()]) as ReturnType<typeof useContextRulesStore>)
+    const { rerender } = render(<ContextRulesEditor />)
+
+    expect(screen.getByText('Lieu → Région')).toBeInTheDocument()
+    expect(screen.getByTestId('rule-badge')).toHaveTextContent('Actif')
+    expect(screen.getByText(/seul l'administrateur les change/)).toBeInTheDocument()
+    expect(screen.queryByRole('button')).not.toBeInTheDocument()
+
+    mockStore.mockReturnValue(makeStoreMock([]) as ReturnType<typeof useContextRulesStore>)
+    rerender(<ContextRulesEditor />)
+    expect(screen.getByText('Aucune règle définie.')).toBeInTheDocument()
   })
 
   it('affiche 2 regles avec nom et badge actif/inactif', () => {

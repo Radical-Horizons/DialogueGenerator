@@ -356,10 +356,19 @@ describe('SettingsPage — Notion et GDD', () => {
   })
 
   it('sync reprenable : REPRISE dans la colonne et bannière dans le bloc Notion', async () => {
+    setUser('admin')
     vi.mocked(getGddFullSyncCheckpoint).mockResolvedValue({ ...CHECKPOINT, resumable: true, checkpoint_status: 'resumable' })
     renderPage('/reglages?section=notion')
     expect(await screen.findByTestId('settings-notion-resume')).toHaveTextContent('Reprendre la sync')
     expect(screen.getByTestId('settings-nav-notion-sub')).toHaveTextContent('REPRISE')
+  })
+
+  it("un auteur n'est pas invité à reprendre une sync qu'il ne peut pas lancer", async () => {
+    setUser('writer')
+    vi.mocked(getGddFullSyncCheckpoint).mockResolvedValue({ ...CHECKPOINT, resumable: true, checkpoint_status: 'resumable' })
+    renderPage('/reglages?section=notion')
+    await waitFor(() => expect(screen.getByTestId('settings-nav-notion-sub')).toHaveTextContent('333 FICHES'))
+    expect(screen.queryByTestId('settings-notion-resume')).toBeNull()
   })
 
   it('Contexte : type de fiche, détection de tous les champs, essentiels et tout sélectionner', async () => {

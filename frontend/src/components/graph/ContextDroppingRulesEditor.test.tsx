@@ -4,10 +4,11 @@
  * - sauvegarde PUT avec payload cohérent
  * - non-régression états slop / juge LLM
  */
-import { describe, it, expect, beforeEach, vi } from 'vitest'
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { ContextDroppingRulesEditor } from './ContextDroppingRulesEditor'
+import { signInAs, signOut } from '../../testFixtures/accounts'
 import type { ContextDroppingRules } from '../../types/graph'
 
 vi.mock('../../api/graph', () => ({
@@ -32,6 +33,30 @@ describe('ContextDroppingRulesEditor', () => {
     vi.mocked(graphAPI.getContextDroppingRules).mockReset()
     vi.mocked(graphAPI.putContextDroppingRules).mockReset()
     onClose.mockReset()
+    signInAs('admin')
+  })
+  afterEach(signOut)
+
+  it('un auteur lit les règles communes : champs inactifs, rien à sauvegarder', async () => {
+    signInAs('writer')
+    vi.mocked(graphAPI.getContextDroppingRules).mockResolvedValue({ ...DEFAULT_RULES, rules_profile: 'light' })
+    render(<ContextDroppingRulesEditor onClose={onClose} />)
+
+    await waitFor(() => expect(screen.getByRole('combobox', { name: /profil/i })).toHaveValue('light'))
+    expect(screen.getByRole('combobox', { name: /profil/i })).toBeDisabled()
+    expect(screen.getByText(/seul l'administrateur les change/)).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /sauvegarder/i })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /fermer/i })).toBeEnabled()
+  })
+
+  it("un auteur règle les règles de son template", async () => {
+    signInAs('writer')
+    const onChange = vi.fn()
+    render(<ContextDroppingRulesEditor persist={false} value={DEFAULT_RULES} onChange={onChange} />)
+
+    await userEvent.selectOptions(screen.getByRole('combobox', { name: /profil/i }), 'light')
+    expect(onChange).toHaveBeenCalledWith(expect.objectContaining({ rules_profile: 'light' }))
+    expect(screen.queryByText(/administrateur/)).not.toBeInTheDocument()
   })
 
   it("appelle GET a l'ouverture et affiche les valeurs chargees", async () => {

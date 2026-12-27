@@ -2,13 +2,17 @@
  * Éditeur de règles anti-context-dropping (Story 4.10 — FR45).
  *
  * Permet de configurer : profil de tolérance, informations obligatoires,
- * surcharges par type de dialogue.
+ * surcharges par type de dialogue. Les règles enregistrées valent pour tous les auteurs :
+ * l'administrateur les change, un auteur les lit. Celles d'un template restent à son auteur.
  */
 import { useCallback, useEffect, useState } from 'react'
 import * as graphAPI from '../../api/graph'
 import { getErrorMessage } from '../../types/errors'
 import type { ContextDroppingRules, DialogueTypeRuleOverride } from '../../types/graph'
 import { theme } from '../../theme'
+import { useAuthStore } from '../../store/authStore'
+import { selectIsActiveAdmin } from '../../store/authSelectors'
+import { AdminOnlyNote } from '../shared/AdminOnlyNote'
 import { DEFAULT_CONTEXT_DROPPING_RULES } from '../../utils/contextDroppingOverlay'
 
 export interface ContextDroppingRulesEditorProps {
@@ -26,6 +30,8 @@ export function ContextDroppingRulesEditor({
   onChange,
 }: ContextDroppingRulesEditorProps) {
   const isControlled = persist === false
+  const isAdmin = useAuthStore(selectIsActiveAdmin)
+  const canChange = isControlled || isAdmin
   const [internalRules, setInternalRules] = useState<ContextDroppingRules>(
     value ?? DEFAULT_CONTEXT_DROPPING_RULES,
   )
@@ -33,6 +39,7 @@ export function ContextDroppingRulesEditor({
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [saved, setSaved] = useState(false)
+  const locked = loading || !canChange
 
   const rules = isControlled ? (value ?? DEFAULT_CONTEXT_DROPPING_RULES) : internalRules
 
@@ -166,7 +173,7 @@ export function ContextDroppingRulesEditor({
           value={rules.rules_profile}
           onChange={(e) => setProfile(e.target.value as 'strict' | 'light')}
           aria-label="Profil"
-          disabled={loading}
+          disabled={locked}
           style={{
             width: '100%',
             padding: '4px 8px',
@@ -187,7 +194,7 @@ export function ContextDroppingRulesEditor({
         items={rules.mandatory_info}
         onAdd={addMandatoryInfo}
         onRemove={removeMandatoryInfo}
-        disabled={loading}
+        disabled={locked}
       />
 
       {/* ── Règles par type de dialogue ────────────────────────────────────── */}
@@ -195,8 +202,12 @@ export function ContextDroppingRulesEditor({
         overrides={rules.dialogue_type_overrides}
         onAdd={addTypeOverride}
         onRemove={removeTypeOverride}
-        disabled={loading}
+        disabled={locked}
       />
+
+      {!canChange && (
+        <AdminOnlyNote>Règles communes à tous les auteurs : seul l&apos;administrateur les change.</AdminOnlyNote>
+      )}
 
       {!isControlled && (
       <div style={{ display: 'flex', gap: 8, marginTop: 16, justifyContent: 'flex-end' }}>
@@ -207,14 +218,16 @@ export function ContextDroppingRulesEditor({
         >
           Fermer
         </button>
-        <button
-          onClick={handleSave}
-          disabled={loading || saving}
-          className="dg-btn-primary"
-          style={{ fontSize: 12, padding: '4px 12px', borderRadius: 4 }}
-        >
-          {saving ? 'Sauvegarde…' : 'Sauvegarder'}
-        </button>
+        {canChange && (
+          <button
+            onClick={handleSave}
+            disabled={loading || saving}
+            className="dg-btn-primary"
+            style={{ fontSize: 12, padding: '4px 12px', borderRadius: 4 }}
+          >
+            {saving ? 'Sauvegarde…' : 'Sauvegarder'}
+          </button>
+        )}
       </div>
       )}
     </div>

@@ -2,7 +2,7 @@
  * Panneau sync des catégories GDD depuis Notion (FR18).
  *
  * La logique vit dans les hooks `useGddNotionSync*`, l'affichage dans les blocs `GddNotionSync*` ;
- * ce composant les relie.
+ * ce composant les relie. L'administrateur règle et lance ; un auteur lit l'état et exporte le GDD.
  */
 import { useCallback } from 'react'
 import {
@@ -17,7 +17,10 @@ import { useGddNotionSyncCheckpoint } from '../../hooks/useGddNotionSyncCheckpoi
 import { useGddNotionSyncArchives } from '../../hooks/useGddNotionSyncArchives'
 import { useGddNotionSyncPreview } from '../../hooks/useGddNotionSyncPreview'
 import { useGddNotionSyncRun } from '../../hooks/useGddNotionSyncRun'
+import { useAuthStore } from '../../store/authStore'
+import { selectIsActiveAdmin } from '../../store/authSelectors'
 import { theme } from '../../theme'
+import { AdminOnlyNote } from '../shared/AdminOnlyNote'
 import { GddNotebooklmExportBlock } from './GddNotebooklmExportBlock'
 import { GddNotionSyncArchivesTable } from './GddNotionSyncArchivesTable'
 import { GddNotionSyncCheckpointPanel } from './GddNotionSyncCheckpointPanel'
@@ -36,6 +39,7 @@ export interface GddNotionSyncSectionProps {
 }
 
 export function GddNotionSyncSection({ onCheckpointDiskChanged }: GddNotionSyncSectionProps) {
+  const canSync = useAuthStore(selectIsActiveAdmin)
   const { phase, userMessage, outcomeTone, run, resetMessage } = useGddNotionSyncUi()
   const settings = useGddNotionSyncConfig(phase)
   const { config, configLoadError, serverStatus, perimeterSaving, refreshStatus } = settings
@@ -103,20 +107,28 @@ export function GddNotionSyncSection({ onCheckpointDiskChanged }: GddNotionSyncS
           selon <code style={{ fontSize: '0.85em' }}>settings.json</code>. Le token n&apos;est jamais
           renvoyé par l&apos;API.
         </p>
-        <p
-          style={{
-            margin: '0 0 1rem 0',
-            color: theme.text.secondary,
-            fontSize: '0.88rem',
-            lineHeight: 1.45,
-          }}
-        >
-          <strong style={{ color: theme.text.primary }}>Sync complète</strong> interrompue (onglet fermé,
-          navigateur quitté, erreur réseau) : rouvrez <strong style={{ color: theme.text.primary }}>Réglages</strong>{' '}
-          → <strong style={{ color: theme.text.primary }}>Notion et GDD</strong>, puis{' '}
-          <strong style={{ color: theme.text.primary }}>Reprendre la sync</strong> — le serveur conserve le
-          checkpoint et le staging tant que vous n&apos;annulez pas.
-        </p>
+        {canSync ? (
+          <p
+            style={{
+              margin: '0 0 1rem 0',
+              color: theme.text.secondary,
+              fontSize: '0.88rem',
+              lineHeight: 1.45,
+            }}
+          >
+            <strong style={{ color: theme.text.primary }}>Sync complète</strong> interrompue (onglet fermé,
+            navigateur quitté, erreur réseau) : rouvrez <strong style={{ color: theme.text.primary }}>Réglages</strong>{' '}
+            → <strong style={{ color: theme.text.primary }}>Notion et GDD</strong>, puis{' '}
+            <strong style={{ color: theme.text.primary }}>Reprendre la sync</strong> — le serveur conserve le
+            checkpoint et le staging tant que vous n&apos;annulez pas.
+          </p>
+        ) : (
+          <div style={{ marginBottom: '1rem' }}>
+            <AdminOnlyNote>
+              Seul l&apos;administrateur règle et lance cette synchronisation. Une fiche s&apos;actualise depuis son écran.
+            </AdminOnlyNote>
+          </div>
+        )}
 
         <GddNotebooklmExportBlock disabled={busy || !config || perimeter.sources.length === 0} />
 
@@ -128,37 +140,41 @@ export function GddNotionSyncSection({ onCheckpointDiskChanged }: GddNotionSyncS
 
         {config && <GddNotionSyncConfigSummary config={config} perimeter={perimeter} />}
 
-        <GddNotionSyncSettingsForm
-          settings={settings}
-          perimeter={perimeter}
-          preview={preview}
-          runGddSync={runGddSync}
-          busy={busy}
-          syncDisabled={syncDisabled}
-          onSave={handleSaveSettings}
-        />
+        {canSync && (
+          <>
+            <GddNotionSyncSettingsForm
+              settings={settings}
+              perimeter={perimeter}
+              preview={preview}
+              runGddSync={runGddSync}
+              busy={busy}
+              syncDisabled={syncDisabled}
+              onSave={handleSaveSettings}
+            />
 
-        <GddNotionSyncRunActions
-          config={config}
-          checkpoint={checkpointState.checkpoint}
-          perimeter={perimeter}
-          run={run}
-          runGddSync={runGddSync}
-          busy={busy}
-          tokenMissing={tokenMissing}
-          syncDisabled={syncDisabled}
-        />
+            <GddNotionSyncRunActions
+              config={config}
+              checkpoint={checkpointState.checkpoint}
+              perimeter={perimeter}
+              run={run}
+              runGddSync={runGddSync}
+              busy={busy}
+              tokenMissing={tokenMissing}
+              syncDisabled={syncDisabled}
+            />
 
-        <GddNotionSyncCheckpointPanel
-          state={checkpointState}
-          partialErrors={serverStatus?.partial_errors ?? []}
-          runGddSync={runGddSync}
-          busy={busy}
-          syncDisabled={syncDisabled}
-          onCheckpointDiskChanged={onCheckpointDiskChanged}
-        />
+            <GddNotionSyncCheckpointPanel
+              state={checkpointState}
+              partialErrors={serverStatus?.partial_errors ?? []}
+              runGddSync={runGddSync}
+              busy={busy}
+              syncDisabled={syncDisabled}
+              onCheckpointDiskChanged={onCheckpointDiskChanged}
+            />
 
-        <GddNotionSyncArchivesTable state={archivesState} busy={busy} />
+            <GddNotionSyncArchivesTable state={archivesState} busy={busy} />
+          </>
+        )}
 
         <GddNotionSyncServerStatus settings={settings} />
       </div>

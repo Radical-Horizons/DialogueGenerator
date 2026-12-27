@@ -2,7 +2,7 @@
 
 ## Rôle
 
-Le backend peut **télécharger le GDD depuis Notion** et l’écrire sous `data/GDD_categories/` (fichiers JSON ou répertoires de shards), puis rafraîchir le `ContextBuilder` en mémoire. L’UI expose la configuration et le déclenchement ; l’API REST est utilisable par des scripts (même contrainte **JWT** que le reste de l’API).
+Le backend peut **télécharger le GDD depuis Notion** et l’écrire sous `data/GDD_categories/` (fichiers JSON ou répertoires de shards), puis rafraîchir le `ContextBuilder` en mémoire. L’UI expose la configuration et le déclenchement ; l’API REST est utilisable par des scripts (même contrainte **JWT** que le reste de l’API). Régler et lancer demandent un compte administrateur ; un auteur peut actualiser une fiche (`POST …/sync-entity`).
 
 ## Fichiers et chemins
 
