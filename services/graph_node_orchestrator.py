@@ -49,6 +49,7 @@ from services.generation_intention import record_node_intention
 from services.llm_call_provenance import capture_llm_calls, link_nodes_to_calls
 from services.graph_prompt_context import GraphPromptContextFactory, PromptRenderer
 from services.json_renderer.unity_json_renderer import UnityJsonRenderer
+from services.prompt_settings import PromptSettings
 from services.scene_slots import OPENING_NODE_ID
 from services.unity_dialogue_generation_service import (
     UnityDialogueGenerationService,
@@ -278,6 +279,7 @@ class GraphNodeOrchestrator:
         llm_model_identifier: Optional[str],
         max_context_tokens: Optional[int] = None,
         game_rules: Optional[str] = None,
+        prompt_settings: Optional[PromptSettings] = None,
     ) -> Optional[PromptRenderer]:
         """Contexte GDD + catalogues résolus une fois pour tous les appels de la requête.
 
@@ -295,6 +297,7 @@ class GraphNodeOrchestrator:
             narrative_tags=narrative_tags,
             author_profile=author_profile,
             game_rules=game_rules,
+            prompt_settings=prompt_settings,
             llm_model_identifier=llm_model_identifier,
             max_context_tokens=max_context_tokens or Defaults.CONTEXT_TOKENS,
         )
@@ -324,6 +327,7 @@ class GraphNodeOrchestrator:
         max_context_tokens: Optional[int] = None,
         target_outcome: Optional[str] = None,
         game_rules: Optional[str] = None,
+        prompt_settings: Optional[PromptSettings] = None,
         allow_partial: bool = True,
     ) -> GenerationResult:
         """Point d'entrée unique – dispatche vers le bon mode de génération.
@@ -333,6 +337,7 @@ class GraphNodeOrchestrator:
         ``target_outcome`` n'écrit que cette issue d'un choix testé (ou d'une barre de test).
         ``game_rules`` et ``system_prompt_override`` viennent des Réglages (story 20.27) ;
         une surcharge vide vaut le prompt système du serveur.
+        ``prompt_settings`` : champs des fiches, organisation, vocabulaire et guides des Réglages.
         ``allow_partial`` à False (« tous les choix » seulement) : la première réponse en échec
         arrête les appels des autres et lève son erreur.
 
@@ -374,6 +379,7 @@ class GraphNodeOrchestrator:
             llm_model_identifier=llm_model_identifier,
             max_context_tokens=max_context_tokens,
             game_rules=game_rules,
+            prompt_settings=prompt_settings,
         )
         render_prompt = _with_dialogue_reference(
             render_prompt,

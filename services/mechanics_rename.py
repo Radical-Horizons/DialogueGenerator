@@ -28,7 +28,7 @@ from services.dialogue_access import DialogueAccessDeniedError
 from services.scene_files import DialogueNotFoundError, DialogueRevisionConflictError
 from utils.text_folding import comparable_name
 from services.trait_gender_aliases import gender_aliases
-from services.unity_export_normalizer import split_legacy_condition
+from services.unity_export_normalizer import UNITY_FLAG_ID, split_legacy_condition
 
 MechanicKind = Literal["trait", "skill", "flag"]
 
@@ -39,8 +39,6 @@ OccurrenceField = Literal[
 # Longueur de l'extrait d'une réplique (en caractères Unicode, comme ``Array.from`` du front).
 EXCERPT_MAX = 80
 
-#: Format de ``consequences.flag`` dans le schéma Unity.
-_POSED_FLAG = re.compile(r"^[A-Z][A-Z0-9_]*$")
 _WHITESPACE = re.compile(r"\s+")
 
 logger = logging.getLogger(__name__)
@@ -460,13 +458,13 @@ def skill_catalog_names(entries: Iterable[Any]) -> List[CatalogName]:
 def flag_catalog_names(definitions: Iterable[Mapping[str, Any]]) -> List[CatalogName]:
     """Flags du catalogue qu'une réplique peut poser, désignés par leur id.
 
-    Un renommage touche aussi les flags posés (``consequences.flag``), que le schéma Unity n'accepte
-    qu'en majuscules : un flag du GDD (``Flag_lieu_…``) n'est donc pas une cible.
+    Un renommage touche aussi les flags posés (``consequences.flag``) : un flag dont le jeu refuse
+    l'identifiant (``UNITY_FLAG_ID``) n'est donc pas une cible.
     """
     names: List[CatalogName] = []
     for definition in definitions:
         flag_id = str(definition.get("id") or "").strip()
-        if _POSED_FLAG.match(flag_id):
+        if UNITY_FLAG_ID.match(flag_id):
             names.append(CatalogName(value=flag_id, names=(flag_id,)))
     return names
 

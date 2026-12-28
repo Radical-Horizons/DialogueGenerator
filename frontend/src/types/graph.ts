@@ -45,12 +45,22 @@ export interface ExportPreviewResponse {
   validation: ValidateSchemaResponse
 }
 
+/** Contenu du prompt (miroir de `services/prompt_settings.py`), réglé dans Modèles et budget, et Notion et GDD. */
+export interface PromptSettings {
+  /** Champs gardés dans une fiche entière, par type ; type absent : toute la fiche. */
+  field_configs?: Record<string, string[]>
+  organization_mode?: 'default' | 'narrative' | 'minimal'
+  /** Termes du vocabulaire envoyés, par niveau. */
+  vocabulary_config?: Record<string, 'all' | 'auto' | 'none'>
+  include_narrative_guides?: boolean
+}
+
 /**
  * Réglages d'un appel du graphe : budget de la fiche de scène et raisonnement de session (story
  * 20.25), puis règles du jeu, prompt système et longueur maximale de Réglages › Modèles et budget
  * (story 20.27 lot C). Absents = défauts du serveur et du modèle.
  */
-export interface GraphCallSettings {
+export interface GraphCallSettings extends PromptSettings {
   max_context_tokens?: number
   reasoning_effort?: ReasoningEffort
   game_rules?: string

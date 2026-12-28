@@ -30,6 +30,7 @@ describe('buildSceneOptimizeRequest', () => {
     useContextConfigStore.setState({
       fieldConfigs: { character: ['Nom', 'Occupation'], location: [] },
       essentialFields: { character: ['Résumé', 'Nom'] },
+      narrowedFields: { character: true },
       organization: 'narrative',
       contextOptimizationPinnedKeys: ['characters:Grish'],
       contextOptimizationStrategy: 'aggressive',
@@ -59,7 +60,7 @@ describe('buildSceneOptimizeRequest', () => {
       narrative_tags: ['tension'],
       vocabulary_config: { Mondialement: 'all' },
       include_narrative_guides: false,
-      field_configs: { character: ['Résumé', 'Nom', 'Occupation'], location: [] },
+      field_configs: { character: ['Résumé', 'Nom', 'Occupation'] },
       organization_mode: 'narrative',
       optimization_rules: {
         pinned_entity_keys: ['characters:Grish'],

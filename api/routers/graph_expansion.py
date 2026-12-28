@@ -114,6 +114,7 @@ def _estimate_tree_cost_usd(
         max_context_tokens=request_data.max_context_tokens,
         system_prompt_override=request_data.system_prompt_override,
         game_rules=request_data.game_rules,
+        prompt_settings=request_data.prompt_settings(),
     )
     prompt_tokens, written_tokens = token_service.estimate_tokens(representative_prompt, model_id)
     completion_tokens_per_node = expected_completion_tokens(
@@ -321,8 +322,7 @@ async def expand_tree(
                     player_character_id=request_data.player_character_id,
                     llm_model_identifier=llm_model,
                     scene_type=request_data.scene_type,
-                    include_narrative_guides=request_data.include_narrative_guides,
-                    organization_mode=request_data.organization_mode,
+                    prompt_settings=request_data.prompt_settings(),
                     max_context_tokens=request_data.max_context_tokens,
                     choices_mode=request_data.choices_mode,
                     allow_partial=request_data.allow_partial,

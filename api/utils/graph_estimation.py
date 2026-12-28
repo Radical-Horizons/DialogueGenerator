@@ -27,6 +27,7 @@ from services.graph_prompt_context import (
     MemoizedPromptContextFactory,
 )
 from services.llm_pricing_service import LLMPricingService
+from services.prompt_settings import PromptSettings
 from services.scene_dramatis import SceneDramatis, resolve_scene_dramatis
 from services.token_estimation_service import TokenEstimationService, expected_completion_tokens
 
@@ -64,6 +65,7 @@ def build_graph_prompt_for_estimate(
     max_context_tokens: Optional[int] = None,
     system_prompt_override: Optional[str] = None,
     game_rules: Optional[str] = None,
+    prompt_settings: Optional[PromptSettings] = None,
 ) -> GraphEstimatePrompt:
     """Construit le prompt d'une suite sans appel LLM (estimation, budget, aperçu).
 
@@ -115,6 +117,7 @@ def build_graph_prompt_for_estimate(
             narrative_tags=narrative_tags,
             author_profile=author_profile,
             game_rules=game_rules,
+            prompt_settings=prompt_settings,
             llm_model_identifier=model_id,
             max_context_tokens=max_context_tokens or Defaults.CONTEXT_TOKENS,
         )
@@ -213,6 +216,7 @@ def build_request_prompt(
         max_context_tokens=request_data.max_context_tokens,
         system_prompt_override=request_data.system_prompt_override,
         game_rules=request_data.game_rules,
+        prompt_settings=request_data.prompt_settings(),
     )
 
 

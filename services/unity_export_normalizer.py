@@ -37,26 +37,28 @@ EDITOR_ONLY_CHOICE_FIELDS = frozenset({INTENDED_END_FIELD})
 
 _NULLABLE_INT_FIELDS = ("influenceDelta", "respectDelta")
 _OPTIONAL_STRING_FIELDS = ("condition",)
-_UNITY_FLAG_TOKEN = re.compile(r"^[A-Z][A-Z0-9_]*$")
+#: Identifiants de flag que le catalogue du jeu admet (``FlagCatalog.IdFormat``, projet Unity).
+UNITY_FLAG_ID = re.compile(r"^([A-Z][A-Z0-9_]*|Flag_[a-z0-9_]+)$")
 _EXPRESSION_OPERATOR = re.compile(r"[<>=!&|]")
 
 
 def normalize_unity_flag_token(raw: str) -> str:
-    """Normalise un identifiant de flag Unity en ``SCREAMING_SNAKE_CASE``.
+    """Normalise un identifiant de flag que le jeu n'admet pas en ``SCREAMING_SNAKE_CASE``.
 
-    Accepte les formes legacy générées par le LLM (ex. ``FLAG_rencontre_valkazer_init``)
-    et les préfixes ``NOT `` pour les conditions de choix.
+    Un flag du GDD (``Flag_lieu_…``) reste tel quel : le jeu distingue les majuscules, le mettre en
+    majuscules en poserait un autre que celui que lisent les conditions. Accepte les formes legacy
+    générées par le LLM (ex. ``FLAG_rencontre_valkazer_init``) et les préfixes ``NOT `` pour les conditions de choix.
 
     Args:
         raw: Valeur brute ``flag`` ou ``condition``.
 
     Returns:
-        Token conforme au schéma Unity ``^[A-Z][A-Z0-9_]*$`` (éventuellement préfixé ``NOT ``).
+        Token conforme à ``UNITY_FLAG_ID`` (éventuellement préfixé ``NOT ``).
     """
     value = raw.strip()
     if not value:
         return value
-    if _UNITY_FLAG_TOKEN.match(value):
+    if UNITY_FLAG_ID.match(value):
         return value
 
     not_prefix = ""
@@ -65,7 +67,7 @@ def normalize_unity_flag_token(raw: str) -> str:
         not_prefix = "NOT "
         body = body[4:].strip()
 
-    if _UNITY_FLAG_TOKEN.match(body):
+    if UNITY_FLAG_ID.match(body):
         return not_prefix + body
 
     # Translittérer d'abord : sinon la lettre accentuée disparaît (« RéparationImparfaite » → R_PARATIONIMPARFAITE).

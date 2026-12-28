@@ -11,6 +11,7 @@ _LEVEL_LABELS = {
     "Régionalement": "régional",
     "Localement": "local",
     "Communautaire": "communautaire",
+    "Intra-spécifique": "propre à une espèce",
     "Occulte": "occulte",
 }
 

@@ -69,10 +69,12 @@ class TestNotionImportService:
                 "id": "page1",
                 "properties": {
                     "Terme": {"type": "title", "title": [{"plain_text": "Test"}]},
-                    "Définition": {"type": "rich_text", "rich_text": [{"plain_text": "Definition"}]},
-                    "Popularité": {"type": "select", "select": {"name": "Mondialement"}},
-                    "Catégorie": {"type": "select", "select": {"name": "Géographie"}},
-                    "Type": {"type": "rich_text", "rich_text": []},
+                    "Description Perçu": {"type": "rich_text", "rich_text": [{"plain_text": "Vu de loin"}]},
+                    "Description Identifié": {"type": "rich_text", "rich_text": [{"plain_text": "Definition"}]},
+                    "Description Compris": {"type": "rich_text", "rich_text": [{"plain_text": "Le secret"}]},
+                    "Scope": {"type": "select", "select": {"name": "Intra-spécifique"}},
+                    "Domaine": {"type": "select", "select": {"name": "Lieu"}},
+                    "Type linguistique": {"type": "select", "select": {"name": "Néologisme"}},
                     "Origine": {"type": "rich_text", "rich_text": []}
                 }
             }
@@ -82,8 +84,14 @@ class TestNotionImportService:
         
         assert isinstance(result, list)
         assert len(result) == 1
-        assert result[0]["term"] == "Test"
-        assert result[0]["definition"] == "Definition"
+        assert result[0] == {
+            "term": "Test",
+            "definition": "Definition",
+            "popularité": "Intra-spécifique",
+            "category": "Lieu",
+            "type": "Néologisme",
+            "origin": "",
+        }
         mock_notion_api_client.query_database.assert_called_once()
     
     @pytest.mark.asyncio

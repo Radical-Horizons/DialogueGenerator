@@ -33,7 +33,7 @@ Images : [Images des fiches](fiches-et-contexte.md#images-des-fiches).
 
 - Modèle par défaut (aussi **MODÈLE** dans la barre d'état d'une scène).
 - **BUDGET LLM** : Dépense IA du mois, remise à zéro chaque mois. Génération refusée si la dépense et le coût estimé atteignent le quota. Quota en dollars (0 : aucun plafond), réglé par l'administrateur. Écriture sans IA toujours possible.
-- **ORGANISATION DU PROMPT** : Ordre des champs dans « Prévisualiser le contexte » et dans le calcul d'Optimiser. Les générations de scène utilisent toujours Narratif.
+- **ORGANISATION DU PROMPT** : Ordre des champs d'une fiche dans le prompt des générations.
   - **Mode d'organisation** : Par défaut : ordre de la configuration. Narratif : identité, caractérisation, voix, histoire, mécaniques. Minimal : champs essentiels seulement.
 - **PROMPTS** : Emplacement des fichiers de prompt sur le serveur. Cliquer sur un chemin pour le copier.
 - **USAGE IA** : Appels au modèle de toute l'équipe : durée, échecs et coût, par période, modèle et compte.
@@ -54,9 +54,9 @@ Raisonnement : [tiroir Contexte](fiches-et-contexte.md#ce-que-le-modele-saura-le
 ## Notion et GDD
 
 - Synchronisation des fiches (administrateur, token Notion requis). Actualiser une seule fiche : [Fiches du GDD](fiches-et-contexte.md#l-ecran-fiches-du-gdd).
-- **CONTEXTE** : Champs des fiches lus par « Prévisualiser le contexte » et Optimiser. Sans effet sur les générations de scène.
-- **MÉTADONNÉES** : Métadonnées des fiches lues par « Prévisualiser le contexte » et Optimiser. Sans effet sur les générations de scène.
-- **VOCABULAIRE & GUIDES** : Lus par le calcul d'Optimiser. Générations de scène : guides toujours envoyés, vocabulaire jamais. Choix gardé dans ce navigateur. Synchronisation : administrateur.
+- **CONTEXTE** : Champs envoyés d'une fiche entière. Champs essentiels toujours envoyés. Sans effet sur un extrait ou sur des passages choisis par la recherche.
+- **MÉTADONNÉES** : Métadonnées envoyées d'une fiche entière. Sans effet sur un extrait ou sur des passages choisis par la recherche.
+- **VOCABULAIRE & GUIDES** : Termes et guides ajoutés au prompt des générations. Automatique : seulement les termes cités dans les fiches envoyées. Choix gardé dans ce navigateur. Synchronisation : administrateur.
 - **Réinitialiser** : configuration par défaut des champs, de l'organisation du prompt et de l'optimisation du contexte.
 
 ## Sauvegardes

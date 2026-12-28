@@ -44,7 +44,7 @@ PJ possédé : Uresaïr, Vethraak ou Eonundé. Le PNJ qui parle n'y change rien.
 - **Condition d'entrée** d'une réplique (**ENTRÉE**) : Flag ou réputation exigé pour afficher la réplique en jeu. Vide : toujours atteignable. Vue Jouer : condition signalée, réplique jouée quand même.
 - **Flag posé** d'une réplique (**POSE**) : Flag mis à vrai quand la réplique est jouée. Pour un compteur ou un flag à états, utiliser un effet de réponse.
 
-Flag posé, au catalogue mais refusé (Unity n'accepte ici que des majuscules, des chiffres et _) : le poser par un effet de réponse et l'ajouter dans **Flags du dialogue** (**fiche de scène ▾**).
+Flag posé, au catalogue mais refusé (compteur, flag à états, ou nom que le jeu refuse) : passer par un effet de réponse, après ajout dans **Flags du dialogue** (**fiche de scène ▾**).
 
 « Condition (ancien format) » : lecture et retrait seulement.
 

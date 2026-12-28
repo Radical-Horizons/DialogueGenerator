@@ -198,7 +198,7 @@ describe('TextCardNode — lentille Technique (story 20.9 lot B)', () => {
     expect(at(pose())).toBe(stops.length - 1)
   })
 
-  it('critère : POSE au clavier, « met_grish » → MET_GRISH écrit, pied « POSE MET_GRISH », ÉCHAP rend le focus à POSE', () => {
+  it('critère : POSE au clavier, « MET_GRISH » écrit, pied « POSE MET_GRISH », ÉCHAP rend le focus à POSE', () => {
     renderStoreCard()
     pose().focus()
     fireEvent.click(pose())
@@ -207,7 +207,7 @@ describe('TextCardNode — lentille Technique (story 20.9 lot B)', () => {
     expect(within(popover).getByText(/^Mécaniques — réplique, Ouverture$/i)).toBeInTheDocument()
     expect(flagField()).toHaveFocus()
     expect(flagField()).toHaveAttribute('data-store-undo')
-    fireEvent.change(flagField(), { target: { value: 'met_grish' } })
+    fireEvent.change(flagField(), { target: { value: 'MET_GRISH' } })
     expect(flagField()).toHaveValue('MET_GRISH')
     expect(storeData().consequences).toEqual({ flag: 'MET_GRISH' })
     expect(screen.getByTestId('line-mechanics-footer')).toHaveTextContent('ENREGISTRÉ AU FIL DE LA SAISIE')
@@ -227,10 +227,10 @@ describe('TextCardNode — lentille Technique (story 20.9 lot B)', () => {
     expect(screen.getByTestId('line-mechanics-footer')).toHaveTextContent('FLAG INVALIDE — ENREGISTRÉ : A')
   })
 
-  it('« met-» : le pied nomme le flag réellement enregistré, « MET »', () => {
+  it('« MET-» : le pied nomme le flag réellement enregistré, « MET »', () => {
     renderStoreCard()
     fireEvent.click(pose())
-    for (const value of ['m', 'me', 'met', 'met-']) fireEvent.change(flagField(), { target: { value } })
+    for (const value of ['M', 'ME', 'MET', 'MET-']) fireEvent.change(flagField(), { target: { value } })
     expect(flagField()).toHaveValue('MET-')
     expect(storeData().consequences).toEqual({ flag: 'MET' })
     expect(screen.getByTestId('line-mechanics-footer')).toHaveTextContent('FLAG INVALIDE — ENREGISTRÉ : MET')
@@ -254,7 +254,7 @@ describe('TextCardNode — lentille Technique (story 20.9 lot B)', () => {
       expect(storeData()).not.toHaveProperty('consequences')
       expect(flagField()).toHaveAttribute('aria-invalid', 'true')
       expect(screen.getByRole('alert')).toHaveTextContent(
-        "« CADRAN_EMPORTX » n'est ni au catalogue des flags ni dans les flags du dialogue : saisie refusée.",
+        "« cadran_emportx » n'est ni au catalogue des flags ni dans les flags du dialogue : saisie refusée.",
       )
       expect(screen.getByTestId('line-mechanics-footer')).toHaveTextContent('FLAG HORS CATALOGUE — ENREGISTRÉ : aucun flag')
       fireEvent.click(screen.getByRole('button', { name: 'CADRAN_EMPORTE' }))
@@ -271,10 +271,16 @@ describe('TextCardNode — lentille Technique (story 20.9 lot B)', () => {
     }
   })
 
-  it('story 11.3 : flag du catalogue en minuscules, refusé par Unity ici : le refus et le geste, rien d’écrit', async () => {
+  it('flag du GDD (`Flag_…`) : posé sous le nom du catalogue ; compteur, flag à états ou nom que le jeu refuse : la raison, rien d’écrit', async () => {
+    const flag = (id: string, semanticType: string) => ({ id, label: id, type: 'bool', semanticType })
     vi.mocked(listFlags).mockResolvedValueOnce({
-      flags: [{ id: 'Flag_porte_ouverte', label: 'Porte ouverte', type: 'bool', semanticType: 'bool' }],
-      total: 1,
+      flags: [
+        flag('Flag_porte_ouverte', 'bool'),
+        flag('Flag_Épreuve', 'bool'),
+        flag('Flag_dette', 'compteur'),
+        flag('Flag_humeur_grish', 'enum'),
+      ],
+      total: 4,
     } as never)
     flagCatalogResource.reset()
     await act(async () => {
@@ -284,22 +290,23 @@ describe('TextCardNode — lentille Technique (story 20.9 lot B)', () => {
       setData({ ...baseData, consequences: { flag: 'MET' } })
       renderStoreCard()
       fireEvent.click(pose())
-      for (const saisie of ['Flag_porte_ouverte', 'FLAG_PORTE_OUVERTE']) {
-        fireEvent.change(flagField(), { target: { value: saisie } })
-        expect(screen.getByRole('alert')).toHaveTextContent(
-          "« Flag_porte_ouverte » est au catalogue, mais Unity n'accepte ici que des majuscules, des chiffres et _. Le poser par un effet de réponse et l'ajouter dans « Flags du dialogue ».",
-        )
+      const offered = Array.from(linePopover()!.querySelectorAll('datalist option')).map((o) => o.getAttribute('value'))
+      expect(offered).toEqual(['Flag_porte_ouverte'])
+      for (const [typed, reason] of [
+        ['Flag_dette', '« Flag_dette » est un compteur, il faut ici un flag vrai ou faux. Passer par un effet de réponse'],
+        ['flag_humeur_grish', '« Flag_humeur_grish » est un flag à états, il faut ici un flag vrai ou faux.'],
+        ['Flag_Épreuve', 'Le jeu refuse ici le nom « Flag_Épreuve »'],
+      ]) {
+        fireEvent.change(flagField(), { target: { value: typed } })
+        expect(screen.getByRole('alert')).toHaveTextContent(reason)
         expect(screen.getByTestId('line-mechanics-footer')).toHaveTextContent('FLAG REFUSÉ — NON ENREGISTRÉ')
-        fireEvent.blur(flagField())
-        expect(flagField()).toHaveValue('FLAG_PORTE_OUVERTE')
-        expect(screen.getByRole('alert')).toBeInTheDocument()
         expect(storeData().consequences).toEqual({ flag: 'MET' })
       }
-      // Suggestion d'une faute de frappe : même refus, jamais un clic sans effet.
-      fireEvent.change(flagField(), { target: { value: 'FLAG_PORTE_OUVERTA' } })
-      fireEvent.click(screen.getByRole('button', { name: 'Flag_porte_ouverte' }))
-      expect(screen.getByRole('alert')).toHaveTextContent('Le poser par un effet de réponse')
-      expect(storeData().consequences).toEqual({ flag: 'MET' })
+      fireEvent.change(flagField(), { target: { value: 'FLAG_PORTE_OUVERTE' } })
+      fireEvent.blur(flagField())
+      expect(storeData().consequences).toEqual({ flag: 'Flag_porte_ouverte' })
+      expect(flagField()).toHaveValue('Flag_porte_ouverte')
+      expect(screen.queryByRole('alert')).toBeNull()
     } finally {
       flagCatalogResource.reset()
       await act(async () => {
@@ -346,7 +353,7 @@ describe('TextCardNode — lentille Technique (story 20.9 lot B)', () => {
 
     fireEvent.click(pose())
     expect(linePopover()).not.toBeNull()
-    fireEvent.change(flagField(), { target: { value: 'met_grish' } })
+    fireEvent.change(flagField(), { target: { value: 'MET_GRISH' } })
     expect(storeData().consequences).toEqual({ flag: 'MET_GRISH' })
     act(() => useGraphStore.getState().undo())
     expect(storeData()).not.toHaveProperty('consequences')

@@ -20,7 +20,7 @@ interface DefaultSystemPromptApiResponse {
 
 export interface ContextPreviewRequest {
   selected_elements: Record<string, string[]>
-  field_configs: Record<string, string[]>
+  field_configs?: Record<string, string[]>
   organization_mode?: string
   scene_instruction?: string
   max_tokens?: number

@@ -132,8 +132,8 @@ export type ChoiceMechanicsField =
 /** `test` : test porté par la réplique elle-même (ancien format), écrit par le renommage (20.19 lot B). */
 export type NodeMechanicsField = 'visibilityConditions' | 'consequences' | 'test'
 
-/** Format Unity d'un flag posé : majuscules, chiffres et soulignés, une lettre en tête. */
-export const UNITY_FLAG_PATTERN = /^[A-Z][A-Z0-9_]*$/
+/** Identifiants de flag que le catalogue du jeu admet (`FlagCatalog.IdFormat`) : `CADRAN_EMPORTE`, `Flag_lieu_porte_ouverte`. */
+export const UNITY_FLAG_PATTERN = /^([A-Z][A-Z0-9_]*|Flag_[a-z0-9_]+)$/
 
 /** Story 2.9 FR30: filtres de vue graphe (masquage par type, restriction par speaker). */
 export interface GraphFilters {

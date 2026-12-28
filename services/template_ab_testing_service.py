@@ -496,8 +496,6 @@ class TemplateABTestingService:
                 max_choices=max_choices,
                 llm_model_identifier=ModelNames.ECONOMY,
                 scene_type=config.sceneType or None,
-                include_narrative_guides=True,
-                organization_mode="narrative",
                 allow_partial=False,
             )
             nodes, edges = GraphConversionService.unity_json_to_graph(

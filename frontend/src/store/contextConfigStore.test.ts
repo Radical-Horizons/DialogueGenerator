@@ -30,8 +30,9 @@ describe('contextConfigStore', () => {
       },
       essentialFields: {},
       fieldDefaultsInitialized: {},
-      fieldDefaultsVersion: 2,
-      organization: 'default',
+      fieldDefaultsVersion: 3,
+      narrowedFields: {},
+      organization: 'narrative',
       availableFields: {},
       uniqueFieldsByItem: {},
       suggestions: {},
@@ -46,7 +47,7 @@ describe('contextConfigStore', () => {
   it('devrait initialiser avec des valeurs par défaut', () => {
     const store = useContextConfigStore.getState()
     
-    expect(store.organization).toBe('default')
+    expect(store.organization).toBe('narrative')
     expect(store.fieldConfigs).toEqual({
       character: [],
       location: [],
@@ -85,13 +86,13 @@ describe('contextConfigStore', () => {
     
     // Modifier l'état
     store.toggleField('character', 'Nom')
-    store.setOrganization('narrative')
+    store.setOrganization('minimal')
     
     // Réinitialiser
     store.resetToDefault()
     
     expect(store.fieldConfigs.character).toEqual([])
-    expect(store.organization).toBe('default')
+    expect(store.organization).toBe('narrative')
   })
 
   it('devrait sélectionner tous les champs détectés par défaut', async () => {
@@ -239,13 +240,22 @@ describe('champs cochés', () => {
   })
 
   it.each([
-    ['selectAllFields', ['Repli', 'Nom', 'Alignement', 'Résumé', 'Voix']],
-    ['selectEssentialFields', ['Résumé']],
-    ['selectEssentialMetadataFields', ['Nom']],
-  ] as const)('%s : ce type seul, noté comme choisi', (action, paths) => {
+    ['selectAllFields', ['Repli', 'Nom', 'Alignement', 'Résumé', 'Voix'], false],
+    ['selectEssentialFields', ['Résumé'], true],
+    ['selectEssentialMetadataFields', ['Nom'], true],
+  ] as const)('%s : ce type seul, noté comme choisi', (action, paths, narrowed) => {
     state()[action]('character')
     expect(state().fieldConfigs).toEqual({ ...INITIAL.fieldConfigs, character: paths })
     expect(state().fieldDefaultsInitialized).toEqual({ character: true })
+    expect(state().narrowedFields).toEqual({ character: narrowed })
+  })
+
+  it('décocher réduit la fiche, tout recocher la rend entière', () => {
+    state().selectAllFields('character')
+    state().toggleField('character', 'Voix')
+    expect(state().narrowedFields).toEqual({ character: true })
+    state().toggleField('character', 'Voix')
+    expect(state().narrowedFields).toEqual({ character: false })
   })
 
   it('sans champ détecté, les essentiels viennent de la configuration du serveur', () => {
@@ -274,7 +284,8 @@ describe('champs cochés', () => {
         community: [],
       },
       fieldDefaultsInitialized: { character: true, location: false, item: true, species: false, community: false },
-      organization: 'default',
+      narrowedFields: {},
+      organization: 'narrative',
       contextOptimizationPinnedKeys: [],
       contextOptimizationStrategy: 'conservative',
       contextOptimizationProxyThreshold: 50,
@@ -391,6 +402,7 @@ describe('lectures du serveur', () => {
     useContextConfigStore.setState({
       fieldConfigs: { character: ['Voix', 'Résumé'] },
       essentialFields: { character: ['Résumé'] },
+      narrowedFields: { character: true },
       organization: 'narrative',
     })
     mockConfigAPI.previewContext.mockResolvedValueOnce({ preview: 'texte', tokens: 3 })
@@ -435,8 +447,9 @@ describe('copie du poste et du compte', () => {
     await rehydrate({
       fieldConfigs: { character: ['Voix'] },
       fieldDefaultsInitialized: { item: true },
-      fieldDefaultsVersion: 2,
-      organization: 'narrative',
+      narrowedFields: { character: true },
+      fieldDefaultsVersion: 3,
+      organization: 'default',
       contextOptimizationPinnedKeys: ['a', 'a'],
       contextOptimizationStrategy: 'aggressive',
       contextOptimizationProxyThreshold: 900,
@@ -444,7 +457,8 @@ describe('copie du poste et du compte', () => {
     expect(state()).toMatchObject({
       fieldConfigs: { character: ['Voix'], location: [], item: [], species: [], community: [] },
       fieldDefaultsInitialized: { character: true, item: true },
-      organization: 'narrative',
+      narrowedFields: { character: true },
+      organization: 'default',
       contextOptimizationPinnedKeys: ['a'],
       contextOptimizationStrategy: 'aggressive',
       contextOptimizationProxyThreshold: 100,
@@ -461,7 +475,7 @@ describe('copie du poste et du compte', () => {
     expect(state()).toMatchObject({
       fieldConfigs: INITIAL.fieldConfigs,
       fieldDefaultsInitialized: {},
-      fieldDefaultsVersion: 2,
+      fieldDefaultsVersion: 3,
       organization: 'minimal',
       contextOptimizationPinnedKeys: [],
       contextOptimizationStrategy: 'conservative',
@@ -469,14 +483,22 @@ describe('copie du poste et du compte', () => {
     })
   })
 
+  it('version précédente : « Par défaut » n’avait aucun effet, le rendu reste celui des générations', async () => {
+    await rehydrate({ fieldDefaultsVersion: 2, organization: 'default' })
+    expect(state().organization).toBe('narrative')
+    const entry = USER_SETTINGS_REGISTRY.find(({ namespace }) => namespace === 'context')!
+    entry.write({ fieldDefaultsVersion: 2, organization: 'default', fieldConfigs: { character: ['Nom'] } })
+    expect(state()).toMatchObject({ organization: 'narrative', fieldConfigs: INITIAL.fieldConfigs, narrowedFields: {} })
+  })
+
   it('valeur du compte : ses clés remplacent celles du poste, une forme inattendue est ignorée', () => {
     const entry = USER_SETTINGS_REGISTRY.find(({ namespace }) => namespace === 'context')!
     state().setContextOptimizationPinnedKeys(['a'])
-    entry.write({ fieldConfigs: { character: ['Nom'] }, organization: null })
+    entry.write({ fieldDefaultsVersion: 3, fieldConfigs: { character: ['Nom'] }, organization: null })
     entry.write(['pas', 'un', 'objet'])
     expect(state()).toMatchObject({
       fieldConfigs: { character: ['Nom'] },
-      organization: 'default',
+      organization: 'narrative',
       contextOptimizationPinnedKeys: ['a'],
     })
   })
@@ -485,12 +507,13 @@ describe('copie du poste et du compte', () => {
     const queued = vi.spyOn(settingsSync, 'queueUserSettingUpdate').mockImplementation(() => {})
     useContextConfigStore.setState({ isLoading: true, suggestions: { item: ['x'] } })
     expect(queued).not.toHaveBeenCalled()
-    state().setOrganization('narrative')
+    state().setOrganization('minimal')
     expect(queued).toHaveBeenCalledExactlyOnceWith('context', 'config', {
       fieldConfigs: INITIAL.fieldConfigs,
       fieldDefaultsInitialized: {},
-      fieldDefaultsVersion: 2,
-      organization: 'narrative',
+      narrowedFields: {},
+      fieldDefaultsVersion: 3,
+      organization: 'minimal',
       contextOptimizationPinnedKeys: [],
       contextOptimizationStrategy: 'conservative',
       contextOptimizationProxyThreshold: 50,

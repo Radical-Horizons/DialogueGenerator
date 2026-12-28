@@ -107,10 +107,13 @@ class NotionImportService:
                 
                 # Utiliser la méthode complète d'extraction (comme dans main.py)
                 terme = self._extract_property_value(properties.get("Terme", {}))
-                definition = self._extract_property_value(properties.get("Définition", {}))
-                popularité = self._extract_property_value(properties.get("Popularité", {}))
-                categorie = self._extract_property_value(properties.get("Catégorie", {}))
-                type_term = self._extract_property_value(properties.get("Type", {}))
+                # « Description Compris » dit ce que presque personne ne sait : jamais une définition.
+                definition = self._extract_property_value(
+                    properties.get("Description Identifié", {})
+                ) or self._extract_property_value(properties.get("Description Perçu", {}))
+                popularité = self._extract_property_value(properties.get("Scope", {}))
+                categorie = self._extract_property_value(properties.get("Domaine", {}))
+                type_term = self._extract_property_value(properties.get("Type linguistique", {}))
                 origine = self._extract_property_value(properties.get("Origine", {}))
                 
                 if terme:

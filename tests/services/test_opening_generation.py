@@ -88,6 +88,7 @@ def test_opening_prompt_receives_every_field_of_the_request(monkeypatch: pytest.
     """Demande complète, aucune valeur par défaut : un champ oublié en route change le prompt sans bruit."""
     context_builder, engine, skills, traits = MagicMock(), MagicMock(), MagicMock(), MagicMock()
     context_builder.locations = []
+    context_builder.context_config = {}
     context_builder.get_characters_names.return_value = [NPC, PLAYER]
     context_builder.get_character_details_by_name.return_value = {
         "sections": {"rencontre_initiale": "Elle essuie un verre sans lever les yeux."}
@@ -119,6 +120,7 @@ def test_opening_prompt_receives_every_field_of_the_request(monkeypatch: pytest.
             player_character_id=PLAYER,
             scene_type="first_meeting",
             organization_mode="minimal",
+            field_configs={"character": ["Voix"]},
             **asked,
         )
     )
@@ -153,6 +155,7 @@ def test_opening_prompt_receives_every_field_of_the_request(monkeypatch: pytest.
         "scene_instruction": instructions,
         "organization_mode": "minimal",
         "max_tokens": 23_456,
+        "field_configs": {"character": ["Voix"]},
     }
 
 

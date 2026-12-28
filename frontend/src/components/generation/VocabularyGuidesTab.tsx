@@ -3,7 +3,7 @@
  */
 import { useEffect, useState } from 'react'
 import { useSyncStore } from '../../store/syncStore'
-import { useVocabularyStore, type PopularityLevel } from '../../store/vocabularyStore'
+import { POPULARITY_LEVELS, useVocabularyStore } from '../../store/vocabularyStore'
 import { theme } from '../../theme'
 import { NarrativeGuidesCard } from './vocabulary/NarrativeGuidesCard'
 import { NotionSyncCard } from './vocabulary/NotionSyncCard'
@@ -14,14 +14,6 @@ import {
   vocabularyInfoBox,
   vocabularyInfoList,
 } from './vocabulary/vocabularyStyles'
-
-const POPULARITY_LEVELS: PopularityLevel[] = [
-  'Mondialement',
-  'Régionalement',
-  'Localement',
-  'Communautaire',
-  'Occulte',
-]
 
 export function VocabularyGuidesTab() {
   const { totalTerms, termsByPopularity, loadStats, error: statsError, clearError: clearStatsError } = useVocabularyStore()

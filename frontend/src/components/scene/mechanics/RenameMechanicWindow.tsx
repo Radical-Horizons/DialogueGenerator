@@ -365,7 +365,7 @@ export function RenameMechanicWindow() {
               spellCheck={false}
               aria-invalid={refused ? true : undefined}
               onChange={(event) => {
-                setTo(kind === 'flag' ? event.target.value.toUpperCase() : event.target.value)
+                setTo(event.target.value)
                 setToSettled(false)
                 setSummary(null)
               }}

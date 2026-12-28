@@ -2,7 +2,7 @@
  * Types TypeScript pour l'API.
  */
 
-import type { SchemaValidationIssue, ValidateSchemaResponse } from './graph'
+import type { PromptSettings, SchemaValidationIssue, ValidateSchemaResponse } from './graph'
 import type { GddSearchSelection } from './sceneSearch'
 
 // Flags in-game
@@ -101,7 +101,7 @@ export interface ContextSelection {
 /**
  * Base pour les requêtes de construction de prompt.
  */
-export interface BasePromptRequest {
+export interface BasePromptRequest extends PromptSettings {
   user_instructions: string
   context_selections: ContextSelection
   npc_speaker_id?: string
@@ -113,8 +113,6 @@ export interface BasePromptRequest {
   max_choices?: number | null
   choices_mode: 'free' | 'capped'
   narrative_tags?: string[]
-  vocabulary_config?: Record<string, string>
-  include_narrative_guides?: boolean
   in_game_flags?: InGameFlag[]
   /** Aligné backend ``BasePromptRequest.llm_model_identifier`` (estimate / preview). */
   llm_model_identifier?: string
@@ -130,8 +128,6 @@ export interface ContextOptimizationRules {
 }
 
 export interface OptimizeContextRequest extends BasePromptRequest {
-  field_configs?: Record<string, string[]>
-  organization_mode?: string
   optimization_rules?: ContextOptimizationRules
 }
 
@@ -343,7 +339,6 @@ export interface GenerateUnityDialogueRequest extends BasePromptRequest {
   llm_model_identifier: string
   max_completion_tokens?: number | null
   reasoning_effort?: ReasoningEffort | null
-  organization_mode?: string
   /** Dialogue auquel rattacher le nœud créé (coût par nœud, conversations IA). */
   dialogue_id?: string | null
   /** Autre option d'une première réplique déjà écrite (type d'action au suivi d'usage). */

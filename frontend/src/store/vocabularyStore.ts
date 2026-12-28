@@ -6,22 +6,21 @@ import { persist } from 'zustand/middleware'
 import * as vocabularyAPI from '../api/vocabulary'
 import { getErrorMessage } from '../types/errors'
 
-export type PopularityLevel =
-  | 'Mondialement'
-  | 'Régionalement'
-  | 'Localement'
-  | 'Communautaire'
-  | 'Occulte'
+/** Portée d'un terme (« Scope » dans Notion), de la plus large à la plus secrète. */
+export const POPULARITY_LEVELS = [
+  'Mondialement',
+  'Régionalement',
+  'Localement',
+  'Communautaire',
+  'Intra-spécifique',
+  'Occulte',
+] as const
+
+export type PopularityLevel = (typeof POPULARITY_LEVELS)[number]
 
 export type VocabularyMode = 'all' | 'auto' | 'none'
 
-export interface VocabularyConfig {
-  Mondialement: VocabularyMode
-  Régionalement: VocabularyMode
-  Localement: VocabularyMode
-  Communautaire: VocabularyMode
-  Occulte: VocabularyMode
-}
+export type VocabularyConfig = Record<PopularityLevel, VocabularyMode>
 
 interface VocabularyState {
   // État du vocabulaire
@@ -37,11 +36,25 @@ interface VocabularyState {
 }
 
 const DEFAULT_VOCABULARY_CONFIG: VocabularyConfig = {
-  Mondialement: 'all',
-  Régionalement: 'all',
+  Mondialement: 'auto',
+  Régionalement: 'auto',
   Localement: 'none',
   Communautaire: 'none',
+  'Intra-spécifique': 'none',
   Occulte: 'none',
+}
+
+/**
+ * Avant la version 1, le vocabulaire n'atteignait aucune génération : « Tout », alors posé d'office sur
+ * les deux premiers niveaux, ajouterait 12 700 tokens à chaque prompt. Un niveau ajouté depuis prend son défaut.
+ */
+function migrateVocabulary(persisted: unknown): { vocabularyConfig: VocabularyConfig } {
+  const kept = (persisted as { vocabularyConfig?: Partial<VocabularyConfig> } | null)?.vocabularyConfig ?? {}
+  const untouched =
+    kept.Mondialement === 'all' &&
+    kept.Régionalement === 'all' &&
+    [kept.Localement, kept.Communautaire, kept.Occulte].every((mode) => mode === 'none')
+  return { vocabularyConfig: untouched ? DEFAULT_VOCABULARY_CONFIG : { ...DEFAULT_VOCABULARY_CONFIG, ...kept } }
 }
 
 const STORAGE_KEY = 'vocabulary_store'
@@ -85,6 +98,8 @@ export const useVocabularyStore = create<VocabularyState>()(
     }),
     {
       name: STORAGE_KEY,
+      version: 1,
+      migrate: migrateVocabulary,
       // Ne persister que vocabularyConfig, pas les autres états temporaires
       partialize: (state) => ({
         vocabularyConfig: state.vocabularyConfig,

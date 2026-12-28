@@ -14,6 +14,7 @@ from services.gdd_context_fingerprint import NotedGddContext
 from services.generation_stream import describe_generation_error
 from services.graph_choice_slots import NothingToGenerateError, count_open_slots
 from services.graph_node_orchestrator import GenerationResult, GraphNodeOrchestrator
+from services.prompt_settings import PromptSettings
 from services.unity_node_validation_service import ChoicesMode
 
 logger = logging.getLogger(__name__)
@@ -179,6 +180,7 @@ class BatchNodeGenerationService:
         author_profile: Optional[str] = None,
         max_context_tokens: Optional[int] = None,
         game_rules: Optional[str] = None,
+        prompt_settings: Optional[PromptSettings] = None,
     ) -> BatchNodeGenerationReport:
         """Génère séquentiellement pour chaque parent (échec partiel toléré).
 
@@ -204,6 +206,7 @@ class BatchNodeGenerationService:
             author_profile: Directives d'auteur de la scène, communes à tous les parents.
             max_context_tokens: Budget de contexte de la fiche de scène (absent = AUTO).
             game_rules: Règles du jeu des Réglages, communes à tous les parents.
+            prompt_settings: Champs, organisation, vocabulaire et guides des Réglages.
 
         Returns:
             Rapport agrégé (items par parent + compteurs).
@@ -263,6 +266,7 @@ class BatchNodeGenerationService:
                     author_profile=author_profile,
                     max_context_tokens=max_context_tokens,
                     game_rules=game_rules,
+                    prompt_settings=prompt_settings,
                 )
                 noted = (
                     await asyncio.to_thread(note_context, raw_ctx) if note_context else None

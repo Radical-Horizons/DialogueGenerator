@@ -17,15 +17,21 @@ export function withEssentials(essential: string[] | undefined, fields: string[]
   return [...new Set([...(essential ?? []), ...fields])]
 }
 
-/** Champs qui partent avec une génération, par type : les choisis, et toujours les essentiels. */
-export function sentFieldConfigs(
-  fieldConfigs: Record<string, string[]>,
-  essentialFields: Record<string, string[]>,
-): Record<string, string[]> {
+/**
+ * Champs qui partent avec une génération : les seuls types que l'auteur a réduits, essentiels toujours
+ * compris. `undefined` : rien de réduit, les fiches partent entières.
+ */
+export function sentFieldConfigs(choice: {
+  fieldConfigs: Record<string, string[]>
+  essentialFields: Record<string, string[]>
+  narrowedFields: Record<string, boolean>
+}): Record<string, string[]> | undefined {
+  const narrowed = Object.keys(choice.fieldConfigs).filter((elementType) => choice.narrowedFields[elementType])
+  if (narrowed.length === 0) return undefined
   return Object.fromEntries(
-    Object.entries(fieldConfigs).map(([elementType, fields]) => [
+    narrowed.map((elementType) => [
       elementType,
-      withEssentials(essentialFields[elementType], fields),
+      withEssentials(choice.essentialFields[elementType], choice.fieldConfigs[elementType]),
     ]),
   )
 }

@@ -4,14 +4,11 @@
  * de la réponse (`AnchoredMechanicsPopover`) : un seul popover ouvert dans l'app, ancré sous le
  * bouton qui l'a ouvert (COND., ENTRÉE, POSE), ÉCHAP qui rend le focus à ce bouton.
  *
- * Le flag se saisit en majuscules (les minuscules converties à la frappe) ; seul un flag au format
- * Unity s'écrit ; sinon le pied le dit et nomme le flag réellement enregistré. Vidé, `consequences`
- * part entier, `description` comprise (le schéma Unity exige un flag) ; CTRL+Z le rend.
- *
- * Story 20.19 (R21) : le flag doit en plus venir du catalogue (`FlagCatalog.csv`) ou des flags du
- * dialogue ; sinon il n'est pas écrit, la raison et la suggestion s'affichent sous le champ, et le
- * pied nomme le flag réellement enregistré. Catalogue injoignable : seul le format compte. Un flag du
- * catalogue en minuscules (presque tous) est refusé par le format Unity : le refus dit le geste.
+ * Le jeu met le flag posé à vrai quand la réplique est jouée, et ignore un compteur ou un flag à états :
+ * seuls les flags vrai ou faux du catalogue et du dialogue, à un format qu'il admet, se proposent et
+ * s'écrivent (casse du catalogue gardée, le jeu la distingue). Sinon la raison s'affiche sous le champ,
+ * et le pied nomme le flag réellement enregistré. Catalogue injoignable : seul le format compte. Vidé,
+ * `consequences` part entier, `description` comprise (le schéma Unity exige un flag) ; CTRL+Z le rend.
  */
 import { useMemo, useRef, useState, type CSSProperties } from 'react'
 import { useGraphStore } from '../../../store/graphStore'
@@ -22,15 +19,15 @@ import { ConditionEditor } from '../../graph/conditions/ConditionEditor'
 import { scriptNodeTitle } from '../../../utils/scriptPath'
 import { formatVisibilityConditionsSummary } from '../../../utils/visibilityConditions'
 import type { VisibilityConditionsBlock } from '../../../types/visibilityConditions'
-import { useFlagCatalog } from '../../../hooks/useFlagCatalog'
 import { useCatalogField, type CatalogFieldMode } from '../../../hooks/useCatalogField'
 import { resolveFlag, type CatalogResolution } from '../../../utils/mechanicsCatalog'
 import { CatalogRefusal } from '../../shared/CatalogRefusal'
+import { flagNatureLabel, useFlagChoices, wrongNatureMessage, type FlagChoices } from '../../shared/flags/useFlagChoices'
 import { AnchoredMechanicsPopover, MechanicsRow } from './AnchoredMechanicsPopover'
 import { useFieldHelp } from '../../help/useFieldHelp'
 import { mechanicsLabelStyle, mechanicsRowsStyle } from './mechanicChipsModel'
 import { NodeMechanicsForm } from './choiceMechanicsForm'
-import { FLAG_PLACEHOLDER, LINE_ENTRY_ALWAYS, LINE_MECHANICS_ANCHOR, lineFlagOf } from './lineMechanicsModel'
+import { LINE_ENTRY_ALWAYS, LINE_MECHANICS_ANCHOR, lineFlagOf } from './lineMechanicsModel'
 
 const flagInputStyle: CSSProperties = {
   height: 26,
@@ -46,12 +43,19 @@ const flagInputStyle: CSSProperties = {
   letterSpacing: '0.04em',
 }
 
-/** Flag connu que le format Unity refuse ici, sous sa forme du catalogue. */
-const unwritableFlag = (resolution: CatalogResolution): string | null =>
-  resolution.known && !UNITY_FLAG_PATTERN.test(resolution.value) ? resolution.value : null
+const EFFECT_INSTEAD = 'Passer par un effet de réponse, après ajout dans « Flags du dialogue ».'
 
-const unwritableFlagMessage = (flag: string): string =>
-  `« ${flag} » est au catalogue, mais Unity n'accepte ici que des majuscules, des chiffres et _. Le poser par un effet de réponse et l'ajouter dans « Flags du dialogue ».`
+/** Pourquoi un flag connu ne se pose pas ici ; `null` s'il est inconnu. */
+function unposableReason(raw: string, choices: FlagChoices): string | null {
+  const { bool, compteur, enum: states } = choices.idsByNature
+  const resolution = resolveFlag(raw, [...bool, ...compteur, ...states], [])
+  if (!resolution.known) return null
+  const flag = resolution.value
+  if (bool.includes(flag)) {
+    return `Le jeu refuse ici le nom « ${flag} » (accent, ou majuscule après « Flag_ »). ${EFFECT_INSTEAD}`
+  }
+  return `${wrongNatureMessage(flag, compteur.includes(flag) ? 'compteur' : 'enum', 'bool')} ${EFFECT_INSTEAD}`
+}
 
 export function LineMechanicsPopover({
   nodeId,
@@ -75,41 +79,33 @@ export function LineMechanicsPopover({
   const flagHelp = useFieldHelp('lineFlag')
   const flagRef = useRef<HTMLInputElement>(null)
   const storeFlag = lineFlagOf(data)
-  const { flags, status } = useFlagCatalog()
-  const bindings = useGraphStore((s) => s.dialogueFlagBindings)
-  const catalogIds = useMemo(() => flags.map((flag) => flag.id), [flags])
-  const dialogueIds = useMemo(() => (bindings ?? []).map((binding) => binding.flagId), [bindings])
-  // Catalogue vide ou injoignable : seul le format compte (comportement d'avant).
-  const checked = status === 'ready' && catalogIds.length > 0
-  const flagMode: CatalogFieldMode = status === 'loading' || status === 'idle' ? 'wait' : 'check'
+  const choices = useFlagChoices()
+  const posableIds = useMemo(() => choices.idsByNature.bool.filter((id) => UNITY_FLAG_PATTERN.test(id)), [choices])
+  const checked = choices.mode === 'check'
+  const flagMode: CatalogFieldMode = choices.mode === 'wait' ? 'wait' : 'check'
   const resolveLineFlag = (raw: string): CatalogResolution => {
     const flag = raw.trim()
-    if (!UNITY_FLAG_PATTERN.test(flag)) return { known: false, suggestion: null, prefix: false }
-    if (!checked || flag === storeFlag) return { known: true, value: flag }
-    const resolution = resolveFlag(flag, catalogIds, dialogueIds)
-    // Connu, mais sous une forme que `consequences.flag` n'accepte pas : l'écrire échouerait en silence.
-    return unwritableFlag(resolution) ? { known: false, suggestion: null, prefix: false } : resolution
+    if (flag === storeFlag) return { known: true, value: flag }
+    if (checked) return resolveFlag(flag, posableIds, [])
+    return UNITY_FLAG_PATTERN.test(flag)
+      ? { known: true, value: flag }
+      : { known: false, suggestion: null, prefix: 'Flag_'.startsWith(flag) }
   }
   const field = useCatalogField({
     stored: storeFlag,
     mode: flagMode,
     resolve: resolveLineFlag,
     onCommit: (flag) => useGraphStore.getState().updateNodeMechanics(nodeId, 'consequences', flag),
-    transform: (raw) => raw.toUpperCase(),
   })
 
   if (!node || !data) return null
 
   const flagShown = field.shown
   const draftFlag = flagShown.trim()
-  const formatInvalid = draftFlag !== '' && draftFlag !== storeFlag && !UNITY_FLAG_PATTERN.test(draftFlag)
-  const unwritable =
-    checked && !formatInvalid && field.refused ? unwritableFlag(resolveFlag(draftFlag, catalogIds, dialogueIds)) : null
-  // Hors catalogue seulement quand la raison s'affiche ; avant (« CADRAN_ »), la saisie est en cours.
-  const outsideCatalog = !formatInvalid && !unwritable && Boolean(field.refused)
-  const flagTyping = !formatInvalid && field.pending && !field.refused
-  // Le refus de format est immédiat, comme avant (« 1ER », « MET- »).
-  const flagInvalid = formatInvalid || Boolean(field.refused)
+  const formatInvalid = choices.mode === 'free' && Boolean(field.refused)
+  const unposable = checked && field.refused ? unposableReason(draftFlag, choices) : null
+  const flagInvalid = Boolean(field.refused)
+  const flagTyping = field.pending && !flagInvalid
   const refusal = formatInvalid ? null : field.refused ?? field.storedUnknown
   const visibility = data.visibilityConditions as VisibilityConditionsBlock | undefined
   const condition = formatVisibilityConditionsSummary(visibility)
@@ -122,11 +118,11 @@ export function LineMechanicsPopover({
   const saved = storeFlag || 'aucun flag'
   const footer = formatInvalid
     ? `FLAG INVALIDE — ENREGISTRÉ : ${saved}`
-    : unwritable
+    : unposable
     ? 'FLAG REFUSÉ — NON ENREGISTRÉ'
     : flagTyping && flagMode === 'wait'
       ? `CATALOGUE EN CHARGEMENT — ENREGISTRÉ : ${saved}`
-      : outsideCatalog
+      : flagInvalid
         ? `FLAG HORS CATALOGUE — ENREGISTRÉ : ${saved}`
         : flagTyping
           ? `SAISIE EN COURS — ENREGISTRÉ : ${saved}`
@@ -177,21 +173,11 @@ export function LineMechanicsPopover({
             {...{ [STORE_UNDO_ATTRIBUTE]: '' }}
             autoComplete="off"
             spellCheck={false}
-            placeholder={FLAG_PLACEHOLDER}
+            placeholder={flagNatureLabel('bool')}
             list={`${nodeId}-line-flag-options`}
             aria-describedby={refusal ? `${nodeId}-line-flag-catalog` : undefined}
             value={flagShown}
-            onChange={(event) => {
-              // Minuscules converties à la frappe, curseur gardé : le champ ne saute pas en fin de texte.
-              const input = event.target
-              const { selectionStart, selectionEnd } = input
-              const upper = input.value.toUpperCase()
-              if (upper !== input.value) {
-                input.value = upper
-                input.setSelectionRange(selectionStart, selectionEnd)
-              }
-              field.change(upper)
-            }}
+            onChange={(event) => field.change(event.target.value)}
             onBlur={field.settle}
             onKeyDown={(event) => {
               if (event.key === 'Enter') field.settle()
@@ -203,8 +189,10 @@ export function LineMechanicsPopover({
             }}
           />
           <datalist id={`${nodeId}-line-flag-options`}>
-            {[...new Set([...catalogIds, ...dialogueIds])].map((id) => (
-              <option key={id} value={id} />
+            {posableIds.map((id) => (
+              <option key={id} value={id}>
+                {choices.catalogById[id]?.label}
+              </option>
             ))}
           </datalist>
           {flagHelp.note && <div style={{ gridColumn: '1 / -1', minWidth: 0 }}>{flagHelp.note}</div>}
@@ -215,9 +203,8 @@ export function LineMechanicsPopover({
               value={field.refused ? flagShown : storeFlag}
               suggestion={refusal.suggestion}
               present={!field.refused}
-              message={unwritable ? unwritableFlagMessage(unwritable) : undefined}
-              // Une suggestion que le format refuse passe par la saisie : son refus s'affiche.
-              onAccept={(flag) => (UNITY_FLAG_PATTERN.test(flag) ? field.accept(flag) : field.change(flag))}
+              message={unposable ?? undefined}
+              onAccept={field.accept}
               onCancel={field.refused ? field.cancel : undefined}
               style={{ gridColumn: '2 / 4' }}
             />

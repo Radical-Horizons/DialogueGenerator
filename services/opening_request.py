@@ -2,16 +2,17 @@
 import logging
 from typing import Any, Dict, List, Literal, Optional
 
-from pydantic import BaseModel, Field, field_validator
+from pydantic import Field, field_validator
 
 from constants import Defaults, ModelNames
 from core.llm.unity_allowed_models import get_unity_structured_output_allowed_models
 from models.context_selection import ContextSelection
+from services.prompt_settings import PromptSettings
 
 logger = logging.getLogger(__name__)
 
 
-class BasePromptRequest(BaseModel):
+class BasePromptRequest(PromptSettings):
     """Base pour les requêtes de construction de prompt."""
     user_instructions: str = Field(..., min_length=1, description="Instructions spécifiques pour la scène")
     context_selections: ContextSelection = Field(..., description="Sélections de contexte GDD")
@@ -32,18 +33,12 @@ class BasePromptRequest(BaseModel):
     max_choices: Optional[int] = Field(None, ge=0, le=8, description="Nombre maximum de choix à générer (0-8, ou None pour laisser l'IA décider librement)")
     choices_mode: Literal["free", "capped"] = Field(default="free", description="Mode de génération des choix")
     narrative_tags: Optional[List[str]] = Field(None, description="Tags narratifs pour guider le ton (ex: tension, humour, dramatique)")
-    vocabulary_config: Optional[Dict[str, str]] = Field(None, description="Configuration du vocabulaire par niveau")
-    include_narrative_guides: bool = Field(default=True, description="Inclure les guides narratifs dans le prompt")
     scene_type: Optional[str] = Field(
         None,
         description=(
             "Type de scène (first_meeting, conversation, …) — influence les beats dramatiques "
             "et l'ancrage première rencontre in-game"
         ),
-    )
-    organization_mode: Optional[str] = Field(
-        "narrative",
-        description="Mode d'organisation du contexte GDD (default, narrative, minimal)",
     )
     previous_dialogue_preview: Optional[str] = Field(
         None, description="Ignoré : dialogue précédent, encore accepté des onglets ouverts avant son retrait"

@@ -13,7 +13,7 @@ from __future__ import annotations
 
 import json
 import logging
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any, Callable, Dict, List, Optional
 
 from constants import Defaults
@@ -27,6 +27,7 @@ from services.dialogue_dramatic_progression import (
 )
 from services.prompt_builder import fit_context_to_budget
 from services.prompt_catalog_loader import load_prompt_catalogs
+from services.prompt_settings import PromptSettings
 from services.scene_dramatis import enrich_context_selections_for_scene, resolve_scene_dramatis
 from services.scene_instruction_loader import augment_first_meeting_instructions
 from services.scene_search_context import build_scene_context
@@ -34,6 +35,7 @@ from services.skill_catalog_service import SkillCatalogService
 from services.trait_catalog_service import TraitCatalogService
 
 if TYPE_CHECKING:
+    from models.context_selection import ContextSelection
     from services.opening_request import GenerateUnityDialogueRequest
 
 logger = logging.getLogger(__name__)
@@ -60,6 +62,9 @@ class GraphPromptContext:
     game_rules: Optional[str] = None
     max_context_tokens: int = Defaults.CONTEXT_TOKENS
     llm_model_identifier: Optional[str] = None
+    prompt_settings: PromptSettings = field(default_factory=PromptSettings)
+    context_summary: Optional[str] = None
+    """Texte des fiches, où se cherchent les termes du vocabulaire en « Automatique »."""
 
     def render(self, body: str, max_choices: Optional[int]) -> str:
         """Assemble le prompt complet (contrat, catalogues, contexte GDD, scène).
@@ -98,6 +103,9 @@ class GraphPromptContext:
                 narrative_tags=self.narrative_tags,
                 author_profile=self.author_profile,
                 game_rules=self.game_rules,
+                vocabulary_config=self.prompt_settings.vocabulary_config,
+                include_narrative_guides=self.prompt_settings.include_narrative_guides,
+                context_summary=self.context_summary,
                 max_context_tokens=self.max_context_tokens,
                 llm_model_identifier=self.llm_model_identifier,
             )
@@ -157,6 +165,7 @@ class GraphPromptContextFactory:
         game_rules: Optional[str] = None,
         llm_model_identifier: Optional[str] = None,
         max_context_tokens: int = Defaults.CONTEXT_TOKENS,
+        prompt_settings: Optional[PromptSettings] = None,
     ) -> GraphPromptContext:
         """Construit le contexte (bloquant : à appeler hors boucle event).
 
@@ -170,19 +179,22 @@ class GraphPromptContextFactory:
             game_rules: Règles du jeu des Réglages (``<contract><game_rules>``).
             llm_model_identifier: Modèle (comptage de tokens du prompt).
             max_context_tokens: Budget du bloc contexte GDD.
+            prompt_settings: Champs, organisation, vocabulaire et guides des Réglages.
 
         Returns:
             Contexte prêt à être rendu autour de chaque corps de prompt.
         """
         from models.context_selection import ContextSelection
 
+        settings = prompt_settings or PromptSettings()
         selection = ContextSelection.model_validate(context_selections)
         structured_context = build_scene_context(
             self._context_builder,
             selection,
             scene_instruction=scene_instruction,
-            organization_mode="narrative",
+            organization_mode=settings.organization_mode,
             max_tokens=max_context_tokens,
+            field_configs=settings.chosen_fields(self._context_builder.context_config),
         )
         skills_list, attributes_list, traits_list = load_prompt_catalogs(
             self._skill_service, self._trait_service
@@ -208,6 +220,23 @@ class GraphPromptContextFactory:
             game_rules=game_rules,
             max_context_tokens=max_context_tokens,
             llm_model_identifier=llm_model_identifier,
+            prompt_settings=settings,
+            context_summary=(
+                self._context_summary(structured_context, selection, max_context_tokens, npc_speaker_id)
+                if settings.reads_context_for_vocabulary()
+                else None
+            ),
+        )
+
+    def _context_summary(
+        self, structured_context: Any, selection: ContextSelection, max_context_tokens: int, npc_speaker_id: str
+    ) -> str:
+        """Texte des fiches envoyées, où se cherche le vocabulaire ; le prompt, lui, garde la structure."""
+        return cap_context_text_to_budget(
+            self._context_builder.serialize_context_to_text(structured_context),
+            max_context_tokens,
+            protect_entity_names=[npc_speaker_id],
+            all_entity_names=[*selection.characters_full, *selection.characters_excerpt],
         )
 
     def build_opening(self, request: GenerateUnityDialogueRequest) -> BuiltPrompt:
@@ -246,8 +275,9 @@ class GraphPromptContextFactory:
             self._context_builder,
             selection,
             scene_instruction=instructions,
-            organization_mode=request.organization_mode or "narrative",
+            organization_mode=request.organization_mode,
             max_tokens=request.max_context_tokens,
+            field_configs=request.chosen_fields(self._context_builder.context_config),
         )
         skills_list, attributes_list, traits_list = load_prompt_catalogs(
             self._skill_service, self._trait_service
@@ -260,12 +290,8 @@ class GraphPromptContextFactory:
                 skills_list=skills_list,
                 attributes_list=attributes_list,
                 traits_list=traits_list,
-                # Texte lu par la recherche de vocabulaire ; les fiches viennent de la structure.
-                context_summary=cap_context_text_to_budget(
-                    self._context_builder.serialize_context_to_text(structured_context),
-                    request.max_context_tokens,
-                    protect_entity_names=[dramatis.npc_speaker_id],
-                    all_entity_names=[*selection.characters_full, *selection.characters_excerpt],
+                context_summary=self._context_summary(
+                    structured_context, selection, request.max_context_tokens, dramatis.npc_speaker_id
                 ),
                 structured_context=structured_context,
                 scene_location=selection.scene_location,
