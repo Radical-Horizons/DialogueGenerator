@@ -10,6 +10,7 @@ covers:
 sources: []
 companions: []
 after: []
+status: done
 risk: low
 ---
 
@@ -50,3 +51,4 @@ Les utilisateurs peuvent optimiser leur workflow avec preview avant génération
 - Decision: 2026-12-23 — tri du backlog : 12.1 et 12.3 couvertes par l'epic 20 (R3 sans Ctrl+S, C2). Reste 12.2.
 - Source conflict: R2 — la comparaison entre deux scènes et avec la « dernière sauvegarde » sort de 12.2.
 - Decision: 2026-12-24 — l'auteur approuve les stories réécrites et les écarts ci-dessus.
+- Decision: 2026-12-28 — epic fermé avec l'accord de l'auteur. R1 et R3 livrées par l'epic 20 (sans Ctrl+S), R2 par 12.2.

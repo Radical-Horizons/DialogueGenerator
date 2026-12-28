@@ -117,7 +117,7 @@ covers = ["R95", "R96", "R97", "R98", "R99", "R100", "R101"]
 id = 11
 slug = "epic-onboarding-et-guidance"
 title = "Onboarding et guidance"
-description = "Les nouveaux utilisateurs peuvent accéder à un wizard d'onboarding pour leur première création de dialogue. Le système fournit documentation in-app, tutoriels, aide contextuelle, dialogues d'exemple, et détection du niveau de compétence pour adapter l'UI (mode guidé vs mode avancé). Inclut variantes optimisées pour persona Mathieu (détection automatique, wizard simplifié 4 étapes, assistance contextuelle renforcée, validation premier run <30min)."
+description = "Les auteurs trouvent l'aide sans quitter l'application : un guide écrit « Premiers pas », une explication sur place des réglages, des refus et des erreurs, et une scène d'exemple complète à ouvrir."
 covers = ["R102", "R103", "R104", "R105", "R106", "R107", "R108"]
 
 [[epic]]

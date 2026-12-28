@@ -14,6 +14,7 @@ covers:
 sources: []
 companions: []
 after: []
+status: done
 risk: low
 ---
 
@@ -21,11 +22,11 @@ risk: low
 
 ## Description
 
-Les nouveaux utilisateurs peuvent accéder à un wizard d'onboarding pour leur première création de dialogue. Le système fournit documentation in-app, tutoriels, aide contextuelle, dialogues d'exemple, et détection du niveau de compétence pour adapter l'UI (mode guidé vs mode avancé). Inclut variantes optimisées pour persona Mathieu (détection automatique, wizard simplifié 4 étapes, assistance contextuelle renforcée, validation premier run <30min).
+Les auteurs trouvent l'aide sans quitter l'application : un guide écrit « Premiers pas », une explication sur place des réglages, des refus et des erreurs, et une scène d'exemple complète à ouvrir.
 
 ## Outcome
 
-Les nouveaux utilisateurs peuvent accéder à un wizard d'onboarding pour leur première création de dialogue. Le système fournit documentation in-app, tutoriels, aide contextuelle, dialogues d'exemple, et détection du niveau de compétence pour adapter l'UI (mode guidé vs mode avancé). Inclut variantes optimisées pour persona Mathieu (détection automatique, wizard simplifié 4 étapes, assistance contextuelle renforcée, validation premier run <30min).
+Les auteurs trouvent l'aide sans quitter l'application : un guide écrit « Premiers pas », une explication sur place des réglages, des refus et des erreurs, et une scène d'exemple complète à ouvrir.
 
 ## Requirements
 
@@ -59,3 +60,4 @@ Les nouveaux utilisateurs peuvent accéder à un wizard d'onboarding pour leur p
 - Source conflict: R2 (tutoriels) — un guide écrit « Premiers pas » remplace vidéos et visites guidées ; R3 (aide selon les gestes) — l'explication se demande, elle ne surgit pas ; R4 (dialogues d'exemple) — une seule scène complète au lieu d'une galerie.
 - Decision: 2026-12-24 — ordre : 11.3 après 11.2, qui écrit les sections d'aide où mènent ses liens.
 - Decision: 2026-12-24 — l'auteur approuve les stories réécrites et les écarts ci-dessus.
+- Decision: 2026-12-28 — epic fermé avec l'accord de l'auteur. R2 livrée par 11.2, R3 par 11.3, R4 par 11.4 ; R1, R5, R6 et R7 hors périmètre. Description et résultat attendu réécrits d'après la décision du 2026-12-23.
