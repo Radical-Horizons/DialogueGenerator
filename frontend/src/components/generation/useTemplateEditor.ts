@@ -281,7 +281,8 @@ export function useTemplateEditor({
       refreshVersions(templateId)
     } catch (error) {
       setSaveState({ status: 'error', reason: getErrorMessage(error) })
-      toast(failureMessage('Version non restaurée', error), 'error')
+      // L'état d'enregistrement vient de le dire au lecteur d'écran.
+      toast(failureMessage('Version non restaurée', error), 'error', undefined, undefined, { silent: true })
     } finally {
       restoringRef.current = false
       setRestoring(false)

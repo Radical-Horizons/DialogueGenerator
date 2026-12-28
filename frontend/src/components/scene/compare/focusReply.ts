@@ -19,10 +19,9 @@ function findReply(nodeId: string): { element: HTMLElement; card: boolean } | nu
   return card ? { element: card, card: true } : null
 }
 
-/** `wait` : la réplique s'affiche peut-être plus tard (« aller à ») ; sinon elle est là, ou on se replie. */
-export function focusReply(nodeId: string, { wait }: { wait: boolean }): void {
+export function focusReply(nodeId: string): void {
   const origin = document.activeElement
-  const deadline = Date.now() + (wait ? FOCUS_WAIT_MS : 0)
+  const deadline = Date.now() + FOCUS_WAIT_MS
   const attempt = () => {
     const active = document.activeElement
     if (!isFocusFree(active) && active !== origin) return

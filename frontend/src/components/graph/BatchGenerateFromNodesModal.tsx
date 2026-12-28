@@ -40,9 +40,11 @@ export function BatchGenerateFromNodesModal({
     `${report.total_nodes_generated} nœuds générés depuis ${report.ok_count} nœuds de départ`
 
   return (
-    <ModalFocusTrap onClose={onClose}>
+    <ModalFocusTrap onClose={onClose} initialFocus="panel">
       <div
         role="dialog"
+        tabIndex={-1}
+        className="dg-focus-panel"
         aria-modal="true"
         aria-label="Génération batch"
         data-testid="batch-generate-modal"

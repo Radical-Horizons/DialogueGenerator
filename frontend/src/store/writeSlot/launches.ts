@@ -253,8 +253,11 @@ export function createLaunches(
     const lost = lostStream(generation) ? persistedJobOf(generation) : null
     if (lost && openDialogueId(useGraphStore.getState()) === generation.dialogueId) {
       // Job que le serveur ne connaît plus : une nouvelle génération part.
-      announceStart(runtime)
-      jobs.reopen(key, lost, generation.draft, () => void retry(key))
+      announceStart(runtime, key)
+      jobs.reopen(key, lost, generation.draft, () => {
+        runtime.relaunching.add(key)
+        void retry(key).finally(() => runtime.relaunching.delete(key))
+      })
       return true
     }
     const { expectedTokens } = generation

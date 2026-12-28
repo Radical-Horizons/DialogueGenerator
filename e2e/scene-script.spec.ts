@@ -400,7 +400,7 @@ test.describe('Vue Script (story 20.6)', () => {
 
     await opening.getByText('Au revoir.').hover()
     await opening.getByRole('button', { name: 'Supprimer la réponse 02' }).click()
-    await expect(page.getByText('Réponse supprimée')).toBeVisible()
+    await expect(page.getByTestId('scene-toast').getByText('Réponse supprimée')).toBeVisible()
     await expect(opening.getByText('Au revoir.')).toHaveCount(0)
     await expect
       .poll(startChoices, { timeout: E2E_MS.graphLoad })

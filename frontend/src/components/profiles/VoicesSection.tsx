@@ -192,7 +192,7 @@ export function VoicesSection({ stacked, onSaveStateChange }: VoicesSectionProps
         </button>
       </div>
       {actionError && (
-        <p role="alert" data-testid="voices-action-error" style={{ ...groupEmpty, color: redesignState.error }}>
+        <p data-testid="voices-action-error" style={{ ...groupEmpty, color: redesignState.error }}>
           {actionError}
         </p>
       )}

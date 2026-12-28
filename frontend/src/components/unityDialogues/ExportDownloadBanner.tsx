@@ -25,7 +25,6 @@ export function ExportDownloadBanner({
   return (
     <div
       data-testid="export-download-banner"
-      role="status"
       style={{
         margin: '0.35rem 0.5rem 0',
         padding: '0.55rem 0.65rem',

@@ -17,8 +17,6 @@ interface ReplyComparisonState {
   secondId: string | null
   /** Scène ouverte à ce moment-là : une autre scène ferme la fenêtre sans parler de suppression. */
   documentId: string | null
-  /** Élément qui a ouvert la fenêtre : le focus y revient, sinon à la première réplique. */
-  trigger: HTMLElement | null
   allowed: boolean
   setAllowed: (allowed: boolean) => void
   openPicker: (firstId: string) => void
@@ -27,12 +25,11 @@ interface ReplyComparisonState {
   close: () => void
 }
 
-const CLOSED = { firstId: null, secondId: null, documentId: null, trigger: null }
+const CLOSED = { firstId: null, secondId: null, documentId: null }
 
 export const useReplyComparisonStore = create<ReplyComparisonState>((set, get) => {
   const open = (firstId: string, secondId: string | null) => {
     if (!get().allowed || firstId === secondId) return
-    const active = typeof document !== 'undefined' ? document.activeElement : null
     // Leurs popovers liraient ÉCHAP avant la fenêtre.
     useGraphViewStore.getState().closeMechanics()
     useSceneStatusPopoverStore.getState().close()
@@ -40,7 +37,6 @@ export const useReplyComparisonStore = create<ReplyComparisonState>((set, get) =
       firstId,
       secondId,
       documentId: useGraphStore.getState().documentId,
-      trigger: active instanceof HTMLElement && active !== document.body ? active : null,
     })
   }
   return {

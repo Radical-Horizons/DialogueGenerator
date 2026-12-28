@@ -176,7 +176,7 @@ test.describe('Scène au téléphone (story 20.18 lot A)', () => {
     const card = page.locator('.react-flow__node').first()
     await expect(card).toBeVisible({ timeout: E2E_MS.graphLoad })
     await expect(page.locator('.react-flow__node.draggable')).toHaveCount(0)
-    await expect(page.getByRole('button', { name: /Auto-layout/ })).toBeDisabled()
+    await expect(page.getByRole('button', { name: /^Disposer/ })).toBeDisabled()
     await page.getByTestId('btn-actions-dropdown').click()
     await expect(page.getByRole('menuitem', { name: 'Nouveau nœud' })).toBeDisabled()
     await page.getByTestId('btn-actions-dropdown').click()

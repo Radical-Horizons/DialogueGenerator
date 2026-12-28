@@ -62,7 +62,6 @@ export function makeMockGraphToolbar(
     setLayoutSpacingMode: () => {},
     autoLayoutDropdownRef: { current: null },
     actionsDropdownRef: { current: null },
-    actionsDropdownBtnRef: { current: null },
     validationToolsDropdownRef: { current: null },
     reactFlowInstance: null,
     handleAutoLayout: () => {},

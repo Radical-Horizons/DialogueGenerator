@@ -23,6 +23,7 @@ import {
   templateRow,
 } from './helpers/templates'
 import { E2E_MS, E2E_TEST_TIMEOUT_MS } from './timeouts'
+import { toastText } from './helpers/toast'
 
 test.describe('Templates — application [6.3]', () => {
   test.setTimeout(E2E_TEST_TIMEOUT_MS.graphHeavy)
@@ -60,7 +61,7 @@ test.describe('Templates — application [6.3]', () => {
     // La fiche est déjà remplie : la fenêtre demande confirmation avant de la remplacer.
     await expect.poll(() => confirm.seen().length, { timeout: E2E_MS.short }).toBe(1)
     expect(confirm.seen()[0]).toContain(templateName)
-    await expect(page.getByText(`Template « ${templateName} » appliqué à la scène`)).toBeVisible({
+    await expect(toastText(page, `Template « ${templateName} » appliqué à la scène`)).toBeVisible({
       timeout: E2E_MS.short,
     })
     await expect(sheet).toContainText(templateBrief)

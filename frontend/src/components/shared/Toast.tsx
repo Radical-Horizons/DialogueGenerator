@@ -233,7 +233,7 @@ export function ToastContainer() {
           }
         `}
       </style>
-      <div style={{ pointerEvents: 'auto' }}>
+      <div data-testid="toasts" style={{ pointerEvents: 'auto' }}>
         {toasts.map((toast) => (
           <ToastComponent key={toast.id} toast={toast} onRemove={handleRemove} />
         ))}

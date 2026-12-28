@@ -43,8 +43,6 @@ export function BatchExportSummaryBanner({
   return (
     <div
       data-testid="batch-export-summary"
-      // Hors échec, le toast de fin porte déjà ce bilan au lecteur d'écran.
-      role={summary.failure ? 'status' : undefined}
       style={{
         margin: '0.5rem',
         padding: '0.65rem',

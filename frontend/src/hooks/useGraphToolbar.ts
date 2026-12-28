@@ -68,7 +68,6 @@ export interface UseGraphToolbarReturn {
   setLayoutSpacingMode: (mode: GraphLayoutSpacingMode) => void
   autoLayoutDropdownRef: RefObject<HTMLDivElement>
   actionsDropdownRef: RefObject<HTMLDivElement>
-  actionsDropdownBtnRef: RefObject<HTMLButtonElement>
   validationToolsDropdownRef: RefObject<HTMLDivElement>
   reactFlowInstance: ReactFlowInstance | null
   handleAutoLayout: (direction: TextCardLayoutDirection) => void
@@ -168,7 +167,6 @@ export function useGraphToolbar(
   const [showFiltersPanel, setShowFiltersPanel] = useState(false)
   const autoLayoutDropdownRef = useRef<HTMLDivElement>(null)
   const actionsDropdownRef = useRef<HTMLDivElement>(null)
-  const actionsDropdownBtnRef = useRef<HTMLButtonElement>(null)
   const validationToolsDropdownRef = useRef<HTMLDivElement>(null)
 
   const reactFlowInstance = useGraphViewStore((s) => s.reactFlowInstance)
@@ -494,7 +492,6 @@ export function useGraphToolbar(
     setLayoutSpacingMode,
     autoLayoutDropdownRef,
     actionsDropdownRef,
-    actionsDropdownBtnRef,
     validationToolsDropdownRef,
     reactFlowInstance,
     handleAutoLayout,

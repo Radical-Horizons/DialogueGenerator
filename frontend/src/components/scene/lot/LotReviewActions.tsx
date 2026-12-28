@@ -22,7 +22,6 @@ export function LotReviewActions({
     <div style={{ flex: 'none', padding: '9px 40px', borderTop: `1px solid ${redesignHairline.standard}` }}>
       {error && (
         <p
-          role="alert"
           data-testid="lot-review-error"
           style={{ maxWidth: 680, margin: '0 auto 9px', fontSize: '12px', color: redesignState.error }}
         >

@@ -3,6 +3,7 @@ import { getBudget } from '../../api/costs'
 import { isBudgetReached } from '../../utils/budgetReached'
 import { formatCost, formatPercent } from '../../utils/formatCurrency'
 import { toastManager } from '../toastStore'
+import { announceBudgetReached } from './announcements'
 import type { SlotRuntime } from './runtime'
 import type { SlotStore } from './state'
 
@@ -34,7 +35,12 @@ export function warnIfBudgetNear(runtime: SlotRuntime): void {
 /** Plusieurs emplacements ouverts à la fois partagent la même lecture. */
 export function refreshBudget(store: SlotStore, runtime: SlotRuntime): Promise<void> {
   runtime.budgetRequest ??= getBudget()
-    .then((budget) => store.setState({ reachedBudget: isBudgetReached(budget) ? budget : null }))
+    .then((budget) => {
+      const reached = isBudgetReached(budget)
+      // Déjà connu (429, emplacement voisin) : déjà dit.
+      if (reached && !store.getState().reachedBudget) announceBudgetReached()
+      store.setState({ reachedBudget: reached ? budget : null })
+    })
     .catch(() => {
       // Lecture impossible : le POST du job tranchera (429).
     })

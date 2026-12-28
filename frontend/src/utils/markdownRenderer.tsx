@@ -58,7 +58,7 @@ export function renderMarkdown(text: string): React.ReactNode {
     if (line.startsWith('# ')) {
       flushList()
       elements.push(
-        React.createElement('h2', { key: i, style: { margin: '1.5rem 0 1rem 0', fontSize: '1.25rem', fontWeight: 'bold' } }, 
+        React.createElement('h2', { key: i, style: { margin: '1.5rem 0 1rem 0', fontSize: '1.25rem', lineHeight: 1.1, fontWeight: 'bold' } }, 
           renderInlineMarkdown(line.substring(2))
         )
       )

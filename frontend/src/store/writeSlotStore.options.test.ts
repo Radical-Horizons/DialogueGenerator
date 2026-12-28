@@ -5,6 +5,7 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { act } from '@testing-library/react'
+import { useAnnouncerStore } from './announcerStore'
 import { useDetachWarningStore } from './detachWarningStore'
 import { useGraphStore } from './graphStore'
 import { useWriteSlotStore } from './writeSlotStore'
@@ -299,8 +300,10 @@ describe('writeSlotStore — options sur place (story 20.11 lot C)', () => {
       await firstReply()
       await variant('Deux.', 'call-2')
       await act(async () => {
+        useAnnouncerStore.setState({ announcements: [] })
         await useWriteSlotStore.getState().rejectOption('gen-1')
       })
+      expect(useAnnouncerStore.getState().announcements.map(({ message }) => message)).toEqual(['Option 1 sur 1'])
       expect(reply().options).toHaveLength(1)
       expect(lineOf('gen-1')).toBe('Je pars donc.')
       expect(rejectNode).not.toHaveBeenCalled()

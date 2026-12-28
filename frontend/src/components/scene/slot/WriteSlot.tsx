@@ -660,6 +660,7 @@ export function GenerationBody({
       <TraceToggle trace={generation.trace} phone={phone} />
       {status === 'error' && generation.error && (
         <div
+          data-testid="write-slot-error"
           style={{
             display: 'flex',
             flexDirection: 'column',

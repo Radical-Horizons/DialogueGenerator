@@ -273,7 +273,7 @@ export function createJobs(
     if (from.group) runtime.groups.set(generation.runId, from.group)
     // Avant tout `await` : un second CTRL+↵ voit déjà l'emplacement occupé.
     setGeneration(key, generation)
-    announceStart(runtime, generation.runId)
+    announceStart(runtime, key, generation.runId)
     dropKey(store, 'blocked', key)
     await start(key, generation, from)
     warnIfBudgetNear(runtime)

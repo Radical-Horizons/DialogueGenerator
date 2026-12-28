@@ -4,6 +4,7 @@ import { readFile } from 'node:fs/promises'
 import { test, expect, type APIRequestContext, type Page } from '@playwright/test'
 
 import { E2E_MS, E2E_TEST_TIMEOUT_MS } from './timeouts'
+import { toastText } from './helpers/toast'
 
 const API_BASE = process.env.API_BASE ?? 'http://127.0.0.1:4243'
 const documentUrl = (id: string) => `${API_BASE}/api/v1/documents/${encodeURIComponent(id)}`
@@ -364,7 +365,7 @@ test.describe('Authentification, jetons exigés comme en production', () => {
 
       await page.keyboard.press('Alt+2')
       await page.getByTestId('scene-read-only-copy').click()
-      await expect(page.getByText('Scène copiée : « Le passeur du gué (copie) ».')).toBeVisible({ timeout: E2E_MS.graphLoad })
+      await expect(toastText(page, 'Scène copiée : « Le passeur du gué (copie) ».')).toBeVisible({ timeout: E2E_MS.graphLoad })
       await expect(page).not.toHaveURL(new RegExp(SAMPLE_ID))
       copyId = new URL(page.url()).searchParams.get('scene') as string
       await expect(page).toHaveURL(/vue=graphe/)

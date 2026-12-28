@@ -35,6 +35,7 @@ export function createSlotRuntime() {
   const groups = new Map<number, SlotGroup>()
   const startingGroups = new Map<string, StartingGroup>()
   const placing = new Set<string>()
+  const relaunching = new Set<string>()
   let runId = 0
 
   const closeStream = (key: string): void => {
@@ -48,6 +49,8 @@ export function createSlotRuntime() {
     startingGroups,
     /** Emplacements dont le texte est en train d'être posé : leur cible change parce qu'on la remplit. */
     placing,
+    /** Emplacements relancés seuls (job oublié du serveur) : leur début est déjà annoncé. */
+    relaunching,
     /** Dernier avertissement « Budget atteint à … ». */
     budgetWarnedAt: Number.NEGATIVE_INFINITY,
     budgetRequest: null as Promise<void> | null,
@@ -71,6 +74,7 @@ export function createSlotRuntime() {
       groups.clear()
       startingGroups.clear()
       placing.clear()
+      relaunching.clear()
       this.budgetWarnedAt = Number.NEGATIVE_INFINITY
       this.budgetRequest = null
     },

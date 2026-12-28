@@ -35,8 +35,8 @@ const EXEMPT_SELECTOR = [
 
 /**
  * Un appui long ici ne doit pas ouvrir de menu : contrôles, ports, texte écrit sur place. Un
- * `[role="button"]` compte aussi, sauf le nœud React Flow lui-même, qui porte ce rôle dès qu'il
- * est focalisable.
+ * `[role="button"]` compte aussi, sauf un nœud React Flow, qui porte ce rôle dès qu'il est
+ * focalisable (les cartes de texte le remplacent par `group`).
  */
 export function isLongPressExempt(target: Element): boolean {
   if (target.closest(EXEMPT_SELECTOR)) return true

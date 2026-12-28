@@ -6,7 +6,7 @@ import {
   pollErrorMessage,
   TRANSIENT_POLL_DELAY_MS,
 } from '../batchJobPolling'
-import { announceLotEnd, announceLotFailure } from './announcements'
+import { announceLotEnd, announceLotFailure, expectLotEnd } from './announcements'
 import { applyResults } from './arrivals'
 import type { LotRuntime } from './runtime'
 import { emptyScene, isLive, type LotStore, type SceneLotActions } from './state'
@@ -68,6 +68,7 @@ export function createFollowing({ getState, setState }: LotStore, runtime: LotRu
   const adopt = async (job: SceneLotJob, dialogueId: string): Promise<void> => {
     if (getState().dialogueId !== dialogueId) return
     setState({ job, launchError: null, pollError: null })
+    expectLotEnd(runtime, job)
     await show(job)
     if (getState().dialogueId === dialogueId) announceLotEnd(runtime, job)
     if (isLive(job) && getState().dialogueId === dialogueId) void follow(job.job_id)

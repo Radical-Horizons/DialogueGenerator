@@ -51,6 +51,8 @@ export function createOptionGestures(store: SlotStore, received: ReplyOptionsMod
     return { graph, gk, reply, options }
   }
 
+  const announceOption = (index: number, count: number): void => announce(`Option ${index + 1} sur ${count}`, 'generation')
+
   /** Option affichée remplacée par `index` dans le nœud. */
   const showIndex = ({ graph, gk, reply, options }: OpenedReply, index: number): void => {
     const option = options[index]
@@ -163,7 +165,7 @@ export function createOptionGestures(store: SlotStore, received: ReplyOptionsMod
       const opened = openReply(nodeId)
       if (!opened || index === opened.reply.shown || index < 0 || index >= opened.options.length) return
       showIndex(opened, index)
-      announce(`Option ${index + 1} sur ${opened.options.length}`, 'generation')
+      announceOption(index, opened.options.length)
     },
 
     variant: async (nodeId, options = {}) => {
@@ -234,7 +236,9 @@ export function createOptionGestures(store: SlotStore, received: ReplyOptionsMod
       if (opened && keys && opened.options.length > 1) {
         const removed = opened.reply.shown
         const options = opened.options.filter((_, index) => index !== removed)
-        showIndex({ ...opened, options }, Math.min(removed, options.length - 1))
+        const next = Math.min(removed, options.length - 1)
+        showIndex({ ...opened, options }, next)
+        announceOption(next, options.length)
         // Réessayer en cours : sa cible suit le retrait (retirée → ajout, après → un rang plus tôt).
         store.setState((state) => {
           const generation = state.generations[keys.vk]

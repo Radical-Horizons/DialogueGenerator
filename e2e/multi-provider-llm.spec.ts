@@ -103,7 +103,7 @@ test.describe('Modèle choisi — génération de l’emplacement à écrire (si
     await expect.poll(() => jobs.requests.length, { timeout: E2E_MS.graphCanvas }).toBe(1)
     expect(jobs.requests[0].llm_model_identifier).toBe(chosenModel)
     await expect(slot.getByTestId('write-slot-draft')).toContainText('Réplique du modèle choisi', { timeout: E2E_MS.graphField })
-    await expect(slot.getByRole('alert')).toHaveCount(0)
+    await expect(slot.getByTestId('write-slot-error')).toHaveCount(0)
   })
 
   test('l’erreur du fournisseur est dite dans l’emplacement', async ({ page }) => {
@@ -113,9 +113,10 @@ test.describe('Modèle choisi — génération de l’emplacement à écrire (si
     const slot = await openSlot(page)
     await slot.getByTestId('write-slot-instructions').press('Control+Enter')
 
-    const alert = slot.getByRole('alert')
+    const alert = slot.getByTestId('write-slot-error')
     await expect(alert).toBeVisible({ timeout: E2E_MS.ui })
     await expect(alert).toContainText('Provider API unavailable')
+    await expect(page.getByTestId('announcer-urgent')).toContainText('Échec de la génération : Provider API unavailable')
     await expect(slot.getByTestId('write-slot-retry')).toBeVisible()
   })
 })

@@ -8,6 +8,7 @@ import { readFile } from 'node:fs/promises'
 import { test, expect, type Page } from '@playwright/test'
 import { uniqueE2EDocumentId, seedDocumentWithRetry, gotoSceneGraphAndWaitForDocument } from './helpers'
 import { E2E_MS, E2E_TEST_TIMEOUT_MS } from './timeouts'
+import { toastText } from './helpers/toast'
 
 const API_BASE = process.env.API_BASE ?? 'http://127.0.0.1:4243'
 const FIXTURE_PREFIX = 'e2e-small-dialogue-unity-export'
@@ -99,7 +100,7 @@ test.describe('Graph — petit dialogue + export Unity', () => {
     await page.getByTestId('btn-actions-dropdown').click()
     await page.getByTestId('btn-export-unity').click()
 
-    await expect(page.getByText(/Dialogue exporté/i)).toBeVisible({ timeout: E2E_MS.ui })
+    await expect(toastText(page, /Dialogue exporté/i)).toBeVisible({ timeout: E2E_MS.ui })
     await expect(page.getByTestId('schema-status-badge')).toHaveText('✓ conforme')
 
     const downloadPromise = page.waitForEvent('download')
@@ -134,6 +135,6 @@ test.describe('Graph — petit dialogue + export Unity', () => {
       "Une valeur de cette réplique n'est pas acceptée par Unity (identifiant).",
     )
     await expect(page.getByTestId('export-download-banner')).toHaveCount(0)
-    await expect(page.getByText(/Dialogue exporté/i)).toHaveCount(0)
+    await expect(toastText(page, /Dialogue exporté/i)).toHaveCount(0)
   })
 })

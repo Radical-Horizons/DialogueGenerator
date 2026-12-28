@@ -230,6 +230,19 @@ const WORKING: [string, Win][] = [
   ['Validation en cours', validation(true)],
 ]
 
+/** Fenêtre qui se ferme pendant le travail : sa première commande l'interromprait. */
+const generatingBatch: Win = (onClose) => (
+  <BatchGenerateFromNodesModal
+    open
+    isGenerating
+    progress={{ current: 1, total: 3 } as never}
+    report={null}
+    onClose={onClose}
+    onCancel={noop}
+    onRetryFailed={noop}
+  />
+)
+
 /** `vanishing` : le bouton disparaît à l'ouverture, comme l'entrée d'un menu. */
 function Host({ win, onClosed, vanishing = false }: { win: Win; onClosed: () => void; vanishing?: boolean }) {
   const [open, setOpen] = useState(false)
@@ -311,6 +324,13 @@ describe('clavier des fenêtres', () => {
     act(() => (document.activeElement as HTMLElement).blur())
     press('Tab')
     expect(items[0]).toHaveFocus()
+  })
+
+  it('Génération batch en cours : le focus va à la fenêtre, jamais à « Annuler »', async () => {
+    const { opener } = await openWindow(generatingBatch)
+    expect(modal()).toHaveFocus()
+    press('Escape')
+    expect(opener).toHaveFocus()
   })
 
   it.each(WINDOWS)('%s : bouton d’ouverture disparu, le focus va au titre de la page', async (_name, win) => {

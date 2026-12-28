@@ -303,7 +303,7 @@ test.describe('Graphe de la scène — cartes de texte (story 20.7)', () => {
     await card.getByTestId('text-card-choice').nth(0).hover()
     await card.getByRole('button', { name: 'Supprimer la réponse 01' }).click()
     await expect(responses()).toHaveCount(2)
-    const toast = page.getByText('Réponse supprimée')
+    const toast = page.getByTestId('scene-toast').getByText('Réponse supprimée')
     await expect(toast).toBeVisible()
     // Le bouton ↶ de la barre porte aussi le nom « Annuler CTRL+Z » : viser le libellé du toast.
     await page.getByRole('button').filter({ hasText: /^AnnulerCTRL\+Z$/ }).click()

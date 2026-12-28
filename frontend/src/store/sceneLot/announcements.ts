@@ -33,13 +33,14 @@ function lotEndMessage(job: SceneLotJob): string {
   ].join(', ')
 }
 
-/** À appeler à chaque état reçu, ses résultats posés : le premier état fini d'un lot vu en cours s'annonce. */
+/** Lot adopté : sa fin ne s'annoncera que s'il est vu en cours. */
+export function expectLotEnd(runtime: LotRuntime, job: SceneLotJob): void {
+  if (lotPhase(job) === 'running') runtime.runningJobId = job.job_id
+}
+
+/** À appeler à chaque état reçu, ses résultats posés : le premier état fini d'un lot attendu s'annonce. */
 export function announceLotEnd(runtime: LotRuntime, job: SceneLotJob): void {
-  if (lotPhase(job) === 'running') {
-    runtime.runningJobId = job.job_id
-    return
-  }
-  if (runtime.runningJobId !== job.job_id) return
+  if (lotPhase(job) === 'running' || runtime.runningJobId !== job.job_id) return
   runtime.runningJobId = null
   announce(lotEndMessage(job), 'lot', { urgent: job.status === 'error' })
 }

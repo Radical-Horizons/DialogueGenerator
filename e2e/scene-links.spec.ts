@@ -6,6 +6,7 @@
 import { test, expect, type APIRequestContext, type Locator, type Page } from '@playwright/test'
 import { dragPortTo, seedDocumentWithRetry, showCardAtFullZoom, uniqueE2EDocumentId } from './helpers'
 import { E2E_MS } from './timeouts'
+import { toastText } from './helpers/toast'
 
 const API_BASE = process.env.API_BASE ?? 'http://127.0.0.1:4243'
 const PREFIX = 'e2e-scene-links'
@@ -160,7 +161,7 @@ test.describe('Relier et délier dans la scène', () => {
     const wires = page.locator('.react-flow__edge')
     await clickWire(page, 'node-a')
     await page.keyboard.press('Delete')
-    await expect(page.getByText('Réponse déliée')).toBeVisible()
+    await expect(page.getByTestId('scene-toast').getByText('Réponse déliée')).toBeVisible()
     await expect(wires).toHaveCount(0)
     await undoFromToast(page).click()
     await expect(wires).toHaveCount(1)
@@ -182,7 +183,7 @@ test.describe('Relier et délier dans la scène', () => {
     await expect(card(page, 'node-a')).toBeFocused()
     await page.keyboard.press('Delete')
     await expect(card(page, 'node-a')).toHaveCount(0)
-    await expect(page.getByText('Réplique supprimée')).toBeVisible()
+    await expect(toastText(page, 'Réplique supprimée')).toBeVisible()
     await undoFromToast(page).click()
     await expect(card(page, 'node-a')).toBeVisible()
   })
@@ -210,7 +211,7 @@ test.describe('Relier et délier dans la scène', () => {
     await expect.poll(async () => (await serverNode(request, id, 'node-a'))?.nextNode, { timeout: E2E_MS.graphLoad }).toBe('node-b')
 
     await page.getByRole('button', { name: 'Délier la suite' }).click()
-    await expect(page.getByText('Suite déliée')).toBeVisible()
+    await expect(page.getByTestId('scene-toast').getByText('Suite déliée')).toBeVisible()
     await expect
       .poll(async () => (await serverNode(request, id, 'node-a'))?.nextNode ?? null, { timeout: E2E_MS.graphLoad })
       .toBeNull()

@@ -95,7 +95,6 @@ export function GraphEditorHeader({
     setLayoutSpacingMode,
     autoLayoutDropdownRef,
     actionsDropdownRef,
-    actionsDropdownBtnRef,
     validationToolsDropdownRef,
     handleAutoLayout,
     undo,
@@ -197,7 +196,6 @@ export function GraphEditorHeader({
               <GraphActionsDropdown
                 blockedReason={sceneBlocked}
                 actionsDropdownRef={actionsDropdownRef}
-                actionsDropdownBtnRef={actionsDropdownBtnRef}
                 showActionsDropdown={showActionsDropdown}
                 setShowActionsDropdown={setShowActionsDropdown}
                 renderMenuItems={renderActionsMenuItems}

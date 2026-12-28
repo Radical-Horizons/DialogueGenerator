@@ -10,6 +10,7 @@ import { modalTypography } from '../../theme/responsiveChrome'
 import { scrollBehavior } from '../../utils/appearance'
 import { redesignBackdrop, redesignShadow } from '../../theme/redesignTokens'
 import { ModalFocusTrap } from '../shared/ModalFocusTrap'
+import { focusReply } from '../scene/compare/focusReply'
 import { layer } from '../../theme/layers'
 
 const DEBOUNCE_MS = 200
@@ -80,6 +81,8 @@ export function JumpToNodeModal({ isOpen, onClose, onSelectNodeId }: JumpToNodeM
         onSelectNodeId(nodeId)
       } else {
         jumpToNode(nodeId)
+        // Fenêtre fermée, focus rendu à l'ouvreur : il suit la carte choisie, peut-être hors vue.
+        requestAnimationFrame(() => focusReply(nodeId))
       }
       onClose()
     },

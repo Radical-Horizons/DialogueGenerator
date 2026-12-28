@@ -35,10 +35,7 @@ export function GraphActionWindows({ toolbar }: { toolbar: UseGraphToolbarReturn
       />
       <GraphFiltersPanel
         isOpen={toolbar.showFiltersPanel}
-        onClose={() => {
-          toolbar.setShowFiltersPanel(false)
-          requestAnimationFrame(() => toolbar.actionsDropdownBtnRef.current?.focus())
-        }}
+        onClose={() => toolbar.setShowFiltersPanel(false)}
       />
     </>
   )

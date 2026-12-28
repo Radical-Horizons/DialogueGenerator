@@ -695,6 +695,21 @@ describe('annonces au lecteur d’écran', () => {
     expect(said()[0]).toMatch(/^Lot interrompu : 0 suite sur 2, \S/)
   })
 
+  it('interrompu pendant la pose d’une réplique : une seule fois', async () => {
+    const placed = deferred<LotArrivalOutcome>()
+    stubPose(() => placed.promise)
+    await open(running())
+    vi.mocked(getSceneLot).mockResolvedValueOnce(running({ results: { 'START|0|-': job().results['START|0|-'] }, current: 1 }))
+    await wait(800)
+    const cancelled = running({ status: 'cancelled', cancelled: true, current: 0 })
+    vi.mocked(cancelSceneLot).mockResolvedValue(cancelled)
+    vi.mocked(getSceneLot).mockResolvedValue(cancelled)
+    await act(async () => void (await store().cancel()))
+    await act(async () => placed.resolve('applied'))
+    await wait(5000)
+    expect(said()).toHaveLength(1)
+  })
+
   it('lot déjà fini à l’ouverture de la scène : rien ; suivi perdu : la raison', async () => {
     await open(job())
     await wait(800)

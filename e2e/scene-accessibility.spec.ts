@@ -259,14 +259,21 @@ test.describe('Fenêtres modales : clavier et audit', () => {
   test.setTimeout(E2E_TEST_TIMEOUT_MS.saveHeavy)
   const modal = (page: Page) => page.locator('[aria-modal="true"]').last()
 
-  test('menu « Actions ▾ » du Graphe : le focus revient à la carte sélectionnée ou au bouton du menu', async ({ page }) => {
+  test('menu « Actions ▾ » du Graphe : le focus revient à la carte sélectionnée ; « Aller à un nœud » l’amène à la carte choisie', async ({ page }) => {
     await openGraph(page)
     await page.locator('.react-flow__node[data-id="node-b"]').getByTestId('text-card-header').click({ position: { x: 4, y: 4 } })
     for (const entry of [/^Aller à un nœud/, /^Exporter en image/, 'Prévisualiser export', /^Filtres/, /^Renommer une mécanique/, /^Règles de contexte/]) {
       await page.getByTestId('btn-actions-dropdown').press('Enter')
       await page.getByRole('menuitem', { name: entry }).press('Enter')
-      await checkWindow(page, String(entry), modal(page), /^La lame, Personnage A, 2 réponses$|^Actions$/)
+      await checkWindow(page, String(entry), modal(page), /^La lame, Personnage A, 2 réponses$/)
     }
+
+    // Depuis une carte focalisée, l'ouvreur existe encore : le focus suit quand même la carte choisie.
+    await page.keyboard.press('Control+j')
+    await modal(page).getByRole('combobox').fill('START')
+    await modal(page).getByRole('option').first().waitFor()
+    await page.keyboard.press('Enter')
+    await expect.poll(() => activeInfo(page)).toMatch(/^Ouverture, Personnage A/)
   })
 
   test('menu « fiche de scène ▾ » du Script : le focus revient au bouton ou au titre', async ({ page }) => {

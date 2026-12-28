@@ -331,6 +331,35 @@ describe('annonces au lecteur d’écran', () => {
     expect(said()).toEqual(['Génération en cours', 'Génération interrompue'])
   })
 
+  it('budget déjà atteint à l’ouverture d’un emplacement : dit une fois, pas à chaque relecture', async () => {
+    const { getBudget } = await import('../api/costs')
+    vi.mocked(getBudget).mockResolvedValueOnce({ quota: 20, amount: 20, percentage: 100, remaining: 0 } as never)
+    await act(async () => slots().refreshBudget())
+    vi.mocked(getBudget).mockResolvedValueOnce({ quota: 20, amount: 20, percentage: 100, remaining: 0 } as never)
+    await act(async () => slots().refreshBudget())
+    expect(said()).toEqual(['Budget mensuel atteint'])
+  })
+
+  it('réessai d’un job que le serveur a oublié : la nouvelle génération ne redit pas son début', async () => {
+    vi.useFakeTimers()
+    await generate()
+    act(() => lastStream().cut(FakeEventSource.CONNECTING))
+    act(() => void vi.advanceTimersByTime(WRITE_SLOT_RECONNECT_GRACE_MS + 1))
+    vi.useRealTimers()
+    useAnnouncerStore.setState({ announcements: [] })
+    await act(async () => void (await slots().retry(KEY)))
+    await act(async () => lastStream().emit({ type: 'error', message: 'Job introuvable', code: 'not_found' }))
+    await flush()
+    expect(createGenerateNodeJob).toHaveBeenCalledTimes(2)
+    expect(said()).toEqual(['Génération en cours'])
+    // La garde ne vaut que pour cette relance.
+    await act(async () => lastStream().emit({ type: 'cancelled' }))
+    act(() => slots().discard(KEY))
+    useAnnouncerStore.setState({ announcements: [] })
+    await generate()
+    expect(said()).toEqual(['Génération en cours'])
+  })
+
   it('échec : la raison, tout de suite', async () => {
     await generate()
     await act(async () => lastStream().emit({ type: 'error', code: 'api_error', message: 'Refus du fournisseur.' }))
