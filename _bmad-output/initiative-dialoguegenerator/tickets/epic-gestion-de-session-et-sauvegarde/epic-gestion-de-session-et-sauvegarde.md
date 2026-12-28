@@ -14,6 +14,7 @@ covers:
 sources: []
 companions: []
 after: []
+status: done
 risk: low
 ---
 
@@ -63,3 +64,4 @@ Les utilisateurs peuvent compter sur un travail persisté en continu et récupé
 - Source conflict: R7 (historique détaillé) serait couverte par l'auteur et les différences affichés par 10.5 ; 10.6 abandonnée.
 - Decision: 2026-12-24 — ordre : 10.5, puis 10.3, dont la récupération d'une scène s'appuie sur les versions.
 - Decision: 2026-12-24 — l'auteur approuve les stories réécrites, les écarts ci-dessus et l'abandon de 10.6 (R7 hors périmètre).
+- Decision: 2026-12-28 — epic fermé avec l'accord de l'auteur. R1, R2 et R5 livrées par l'epic 20 (enregistrement continu, journal local), R4 par 10.3, R6 par 10.5 ; R3 et R7 hors périmètre.

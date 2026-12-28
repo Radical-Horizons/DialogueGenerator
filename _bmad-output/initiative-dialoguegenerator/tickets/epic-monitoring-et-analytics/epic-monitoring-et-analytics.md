@@ -9,6 +9,7 @@ covers:
 sources: []
 companions: []
 after: []
+status: done
 risk: low
 ---
 
@@ -48,3 +49,4 @@ Les utilisateurs peuvent monitorer les métriques de performance du système (te
 - Decision: 2026-12-24 — ordre : 13.2 après 13.1, qui fournit le filtre par compte et le calcul des durées.
 - Decision (2026-12-24, auteur) : pas de cloisonnement entre comptes, « on est une seule équipe, sur un seul projet ».
 - Decision: 2026-12-24 — l'auteur approuve les stories réécrites et les écarts ci-dessus.
+- Decision: 2026-12-28 — epic fermé avec l'accord de l'auteur. R1 livrée par 13.1, R2 par 13.2.

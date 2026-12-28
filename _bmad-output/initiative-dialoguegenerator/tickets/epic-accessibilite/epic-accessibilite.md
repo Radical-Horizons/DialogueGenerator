@@ -11,6 +11,7 @@ covers:
 sources: []
 companions: []
 after: []
+status: done
 risk: low
 ---
 
@@ -54,3 +55,4 @@ Les utilisateurs peuvent naviguer l'éditeur de graphe entièrement au clavier a
 - Source conflict: R3 demande un contraste personnalisable ; 14.3 offre deux niveaux contrôlés, sans choix libre des couleurs.
 - Decision: 2026-12-24 — ordre : 14.4 après 14.3, sans quoi l'audit automatique échouerait sur les contrastes de Nuit.
 - Decision: 2026-12-24 — l'auteur approuve les stories réécrites et les écarts ci-dessus.
+- Decision: 2026-12-28 — epic fermé avec l'accord de l'auteur. R1 et R2 livrées par 18.9 et 20.14, R3 par 14.3, R4 par 14.4. L'écoute avec NVDA reste à faire par l'auteur (parcours dans le résultat de 14.4).

@@ -5,9 +5,9 @@ paths:
   - "frontend/src/components/{layout,admin,settings,help}/*"
   - "frontend/src/components/scene/shell/**"
   - "frontend/src/components/scene/palette/**"
-  - "frontend/src/components/shared/{AppErrorBoundary,ErrorBoundary}.tsx"
+  - "frontend/src/components/shared/{AppErrorBoundary,ErrorBoundary,Announcer}.tsx"
   - "frontend/src/hooks/{useDrawerHost,useModalDrawer,useSceneBinderLayout,useToast}.ts"
-  - "frontend/src/store/{drawerStore,toastStore}.ts"
+  - "frontend/src/store/{drawerStore,toastStore,announcerStore}.ts"
   - "frontend/src/utils/{reuseUnchanged,lazyWithReload}.ts"
 ---
 # Écrans, coque et tiroirs
@@ -17,5 +17,6 @@ paths:
 - **Coque de la scène et frappe** : `SceneShell` (en-tête, classeur, barre d'état, tiroirs, droits) rend `OpenScene` (fiche, barre de vue, graphe, Script, partie, revue) ou l'Accueil ; l'adresse est dans `useSceneAddress`, la revue dans `useSceneReview`. `SceneShell` ne lit ni `nodes`, ni `document`, ni la liste entière des scènes (`useOpenSceneEntry` : la scène ouverte seule ; classeur et Accueil lisent la liste par `SceneListViews`). Ce qui dépend du texte a son composant à lui, abonné à la valeur affichée : `derivedSelector` (`utils/reuseUnchanged.ts`) recalcule quand ce qu'il lit change et rend le même objet si le contenu est le même. Ce qui n'affiche rien (reprise, ancre du lot, relecture du classeur, estimation d'un emplacement) s'abonne hors rendu ; ce qui est fermé (palette, Santé) ne lit rien. Garde : `SceneShell.renders.test.tsx`, qui compte les rendus d'une frappe et d'un enregistrement ; nouveau morceau de la coque : un `countedModule` de plus, et un test qui change sa donnée et voit l'écran suivre.
 - **Palette CTRL+K** : une seule pour toute l'app, `ScenePalette` (`components/scene/palette/`). Hors d'une scène, ses commandes viennent de `components/layout/usePageCommands.ts` (Réglages, Profils, Fiches ; Usage, Administration et connexion par `PagePalette`, monté par `MainLayout`) : une commande de navigation s'ajoute là, une fois.
 - **Toasts de la scène** : l'option `placement: 'scene'` pose le toast en bas de la surface d'écriture (`SceneToastRegion`, montée par la coque) ; sans région montée, il va au conteneur global, et la dernière région démontée y renvoie ses toasts encore affichés (`registerSceneRegion`).
+- **Annonces au lecteur d'écran** : un événement = un appel à `announce` (`store/announcerStore.ts`), lu par `Announcer`, monté à la racine. Le texte affiché ne porte alors ni `role="status"`, ni `role="alert"`, ni `aria-live`. Un toast s'annonce seul ; `silent: true` si l'événement est déjà dit.
 - **Erreurs d'affichage** : `components/shared/AppErrorBoundary.tsx` — racine (`AppErrorBoundary`), vue de scène (`ViewErrorBoundary`), tiroir (`DrawerErrorBoundary`, qui le ferme). Toute nouvelle vue ou tiroir de `SceneShell` y passe ; jamais autour de `GraphEditor`, qui enregistre la scène même masqué. L'erreur part au journal par `logger.error`, jamais à l'écran.
 - **Nouvel écran, vue, tiroir ou grosse fenêtre = import différé** : `lazyPage` pour un écran (`App.tsx`), `lazyWithReload` pour ce qui s'ouvre dans une scène (`components/scene/shell/sceneParts.tsx`, à ajouter aussi à `preloadSceneExtras` et à `SceneShell.parts.test.tsx`), `importWithReload` pour une bibliothèque. Jamais `React.lazy` ni `import()` nus. `lazyWithReload` porte son propre `Suspense` : sans lui, l'attente remonte au-dessus de `GraphEditor`, dont React nettoie les effets, le graphe est cru quitté et un texte payé ne se pose plus. Un seul import normal du même fichier, depuis du code chargé par l'Accueil, annule le découpage : `npm run check:bundle` (après un build, joué par la CI) échoue alors. Tests : précharger le morceau dans `beforeAll` (`X.preload()`).
