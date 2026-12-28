@@ -1,29 +1,23 @@
 import { useCallback, useEffect, useState } from 'react'
-import axios from 'axios'
+
 import { useNavigate } from 'react-router-dom'
 import * as usersApi from '../../api/users'
 import { useAuthStore } from '../../store/authStore'
 import type { UserResponse } from '../../types/api'
+import { getErrorMessage, readApiError } from '../../types/errors'
 
 const ACCOUNT_FIELDS = ['username', 'email', 'password'] as const
 export type AccountField = (typeof ACCOUNT_FIELDS)[number]
 export type AccountFieldErrors = Partial<Record<AccountField, string>>
 
-interface ApiErrorInfo {
-  message: string
-  fieldErrors: AccountFieldErrors
-}
-
-function apiErrorInfo(error: unknown): ApiErrorInfo {
-  if (!axios.isAxiosError(error)) {
-    return { message: 'Une erreur est survenue. Réessayez.', fieldErrors: {} }
-  }
-  const { message, details } = error.response?.data?.error ?? {}
+function accountFieldErrors(error: unknown): AccountFieldErrors {
+  const { details } = readApiError(error)
   const fieldErrors: AccountFieldErrors = {}
   for (const field of ACCOUNT_FIELDS) {
-    if (typeof details?.[field] === 'string') fieldErrors[field] = details[field]
+    const message = details?.[field]
+    if (typeof message === 'string') fieldErrors[field] = message
   }
-  return { message: typeof message === 'string' ? message : 'Erreur de validation.', fieldErrors }
+  return fieldErrors
 }
 
 function sortUsers(users: UserResponse[]): UserResponse[] {
@@ -46,14 +40,13 @@ export function useUserAccounts() {
 
   const report = useCallback(
     async (failure: unknown): Promise<AccountFieldErrors> => {
-      if (axios.isAxiosError(failure) && failure.response?.status === 403) {
+      if (readApiError(failure).status === 403) {
         await refreshIdentity()
         navigate('/', { replace: true })
         return {}
       }
-      const { message, fieldErrors } = apiErrorInfo(failure)
-      setError(message)
-      return fieldErrors
+      setError(getErrorMessage(failure))
+      return accountFieldErrors(failure)
     },
     [refreshIdentity, navigate],
   )

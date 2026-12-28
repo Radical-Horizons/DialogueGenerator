@@ -203,7 +203,7 @@ describe('TextCardNode — lentille Technique (story 20.9 lot B)', () => {
     pose().focus()
     fireEvent.click(pose())
     const popover = linePopover()!
-    expect(popover).toHaveStyle({ width: '340px' })
+    expect(popover).toHaveStyle({ width: '380px' })
     expect(within(popover).getByText(/^Mécaniques — réplique, Ouverture$/i)).toBeInTheDocument()
     expect(flagField()).toHaveFocus()
     expect(flagField()).toHaveAttribute('data-store-undo')
@@ -264,6 +264,43 @@ describe('TextCardNode — lentille Technique (story 20.9 lot B)', () => {
       expect(storeData().consequences).toEqual({ flag: 'MET_GRISH' })
     } finally {
       useGraphStore.setState({ dialogueFlagBindings: [] })
+      flagCatalogResource.reset()
+      await act(async () => {
+        await flagCatalogResource.ensureLoaded()
+      })
+    }
+  })
+
+  it('story 11.3 : flag du catalogue en minuscules, refusé par Unity ici : le refus et le geste, rien d’écrit', async () => {
+    vi.mocked(listFlags).mockResolvedValueOnce({
+      flags: [{ id: 'Flag_porte_ouverte', label: 'Porte ouverte', type: 'bool', semanticType: 'bool' }],
+      total: 1,
+    } as never)
+    flagCatalogResource.reset()
+    await act(async () => {
+      await flagCatalogResource.ensureLoaded()
+    })
+    try {
+      setData({ ...baseData, consequences: { flag: 'MET' } })
+      renderStoreCard()
+      fireEvent.click(pose())
+      for (const saisie of ['Flag_porte_ouverte', 'FLAG_PORTE_OUVERTE']) {
+        fireEvent.change(flagField(), { target: { value: saisie } })
+        expect(screen.getByRole('alert')).toHaveTextContent(
+          "« Flag_porte_ouverte » est au catalogue, mais Unity n'accepte ici que des majuscules, des chiffres et _. Le poser par un effet de réponse et l'ajouter dans « Flags du dialogue ».",
+        )
+        expect(screen.getByTestId('line-mechanics-footer')).toHaveTextContent('FLAG REFUSÉ — NON ENREGISTRÉ')
+        fireEvent.blur(flagField())
+        expect(flagField()).toHaveValue('FLAG_PORTE_OUVERTE')
+        expect(screen.getByRole('alert')).toBeInTheDocument()
+        expect(storeData().consequences).toEqual({ flag: 'MET' })
+      }
+      // Suggestion d'une faute de frappe : même refus, jamais un clic sans effet.
+      fireEvent.change(flagField(), { target: { value: 'FLAG_PORTE_OUVERTA' } })
+      fireEvent.click(screen.getByRole('button', { name: 'Flag_porte_ouverte' }))
+      expect(screen.getByRole('alert')).toHaveTextContent('Le poser par un effet de réponse')
+      expect(storeData().consequences).toEqual({ flag: 'MET' })
+    } finally {
       flagCatalogResource.reset()
       await act(async () => {
         await flagCatalogResource.ensureLoaded()

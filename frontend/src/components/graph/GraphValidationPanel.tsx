@@ -3,6 +3,7 @@
  */
 import { useCallback, useMemo } from 'react'
 import { useShallow } from 'zustand/react/shallow'
+import { reportFailedCheck } from '../../store/utils/reportFailedCheck'
 import { useGraphStore } from '../../store/graphStore'
 import { selectGraphStructure } from '../../utils/graphStructure'
 import { removeNodesWithUndoToast } from '../../hooks/useNodeRemovalToast'
@@ -146,8 +147,8 @@ export function GraphValidationPanel({
     removeNodesWithUndoToast(selectedOrphanIdsToDelete)
     try {
       await useGraphStore.getState().validateGraph()
-    } catch {
-      /* validateGraph loggue déjà */
+    } catch (error) {
+      reportFailedCheck(error)
     }
   }, [selectedOrphanIdsToDelete])
 
@@ -156,8 +157,8 @@ export function GraphValidationPanel({
     pruneMissingDisplayNameErrors(fixedNodeIds)
     try {
       await validateGraph()
-    } catch {
-      /* validateGraph loggue déjà */
+    } catch (error) {
+      reportFailedCheck(error)
     }
   }, [])
 

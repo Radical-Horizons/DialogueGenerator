@@ -14,7 +14,9 @@ import {
 import { createPortal } from 'react-dom'
 import * as contextAPI from '../../api/context'
 import { mentionCatalogs, useSceneCatalogStore } from '../../store/sceneCatalogStore'
+import { failureMessage } from '../../types/errors'
 import { ContextDetail } from '../context/ContextDetail'
+import { RetryNotice } from '../shared/RetryNotice'
 import { extractTextFromGddValue, getGddEntitySummary } from '../../utils/gddSummary'
 import { entityInitials } from '../../utils/entityInitials'
 import type { GddCatalogEntry } from '../../utils/gddEntityNames'
@@ -61,13 +63,14 @@ const FETCH_ENTRY: Record<
 }
 
 const LOADING = 'Chargement de la fiche…'
-const FAILED = 'La fiche n’a pas pu être chargée.'
+const FAILED = "La fiche n'a pas pu être chargée"
 
 interface FetchedEntry {
   /** Entrée du catalogue demandée : une autre fiche, ou un GDD rechargé, remet en attente. */
   entry: GddCatalogEntry
   /** Fiche entière ; `null` si la lecture a échoué. */
   item: { name: string; data: Record<string, unknown> } | null
+  failure: string | null
 }
 
 const WIDTH = 340
@@ -101,21 +104,22 @@ export function SceneEntryPreview({
   const [full, setFull] = useState(false)
   const [position, setPosition] = useState({ top: 0, left: 0 })
   const cardRef = useRef<HTMLDivElement>(null)
-  const openRef = useRef<HTMLButtonElement>(null)
+
   const closeRef = useRef<HTMLButtonElement>(null)
   const answer = fetched && fetched.entry === entry ? fetched : null
   const item = answer?.item ?? null
-  const failed = answer !== null && item === null
+  const failure = answer?.failure ?? null
 
   useEffect(() => {
     if (!entry) return
     let cancelled = false
-    const settle = (data: Record<string, unknown> | null) => {
-      if (!cancelled) setFetched({ entry, item: data && { name: entry.name, data } })
-    }
     FETCH_ENTRY[target.category](entry.name).then(
-      (response) => settle(response.data),
-      () => settle(null),
+      ({ data }) => {
+        if (!cancelled) setFetched({ entry, item: { name: entry.name, data }, failure: null })
+      },
+      (error: unknown) => {
+        if (!cancelled) setFetched({ entry, item: null, failure: failureMessage(FAILED, error) })
+      },
     )
     return () => {
       cancelled = true
@@ -150,8 +154,12 @@ export function SceneEntryPreview({
 
   useEffect(() => {
     if (full) closeRef.current?.focus()
-    else openRef.current?.focus()
   }, [full, target])
+
+  // Un seul bouton dans l'aperçu, « Ouvrir la fiche » ou « Réessayer » : celui qui paraît prend le focus.
+  useEffect(() => {
+    if (!full) cardRef.current?.querySelector('button')?.focus()
+  }, [full, target, failure])
 
   // Un clic ailleurs ferme l'aperçu, sans voler le focus à ce qui est cliqué.
   useEffect(() => {
@@ -250,14 +258,13 @@ export function SceneEntryPreview({
             <ContextDetail item={item} />
           ) : (
             <div style={{ padding: redesignSpacing.md, fontSize: '13px', color: redesignText.body }}>
-              <p role={failed ? 'alert' : 'status'} style={{ margin: 0 }}>
-                {failed ? FAILED : LOADING}
-              </p>
-              {failed ? (
-                <button type="button" onClick={retry} style={{ ...linkStyle, marginTop: redesignSpacing.sm }}>
-                  Réessayer
-                </button>
-              ) : null}
+              {failure ? (
+                <RetryNotice message={failure} onRetry={retry} />
+              ) : (
+                <p role="status" style={{ margin: 0 }}>
+                  {LOADING}
+                </p>
+              )}
             </div>
           )}
         </div>
@@ -318,22 +325,23 @@ export function SceneEntryPreview({
           </span>
         </div>
       </div>
-      <p
-        role={item ? undefined : failed ? 'alert' : 'status'}
-        style={{ margin: 0, padding: '0 14px 14px', fontSize: '13px', lineHeight: 1.55 }}
-      >
-        {item ? summary || 'Cette fiche n’a pas de résumé.' : failed ? FAILED : LOADING}
-      </p>
-      <div style={{ padding: '9px 14px', borderTop: `1px solid ${redesignHairline.strong}` }}>
-        <button
-          ref={openRef}
-          type="button"
-          onClick={failed ? retry : () => setFull(true)}
-          style={linkStyle}
-        >
-          {failed ? 'Réessayer' : 'Ouvrir la fiche ↗'}
-        </button>
-      </div>
+      {failure ? (
+        <RetryNotice message={failure} onRetry={retry} style={{ padding: '0 14px 14px' }} />
+      ) : (
+        <>
+          <p
+            role={item ? undefined : 'status'}
+            style={{ margin: 0, padding: '0 14px 14px', fontSize: '13px', lineHeight: 1.55 }}
+          >
+            {item ? summary || 'Cette fiche n’a pas de résumé.' : LOADING}
+          </p>
+          <div style={{ padding: '9px 14px', borderTop: `1px solid ${redesignHairline.strong}` }}>
+            <button type="button" onClick={() => setFull(true)} style={linkStyle}>
+              Ouvrir la fiche ↗
+            </button>
+          </div>
+        </>
+      )}
     </div>,
     document.body,
   )

@@ -321,12 +321,12 @@ describe('replayPlaythrough — moteur (story 20.24 lot B)', () => {
     expect(replay.tail.choices.map((c) => c.status)).toEqual(['playable', 'locked'])
   })
 
-  it('deltas cumulés par locuteur de la réplique jouée', () => {
+  it('deltas cumulés ensemble, quel que soit le PNJ qui parle', () => {
     const replay = replayPlaythrough(grish(), [choose(0), choose(0)], initial())
-    expect(replay.relations).toEqual({ Grish: { respect: -1, influence: 0 } })
+    expect(replay.relation).toEqual({ respect: -1, influence: 0 })
     const korga = replayPlaythrough(grish(), [choose(0), choose(0), choose(0)], initial())
-    expect(korga.relations).toEqual({ Grish: { respect: -1, influence: 0 }, Korga: { respect: 4, influence: 0 } })
-    expect(replayPlaythrough(grish(), [choose(1)], initial()).relations).toEqual({ Grish: { respect: -2, influence: 2 } })
+    expect(korga.relation).toEqual({ respect: 3, influence: 0 })
+    expect(replayPlaythrough(grish(), [choose(1)], initial()).relation).toEqual({ respect: -2, influence: 2 })
   })
 
   it('flag d’ouverture posé à l’entrée, présent à faux avant d’être atteint ailleurs', () => {

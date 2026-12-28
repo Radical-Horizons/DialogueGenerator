@@ -26,6 +26,7 @@ import { diffSceneVersion, type ModifiedReply, type SceneVersionDiff } from '../
 import { scriptNodeTitle, type ScriptNode } from '../../../utils/scriptPath'
 import { DialogueLineText } from '../../shared/DialogueLineText'
 import { LineDiff, LineDiffLegend } from '../../shared/LineDiff'
+import { RetryNotice } from '../../shared/RetryNotice'
 import { DrawerFrame, DrawerHeader } from '../discussion/discussionParts'
 import { focusSceneFallback } from '../focusSceneFallback'
 import { monoCaps } from '../shell/contextDrawerStyles'
@@ -340,20 +341,6 @@ function Changes({ at, diff }: { at: string; diff: SceneVersionDiff }) {
   )
 }
 
-function RetryLine({ label, onRetry }: { label: string; onRetry: () => void }) {
-  return (
-    <p role="alert" style={statusStyle}>
-      {label} ·{' '}
-      <button
-        type="button"
-        onClick={onRetry}
-        style={{ border: 'none', background: 'transparent', padding: 0, cursor: 'pointer', ...monoCaps(10, '0.06em', redesignAccent.text) }}
-      >
-        {L.retry}
-      </button>
-    </p>
-  )
-}
 
 function NameField({
   version,
@@ -478,7 +465,7 @@ export function SceneVersionsDrawer({ onClose, inertRootRef }: SceneVersionsDraw
       s.nodes.filter((node) => node.type !== 'testNode' && typeof node.data?.line === 'string' && node.data.line.trim())
         .length,
   )
-  const { list, failed, retry, rename } = useSceneVersionList(documentId)
+  const { list, failure, retry, retrying, rename } = useSceneVersionList(documentId)
   const versions = list?.versions ?? []
 
   const [pickedId, setPickedId] = useState<string | null>(null)
@@ -486,7 +473,7 @@ export function SceneVersionsDrawer({ onClose, inertRootRef }: SceneVersionsDraw
   const [restoring, setRestoring] = useState(false)
   const currentSelected = pickedId === CURRENT
   const selected = currentSelected ? null : (versions.find((version) => version.id === pickedId) ?? versions[0] ?? null)
-  const { content, broken, failed: contentFailed, retry: retryContent } = useSceneVersionContent(documentId, selected?.id ?? null)
+  const { content, broken, failure: contentFailure, retry: retryContent, retrying: retryingContent } = useSceneVersionContent(documentId, selected?.id ?? null)
   const diff = useVersionDiff(content)
 
   const pick = (id: string) => {
@@ -548,12 +535,12 @@ export function SceneVersionsDrawer({ onClose, inertRootRef }: SceneVersionsDraw
           )
         }
       />
-      {!list && !failed && (
+      {!list && !failure && (
         <p role="status" style={statusStyle}>
           {L.loading}
         </p>
       )}
-      {failed && <RetryLine label={L.unavailable} onRetry={retry} />}
+      {failure && <RetryNotice message={failure} onRetry={retry} busy={retrying} style={{ padding: '14px 20px' }} />}
       {list && versions.length === 0 && (
         <div data-testid="scene-history-empty" style={{ padding: 20, display: 'flex', flexDirection: 'column', gap: 7 }}>
           <span style={{ fontSize: '13.5px', color: redesignText.body }}>{L.empty}</span>
@@ -601,12 +588,12 @@ export function SceneVersionsDrawer({ onClose, inertRootRef }: SceneVersionsDraw
               <span style={noteStyle}>{L.brokenText}</span>
             </div>
           )}
-          {selected && contentFailed && (
+          {selected && contentFailure && (
             <div style={{ flex: 1 }}>
-              <RetryLine label={L.unavailableVersion} onRetry={retryContent} />
+              <RetryNotice message={contentFailure} onRetry={retryContent} busy={retryingContent} style={{ padding: '14px 20px' }} />
             </div>
           )}
-          {selected && !broken && !contentFailed && !diff && (
+          {selected && !broken && !contentFailure && !diff && (
             <p role="status" style={{ ...statusStyle, flex: 1 }}>
               {L.loadingVersion}
             </p>

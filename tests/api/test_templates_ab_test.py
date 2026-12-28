@@ -448,7 +448,7 @@ def test_ab_test_failure_hides_the_exception_text_in_production(
 def test_ab_test_partial_generation_error(ab_client: TestClient) -> None:
     """Une gen expand KO → entrée error, l'autre scorée, gagnant si ≥1/côté."""
     expansion = app.dependency_overrides[get_dialogue_tree_expansion_service]()
-    cause = "Arbre arrêté à la réplique « START » : Le service du modèle est saturé."
+    cause = "Arbre arrêté à la réplique « Ouverture » : Le service du modèle est saturé."
     expansion.expand = AsyncMock(side_effect=[_tree_result(), TreeExpansionError(cause)])
     id_a = _create_custom(ab_client, name="Partiel A")
     id_b = _create_custom(ab_client, name="Partiel B")
@@ -901,6 +901,6 @@ async def test_ab_test_names_the_answer_that_stopped_the_tree(
     )
 
     error = result["generations"][0]["error"]
-    assert "START" in error
+    assert error.startswith("Arbre arrêté à la réplique « Scène » : ")
     assert "coupée" in error
     assert "détail technique" not in error

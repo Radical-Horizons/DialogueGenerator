@@ -27,11 +27,11 @@ class UserCreate(BaseModel):
     def validate_username(cls, value: str) -> str:
         """Refuse les identifiants ambigus ou réservés au bootstrap admin."""
         if not value.strip() or any(character.isspace() for character in value):
-            raise ValueError("Le username ne peut pas être vide ou contenir d'espaces.")
+            raise ValueError("Le nom d'utilisateur ne peut pas être vide ou contenir d'espaces.")
         if any(unicodedata.category(character).startswith("C") for character in value):
-            raise ValueError("Le username ne peut pas contenir de caractères de contrôle.")
+            raise ValueError("Le nom d'utilisateur contient un caractère non accepté.")
         if value.casefold() == "admin":
-            raise ValueError("Le username admin est réservé.")
+            raise ValueError("Le nom d'utilisateur admin est réservé.")
         return value
 
     @field_validator("password")

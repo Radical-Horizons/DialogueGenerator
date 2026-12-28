@@ -23,7 +23,7 @@ import {
 } from '../../../theme/redesignTokens'
 import { layer } from '../../../theme/layers'
 import { monoText } from '../script/scriptModel'
-import { optionDiagnosticsOf, useVariantGeneration, variantBlockedReason } from './optionsModel'
+import { optionDiagnosticsOf, useVariantGeneration, variantBlockedNote } from './optionsModel'
 
 export function OptionsCompareDialog({
   nodeId,
@@ -118,7 +118,7 @@ export function OptionsCompareDialog({
           <GenerationOptionsColumns
             diagnostics={diagnostics}
             retainedIndex={reply.shown}
-            canRelaunch={variantBlockedReason(reply, variantJob, budgetReached) === null}
+            variantReason={variantBlockedNote(reply, variantJob, budgetReached)}
             onRetain={(index) => store.showOption(nodeId, index)}
             onKeep={(index) => {
               store.showOption(nodeId, index)

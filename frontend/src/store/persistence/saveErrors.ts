@@ -38,6 +38,8 @@ function applySaveFieldValidationErrors({ getState }: GraphStore, error: unknown
   return issues
 }
 
+const SAVE_FAILED = "La scène n'a pas pu être enregistrée"
+
 /** Enregistrement refusé ou perdu : l'état affiché le dit. */
 export function reportSaveError(store: GraphStore, error: unknown): void {
   if (isDeletedDocumentError(error)) {
@@ -47,7 +49,7 @@ export function reportSaveError(store: GraphStore, error: unknown): void {
   const { fieldErrors, unmappedMessages } = applySaveFieldValidationErrors(store, error)
   store.setState({
     isSaving: false,
-    lastSaveError: fieldErrors.length > 0 ? null : (unmappedMessages[0] ?? getErrorMessage(error)),
+    lastSaveError: fieldErrors.length > 0 ? null : (unmappedMessages[0] ?? getErrorMessage(error, SAVE_FAILED)),
     syncStatus: isNetworkSaveError(error) ? 'offline' : 'error',
   })
 }

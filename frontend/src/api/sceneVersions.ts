@@ -2,6 +2,7 @@
 import apiClient from './client'
 import { API_TIMEOUTS } from '../constants'
 import type { SceneVersionItem, SceneVersionList, SceneVersionResponse } from '../types/sceneVersions'
+import { hasErrorCode } from '../utils/errorCodes'
 
 /** Fichier de version absent ou abîmé (422). */
 export const SCENE_VERSION_UNREADABLE = 'SCENE_VERSION_UNREADABLE'
@@ -38,6 +39,5 @@ export async function nameSceneVersion(
 }
 
 export function isUnreadableVersion(error: unknown): boolean {
-  const code = (error as { response?: { data?: { error?: { code?: string } } } } | null)?.response?.data?.error?.code
-  return code === SCENE_VERSION_UNREADABLE
+  return hasErrorCode(error, SCENE_VERSION_UNREADABLE)
 }

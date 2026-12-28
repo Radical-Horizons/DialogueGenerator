@@ -106,13 +106,9 @@ router = APIRouter()
 CONTINUATION_ENDPOINT = "graph/generate-node"
 JOBS_PATH = "/api/v1/unity-dialogues/graph/generate-node/jobs"
 
-MULTI_CALL_ALL_CHOICES = (
-    "« Tous les choix » écrit plusieurs nœuds : cette génération passe par generate-node."
-)
-MULTI_CALL_TESTED_CHOICE = (
-    "Un choix testé sans issue choisie écrit plusieurs issues : choisissez l'issue à écrire "
-    "(target_outcome) ou passez par generate-node."
-)
+# Une demande qui écrirait plusieurs nœuds passe par ``generate-node``, qui ne diffuse pas.
+MULTI_CALL_ALL_CHOICES = "Générer les réponses une par une."
+MULTI_CALL_TESTED_CHOICE = "Choisir l'issue à écrire."
 
 
 @dataclass

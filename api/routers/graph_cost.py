@@ -10,7 +10,7 @@ from dataclasses import asdict
 from typing import Annotated, Optional
 
 from cachetools import TTLCache
-from fastapi import APIRouter, Depends, status
+from fastapi import APIRouter, Depends, HTTPException, status
 
 from api.dependencies import (
     get_config_service,
@@ -44,6 +44,7 @@ from api.utils.graph_estimation import (
     resolve_model_and_provider,
 )
 from core.context.context_builder import ContextBuilder
+from core.errors import AuthorFacingError
 from services.configuration_service import ConfigurationService
 from services.llm_cost_estimation import usd_to_eur
 from services.llm_pricing_service import LLMPricingService
@@ -196,6 +197,8 @@ async def estimate_cost(
             alternative_cost_eur=alternative_cost_eur,
             cost_difference_pct=cost_difference_pct,
         )
+    except (AuthorFacingError, HTTPException):
+        raise
     except Exception as e:
         logger.exception(
             "Erreur lors de l'estimation de coût (request_id: %s): %s",
@@ -351,6 +354,8 @@ async def prompt_preview(
             prompt_context_factory=prompt_context_factory,
             context_builder=context_builder,
         )
+    except (AuthorFacingError, HTTPException):
+        raise
     except Exception as e:
         logger.exception(
             "Erreur lors de l'aperçu du prompt (request_id: %s): %s",

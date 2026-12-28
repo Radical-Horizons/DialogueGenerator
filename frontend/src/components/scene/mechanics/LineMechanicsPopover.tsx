@@ -10,7 +10,8 @@
  *
  * Story 20.19 (R21) : le flag doit en plus venir du catalogue (`FlagCatalog.csv`) ou des flags du
  * dialogue ; sinon il n'est pas écrit, la raison et la suggestion s'affichent sous le champ, et le
- * pied nomme le flag réellement enregistré. Catalogue injoignable : seul le format compte.
+ * pied nomme le flag réellement enregistré. Catalogue injoignable : seul le format compte. Un flag du
+ * catalogue en minuscules (presque tous) est refusé par le format Unity : le refus dit le geste.
  */
 import { useMemo, useRef, useState, type CSSProperties } from 'react'
 import { useGraphStore } from '../../../store/graphStore'
@@ -26,7 +27,8 @@ import { useCatalogField, type CatalogFieldMode } from '../../../hooks/useCatalo
 import { resolveFlag, type CatalogResolution } from '../../../utils/mechanicsCatalog'
 import { CatalogRefusal } from '../../shared/CatalogRefusal'
 import { AnchoredMechanicsPopover, MechanicsRow } from './AnchoredMechanicsPopover'
-import { mechanicsRowsStyle } from './mechanicChipsModel'
+import { useFieldHelp } from '../../help/useFieldHelp'
+import { mechanicsLabelStyle, mechanicsRowsStyle } from './mechanicChipsModel'
 import { NodeMechanicsForm } from './choiceMechanicsForm'
 import { FLAG_PLACEHOLDER, LINE_ENTRY_ALWAYS, LINE_MECHANICS_ANCHOR, lineFlagOf } from './lineMechanicsModel'
 
@@ -43,6 +45,13 @@ const flagInputStyle: CSSProperties = {
   fontSize: '11px',
   letterSpacing: '0.04em',
 }
+
+/** Flag connu que le format Unity refuse ici, sous sa forme du catalogue. */
+const unwritableFlag = (resolution: CatalogResolution): string | null =>
+  resolution.known && !UNITY_FLAG_PATTERN.test(resolution.value) ? resolution.value : null
+
+const unwritableFlagMessage = (flag: string): string =>
+  `« ${flag} » est au catalogue, mais Unity n'accepte ici que des majuscules, des chiffres et _. Le poser par un effet de réponse et l'ajouter dans « Flags du dialogue ».`
 
 export function LineMechanicsPopover({
   nodeId,
@@ -63,6 +72,7 @@ export function LineMechanicsPopover({
   const [conditionOpen, setConditionOpen] = useState(anchor !== LINE_MECHANICS_ANCHOR.flag)
   const [conditionPending, setConditionPending] = useState(false)
   const [conditionRefused, setConditionRefused] = useState(false)
+  const flagHelp = useFieldHelp('lineFlag')
   const flagRef = useRef<HTMLInputElement>(null)
   const storeFlag = lineFlagOf(data)
   const { flags, status } = useFlagCatalog()
@@ -75,7 +85,10 @@ export function LineMechanicsPopover({
   const resolveLineFlag = (raw: string): CatalogResolution => {
     const flag = raw.trim()
     if (!UNITY_FLAG_PATTERN.test(flag)) return { known: false, suggestion: null, prefix: false }
-    return checked ? resolveFlag(flag, catalogIds, dialogueIds) : { known: true, value: flag }
+    if (!checked || flag === storeFlag) return { known: true, value: flag }
+    const resolution = resolveFlag(flag, catalogIds, dialogueIds)
+    // Connu, mais sous une forme que `consequences.flag` n'accepte pas : l'écrire échouerait en silence.
+    return unwritableFlag(resolution) ? { known: false, suggestion: null, prefix: false } : resolution
   }
   const field = useCatalogField({
     stored: storeFlag,
@@ -90,8 +103,10 @@ export function LineMechanicsPopover({
   const flagShown = field.shown
   const draftFlag = flagShown.trim()
   const formatInvalid = draftFlag !== '' && draftFlag !== storeFlag && !UNITY_FLAG_PATTERN.test(draftFlag)
+  const unwritable =
+    checked && !formatInvalid && field.refused ? unwritableFlag(resolveFlag(draftFlag, catalogIds, dialogueIds)) : null
   // Hors catalogue seulement quand la raison s'affiche ; avant (« CADRAN_ »), la saisie est en cours.
-  const outsideCatalog = !formatInvalid && Boolean(field.refused)
+  const outsideCatalog = !formatInvalid && !unwritable && Boolean(field.refused)
   const flagTyping = !formatInvalid && field.pending && !field.refused
   // Le refus de format est immédiat, comme avant (« 1ER », « MET- »).
   const flagInvalid = formatInvalid || Boolean(field.refused)
@@ -107,6 +122,8 @@ export function LineMechanicsPopover({
   const saved = storeFlag || 'aucun flag'
   const footer = formatInvalid
     ? `FLAG INVALIDE — ENREGISTRÉ : ${saved}`
+    : unwritable
+    ? 'FLAG REFUSÉ — NON ENREGISTRÉ'
     : flagTyping && flagMode === 'wait'
       ? `CATALOGUE EN CHARGEMENT — ENREGISTRÉ : ${saved}`
       : outsideCatalog
@@ -128,7 +145,7 @@ export function LineMechanicsPopover({
       title={`Mécaniques — réplique, ${title}`}
       footer={footer}
       footerTestId="line-mechanics-footer"
-      footerEmphasis={formatInvalid || outsideCatalog || conditionRefused}
+      footerEmphasis={flagInvalid || conditionRefused}
       getAnchorElement={getAnchorElement}
       isInsideOwner={isInsideOwner}
       getInitialFocus={anchor === LINE_MECHANICS_ANCHOR.flag ? () => flagRef.current : undefined}
@@ -138,6 +155,7 @@ export function LineMechanicsPopover({
         <div style={mechanicsRowsStyle}>
           <MechanicsRow
             label="Condition d'entrée"
+            help="entryCondition"
             summary={condition || LINE_ENTRY_ALWAYS}
             mono={false}
             empty={!condition}
@@ -146,9 +164,10 @@ export function LineMechanicsPopover({
           >
             <ConditionEditor variant="node" onPendingChange={setConditionPending} onRefusedChange={setConditionRefused} />
           </MechanicsRow>
-          <label htmlFor={`${nodeId}-line-flag`} style={{ color: redesignText.secondary }}>
-            Flag posé
-          </label>
+          <span style={mechanicsLabelStyle}>
+            <label htmlFor={`${nodeId}-line-flag`}>Flag posé</label>
+            {flagHelp.button}
+          </span>
           <input
             ref={flagRef}
             id={`${nodeId}-line-flag`}
@@ -188,6 +207,7 @@ export function LineMechanicsPopover({
               <option key={id} value={id} />
             ))}
           </datalist>
+          {flagHelp.note && <div style={{ gridColumn: '1 / -1', minWidth: 0 }}>{flagHelp.note}</div>}
           {refusal && (
             <CatalogRefusal
               id={`${nodeId}-line-flag-catalog`}
@@ -195,7 +215,9 @@ export function LineMechanicsPopover({
               value={field.refused ? flagShown : storeFlag}
               suggestion={refusal.suggestion}
               present={!field.refused}
-              onAccept={field.accept}
+              message={unwritable ? unwritableFlagMessage(unwritable) : undefined}
+              // Une suggestion que le format refuse passe par la saisie : son refus s'affiche.
+              onAccept={(flag) => (UNITY_FLAG_PATTERN.test(flag) ? field.accept(flag) : field.change(flag))}
               onCancel={field.refused ? field.cancel : undefined}
               style={{ gridColumn: '2 / 4' }}
             />

@@ -1,7 +1,8 @@
 /** Réglage du tiroir Lot et son aperçu serveur, qui compte et estime sans aucun appel LLM. */
 import { previewSceneLot } from '../../api/sceneLots'
-import { getErrorMessage } from '../../types/errors'
+import { failureMessage } from '../../types/errors'
 import {
+  LOT_LABELS,
   depthApplies,
   lotPhase,
   parentsWithOpenSlots,
@@ -11,7 +12,7 @@ import {
 import { serializeSceneLotNodes } from '../../utils/sceneLotRequest'
 import { useDrawerStore } from '../drawerStore'
 import { useGraphStore } from '../graphStore'
-import { generationBody, serverRefusal } from './request'
+import { generationBody } from './request'
 import type { LotRuntime } from './runtime'
 import type { LotStore, SceneLotActions } from './state'
 
@@ -37,7 +38,8 @@ export function createPreview(
       settings = { ...settings, scope: 'scene' }
       setState({ settings })
     }
-    setState({ previewLoading: true, previewError: null })
+    // L'échec précédent reste dit jusqu'à la réponse : son « Réessayer » garde sa place.
+    setState({ previewLoading: true })
     try {
       const nodes = serializeSceneLotNodes(useGraphStore.getState().nodes)
       const preview = await previewSceneLot({
@@ -52,10 +54,10 @@ export function createPreview(
           max_depth: settings.depthOn && depthApplies(settings.scope) ? settings.depth : null,
         },
       })
-      if (seq === runtime.previewSeq) setState({ preview, previewLoading: false })
+      if (seq === runtime.previewSeq) setState({ preview, previewLoading: false, previewError: null })
     } catch (error) {
       if (seq !== runtime.previewSeq) return
-      setState({ previewLoading: false, previewError: serverRefusal(error).message ?? getErrorMessage(error) })
+      setState({ previewLoading: false, previewError: failureMessage(LOT_LABELS.previewFailed, error) })
     }
   }
 

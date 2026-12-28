@@ -32,9 +32,9 @@ class TestUnitySchemaSaveContract:
         """Sans normaliseur : choiceId et targetNode manquants → invalides."""
         is_valid, errors = validate_unity_json_structured(RAW_POST_GENERATION_DOCUMENT)
         assert is_valid is False
-        blob = json.dumps(errors, ensure_ascii=False)
-        assert "choiceId" in blob
-        assert "targetNode" in blob
+        on_choice = [(error["code"], error["message"]) for error in errors if error["path"] == "nodes.0.choices.0"]
+        assert [code for code, _message in on_choice] == ["missing_choice_id", "validation_error"]
+        assert "suite d'une réponse" in on_choice[1][1]
 
     def test_raw_validator_flags_lowercase_consequences_flag(self) -> None:
         """Sans normaliseur : flag LLM mixte → pattern schéma."""

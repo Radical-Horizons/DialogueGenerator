@@ -3,9 +3,10 @@
  */
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useContextConfigStore } from '../../store/contextConfigStore'
+import { RetryNotice } from '../shared/RetryNotice'
 import { theme } from '../../theme'
 import { isEnabledFlag } from '../../utils/contextFields'
-import { InfoIcon } from '../shared/Tooltip'
+import { useFieldHelp } from '../help/useFieldHelp'
 import { ContextFieldLegend, ContextFieldRow } from './ContextFieldRow'
 import { buildFieldTree, fieldsOfTab, filterFieldTree } from './contextFieldTree'
 import { ContextUniqueFields } from './ContextUniqueFields'
@@ -15,6 +16,8 @@ export interface ContextFieldSelectorProps {
   /** Vrai : onglet Métadonnées ; faux : onglet Contexte, où un champ essentiel reste coché. */
   showOnlyEssential?: boolean
 }
+
+const LEGEND_HELP = { name: 'marques des champs', content: <ContextFieldLegend /> }
 
 export function ContextFieldSelector({
   elementType,
@@ -28,8 +31,9 @@ export function ContextFieldSelector({
     toggleField,
     detectFields,
     isLoading,
-    error,
+    fieldErrors,
   } = useContextConfigStore()
+  const error = fieldErrors[elementType]
 
   const [searchQuery, setSearchQuery] = useState('')
   const [expandedPaths, setExpandedPaths] = useState<Set<string>>(new Set())
@@ -66,32 +70,16 @@ export function ContextFieldSelector({
     })
   }, [])
 
+  const legend = useFieldHelp(LEGEND_HELP)
+
   if (error) {
     return (
-      <div
-        style={{
-          padding: '1rem',
-          color: theme.state.error.color,
-          backgroundColor: theme.state.error.background,
-          borderRadius: '4px',
-        }}
-      >
-        Erreur: {error}
-        <button
-          onClick={() => detectFields(elementType)}
-          style={{
-            marginTop: '0.5rem',
-            padding: '0.5rem 1rem',
-            border: `1px solid ${theme.border.primary}`,
-            borderRadius: '4px',
-            backgroundColor: theme.button.default.background,
-            color: theme.button.default.color,
-            cursor: 'pointer',
-          }}
-        >
-          Réessayer
-        </button>
-      </div>
+      <RetryNotice
+        message={error}
+        onRetry={() => void detectFields(elementType).catch(console.error)}
+        busy={isLoading}
+        style={{ padding: '1rem' }}
+      />
     )
   }
 
@@ -128,8 +116,9 @@ export function ContextFieldSelector({
               color: theme.input.color,
             }}
           />
-          <InfoIcon content={<ContextFieldLegend />} position="bottom" />
+          {legend.button}
         </div>
+        {legend.note && <div style={{ marginBottom: 9 }}>{legend.note}</div>}
         <div
           style={{
             fontSize: '0.85rem',

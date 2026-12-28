@@ -101,7 +101,7 @@ def test_rate_limit_exception_handler():
     assert response.status_code == 429
     data = response.body
     assert b"RATE_LIMIT_EXCEEDED" in data
-    assert "Limite : 120 requêtes par 60 secondes" in data.decode("utf-8")
+    assert "Réessayer dans 60 secondes" in data.decode("utf-8")
     assert b"test-request-id" in data
 
 

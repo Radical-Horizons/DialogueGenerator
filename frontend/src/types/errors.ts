@@ -1,19 +1,14 @@
 /**
- * Types pour la gestion des erreurs API.
+ * Erreurs de l'API, lues à un seul endroit : l'enveloppe du serveur (`readApiError`), la phrase
+ * montrée à l'auteur (`getErrorMessage`) et la même mise après ce qui a échoué (`failureMessage`,
+ * « Aperçu indisponible : serveur injoignable. »).
+ *
+ * Un comportement se décide sur `code` ou `status`, jamais sur un texte. Ce qui est technique
+ * (détails, type d'exception, texte d'axios) va à la console, jamais à l'écran.
  */
 import type { AxiosError } from 'axios'
 
-/**
- * Messages utilisateur pour codes API connus (éviter le jargon technique).
- */
-const USER_FACING_API_CODES: Record<string, string> = {
-  dialogue_access_denied:
-    'Vous n’avez pas la permission de modifier ce dialogue.',
-}
-
-/**
- * Structure d'erreur API standard.
- */
+/** Structure d'erreur API standard. */
 export interface APIErrorResponse {
   error?: {
     message?: string
@@ -23,152 +18,134 @@ export interface APIErrorResponse {
   }
 }
 
-/**
- * Type d'erreur API avec réponse.
- */
+/** Type d'erreur API avec réponse. */
 export type APIError = AxiosError<APIErrorResponse>
 
-/**
- * Extrait le message d'erreur d'une erreur API avec détails si disponibles.
- * 
- * Améliore l'affichage des erreurs de validation backend (ValidationException)
- * et des erreurs réseau (backend inaccessible).
- *
- * @param fallback - Ce qui a échoué, dit quand l'erreur n'apprend rien à l'auteur : aucun message
- *   du serveur, ou le texte brut d'axios (« Request failed with status code 502 »).
- */
-export function getErrorMessage(error: unknown, fallback = 'Une erreur est survenue'): string {
-  if (error && typeof error === 'object') {
-    const maybe = error as { code?: string; message?: string }
-    if (maybe.code === 'ECONNABORTED') {
-      return 'Délai d’attente dépassé. La requête a pris trop de temps (sauvegarde volumineuse ou serveur occupé) — réessayez dans un instant.'
-    }
-    const rawMsg = typeof maybe.message === 'string' ? maybe.message : ''
-    if (/timeout of \d+ms exceeded/i.test(rawMsg)) {
-      return 'Délai d’attente dépassé. La requête a pris trop de temps (sauvegarde volumineuse ou serveur occupé) — réessayez dans un instant.'
-    }
-  }
-  if (error && typeof error === 'object' && 'response' in error) {
-    const axiosError = error as APIError & { code?: string }
-    const errorData = axiosError.response?.data?.error
-    
-    // Gérer les erreurs réseau (backend inaccessible, timeout, etc.)
-    if (axiosError.code === 'ERR_NETWORK' || axiosError.code === 'ECONNREFUSED' || axiosError.code === 'ETIMEDOUT') {
-      return 'Impossible de se connecter au serveur. Vérifiez que le backend est démarré et accessible.'
-    }
-    
-    const rawData = axiosError.response?.data as Record<string, unknown> | undefined
-    // Route inconnue (404, 405) : seule réponse d'erreur qui arrive sans l'enveloppe `error`.
-    if (typeof rawData?.detail === 'string' && !errorData) {
-      return rawData.detail
-    }
-    const flatMessage = typeof rawData?.message === 'string' ? rawData.message : null
-    const validationReport = rawData?.validationReport
-    if (flatMessage && Array.isArray(validationReport)) {
-      const lines = (validationReport as { message?: string }[])
-        .map((row) => row.message)
-        .filter((m): m is string => typeof m === 'string' && m.length > 0)
-      if (lines.length > 0) {
-        return `${flatMessage}\n\n${lines.slice(0, 5).join('\n')}`
-      }
-      return flatMessage
-    }
-    if (flatMessage && !errorData) {
-      return flatMessage
-    }
+/** Échec dont la phrase s'adresse à l'auteur ; celle d'une `Error` nue est un détail interne. */
+export class AuthorError extends Error {}
 
-    if (errorData) {
-      let message = errorData.message || axiosError.message || 'Une erreur est survenue'
-      if (errorData.code && USER_FACING_API_CODES[errorData.code]) {
-        return USER_FACING_API_CODES[errorData.code]
-      }
-      
-      // Parser les erreurs de validation (ValidationException)
-      if (errorData.details) {
-        const details = errorData.details as Record<string, unknown>
-        
-        // Champs Pydantic (ex. llm_model_identifier, max_completion_tokens) — visible aussi en prod
-        const fieldLines = Object.entries(details)
-          .filter(([key, value]) => (
-            key !== 'validation_errors'
-            && key !== 'error_type'
-            && key !== 'error'
-            && key !== 'detail'
-            && typeof value === 'string'
-            && value.length > 0
-          ))
-          .map(([key, value]) => `${key}: ${value}`)
-        if (fieldLines.length > 0) {
-          message += `\n\n${fieldLines.slice(0, 4).join('\n')}`
-        }
-        
-        // Si c'est une erreur de validation Unity, afficher les erreurs de validation
-        if (details.validation_errors && Array.isArray(details.validation_errors)) {
-          const validationErrors = details.validation_errors as string[]
-          if (validationErrors.length > 0) {
-            // Prendre les 3 premières erreurs pour éviter un message trop long
-            const errorsToShow = validationErrors.slice(0, 3)
-            message += '\n\nErreurs de validation:'
-            errorsToShow.forEach((err, i) => {
-              message += `\n${i + 1}. ${err}`
-            })
-            if (validationErrors.length > 3) {
-              message += `\n... et ${validationErrors.length - 3} autre(s) erreur(s)`
-            }
-          }
-        }
-        
-        // En développement, ajouter des détails supplémentaires
-        const isDevelopment = import.meta.env.DEV || import.meta.env.MODE === 'development'
-        if (isDevelopment) {
-          // Ajouter le type d'erreur si disponible
-          if (details.error_type) {
-            message += ` [Type: ${details.error_type}]`
-          }
-          
-          // Ajouter le message d'erreur détaillé si disponible et différent
-          if (details.error && typeof details.error === 'string' && details.error !== message) {
-            const errorDetail = details.error
-            // Limiter la longueur pour éviter des messages trop longs
-            if (errorDetail.length < 300) {
-              message += ` - ${errorDetail}`
-            } else {
-              message += ` - ${errorDetail.substring(0, 300)}...`
-            }
-          }
-          
-          // Ajouter le code d'erreur si disponible
-          if (errorData.code) {
-            message += ` [Code: ${errorData.code}]`
-          }
-        }
-      }
-      
-      return message
-    }
-    
-    // Si pas de réponse (erreur réseau sans code spécifique détecté)
-    if (!axiosError.response) {
-      // Vérifier si le message contient des indices d'erreur réseau
-      const message = axiosError.message || ''
-      if (message.toLowerCase().includes('network') || message.toLowerCase().includes('connection')) {
-        return 'Erreur de connexion au serveur. Vérifiez que le backend est démarré et accessible.'
-      }
-    }
-    
-    if (axiosError.response) return `${fallback} (erreur ${axiosError.response.status})`
-    return axiosError.message || fallback
+export interface ApiErrorInfo {
+  status?: number
+  code?: string
+  message?: string
+  details?: Record<string, unknown>
+}
+
+const text = (value: unknown): string | undefined => (typeof value === 'string' && value.trim() ? value : undefined)
+
+/** Statut, code, message et détails d'une erreur de l'API (`{ error: { code, message, details } }`). */
+export function readApiError(error: unknown): ApiErrorInfo {
+  const response = (error as { response?: { status?: number; data?: unknown } } | null | undefined)?.response
+  const data = (response?.data as { error?: Record<string, unknown> } | null | undefined)?.error
+  const details = data?.details
+  return {
+    status: response?.status,
+    code: text(data?.code),
+    message: text(data?.message),
+    details: details && typeof details === 'object' ? (details as Record<string, unknown>) : undefined,
   }
-  if (error instanceof Error) {
-    // Vérifier aussi pour les erreurs Error simples
-    const message = error.message || ''
-    if (message.toLowerCase().includes('network') || message.toLowerCase().includes('connection')) {
-      return 'Erreur de connexion au serveur. Vérifiez que le backend est démarré et accessible.'
-    }
-    return error.message || fallback
+}
+
+const UNREACHABLE_CODES = new Set(['ERR_NETWORK', 'ECONNREFUSED'])
+const TIMEOUT_CODES = new Set(['ECONNABORTED', 'ETIMEDOUT'])
+
+type NoAnswer = 'unreachable' | 'timeout'
+
+/** Le serveur n'a rien répondu : injoignable, ou trop lent. `null` : il a répondu, ou l'erreur est d'ici. */
+function noAnswerOf(error: unknown): NoAnswer | null {
+  if (!error || typeof error !== 'object') return null
+  const { code, response } = error as { code?: unknown; response?: unknown }
+  if (response || typeof code !== 'string') return null
+  if (TIMEOUT_CODES.has(code)) return 'timeout'
+  return UNREACHABLE_CODES.has(code) ? 'unreachable' : null
+}
+
+/** Serveur injoignable ou trop lent : la demande n'a pas eu de réponse. */
+export function isServerSilent(error: unknown): boolean {
+  return noAnswerOf(error) !== null
+}
+
+const NO_ANSWER: Record<NoAnswer, { sentence: string; cause: string }> = {
+  unreachable: {
+    sentence: 'Serveur injoignable. Vérifier la connexion, puis réessayer.',
+    cause: 'serveur injoignable',
+  },
+  timeout: {
+    sentence: "Le serveur n'a pas répondu à temps. Réessayer dans un instant.",
+    cause: "le serveur n'a pas répondu à temps",
+  },
+}
+
+/** Phrases des codes dont le serveur n'écrit pas le message. */
+const CODE_MESSAGES: Record<string, string> = {
+  dialogue_access_denied: "Droits insuffisants sur cette scène. Demander l'accès à son propriétaire.",
+}
+
+const SERVER_FAILURE_CAUSE = 'le serveur a rencontré une erreur'
+
+const sentence = (value: string): string => (/[.!?…]$/.test(value.trim()) ? value.trim() : `${value.trim()}.`)
+
+/** Phrases d'une liste d'erreurs : `validation_errors` d'un export refusé, `validationReport` d'un document. */
+function listedMessages(error: unknown, info: ApiErrorInfo): string[] {
+  const flat = (error as { response?: { data?: { validationReport?: unknown } } } | null)?.response?.data?.validationReport
+  if (Array.isArray(flat)) {
+    return flat.map((row) => text((row as { message?: unknown } | null)?.message)).filter((m): m is string => Boolean(m))
   }
+  const listed = info.details?.validation_errors
+  return Array.isArray(listed) ? listed.filter((m): m is string => Boolean(text(m))) : []
+}
+
+const LISTED_MAX = 5
+
+function logTechnicalDetails(info: ApiErrorInfo): void {
+  if (!import.meta.env.DEV || import.meta.env.MODE === 'test' || !info.details) return
+  console.debug("[API] détails de l'erreur", info.code, info.details)
+}
+
+/** Ce que le serveur a écrit pour l'auteur, ou `null` : page du proxy, route inconnue, réponse vide. */
+function serverSentence(error: unknown): string | null {
+  const info = readApiError(error)
+  if (info.code && CODE_MESSAGES[info.code]) return CODE_MESSAGES[info.code]
+  const flat = text((error as { response?: { data?: { message?: unknown } } } | null)?.response?.data?.message)
+  const message = info.message ?? flat
+  if (!message) return null
+  logTechnicalDetails(info)
+  const listed = listedMessages(error, info)
+  return listed.length > 0 ? `${message}\n\n${listed.slice(0, LISTED_MAX).join('\n')}` : message
+}
+
+/**
+ * Phrase d'une erreur pour l'auteur : cause vraie, sans détail interne.
+ *
+ * @param fallback Ce qui a échoué, dit quand l'erreur n'apprend rien à l'auteur.
+ */
+export function getErrorMessage(error: unknown, fallback = 'La demande a échoué'): string {
+  const noAnswer = noAnswerOf(error)
+  if (noAnswer) return NO_ANSWER[noAnswer].sentence
+  const server = serverSentence(error)
+  if (server) return server
+  if (error instanceof AuthorError) return error.message
+  if (readApiError(error).status) return `${sentence(fallback)} Réessayer dans un instant.`
+  if (error instanceof Error && import.meta.env.DEV && import.meta.env.MODE !== 'test') console.debug('[erreur]', error)
   return fallback
 }
 
+/** « le serveur… », mais « GDD… », « « x »… » et « Notion… » (nom propre après deux points) restent tels quels. */
+function lowerFirst(value: string): string {
+  return /^(?:Notion|Réglages|Unity)\b|^\p{Lu}{2}/u.test(value) ? value : value.charAt(0).toLowerCase() + value.slice(1)
+}
 
+/** Cause d'un échec, à mettre après deux points : sans majuscule ni point final. */
+export function getErrorCause(error: unknown): string {
+  const noAnswer = noAnswerOf(error)
+  if (noAnswer) return NO_ANSWER[noAnswer].cause
+  if (readApiError(error).code === 'INTERNAL_ERROR') return SERVER_FAILURE_CAUSE
+  const server = serverSentence(error) ?? (error instanceof AuthorError ? error.message : null)
+  if (server) return lowerFirst(server.trim().replace(/\.$/, ''))
+  return readApiError(error).status ? SERVER_FAILURE_CAUSE : "erreur inattendue de l'application"
+}
 
+/** « {Ce qui a échoué} : {cause}. » — la seule tournure d'un échec dont le geste est à côté. */
+export function failureMessage(what: string, error: unknown): string {
+  return sentence(`${what} : ${getErrorCause(error)}`)
+}

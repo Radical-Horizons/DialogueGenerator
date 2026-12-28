@@ -4,6 +4,7 @@
  * au renommage.
  */
 import * as documentsAPI from '../api/documents'
+import { AuthorError } from '../types/errors'
 import { UNITY_SCHEMA_VERSION } from './unitySchemaVersion'
 import { randomHex } from './randomId'
 
@@ -55,5 +56,5 @@ export async function createScene({
       if (!isConflict(error)) throw error
     }
   }
-  throw new Error(SCENE_ID_COLLISION_MESSAGE)
+  throw new AuthorError(SCENE_ID_COLLISION_MESSAGE)
 }

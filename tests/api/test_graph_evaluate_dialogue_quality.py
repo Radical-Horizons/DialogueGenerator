@@ -66,8 +66,7 @@ def test_evaluate_dialogue_quality_llm_failure_returns_error(client: TestClient)
             json=_minimal_graph(),
         )
         assert r.status_code == 500
-        msg = r.json().get("error", {}).get("message", "")
-        assert "timeout" in msg.lower()
+        assert r.json()["error"]["message"] == "Évaluation échouée. Réessayer."
     finally:
         app.dependency_overrides.pop(get_llm_quality_judge_service, None)
 

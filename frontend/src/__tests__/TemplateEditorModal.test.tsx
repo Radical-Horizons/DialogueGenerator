@@ -11,6 +11,7 @@ import {
 import { useTemplateStore } from '../store/templateStore'
 import type { Template } from '../types/template'
 import * as graphAPI from '../api/graph'
+import { apiRefusal } from '../testFixtures/apiErrors'
 
 vi.mock('../store/templateStore')
 
@@ -206,7 +207,7 @@ describe('TemplateEditorModal', () => {
   })
 
   it('échec après « Fermer » : dit par un toast', async () => {
-    mockUpdateTemplate.mockRejectedValueOnce(new Error('Serveur indisponible'))
+    mockUpdateTemplate.mockRejectedValueOnce(apiRefusal('Serveur indisponible'))
     render(
       <TemplateEditorModal isOpen template={sampleTemplate} onClose={mockOnClose} />
     )
@@ -317,7 +318,7 @@ describe('TemplateEditorModal', () => {
   })
 
   it('échec : NON ENREGISTRÉ avec la raison, saisie gardée, renvoi au blur', async () => {
-    mockUpdateTemplate.mockRejectedValueOnce(new Error('Serveur indisponible'))
+    mockUpdateTemplate.mockRejectedValueOnce(apiRefusal('Serveur indisponible'))
     render(
       <TemplateEditorModal isOpen template={sampleTemplate} onClose={mockOnClose} />
     )

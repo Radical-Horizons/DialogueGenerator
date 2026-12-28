@@ -3,6 +3,7 @@
  */
 import { theme } from '../../theme'
 import type { ContextDroppingCaseItem } from '../../types/graph'
+import { InactiveAction } from '../shared/InactiveAction'
 
 export function GraphContextDroppingCaseList({
   cases,
@@ -20,25 +21,26 @@ export function GraphContextDroppingCaseList({
     >
       {cases.slice(0, 60).map((c, i) => (
         <li key={`${c.context_label}-${i}`} style={{ marginBottom: 8 }}>
-          <button
-            type="button"
-            data-testid="graph-context-dropping-jump"
-            onClick={() => onJumpCase(c)}
-            disabled={!c.node_id}
-            style={{
-              display: 'block',
-              textAlign: 'left',
-              width: '100%',
-              background: 'transparent',
-              border: 'none',
-              color: c.node_id ? theme.border.focus : theme.text.secondary,
-              cursor: c.node_id ? 'pointer' : 'default',
-              padding: 0,
-              fontSize: '0.82rem',
-            }}
-          >
-            [{c.kind}] {c.node_display_id ?? c.node_id ?? '—'} — {c.context_label}
-          </button>
+          <InactiveAction reason={c.node_id ? null : 'Cas général : aucune réplique liée.'}>
+            <button
+              type="button"
+              data-testid="graph-context-dropping-jump"
+              onClick={() => onJumpCase(c)}
+              style={{
+                display: 'block',
+                textAlign: 'left',
+                width: '100%',
+                background: 'transparent',
+                border: 'none',
+                color: c.node_id ? theme.border.focus : theme.text.secondary,
+                cursor: c.node_id ? 'pointer' : 'default',
+                padding: 0,
+                fontSize: '0.82rem',
+              }}
+            >
+              [{c.kind}] {c.node_display_id ?? c.node_id ?? '—'} — {c.context_label}
+            </button>
+          </InactiveAction>
           <span style={{ color: theme.text.secondary }}>{c.suggestion}</span>
         </li>
       ))}

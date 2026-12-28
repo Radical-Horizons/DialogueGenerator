@@ -117,7 +117,7 @@ test.describe('Recherche de fiches (story 15.4)', () => {
     await expect(count).not.toHaveText(before ?? '')
     await drawer.getByRole('button', { name: 'Espèce · Citée dans le brief' }).click()
     await expect(drawer.getByTestId('context-search-reason-panel')).toContainText(PROOF)
-    await expect(drawer.getByRole('button', { name: 'OPTIMISER' })).toBeDisabled()
+    await expect(drawer.getByRole('button', { name: 'OPTIMISER', exact: true })).toBeDisabled()
     if (CAPTURES_DIR) await drawer.screenshot({ path: `${CAPTURES_DIR}/recherche.png` })
 
     await drawer.getByRole('button', { name: 'Voir le prompt complet' }).click()

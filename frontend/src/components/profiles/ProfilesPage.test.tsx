@@ -59,6 +59,7 @@ import { listTemplatesApi } from '../../api/templates'
 import { useTemplateStore } from '../../store/templateStore'
 import type { Template } from '../../types/template'
 import { ProfilesPage } from './ProfilesPage'
+import { apiRefusal, networkFailure } from '../../testFixtures/apiErrors'
 
 const voice = (id: string, name: string, relation: AuthorProfile['relation'], visibility: AuthorProfile['visibility'] = 'shared'): AuthorProfile => ({
   id,
@@ -234,12 +235,23 @@ describe('ProfilesPage — voix', () => {
     expect(await screen.findByTestId('voice-editor-content')).toHaveValue('Phrases sèches, ombres.')
   })
 
+  it('voix illisibles : cause dite, « Réessayer » les relit', async () => {
+
+    vi.mocked(listAuthorProfilesApi).mockRejectedValue(networkFailure())
+    renderPage()
+    const notice = await screen.findByRole('alert')
+    expect(notice).toHaveTextContent("Une partie des voix n'a pas pu être lue : serveur injoignable.")
+    vi.mocked(listAuthorProfilesApi).mockResolvedValue([])
+    fireEvent.click(within(notice).getByRole('button', { name: 'Réessayer' }))
+    await waitFor(() => expect(screen.queryByRole('alert')).toBeNull())
+  })
+
   it('création en échec : la raison est dite, rien n’est ouvert', async () => {
-    vi.mocked(createAuthorProfileApi).mockRejectedValue(new Error('Quota atteint'))
+    vi.mocked(createAuthorProfileApi).mockRejectedValue(apiRefusal('Nom déjà pris.'))
     renderPage()
     await screen.findByTestId('voices-group-mine')
     fireEvent.click(screen.getByTestId('voices-new'))
-    expect(await screen.findByTestId('voices-action-error')).toHaveTextContent('Quota atteint')
+    expect(await screen.findByTestId('voices-action-error')).toHaveTextContent('Voix non créée : nom déjà pris.')
     expect(screen.getByTestId('profiles-save-state')).toHaveTextContent('NON ENREGISTRÉ')
     expect(screen.getByTestId('voices-empty-detail')).toBeInTheDocument()
   })

@@ -7,7 +7,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { getContextDroppingRules } from '../../api/graph'
 import { listTemplateVersionsApi, restoreTemplateVersionApi } from '../../api/templates'
 import { useTemplateStore } from '../../store/templateStore'
-import { getErrorMessage } from '../../types/errors'
+import { failureMessage, getErrorMessage } from '../../types/errors'
 import type { ContextDroppingRules } from '../../types/graph'
 import type {
   Template,
@@ -281,7 +281,7 @@ export function useTemplateEditor({
       refreshVersions(templateId)
     } catch (error) {
       setSaveState({ status: 'error', reason: getErrorMessage(error) })
-      toast('Restauration impossible', 'error')
+      toast(failureMessage('Version non restaurée', error), 'error')
     } finally {
       restoringRef.current = false
       setRestoring(false)

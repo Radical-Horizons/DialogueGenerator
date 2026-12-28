@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react';
 import { useTemplateStore } from '../../../store/templateStore';
 import type { Template } from '../../../types/template';
-import { getErrorMessage } from '../../../types/errors';
+import { failureMessage } from '../../../types/errors';
 import { useToast } from '../../shared';
 
 /** Statut et suppression d'un template depuis sa ligne, avec leur retour à l'écran. */
@@ -24,7 +24,7 @@ export function useTemplateRowActions() {
         'success',
       );
     } catch (error) {
-      toast(getErrorMessage(error, 'Changement de statut impossible'), 'error');
+      toast(failureMessage('Statut non changé', error), 'error');
     }
   };
 
@@ -35,7 +35,7 @@ export function useTemplateRowActions() {
       await deleteTemplate(toDelete.id);
       toast('Template supprimé', 'success');
     } catch (error) {
-      toast(getErrorMessage(error, 'Échec de la suppression du template'), 'error');
+      toast(failureMessage('Template non supprimé', error), 'error');
     } finally {
       deletingRef.current = false;
       setToDelete(null);

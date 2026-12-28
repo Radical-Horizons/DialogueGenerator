@@ -3,8 +3,7 @@
  */
 import type { Node } from 'reactflow'
 import type { SchemaValidationIssue } from '../types/graph'
-import type { APIError } from '../types/errors'
-import { parseAttributeSkillTest } from './attributeSkillTest'
+import { readApiError } from '../types/errors'
 import { buildUnityNodeIndexToIdMap, resolveGraphNodeIdFromUnityPath } from './unityNodeIndexMap'
 
 export interface DocumentFieldError {
@@ -22,73 +21,9 @@ export interface ValidationReportRow {
   node_id?: string | null
 }
 
-const PATH_IN_BRACKETS = /\[(nodes\.[^\]]+)\]/
-const PATH_IN_PARENS = /\((nodes\.[^\s)]+)\)/
-const CHAMP_FIELD = /champ '([^']+)'/
-const LEGACY_TEST_VALUE = /'([^']+)'\s+does not match/
-
-/** Message court sous le champ test (évite le dump backend). */
-export function conciseInlineTestMessage(message: string): string {
-  const lower = message.toLowerCase()
-  if (lower.includes('contient un espace') || lower.includes('espace')) {
-    return 'Pas d\'espace — nom GDD sans espace.'
-  }
-  if (lower.includes('dd') && lower.includes('nombre')) {
-    return 'Le DD doit être un nombre entier.'
-  }
-  if (lower.includes('does not match') || lower.includes('format attendu')) {
-    return 'Vérifiez caractéristique, compétence et DD.'
-  }
-  if (message.length > 72) {
-    return `${message.slice(0, 69)}…`
-  }
-  return message
-}
-
-/** Message lisible pour un champ test (repli si l'API renvoie encore la regex jsonschema). */
-export function humanizeTestFieldMessage(field: string, message: string): string {
-  if (field !== 'test' && !field.endsWith('.test')) return message
-  if (!message.includes('does not match') && !message.includes('Format attendu')) {
-    return conciseInlineTestMessage(message)
-  }
-
-  const valueMatch = LEGACY_TEST_VALUE.exec(message)
-  const value = valueMatch?.[1]?.trim() ?? ''
-
-  if (!value) return conciseInlineTestMessage(message)
-
-  const { attribute, skill } = parseAttributeSkillTest(value)
-  const spaced = [attribute, skill].find((part) => part.includes(' '))
-
-  if (spaced) {
-    return spaced === skill
-      ? 'Pas d\'espace — nom GDD sans espace.'
-      : 'Pas d\'espace dans la caractéristique.'
-  }
-
-  return conciseInlineTestMessage(message)
-}
-
-/** Extrait un champ du nœud depuis un message backend sans path structuré. */
-export function inferFieldFromMessage(message: string): string | null {
-  const champ = CHAMP_FIELD.exec(message)
-  if (!champ?.[1]) return null
-  const raw = champ[1]
-  if (raw === 'choices') return 'choices'
-  if (/^choices\.\d+\./.test(raw)) return raw
-  if (['speaker', 'line', 'title', 'test', 'nextNode', 'id'].includes(raw)) return raw
-  if (raw.startsWith('consequences')) return raw
-  return null
-}
-
-/** Extrait le chemin JSON depuis un message d'erreur backend. */
-export function extractJsonPathFromMessage(message: string): string | undefined {
-  const bracket = PATH_IN_BRACKETS.exec(message)
-  if (bracket?.[1]) return bracket[1]
-  const paren = PATH_IN_PARENS.exec(message)
-  if (paren?.[1]) return paren[1]
-  return undefined
-}
+/** Code du serveur pour un test hors format : sa phrase entière ne tient pas sous le champ. */
+const TEST_FORMAT_CODE = 'schema_pattern_test'
+const TEST_FORMAT_MESSAGE = 'Format attendu : Attribut+Compétence:DD, sans espace.'
 
 /** Résout l'id nœud depuis un chemin ``nodes.N…`` et la liste de nœuds Unity ou le graphe. */
 export function resolveNodeIdFromUnityPath(
@@ -154,11 +89,8 @@ function rowToFieldError(
   graphNodes?: Node[],
   unityNodeIndexMap?: Map<number, string>,
 ): DocumentFieldError | null {
-  const path = row.path?.trim() || extractJsonPathFromMessage(row.message)
-  let field = path ? unityPathToFormField(path) : null
-  if (!field) {
-    field = inferFieldFromMessage(row.message)
-  }
+  const path = row.path?.trim()
+  const field = path ? unityPathToFormField(path) : null
   if (!field || !isEditableFormField(field)) return null
   const nodeId =
     row.node_id?.trim() ||
@@ -167,16 +99,10 @@ function rowToFieldError(
       ? unityNodes[0].id
       : undefined)
   if (!nodeId) return null
-  const message = humanizeTestFieldMessage(
-    field,
-    field === 'choices' && row.message.includes('is too long')
-      ? 'Trop de choix sur ce nœud. Supprimez-en ou fusionnez-les (max. 8, ou 4 en mode cutscene).'
-      : row.message,
-  )
   return {
     nodeId,
     field,
-    message,
+    message: row.code === TEST_FORMAT_CODE ? TEST_FORMAT_MESSAGE : row.message,
     code: row.code,
   }
 }
@@ -194,20 +120,14 @@ export function dedupeFieldErrors(errors: DocumentFieldError[]): DocumentFieldEr
 }
 
 function rowsFromApiError(error: unknown): ValidationReportRow[] {
-  if (!error || typeof error !== 'object' || !('response' in error)) {
-    return []
-  }
-  const axiosError = error as APIError
-  const rawData = axiosError.response?.data as Record<string, unknown> | undefined
-  const report = rawData?.validationReport
+  const report = (error as { response?: { data?: { validationReport?: unknown } } } | null)?.response?.data?.validationReport
   if (Array.isArray(report)) {
     return report.filter(
       (r): r is ValidationReportRow =>
         typeof r === 'object' && r !== null && typeof (r as ValidationReportRow).message === 'string',
     )
   }
-  const apiError = rawData?.error as { details?: Record<string, unknown> } | undefined
-  const details = apiError?.details
+  const { details } = readApiError(error)
   if (!details) return []
 
   const structured = details.structured_errors
@@ -227,7 +147,7 @@ function rowsFromApiError(error: unknown): ValidationReportRow[] {
   if (Array.isArray(validationErrors)) {
     return validationErrors
       .filter((m): m is string => typeof m === 'string' && m.length > 0)
-      .map((message) => ({ message, path: extractJsonPathFromMessage(message) }))
+      .map((message) => ({ message }))
   }
   return []
 }
@@ -261,14 +181,6 @@ export function extractValidationIssuesFromApiError(
     }
   }
   const fieldErrors = dedupeFieldErrors(mapped)
-
-  if (rows.length === 0 && error && typeof error === 'object' && 'response' in error) {
-    const axiosError = error as APIError
-    const msg = axiosError.response?.data?.error?.message
-    if (typeof msg === 'string' && fieldErrors.length === 0) {
-      unmappedMessages.push(msg)
-    }
-  }
 
   return { fieldErrors, unmappedMessages }
 }

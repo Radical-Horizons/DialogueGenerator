@@ -12,6 +12,7 @@ import { ReactFlowProvider } from 'reactflow'
 import { NodeContextMenu } from '../components/graph/NodeContextMenu'
 import { useGraphViewStore } from '../store/graphViewStore'
 import { useGraphStore } from '../store/graphStore'
+import { expectInactive } from '../testFixtures/inactiveAction'
 import { useDiscussionStore } from '../store/discussionStore'
 
 const mockSetSelectedNode = vi.fn()
@@ -153,9 +154,18 @@ describe('NodeContextMenu — Voir le prompt', () => {
 
   it('réplique jamais générée : désactivée, avec la raison', () => {
     useDiscussionStore.getState().setGenerated('forge', new Set(['START']))
+    const onClose = vi.fn()
+    renderMenu('node-abc', onClose)
+    expectInactive(entry()!, 'Aucune génération enregistrée pour cette réplique.')
+    expect(useGraphViewStore.getState().promptViewerNodeId).toBeNull()
+    expect(onClose).not.toHaveBeenCalled()
+  })
+
+  it('« Dupliquer » hors réplique : inactive, avec la raison', () => {
+    mockGetNode.mockReturnValue({ type: 'testNode' })
     renderMenu()
-    expect(entry()).toBeDisabled()
-    expect(entry()).toHaveAttribute('title', expect.stringContaining('Aucune génération enregistrée'))
+    expectInactive(screen.getByRole('menuitem', { name: 'Dupliquer' }), 'Disponible uniquement pour les nœuds de dialogue')
+    expect(mockDuplicateNode).not.toHaveBeenCalled()
   })
 })
 

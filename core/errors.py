@@ -6,7 +6,9 @@ from typing import Any, Dict, Optional
 from constants import is_production_environment
 
 #: Texte montré à la place de celui d'une erreur interne, en production.
-INTERNAL_ERROR_MESSAGE = "Une erreur interne s'est produite"
+INTERNAL_ERROR_MESSAGE = (
+    "Le serveur a rencontré une erreur. Réessayer ; si elle revient, prévenir l'administrateur."
+)
 
 
 class AuthorFacingError(Exception):

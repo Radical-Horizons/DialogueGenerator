@@ -14,14 +14,16 @@ import {
 } from '../../api/llmUsage'
 import { getBudget } from '../../api/costs'
 import { useAuthStore } from '../../store/authStore'
-import { getErrorMessage } from '../../types/errors'
+import { failureMessage } from '../../types/errors'
 import { triggerBlobDownload } from '../../utils/downloadBlob'
+import { RetryNotice } from '../shared/RetryNotice'
 import { StyledSelect } from '../shared/StyledSelect'
 import { UsageDurationTables } from './UsageDurationTables'
 import { UsageEvolution } from './UsageEvolution'
 import { UsageHistoryTable } from './UsageHistoryTable'
 import { UsageBudgetRow, UsageFigures } from './UsageSummary'
 import { defaultPeriod, USAGE_PAGE_SIZE } from './usageModel'
+import { useHeldFailure } from '../../hooks/useHeldFailure'
 import './UsageDashboard.css'
 
 export const USAGE_EMPTY_TEXT = 'Aucun appel pour cette période, ce modèle et ce compte.'
@@ -87,7 +89,9 @@ function UsageContent({ reader }: { reader: string }) {
     onSuccess: (blob, { period }) => triggerBlobDownload({ blob, filename: `usage-ia_${period}.csv` }),
   })
 
-  const error = [budget, statistics, history].find((query) => query.isError)?.error
+  const failed = [budget, statistics, history].filter((query) => query.isError)
+  const reading = [budget, statistics, history].some((query) => query.isFetching)
+  const failure = useHeldFailure(failed.length > 0 ? failureMessage('Usage illisible', failed[0].error) : null, reading)
   const stats = statistics.isError ? undefined : statistics.data
   const calls = history.isError ? undefined : history.data
   const refreshing = statistics.isPlaceholderData || history.isPlaceholderData
@@ -117,13 +121,17 @@ function UsageContent({ reader }: { reader: string }) {
       </div>
       {exporting.isError && (
         <div className="usage__section usage__error" role="alert">
-          Export impossible : {getErrorMessage(exporting.error, 'le serveur a refusé')}
+          {failureMessage('Export impossible', exporting.error)}
         </div>
       )}
       {budget.data && <UsageBudgetRow budget={budget.data} />}
-      {error && (
-        <div className="usage__section usage__error" role="alert">
-          Erreur : {getErrorMessage(error)}
+      {failure && (
+        <div className="usage__section">
+          <RetryNotice
+            message={failure}
+            onRetry={() => failed.forEach((query) => void query.refetch())}
+            busy={reading}
+          />
         </div>
       )}
       {statistics.isPending && <div className="usage__section usage__secondary">Chargement…</div>}

@@ -7,6 +7,7 @@ import userEvent from '@testing-library/user-event'
 import { ContextRulesEditor } from './ContextRulesEditor'
 import { useContextRulesStore } from '../../store/contextRulesStore'
 import { signInAs, signOut } from '../../testFixtures/accounts'
+import { expectInactive } from '../../testFixtures/inactiveAction'
 import type { ContextRule } from '../../types/api'
 
 vi.mock('../../store/contextRulesStore')
@@ -31,7 +32,8 @@ const makeStoreMock = (rules: ContextRule[]) => ({
   selectedDialogueType: 'salutation',
   source: 'specific' as const,
   isLoading: false,
-  error: null,
+  loadError: null as string | null,
+  error: null as string | null,
   loadRulesByDialogueType: vi.fn(),
   createRule: vi.fn(),
   toggleRule: vi.fn(),
@@ -45,6 +47,20 @@ describe('ContextRulesEditor', () => {
     signInAs('admin')
   })
   afterEach(signOut)
+
+  it('liste illisible : « Réessayer » la relit, sans la dire vide ; un geste refusé s’annonce', async () => {
+    const store = { ...makeStoreMock([]), loadError: 'Règles illisibles : serveur injoignable.' }
+    mockStore.mockReturnValue(store as ReturnType<typeof useContextRulesStore>)
+    const { rerender } = render(<ContextRulesEditor />)
+    expect(screen.queryByText(/Aucune règle/)).not.toBeInTheDocument()
+    store.loadRulesByDialogueType.mockClear()
+    await userEvent.click(screen.getByRole('button', { name: 'Réessayer' }))
+    expect(store.loadRulesByDialogueType).toHaveBeenCalledExactlyOnceWith('salutation')
+
+    mockStore.mockReturnValue({ ...makeStoreMock([makeRule()]), error: 'Règle non modifiée : serveur injoignable.' } as ReturnType<typeof useContextRulesStore>)
+    rerender(<ContextRulesEditor />)
+    expect(screen.getByRole('alert')).toHaveTextContent('Règle non modifiée')
+  })
 
   it("un auteur lit les règles sans pouvoir les changer", () => {
     signInAs('writer')
@@ -89,7 +105,7 @@ describe('ContextRulesEditor', () => {
     } as ReturnType<typeof useContextRulesStore>)
 
     render(<ContextRulesEditor />)
-    await user.click(screen.getByRole('button', { name: /activer\/d.sactiver lieu/i }))
+    await user.click(screen.getByRole('button', { name: /désactiver lieu/i }))
 
     expect(toggleRule).toHaveBeenCalledWith('rule-1')
   })
@@ -174,7 +190,7 @@ describe('ContextRulesEditor', () => {
 
     render(<ContextRulesEditor />)
     await user.click(screen.getByRole('button', { name: /ajouter r.gle/i }))
-    await user.click(screen.getByRole('button', { name: /sauvegarder/i }))
+    expectInactive(screen.getByRole('button', { name: /sauvegarder/i }), 'Nommer la règle et choisir au moins un type suggéré.')
 
     expect(createRule).not.toHaveBeenCalled()
   })
@@ -191,7 +207,7 @@ describe('ContextRulesEditor', () => {
     await user.click(screen.getByRole('button', { name: /ajouter r.gle/i }))
     await user.type(screen.getByRole('textbox', { name: /nom de la r.gle/i }), 'Ma règle')
     // Aucune checkbox cochée
-    await user.click(screen.getByRole('button', { name: /sauvegarder/i }))
+    expectInactive(screen.getByRole('button', { name: /sauvegarder/i }), 'Nommer la règle et choisir au moins un type suggéré.')
 
     expect(createRule).not.toHaveBeenCalled()
   })

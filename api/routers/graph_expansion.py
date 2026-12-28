@@ -402,6 +402,7 @@ async def expand_tree(
     except Exception as exc:
         logger.exception("Erreur expand-tree (request_id: %s)", request_id)
         raise InternalServerException(
-            message=str(exc),
+            message="L'arbre n'a pas pu être généré. Réessayer.",
+            details={"error": str(exc)},
             request_id=request_id,
-        )
+        ) from exc

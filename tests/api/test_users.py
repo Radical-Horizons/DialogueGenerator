@@ -206,7 +206,7 @@ def test_create_user_duplicate_username_returns_409(
 
     assert first_response.status_code == 201
     assert second_response.status_code == 409
-    assert second_response.json()["error"]["message"] == "Username déjà utilisé"
+    assert second_response.json()["error"]["message"] == "Nom d'utilisateur déjà pris."
 
 
 def test_create_user_case_variants_share_canonical_username(

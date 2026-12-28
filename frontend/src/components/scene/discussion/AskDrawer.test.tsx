@@ -190,9 +190,12 @@ describe('AskDrawer (story 20.22)', () => {
     expect(screen.getByTestId('ask-extracts')).toHaveTextContent('Aucune fiche ne correspond')
   })
 
-  it('échec de l’aperçu : message, pas d’extraits', () => {
-    setup({ draft: 'Qui ?', previewState: 'error' })
-    expect(screen.getByTestId('ask-preview-error')).toBeInTheDocument()
+  it('échec de l’aperçu : message, pas d’extraits, « Réessayer » le relit', () => {
+    const refreshPreview = vi.fn().mockResolvedValue(undefined)
+    setup({ draft: 'Qui ?', previewState: 'error', refreshPreview })
+    expect(screen.getByTestId('ask-preview-error')).toHaveTextContent("Les extraits n'ont pas pu être préparés. Rien n'a été envoyé.")
+    fireEvent.click(screen.getByRole('button', { name: 'Réessayer' }))
+    expect(refreshPreview).toHaveBeenCalledOnce()
     expect(screen.queryByTestId('ask-extracts')).toBeNull()
   })
 

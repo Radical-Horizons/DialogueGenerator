@@ -170,7 +170,7 @@ describe('useDialogueLoader — stabilité', () => {
     )
     expect(loadMock).not.toHaveBeenCalled()
     expect(toastMock).toHaveBeenCalledWith(
-      expect.stringContaining('Impossible de sauvegarder avant changement'),
+      "Scène non enregistrée, l'autre n'a pas été ouverte : le serveur a rencontré une erreur.",
       'error',
     )
   })

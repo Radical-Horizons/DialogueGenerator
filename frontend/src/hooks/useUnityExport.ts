@@ -6,9 +6,8 @@ import { useCallback, useState } from 'react'
 import { useGraphStore } from '../store/graphStore'
 import type { UseToastFn } from '../store/toastStore'
 import { renderSavedDialogue } from '../store/utils/savedDialogueRender'
-import { getErrorMessage } from '../types/errors'
 import type { ExportPreviewResponse } from '../types/graph'
-import { EXPORT_VALIDATION_BLOCKED_MESSAGE } from '../utils/graphApiErrors'
+import { EMPTY_SCENE_EXPORT_MESSAGE, exportFailureMessage, exportRefusedMessage } from '../utils/graphApiErrors'
 import type { SchemaValidationPanelControls } from './useSchemaValidationPanel'
 import type { UseUnityExportDownloadResult } from './useUnityExportDownload'
 
@@ -23,35 +22,39 @@ export interface UseUnityExportResult {
 
 /**
  * @param toast - Notifications utilisateur.
- * @param schemaPanel - Panneau où l'auteur lit le verdict.
+ * @param schemaPanel - Panneau où l'auteur lit le verdict, ou la panne et « Réessayer ».
  * @param registerSuccessfulExport - Bandeau « Télécharger ».
  */
 export function useUnityExport(
   toast: UseToastFn,
-  schemaPanel: Pick<SchemaValidationPanelControls, 'open' | 'show' | 'close'>,
+  schemaPanel: Pick<SchemaValidationPanelControls, 'open' | 'show' | 'showFailure'>,
   { registerSuccessfulExport }: Pick<UseUnityExportDownloadResult, 'registerSuccessfulExport'>,
 ): UseUnityExportResult {
   const [preview, setPreview] = useState<ExportPreviewResponse | null>(null)
-  const { open, show, close } = schemaPanel
+  const { open, show, showFailure } = schemaPanel
 
-  /** Rendu conforme, ou `null` : ce qui bloque est alors dit à l'auteur. */
-  const renderConforming = useCallback(async () => {
+  /** Rendu conforme, ou `null` : ce qui bloque est alors dit à l'auteur ; `retry` relance le geste entier. */
+  const renderConforming = useCallback(async (retry: () => void) => {
     if (useGraphStore.getState().nodes.length === 0) {
-      toast('Aucun nœud à exporter', 'warning')
+      toast(EMPTY_SCENE_EXPORT_MESSAGE, 'warning')
       return null
     }
+    const { documentId } = useGraphStore.getState()
+    // Scène quittée pendant l'attente : son verdict ne s'affiche pas sur la suivante.
+    const left = () => useGraphStore.getState().documentId !== documentId
     open()
     try {
       const rendered = await renderSavedDialogue()
+      if (left()) return null
       show(rendered.validation)
       if (rendered.validation.is_valid) return rendered
-      toast(EXPORT_VALIDATION_BLOCKED_MESSAGE, 'error')
+      toast(exportRefusedMessage(rendered.validation.error_count), 'error')
     } catch (err) {
-      close()
-      toast(getErrorMessage(err), 'error')
+      if (left()) return null
+      showFailure({ message: exportFailureMessage('Export impossible', err), onRetry: retry })
     }
     return null
-  }, [toast, open, show, close])
+  }, [toast, open, show, showFailure])
 
   const deliver = useCallback(
     (rendered: ExportPreviewResponse) => {
@@ -62,12 +65,16 @@ export function useUnityExport(
   )
 
   const handleExportUnity = useCallback(async () => {
-    const rendered = await renderConforming()
-    if (rendered) deliver(rendered)
+    const attempt = async (): Promise<void> => {
+      const rendered = await renderConforming(() => void attempt())
+      if (rendered) deliver(rendered)
+    }
+    await attempt()
   }, [renderConforming, deliver])
 
   const handlePreviewExport = useCallback(async () => {
-    setPreview(await renderConforming())
+    const attempt = async (): Promise<void> => setPreview(await renderConforming(() => void attempt()))
+    await attempt()
   }, [renderConforming])
 
   const closePreview = useCallback(() => setPreview(null), [])

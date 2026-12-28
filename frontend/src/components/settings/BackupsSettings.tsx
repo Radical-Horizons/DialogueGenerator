@@ -48,8 +48,10 @@ import {
   type BackupStatus,
   type BackupTone,
 } from './backupsModel'
+import { RetryNotice } from '../shared/RetryNotice'
 import { BackupAlertBlock } from './BackupAlertBlock'
 import { settingsHairline, settingsMonoLabel, settingsOutlineButton } from './settingsStyles'
+import { useQueryFailure } from '../../hooks/useHeldFailure'
 
 const POLL_MS = 2_000
 
@@ -78,21 +80,20 @@ export function BackupsSettings({ stacked }: BackupsSettingsProps) {
     refetchInterval: ({ state }) =>
       state.data?.running || state.data?.remote.status === 'sending' ? POLL_MS : false,
   })
+  const failure = useQueryFailure('Sauvegardes indisponibles', query)
   const refresh = () => queryClient.invalidateQueries({ queryKey: SCENE_BACKUPS_QUERY_KEY, exact: true })
   const creation = useMutation({ mutationFn: createSceneBackup, onSettled: refresh })
   const button = buttonStyle(stacked)
   const backups = query.data
 
   if (!backups) {
-    return query.isError ? (
-      <div role="alert" style={{ borderTop: settingsHairline, padding: '14px 0', display: 'flex', gap: 14, alignItems: 'center', flexWrap: 'wrap' }}>
-        <span style={{ fontSize: '13px', color: redesignText.body }}>
-          Sauvegardes indisponibles : {getErrorMessage(query.error)}
-        </span>
-        <button type="button" onClick={() => void query.refetch()} style={button}>
-          Réessayer
-        </button>
-      </div>
+    return failure ? (
+      <RetryNotice
+        message={failure}
+        onRetry={() => void query.refetch()}
+        busy={query.isFetching}
+        style={{ borderTop: settingsHairline, padding: '14px 0' }}
+      />
     ) : (
       <p role="status" style={{ ...settingsMonoLabel, borderTop: settingsHairline, margin: 0, padding: '14px 0' }}>
         LECTURE DES ARCHIVES…
@@ -342,6 +343,7 @@ function ArchivedScenes({ archiveId, panelId, stacked }: { archiveId: string; pa
     queryKey: [...SCENE_BACKUPS_QUERY_KEY, archiveId, 'scenes'],
     queryFn: () => getArchivedScenes(archiveId),
   })
+  const failure = useQueryFailure('Scènes de cette sauvegarde illisibles', query)
   const shown = filterArchivedScenes(query.data ?? [], search)
   return (
     <div
@@ -380,15 +382,18 @@ function ArchivedScenes({ archiveId, panelId, stacked }: { archiveId: string; pa
           d'alors s'ajoute à ses versions.
         </span>
       </div>
-      {query.isPending && (
+      {query.isPending && !failure && (
         <p role="status" style={{ ...settingsMonoLabel, margin: 0, padding: '14px 0', borderTop: settingsHairline }}>
           LECTURE DE L’ARCHIVE…
         </p>
       )}
-      {query.isError && (
-        <p role="alert" style={{ margin: 0, padding: '14px 0', borderTop: settingsHairline, fontSize: '13px', color: redesignState.error }}>
-          {getErrorMessage(query.error)}
-        </p>
+      {failure && (
+        <RetryNotice
+          message={failure}
+          onRetry={() => void query.refetch()}
+          busy={query.isFetching}
+          style={{ padding: '14px 0', borderTop: settingsHairline }}
+        />
       )}
       {query.data && shown.length === 0 && (
         <p style={{ margin: 0, padding: '14px 0', borderTop: settingsHairline, fontSize: '13px', color: redesignText.secondary }}>

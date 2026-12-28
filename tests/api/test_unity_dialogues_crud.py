@@ -154,7 +154,7 @@ class TestUnityDialoguesList:
     ):
         """GIVEN le chemin Unity n'est pas configuré
         WHEN je liste les dialogues
-        THEN je reçois une erreur de validation"""
+        THEN la réponse dit la panne et le geste"""
         # GIVEN
         mock_config_service.get_unity_dialogues_path.return_value = None
         
@@ -162,10 +162,8 @@ class TestUnityDialoguesList:
         response = client.get("/api/v1/unity-dialogues")
         
         # THEN
-        assert response.status_code == 422  # ValidationException → 422
-        error_data = response.json()
-        message = error_data.get("error", {}).get("message", "") if isinstance(error_data.get("error"), dict) else str(error_data)
-        assert "chemin Unity" in message.lower() or "unity" in message.lower()
+        assert response.status_code == 503
+        assert response.json()["error"]["message"].startswith("Le serveur n'accède plus au dossier des scènes.")
     
     def test_list_dialogues_creates_directory_if_missing(
         self, client: TestClient, mock_config_service, tmp_path: Path

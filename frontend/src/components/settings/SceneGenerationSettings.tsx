@@ -28,6 +28,7 @@ import {
   type SceneGenerationSettings as Settings,
 } from '../../utils/sceneGenerationSettings'
 import type { SettingsSaveState } from '../../utils/settingsModel'
+import { InactiveAction } from '../shared/InactiveAction'
 import { settingsMonoLabel, settingsOutlineButton } from './settingsStyles'
 
 export const SCENE_SETTINGS_SAVE_DELAY_MS = 800
@@ -92,6 +93,20 @@ function sameSettings(a: Settings, b: Settings): boolean {
 
 function errorReason(errors: Partial<Record<FieldName, string>>): string | null {
   return errors.maxChoices ?? errors.maxCompletionTokens ?? null
+}
+
+function RestoreButton({ isDefault, onRestore }: { isDefault: boolean; onRestore: () => void }) {
+  return (
+    <InactiveAction reason={isDefault ? 'Déjà la valeur par défaut.' : null}>
+      <button
+        type="button"
+        onClick={onRestore}
+        style={{ ...settingsOutlineButton, minHeight: 28, opacity: isDefault ? 0.5 : 1 }}
+      >
+        Rétablir
+      </button>
+    </InactiveAction>
+  )
 }
 
 const labelStyle: React.CSSProperties = {
@@ -275,14 +290,10 @@ export function SceneGenerationSettings({
         />
         <div style={{ display: 'flex', alignItems: 'center', gap: redesignSpacing.sm, ...hintStyle }}>
           <span style={{ flex: 1 }}>Envoyées à chaque génération ; vides, aucune règle.</span>
-          <button
-            type="button"
-            onClick={() => apply({ gameRules: defaultGameRules }, { immediate: true })}
-            disabled={draft.gameRules === defaultGameRules}
-            style={{ ...settingsOutlineButton, minHeight: 28, opacity: draft.gameRules === defaultGameRules ? 0.5 : 1 }}
-          >
-            Rétablir
-          </button>
+          <RestoreButton
+            isDefault={draft.gameRules === defaultGameRules}
+            onRestore={() => apply({ gameRules: defaultGameRules }, { immediate: true })}
+          />
         </div>
       </div>
 
@@ -301,14 +312,10 @@ export function SceneGenerationSettings({
         />
         <div style={{ display: 'flex', alignItems: 'center', gap: redesignSpacing.sm, ...hintStyle }}>
           <span style={{ flex: 1 }}>Vide, les générations prennent celui du serveur.</span>
-          <button
-            type="button"
-            onClick={() => apply({ systemPrompt: '' }, { immediate: true })}
-            disabled={!draft.systemPrompt}
-            style={{ ...settingsOutlineButton, minHeight: 28, opacity: draft.systemPrompt ? 1 : 0.5 }}
-          >
-            Rétablir
-          </button>
+          <RestoreButton
+            isDefault={!draft.systemPrompt}
+            onRestore={() => apply({ systemPrompt: '' }, { immediate: true })}
+          />
         </div>
         {serverPrompt && (
           <details style={{ marginTop: redesignSpacing.sm }}>
@@ -401,7 +408,7 @@ export function SceneGenerationSettings({
             {errors.maxCompletionTokens}
           </div>
         ) : (
-          <div style={hintStyle}>Vide : AUTO, la longueur par défaut du modèle. Sert aussi à l'estimation du coût.</div>
+          <div style={hintStyle}>Vide : AUTO. Raisonnement compris : une valeur trop basse coupe la réponse.</div>
         )}
       </div>
 

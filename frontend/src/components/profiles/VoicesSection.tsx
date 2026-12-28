@@ -12,7 +12,8 @@ import {
   type PrebuiltAuthorProfile,
 } from '../../api/authorProfiles'
 import { useSceneProfileStore } from '../../store/sceneProfileStore'
-import { getErrorMessage } from '../../types/errors'
+import { failureMessage } from '../../types/errors'
+import { RetryNotice } from '../shared/RetryNotice'
 import { migrateLocalAuthorProfiles } from '../../utils/migrateLocalAuthorProfiles'
 import { TOUCH_TARGET_MIN_PX } from '../../constants'
 import {
@@ -99,7 +100,7 @@ export function VoicesSection({ stacked, onSaveStateChange }: VoicesSectionProps
     if (own.status === 'fulfilled') setProfiles(own.value)
     if (provided.status === 'fulfilled') setPrebuilt(provided.value)
     const failed = [own, provided].find((r) => r.status === 'rejected') as PromiseRejectedResult | undefined
-    setLoadError(failed ? getErrorMessage(failed.reason) : null)
+    setLoadError(failed ? failureMessage("Une partie des voix n'a pas pu être lue", failed.reason) : null)
     setLoading(false)
   }, [])
 
@@ -133,7 +134,7 @@ export function VoicesSection({ stacked, onSaveStateChange }: VoicesSectionProps
     try {
       afterCreate(await createAuthorProfileApi({ name: NEW_VOICE_NAME, content: '' }))
     } catch (err) {
-      const reason = getErrorMessage(err)
+      const reason = failureMessage('Voix non créée', err)
       setActionError(reason)
       onSaveStateChange({ status: 'error', reason })
     } finally {
@@ -156,7 +157,7 @@ export function VoicesSection({ stacked, onSaveStateChange }: VoicesSectionProps
       })
       afterCreate(created)
     } catch (err) {
-      const reason = getErrorMessage(err)
+      const reason = failureMessage('Voix non créée', err)
       setActionError(reason)
       onSaveStateChange({ status: 'error', reason })
     } finally {
@@ -197,9 +198,7 @@ export function VoicesSection({ stacked, onSaveStateChange }: VoicesSectionProps
       )}
       {loading && <p style={groupEmpty}>Chargement des voix…</p>}
       {loadError && (
-        <p role="alert" style={groupEmpty}>
-          Une partie des voix n'a pas pu être lue : {loadError}
-        </p>
+        <RetryNotice message={loadError} onRetry={() => void reload()} style={{ padding: '5px 14px 9px' }} />
       )}
       {!loading && (
         <>

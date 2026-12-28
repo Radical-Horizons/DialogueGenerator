@@ -7,10 +7,12 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import * as dialoguePermissionsAPI from '../../api/dialoguePermissions'
 import type { DialoguePermissions } from '../../api/dialoguePermissions'
 import * as dialogueSharesAPI from '../../api/dialogueShares'
+import { RetryNotice } from '../shared/RetryNotice'
 import { theme } from '../../theme'
-import { getErrorMessage } from '../../types/errors'
+import { failureMessage, getErrorMessage } from '../../types/errors'
 import { redesignBackdrop, redesignShadow } from '../../theme/redesignTokens'
 import { layer } from '../../theme/layers'
+import { useHeldFailure } from '../../hooks/useHeldFailure'
 
 export interface DialoguePermissionsPanelProps {
   documentId: string
@@ -26,6 +28,9 @@ export function DialoguePermissionsPanel({
   const [permissions, setPermissions] = useState<DialoguePermissions | null>(null)
   const [isLoading, setIsLoading] = useState(false)
   const [revokingIds, setRevokingIds] = useState<Set<string>>(() => new Set())
+  /** Lecture de la liste : se relance. Les autres échecs se refont par leur propre bouton. */
+  const [loadFailure, setLoadFailure] = useState<string | null>(null)
+  const shownFailure = useHeldFailure(loadFailure, isLoading, documentId)
   const [error, setError] = useState<string | null>(null)
   const loadGeneration = useRef(0)
   const revokingIdsRef = useRef<Set<string>>(new Set())
@@ -33,7 +38,7 @@ export function DialoguePermissionsPanel({
   const loadPermissions = useCallback(async () => {
     const requestId = ++loadGeneration.current
     setIsLoading(true)
-    setError(null)
+    setLoadFailure(null)
     try {
       const next = await dialoguePermissionsAPI.getDialoguePermissions(documentId)
       if (requestId !== loadGeneration.current) return
@@ -41,7 +46,7 @@ export function DialoguePermissionsPanel({
     } catch (err) {
       if (requestId !== loadGeneration.current) return
       setPermissions(null)
-      setError(getErrorMessage(err))
+      setLoadFailure(failureMessage('Permissions illisibles', err))
     } finally {
       if (requestId === loadGeneration.current) {
         setIsLoading(false)
@@ -54,6 +59,7 @@ export function DialoguePermissionsPanel({
     setPermissions(null)
     setRevokingIds(new Set())
     revokingIdsRef.current = new Set()
+    setError(null)
     void loadPermissions()
   }, [open, documentId, loadPermissions])
 
@@ -155,6 +161,7 @@ export function DialoguePermissionsPanel({
           Permissions
         </h2>
 
+        {shownFailure && <RetryNotice message={shownFailure} onRetry={() => void loadPermissions()} busy={isLoading} />}
         {error && (
           <p role="alert" style={{ color: theme.state.error.color }}>
             {error}

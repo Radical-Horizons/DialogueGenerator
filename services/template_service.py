@@ -21,6 +21,8 @@ from services.preset_service import PresetService
 
 logger = logging.getLogger(__name__)
 
+TEMPLATE_NOT_FOUND_MESSAGE = "Template introuvable : il a été supprimé."
+
 DIALOGUE_GENERATOR_DIR = Path(__file__).resolve().parent.parent
 DEFAULT_TEMPLATES_DIR = DIALOGUE_GENERATOR_DIR / "data" / "templates" / "custom"
 DEFAULT_PREBUILT_FILE = DIALOGUE_GENERATOR_DIR / "config" / "prebuilt_templates.json"
@@ -138,7 +140,7 @@ class TemplateService:
         """
         template_file = self._template_path(template_id)
         if not template_file.exists():
-            raise FileNotFoundError(f"Template {template_id} not found")
+            raise FileNotFoundError(TEMPLATE_NOT_FOUND_MESSAGE)
         with open(template_file, "r", encoding="utf-8") as handle:
             payload = json.load(handle)
         return Template(**payload)
@@ -192,7 +194,7 @@ class TemplateService:
 
         template, warnings = self._apply_gdd_validation(template)
         if not self._template_path(template_id).exists():
-            raise FileNotFoundError(f"Template {template_id} not found")
+            raise FileNotFoundError(TEMPLATE_NOT_FOUND_MESSAGE)
         self._save_template_to_disk(template)
         logger.info("Template mis à jour: %s (ID: %s)", template.name, template_id)
         return template, warnings
@@ -208,7 +210,7 @@ class TemplateService:
         """
         template_file = self._template_path(template_id)
         if not template_file.exists():
-            raise FileNotFoundError(f"Template {template_id} not found")
+            raise FileNotFoundError(TEMPLATE_NOT_FOUND_MESSAGE)
         template_file.unlink()
         self._delete_versions(template_id)
         logger.info("Template supprimé: %s", template_id)
@@ -312,10 +314,10 @@ class TemplateService:
         """Charge un snapshot disque."""
         self.get_template(template_id)
         if not _VERSION_ID_RE.match(version_id):
-            raise FileNotFoundError(f"Version {version_id} introuvable")
+            raise FileNotFoundError("Version de template introuvable.")
         path = self._versions_dir(template_id) / f"{version_id}.json"
         if not path.exists():
-            raise FileNotFoundError(f"Version {version_id} introuvable")
+            raise FileNotFoundError("Version de template introuvable.")
         payload = json.loads(path.read_text(encoding="utf-8"))
         return Template(**payload)
 
@@ -367,7 +369,7 @@ class TemplateService:
             payload = json.load(handle)
         raw_list = payload.get("templates") if isinstance(payload, dict) else None
         if not isinstance(raw_list, list):
-            raise ValueError("Invalid prebuilt catalog")
+            raise ValueError("Catalogue de templates illisible.")
         templates = [PrebuiltTemplate(**item) for item in raw_list]
         logger.debug("Liste pré-built chargée: %s fiches", len(templates))
         return templates
@@ -385,18 +387,18 @@ class TemplateService:
             FileNotFoundError: Slug invalide ou absent.
         """
         if not PREBUILT_SLUG_PATTERN.match(slug):
-            raise FileNotFoundError(f"Prebuilt {slug} not found")
+            raise FileNotFoundError(TEMPLATE_NOT_FOUND_MESSAGE)
         for template in self.list_prebuilt_templates():
             if template.id == slug:
                 return template
-        raise FileNotFoundError(f"Prebuilt {slug} not found")
+        raise FileNotFoundError(TEMPLATE_NOT_FOUND_MESSAGE)
 
     def _template_path(self, template_id: str) -> Path:
         """Résout le chemin JSON d'un UUID (refuse un id non-UUID)."""
         try:
             UUID(template_id)
         except ValueError as exc:
-            raise FileNotFoundError(f"Template {template_id} not found") from exc
+            raise FileNotFoundError(TEMPLATE_NOT_FOUND_MESSAGE) from exc
         return self.templates_dir / f"{template_id}.json"
 
     def _apply_gdd_validation(self, template: Template) -> Tuple[Template, List[str]]:

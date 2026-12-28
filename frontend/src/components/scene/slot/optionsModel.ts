@@ -22,6 +22,11 @@ export const MAX_OPTIONS_REASON = `${MAX_REPLY_OPTIONS} OPTIONS AU PLUS — RÉE
 export const VARIANT_BUSY_REASON = 'UNE VARIANTE S’ÉCRIT DÉJÀ'
 export const BUDGET_REACHED_REASON = 'PLAFOND ATTEINT'
 
+/** Les mêmes raisons, en phrases, pour la note d'une action inactive (`InactiveAction`). */
+export const VARIANT_BUSY_NOTE = "Une variante s'écrit déjà."
+export const BUDGET_REACHED_NOTE = 'Budget mensuel atteint.'
+export const MAX_OPTIONS_NOTE = `${MAX_REPLY_OPTIONS} options au plus : Réessayer remplace l'option affichée.`
+
 /** Job de variante de cette réplique dans le dialogue ouvert. */
 export function useVariantGeneration(nodeId: string): WriteSlotGeneration | null {
   const dialogueId = useGraphStore((state) => openDialogueId(state))
@@ -38,6 +43,18 @@ export function variantBlockedReason(
   if (budgetReached) return BUDGET_REACHED_REASON
   if (reply.options.length >= MAX_REPLY_OPTIONS) return MAX_OPTIONS_REASON
   return null
+}
+
+const REASON_NOTES: Record<string, string> = {
+  [VARIANT_BUSY_REASON]: VARIANT_BUSY_NOTE,
+  [BUDGET_REACHED_REASON]: BUDGET_REACHED_NOTE,
+  [MAX_OPTIONS_REASON]: MAX_OPTIONS_NOTE,
+}
+
+/** `variantBlockedReason` en phrase, là où la raison ne se lit pas déjà à côté du bouton. */
+export function variantBlockedNote(...args: Parameters<typeof variantBlockedReason>): string | null {
+  const reason = variantBlockedReason(...args)
+  return reason && REASON_NOTES[reason]
 }
 
 /** Diagnostic d'une option ; le locuteur n'est pas une fiche à citer : c'est lui qui parle. */

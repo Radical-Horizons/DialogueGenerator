@@ -70,7 +70,7 @@ def test_normalize_counter_out_of_bounds_raises(catalog_effort_counter):
 
 def test_normalize_enum_invalid_raises(catalog_enum):
     raw = [{"flagId": "MISSION_BRANCH", "type": "enum", "initialValue": "nope"}]
-    with pytest.raises(ValueError, match="enum initiale invalide"):
+    with pytest.raises(ValueError, match="« nope » absente du catalogue"):
         normalize_dialogue_flag_bindings(raw, catalog_enum)
 
 
@@ -100,9 +100,11 @@ def test_normalize_duplicate_flag_raises(catalog_player_bool):
         {"flagId": "PLAYER_KILLED_BOSS", "type": "bool", "initialValue": True},
         {"flagId": "PLAYER_KILLED_BOSS", "type": "bool", "initialValue": False},
     ]
-    with pytest.raises(ValueError, match="dupliqué"):
+    with pytest.raises(ValueError, match="en double"):
         normalize_dialogue_flag_bindings(raw, catalog_player_bool)
 
+
+NUMBER_EXPECTED = "Compteur « INT » : donner un nombre comme valeur initiale."
 
 CATALOG = {
     "BOOL": {"id": "BOOL", "type": "bool", "semanticType": "bool"},
@@ -133,26 +135,26 @@ def test_initial_value_takes_the_type_of_the_catalog(binding, normalized):
 @pytest.mark.parametrize(
     ("raw", "message"),
     [
-        ({"flagId": "BOOL"}, "dialogueFlags doit être une liste ou être omis."),
-        (["BOOL"], "dialogueFlags[0] doit être un objet."),
-        ([{"flagId": " "}], "dialogueFlags[0]: flagId requis."),
-        ([{"flagId": "AUTRE"}], "Flag inconnu dans le catalogue: AUTRE"),
+        ({"flagId": "BOOL"}, "Flags du dialogue illisibles : les choisir à nouveau dans « Flags du dialogue »."),
+        (["BOOL"], "Un flag de la scène n'est pas choisi : le choisir ou le retirer."),
+        ([{"flagId": " "}], "Un flag de la scène n'est pas choisi : le choisir ou le retirer."),
+        ([{"flagId": "AUTRE"}], "Flag « AUTRE » absent du catalogue : le remplacer dans « Flags du dialogue »."),
         (
             [{"flagId": "TEXT", "initialValue": "x"}],
-            "Le flag TEXT n'est pas utilisable comme liaison dialogue (type catalogue non supporté pour FR89).",
+            "Flag « TEXT » inutilisable dans une scène : le remplacer dans « Flags du dialogue ».",
         ),
         (
             [{"flagId": "BOOL", "type": "enum", "initialValue": True}],
-            "Type incohérent pour BOOL: document « enum », catalogue « bool ».",
+            "Flag « BOOL » : son type a changé au catalogue. Le retirer de « Flags du dialogue », puis l'y remettre.",
         ),
-        ([{"flagId": "BOOL", "initialValue": 1}], "Valeur initiale bool attendue pour BOOL."),
-        ([{"flagId": "INT", "initialValue": True}], "Valeur initiale numérique attendue pour INT."),
-        ([{"flagId": "INT"}], "Valeur initiale numérique attendue pour INT."),
-        ([{"flagId": "INT", "initialValue": "dix"}], "Valeur initiale numérique invalide pour INT."),
-        ([{"flagId": "INT", "initialValue": [1]}], "Valeur initiale numérique invalide pour INT."),
-        ([{"flagId": "INT", "initialValue": 11}], "Valeur initiale hors bornes pour INT ([0, 10])."),
-        ([{"flagId": "FLOAT", "initialValue": -0.1}], "Valeur initiale hors bornes pour FLOAT ([0.0, 1.5])."),
-        ([{"flagId": "ENUM"}], "Valeur enum initiale invalide pour ENUM: «  » (autorisé: ['1', '2'])."),
+        ([{"flagId": "BOOL", "initialValue": 1}], "Flag « BOOL » : choisir une valeur initiale, vrai ou faux."),
+        ([{"flagId": "INT", "initialValue": True}], NUMBER_EXPECTED),
+        ([{"flagId": "INT"}], NUMBER_EXPECTED),
+        ([{"flagId": "INT", "initialValue": "dix"}], NUMBER_EXPECTED),
+        ([{"flagId": "INT", "initialValue": [1]}], NUMBER_EXPECTED),
+        ([{"flagId": "INT", "initialValue": 11}], "Compteur « INT » : valeur initiale hors bornes (0 à 10)."),
+        ([{"flagId": "FLOAT", "initialValue": -0.1}], "Compteur « FLOAT » : valeur initiale hors bornes (0 à 1.5)."),
+        ([{"flagId": "ENUM"}], "Flag « ENUM » : valeur initiale «  » absente du catalogue. Choisir parmi : 1, 2."),
     ],
 )
 def test_refused_binding_says_why(raw, message):

@@ -1,5 +1,5 @@
 // Généré par `npm run api:contract` ; ne pas éditer.
-// Schéma : 0b1ae5293aa4c815
+// Schéma : 05fdc16b8d7f22d4
 
 export type paths = Record<string, never>;
 export type webhooks = Record<string, never>;
@@ -252,6 +252,7 @@ export interface components {
         BatchExportFailedItemResponse: {
             id: string;
             errors: string[];
+            structured_errors: components["schemas"]["ExportErrorDetail"][];
         };
         BatchExportPreviewItemResponse: {
             document_id: string;
@@ -1000,6 +1001,13 @@ export interface components {
             cost_usd: number | null;
             /** @default gpt-6-luna */
             llm_model_identifier: string;
+        };
+        ExportErrorDetail: {
+            code: string;
+            message: string;
+            path: string | null;
+            node_id: string | null;
+            document_id: string;
         };
         ExportLogEntryResponse: {
             id: string;

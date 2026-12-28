@@ -7,7 +7,7 @@
  */
 import { useCallback, useEffect, useState } from 'react'
 import * as graphAPI from '../../api/graph'
-import { getErrorMessage } from '../../types/errors'
+import { failureMessage } from '../../types/errors'
 import type { ContextDroppingRules, DialogueTypeRuleOverride } from '../../types/graph'
 import { theme } from '../../theme'
 import { useAuthStore } from '../../store/authStore'
@@ -60,7 +60,7 @@ export function ContextDroppingRulesEditor({
     graphAPI
       .getContextDroppingRules()
       .then((r) => setInternalRules(r))
-      .catch((err) => setError(getErrorMessage(err)))
+      .catch((err) => setError(failureMessage('Règles non lues', err)))
       .finally(() => setLoading(false))
   }, [isControlled])
 
@@ -73,7 +73,7 @@ export function ContextDroppingRulesEditor({
       setInternalRules(updated)
       setSaved(true)
     } catch (err) {
-      setError(getErrorMessage(err))
+      setError(failureMessage('Règles non enregistrées', err))
     } finally {
       setSaving(false)
     }
@@ -141,7 +141,7 @@ export function ContextDroppingRulesEditor({
             borderRadius: 4,
           }}
         >
-          Erreur : {error}
+          {error}
         </p>
       )}
 

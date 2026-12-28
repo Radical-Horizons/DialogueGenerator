@@ -35,10 +35,12 @@ import { useRedoEstimate, useRedoInstructions } from './useRedoInstructions'
 import { useTouchDensity } from '../choiceRowGestures'
 import { useScenePhone } from '../../../hooks/useSceneBinderLayout'
 import { SCENE_TOUCH_TARGET_PX } from '../shell/binderStyles'
+import { InactiveAction } from '../../shared/InactiveAction'
 import {
+  BUDGET_REACHED_NOTE,
   OPTIONS_LEGEND,
   useVariantGeneration,
-  VARIANT_BUSY_REASON,
+  VARIANT_BUSY_NOTE,
   variantBlockedReason,
 } from './optionsModel'
 
@@ -84,8 +86,8 @@ export function OptionsNav({ nodeId, reply, variant }: { nodeId: string; reply: 
         aria-label="Option précédente"
         tabIndex={card ? -1 : undefined}
         {...chainStopProps}
-        disabled={shown <= 0}
-        onClick={() => show(shown - 1)}
+        aria-disabled={shown <= 0 || undefined}
+        onClick={() => shown > 0 && show(shown - 1)}
         style={{ ...navButton(size), opacity: shown <= 0 ? 0.4 : 1, cursor: shown <= 0 ? 'default' : 'pointer' }}
       >
         ‹
@@ -108,8 +110,8 @@ export function OptionsNav({ nodeId, reply, variant }: { nodeId: string; reply: 
         aria-label="Option suivante"
         tabIndex={card ? -1 : undefined}
         {...chainStopProps}
-        disabled={shown >= count - 1}
-        onClick={() => show(shown + 1)}
+        aria-disabled={shown >= count - 1 || undefined}
+        onClick={() => shown < count - 1 && show(shown + 1)}
         style={{
           ...navButton(size),
           opacity: shown >= count - 1 ? 0.4 : 1,
@@ -236,7 +238,8 @@ export function OptionsActions({
   const buttonStyle: CSSProperties = card ? cardActionButton(touch) : { ...secondaryButtonFor(tall), height }
   const disabledStyle = (disabled: boolean): CSSProperties =>
     disabled ? { color: redesignText.muted, cursor: 'not-allowed' } : {}
-  const retryDisabled = jobActive || budgetReached
+  const retryReason = jobActive ? VARIANT_BUSY_NOTE : budgetReached ? BUDGET_REACHED_NOTE : null
+  const shownBlockedReason = jobActive ? null : blockedReason
 
   const jobActions = useMemo(
     () => ({
@@ -279,30 +282,33 @@ export function OptionsActions({
           Garder
           {!card && !tall && <span style={{ ...monoText(10, '0.05em'), fontWeight: 400, opacity: redesignDim.onFill }}>↵</span>}
         </button>
-        <button
-          type="button"
-          data-testid="reply-option-retry"
-          tabIndex={card ? -1 : undefined}
-          {...chainStopProps}
-          disabled={retryDisabled}
-          onClick={run(() => store.retryOption(nodeId, { expectedTokens }))}
-          style={{ ...buttonStyle, ...disabledStyle(retryDisabled) }}
-        >
-          Réessayer
-        </button>
-        <button
-          type="button"
-          data-testid="reply-option-variant"
-          tabIndex={card ? -1 : undefined}
-          {...chainStopProps}
-          disabled={blockedReason !== null}
-          aria-describedby={blockedReason ? `variant-reason-${nodeId}` : undefined}
-          title={blockedReason ?? undefined}
-          onClick={run(() => store.variant(nodeId, { expectedTokens }))}
-          style={{ ...buttonStyle, ...disabledStyle(blockedReason !== null) }}
-        >
-          Variante
-        </button>
+        <InactiveAction reason={retryReason}>
+          <button
+            type="button"
+            data-testid="reply-option-retry"
+            tabIndex={card ? -1 : undefined}
+            {...chainStopProps}
+            onClick={run(() => store.retryOption(nodeId, { expectedTokens }))}
+            style={{ ...buttonStyle, ...disabledStyle(retryReason !== null) }}
+          >
+            Réessayer
+          </button>
+        </InactiveAction>
+        <InactiveAction reason={jobActive ? VARIANT_BUSY_NOTE : null}>
+          <button
+            type="button"
+            data-testid="reply-option-variant"
+            tabIndex={card ? -1 : undefined}
+            {...chainStopProps}
+            disabled={shownBlockedReason !== null}
+            aria-describedby={shownBlockedReason ? `variant-reason-${nodeId}` : undefined}
+            title={shownBlockedReason ?? undefined}
+            onClick={run(() => store.variant(nodeId, { expectedTokens }))}
+            style={{ ...buttonStyle, ...disabledStyle(blockedReason !== null) }}
+          >
+            Variante
+          </button>
+        </InactiveAction>
         <button
           type="button"
           data-testid="reply-option-reject"
@@ -341,9 +347,9 @@ export function OptionsActions({
         />
       )}
       <RedoRefusal state={redo} />
-      {blockedReason && blockedReason !== VARIANT_BUSY_REASON && (
+      {shownBlockedReason && (
         <span id={`variant-reason-${nodeId}`} style={{ ...monoText(10, '0.05em'), color: redesignText.label }}>
-          {blockedReason}
+          {shownBlockedReason}
         </span>
       )}
       {!card && (

@@ -13,6 +13,7 @@ vi.mock('../../api/graph', () => ({
 }))
 
 import * as graphAPI from '../../api/graph'
+import { apiRefusal } from '../../testFixtures/apiErrors'
 
 function seedStoreOneDialogueNode() {
   useGraphStore.setState({
@@ -115,11 +116,11 @@ describe('GraphQualityLlmPanel', () => {
 
   it('affiche message erreur si API échoue', async () => {
     seedStoreOneDialogueNode()
-    vi.mocked(graphAPI.evaluateDialogueQuality).mockRejectedValue(new Error('API down'))
+    vi.mocked(graphAPI.evaluateDialogueQuality).mockRejectedValue(apiRefusal('Analyse indisponible.', { status: 503 }))
     const user = userEvent.setup()
     render(<GraphQualityLlmPanel onClose={() => undefined} />)
     await user.click(screen.getByTestId('graph-quality-llm-evaluate'))
-    expect(await screen.findByTestId('graph-quality-llm-error')).toHaveTextContent('API down')
+    expect(await screen.findByTestId('graph-quality-llm-error')).toHaveTextContent('Analyse indisponible.')
   })
 
   it('score 4 → avertissement faible ; deux runs → historique 2 points', async () => {

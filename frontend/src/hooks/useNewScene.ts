@@ -9,7 +9,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { create } from 'zustand'
 import { useAuthStore } from '../store/authStore'
 import { saveGraphBeforeLeaving } from '../store/utils/saveGraphBeforeLeaving'
-import { getErrorMessage } from '../types/errors'
+import { failureMessage, readApiError } from '../types/errors'
 import { createScene, type NewSceneSource } from '../utils/createScene'
 import { SCENE_PATH, buildSceneHref } from '../utils/sceneRoute'
 import { useToast } from './useToast'
@@ -30,7 +30,7 @@ export const useNewSceneStore = create<NewSceneState>((set) => ({
 export const NEW_SCENE_FORBIDDEN = "Création refusée : ce compte ne peut pas créer de scène."
 
 export const NEW_SCENE_SAVE_FAILED =
-  "La saisie en cours n'a pas pu être enregistrée : aucune scène n'a été créée."
+  "La saisie en cours n'a pas pu être enregistrée : aucune scène n'a été créée. Attendre l'enregistrement, puis réessayer."
 
 /** Même règle que la pastille de compte : invité ou session absente = lecture seule. */
 export function useIsSceneWriter(): boolean {
@@ -69,8 +69,7 @@ export function useNewScene() {
       await queryClient.invalidateQueries({ queryKey: SCENE_BINDER_QUERY_KEY, refetchType: 'all' })
       navigate(buildSceneHref(documentId))
     } catch (createError) {
-      const status = (createError as { response?: { status?: number } } | null)?.response?.status
-      fail(status === 403 ? NEW_SCENE_FORBIDDEN : `Création impossible : ${getErrorMessage(createError)}`)
+      fail(readApiError(createError).status === 403 ? NEW_SCENE_FORBIDDEN : failureMessage('Création impossible', createError))
     } finally {
       useNewSceneStore.setState({ creating: false })
     }

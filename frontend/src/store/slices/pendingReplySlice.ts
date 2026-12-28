@@ -32,11 +32,11 @@ export const createPendingReplySlice: StateCreator<GraphState, [], [], PendingRe
       } catch (err) {
         if (isOriginStillOpen(origin, get())) {
           setStatus(nodeId, 'pending')
-          toastManager.show('Impossible de sauvegarder l’acceptation. Réessayez.', 'error', 5000)
+          toastManager.show("Réplique non gardée : la scène n'a pas pu être enregistrée. Réessayer.", 'error', 5000)
         } else {
           // Scène quittée pendant l'envoi : la réplique de même id de l'autre scène n'est pas en cause.
           toastManager.show(
-            `L’acceptation du nœud ${nodeId} dans « ${origin.label} » n’a pas pu être enregistrée.`,
+            `Une réplique gardée dans « ${origin.label} » n'a pas pu être enregistrée. Rouvrir la scène et la garder à nouveau.`,
             'error',
             8000,
           )

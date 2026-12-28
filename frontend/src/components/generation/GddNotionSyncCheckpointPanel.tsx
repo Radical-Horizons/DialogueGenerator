@@ -4,6 +4,7 @@ import type { UseGddNotionSyncCheckpointState } from '../../hooks/useGddNotionSy
 import type { UseGddNotionSyncRunState } from '../../hooks/useGddNotionSyncRun'
 import { theme } from '../../theme'
 import { getErrorMessage } from '../../types/errors'
+import { InactiveAction } from '../shared/InactiveAction'
 import { buttonStyle } from './gddNotionSyncStyles'
 
 export function GddNotionSyncCheckpointPanel({
@@ -12,6 +13,7 @@ export function GddNotionSyncCheckpointPanel({
   runGddSync,
   busy,
   syncDisabled,
+  syncReason,
   onCheckpointDiskChanged,
 }: {
   state: UseGddNotionSyncCheckpointState
@@ -19,6 +21,8 @@ export function GddNotionSyncCheckpointPanel({
   runGddSync: UseGddNotionSyncRunState['runGddSync']
   busy: boolean
   syncDisabled: boolean
+  /** Pourquoi la synchronisation est fermée ; `null` : attente qui se lit déjà. */
+  syncReason: string | null
   onCheckpointDiskChanged?: () => void
 }) {
   const dropCheckpoint = async (failure: string) => {
@@ -114,34 +118,40 @@ export function GddNotionSyncCheckpointPanel({
                 </ul>
               ) : null}
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.45rem' }}>
-                <button
-                  type="button"
-                  disabled={syncDisabled}
-                  onClick={() => runGddSync(true, { applyStagingDespiteErrors: true })}
-                  style={buttonStyle(syncDisabled)}
-                >
-                  Appliquer le miroir malgré tout
-                </button>
+                <InactiveAction reason={syncReason}>
+                  <button
+                    type="button"
+                    disabled={syncDisabled && !syncReason}
+                    onClick={() => runGddSync(true, { applyStagingDespiteErrors: true })}
+                    style={buttonStyle(syncDisabled)}
+                  >
+                    Appliquer le miroir malgré tout
+                  </button>
+                </InactiveAction>
               </div>
             </div>
           ) : null}
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.45rem' }}>
-            <button
-              type="button"
-              disabled={syncDisabled}
-              onClick={() => runGddSync(true, { resume: true })}
-              style={buttonStyle(syncDisabled)}
-            >
-              Reprendre la sync
-            </button>
-            <button
-              type="button"
-              disabled={syncDisabled}
-              onClick={() => runGddSync(true, { fresh: true })}
-              style={buttonStyle(syncDisabled)}
-            >
-              Tout recommencer
-            </button>
+            <InactiveAction reason={syncReason}>
+              <button
+                type="button"
+                disabled={syncDisabled && !syncReason}
+                onClick={() => runGddSync(true, { resume: true })}
+                style={buttonStyle(syncDisabled)}
+              >
+                Reprendre la sync
+              </button>
+            </InactiveAction>
+            <InactiveAction reason={syncReason}>
+              <button
+                type="button"
+                disabled={syncDisabled && !syncReason}
+                onClick={() => runGddSync(true, { fresh: true })}
+                style={buttonStyle(syncDisabled)}
+              >
+                Tout recommencer
+              </button>
+            </InactiveAction>
             <button
               type="button"
               disabled={busy}
@@ -159,14 +169,16 @@ export function GddNotionSyncCheckpointPanel({
       !busy &&
       (checkpoint.checkpoint_status === 'stale' || checkpoint.checkpoint_status === 'invalid_file') ? (
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.45rem' }}>
-          <button
-            type="button"
-            disabled={syncDisabled}
-            onClick={() => runGddSync(true, { fresh: true })}
-            style={buttonStyle(syncDisabled)}
-          >
-            Tout recommencer
-          </button>
+          <InactiveAction reason={syncReason}>
+            <button
+              type="button"
+              disabled={syncDisabled && !syncReason}
+              onClick={() => runGddSync(true, { fresh: true })}
+              style={buttonStyle(syncDisabled)}
+            >
+              Tout recommencer
+            </button>
+          </InactiveAction>
           <button
             type="button"
             disabled={busy}

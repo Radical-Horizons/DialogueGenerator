@@ -92,7 +92,7 @@ export function ValidationErrorsByType({
               {!readOnly && nodeIds.length > 0 ? (
                 <button
                   type="button"
-                  aria-label="Corriger tous les displayName manquants"
+                  aria-label="Titrer toutes les répliques sans titre"
                   onClick={() => {
                     const updated = syncMissingDisplayNames(nodeIds)
                     if (updated.length > 0) {
@@ -101,7 +101,7 @@ export function ValidationErrorsByType({
                   }}
                   style={repairBtnStyle()}
                 >
-                  Corriger tous
+                  Titrer toutes
                 </button>
               ) : null}
             </div>
@@ -167,10 +167,7 @@ export function ValidationErrorsByType({
                   Lore
                 </span>
               ) : null}
-              <span style={{ flex: '1 1 auto', minWidth: 0 }}>
-                {err.node_id ? `[${err.node_id}] ` : ''}
-                {err.message}
-              </span>
+              <span style={{ flex: '1 1 auto', minWidth: 0 }}>{err.message}</span>
               {err.node_id ? (
                 <button
                   type="button"
@@ -197,14 +194,14 @@ export function ValidationErrorsByType({
               {!readOnly && isDocumentIdRepairable(err) && err.node_id ? (
                 <button
                   type="button"
-                  aria-label="Générer stableID (aligner data.id)"
+                  aria-label={`Réparer l'identifiant — ${err.message}`}
                   onClick={(e) => {
                     e.stopPropagation()
                     syncNodeDocumentId(err.node_id as string)
                   }}
                   style={repairBtnStyle()}
                 >
-                  Générer stableID
+                  Réparer l'identifiant
                 </button>
               ) : null}
             </div>
@@ -372,7 +369,6 @@ export function ValidationWarningsByType({
                         </span>
                       ) : null}
                       <span style={{ flex: '1 1 12rem', minWidth: 0 }}>
-                        {warn.node_id ? `[${warn.node_id}] ` : ''}
                         {warn.message}
                       </span>
                       {warn.ambiguity_candidates && warn.ambiguity_candidates.length > 0 ? (

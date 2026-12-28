@@ -329,7 +329,7 @@ async def evaluate_dialogue_quality(
             request_id,
         )
         raise InternalServerException(
-            message=f"Échec de l'évaluation qualité LLM : {exc}",
+            message="Évaluation échouée. Réessayer.",
             details={"error": str(exc)},
             request_id=request_id,
         ) from exc

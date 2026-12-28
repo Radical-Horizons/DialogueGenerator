@@ -54,6 +54,7 @@ export const LOT_LABELS = {
   depthAria: 'Niveau maximal du parent',
   depthOption: (d: number) => `Jusqu'au niveau ${d}`,
   depthSub: 'niveau du parent',
+  depthReason: 'Disponible pour Niveau 1 et Scène entière.',
 
   estimateSection: 'ESTIMATION',
   suites: 'SUITES',
@@ -159,7 +160,7 @@ export const LOT_LABELS = {
   doneText: 'Les répliques gardées sont dans la scène ; les rejetées redeviennent des suites à écrire.',
   bannerRunning: 'Les nouvelles répliques rejoignent la file au fil du lot.',
   bannerResume: 'Reprendre le lot',
-  keepFailed: 'Réplique non validée : elle reste À VALIDER.',
+  keepFailed: "Réplique non validée : la scène n'a pas pu être enregistrée. Réessayer.",
   threadKeysSlot: 'TAB · SUITE VIDE SUIVANTE',
   threadKeysPending: 'TAB · À VALIDER SUIVANTE',
 } as const

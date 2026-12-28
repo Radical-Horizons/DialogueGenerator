@@ -5,6 +5,7 @@ import type { DialogueFlagBinding } from '../../../types/dialogueFlags'
 import type { FlagDefinition } from '../../../types/flags'
 import { bindingForFlag } from '../../../utils/dialogueFlagBindings'
 import { comparableText } from '../../../utils/textFolding'
+import { InactiveAction } from '../../shared/InactiveAction'
 
 /** Le catalogue compte un millier de flags : la recherche mène aux autres. */
 const MAX_ROWS = 60
@@ -94,9 +95,13 @@ export function FlagCatalogPicker({
                   </td>
                   <td style={{ padding: '0.35rem' }}>{flag.semanticType ?? flag.type}</td>
                   <td style={{ padding: '0.35rem', textAlign: 'right' }}>
-                    <button type="button" onClick={() => binding && onAdd(binding)} disabled={!binding}>
-                      Ajouter
-                    </button>
+                    <InactiveAction
+                      reason={binding ? null : 'Type de flag non pris en charge : bool, compteur ou enum seulement.'}
+                    >
+                      <button type="button" onClick={() => binding && onAdd(binding)}>
+                        Ajouter
+                      </button>
+                    </InactiveAction>
                   </td>
                 </tr>
               )

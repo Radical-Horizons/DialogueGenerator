@@ -5,6 +5,7 @@ import type { UseGddNotionSyncPerimeterState } from '../../hooks/useGddNotionSyn
 import type { UseGddNotionSyncPreviewState } from '../../hooks/useGddNotionSyncPreview'
 import type { UseGddNotionSyncRunState } from '../../hooks/useGddNotionSyncRun'
 import { theme } from '../../theme'
+import { InactiveAction } from '../shared/InactiveAction'
 import { DatabasePerimeterHelp } from './GddNotionSyncPerimeterHelp'
 import { buttonStyle, labelStyle } from './gddNotionSyncStyles'
 
@@ -15,6 +16,8 @@ export interface GddNotionSyncDatabaseListProps {
   runGddSync: UseGddNotionSyncRunState['runGddSync']
   busy: boolean
   syncDisabled: boolean
+  /** Pourquoi la synchronisation est fermée ; `null` : attente qui se lit déjà. */
+  syncReason: string | null
 }
 
 export function GddNotionSyncDatabaseList({
@@ -30,6 +33,7 @@ export function GddNotionSyncDatabaseList({
   runGddSync,
   busy,
   syncDisabled,
+  syncReason,
 }: GddNotionSyncDatabaseListProps) {
   return (
     <div style={labelStyle}>
@@ -150,24 +154,28 @@ export function GddNotionSyncDatabaseList({
                     </span>
                   </label>
                   <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.35rem' }}>
-                    <button
-                      type="button"
-                      disabled={syncDisabled || saving || previewLoading}
-                      onClick={() => void runPreviewOneRow(s.category_file)}
-                      style={buttonStyle(syncDisabled || saving || previewLoading)}
-                      title="Récupère la première ligne Notion et le JSON mappé (comme la sync)"
-                    >
-                      Tester 1 ligne
-                    </button>
-                    <button
-                      type="button"
-                      disabled={syncDisabled || saving}
-                      onClick={() => runGddSync(true, { categoryFiles: [s.category_file] })}
-                      style={buttonStyle(syncDisabled || saving)}
-                      title="Sync complète miroir pour cette base seule ; n’efface pas les autres bases du disque"
-                    >
-                      Sync cette base
-                    </button>
+                    <InactiveAction reason={syncReason}>
+                      <button
+                        type="button"
+                        disabled={!syncReason && (syncDisabled || saving || previewLoading)}
+                        onClick={() => void runPreviewOneRow(s.category_file)}
+                        style={buttonStyle(syncDisabled || saving || previewLoading)}
+                        title="Récupère la première ligne Notion et le JSON mappé (comme la sync)"
+                      >
+                        Tester 1 ligne
+                      </button>
+                    </InactiveAction>
+                    <InactiveAction reason={syncReason}>
+                      <button
+                        type="button"
+                        disabled={!syncReason && (syncDisabled || saving)}
+                        onClick={() => runGddSync(true, { categoryFiles: [s.category_file] })}
+                        style={buttonStyle(syncDisabled || saving)}
+                        title="Sync complète miroir pour cette base seule ; n’efface pas les autres bases du disque"
+                      >
+                        Sync cette base
+                      </button>
+                    </InactiveAction>
                   </div>
                 </div>
               )

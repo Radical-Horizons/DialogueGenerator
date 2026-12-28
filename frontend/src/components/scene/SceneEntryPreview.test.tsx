@@ -8,6 +8,7 @@ import { SceneEntryPreview } from './SceneEntryPreview'
 import * as contextAPI from '../../api/context'
 import { useSceneCatalogStore } from '../../store/sceneCatalogStore'
 import type { MentionCategory } from '../../utils/sceneSheet'
+import { networkFailure } from '../../testFixtures/apiErrors'
 
 vi.mock('../../api/context', () => ({
   getCharacter: vi.fn(),
@@ -73,10 +74,10 @@ describe('SceneEntryPreview', () => {
   })
 
   it('un échec se dit, et « Réessayer » relit la fiche sans perdre le focus', async () => {
-    vi.mocked(contextAPI.getCharacter).mockRejectedValueOnce(new Error('coupure'))
+    vi.mocked(contextAPI.getCharacter).mockRejectedValueOnce(networkFailure())
     openPreview()
 
-    expect(await within(card()).findByRole('alert')).toHaveTextContent('La fiche n’a pas pu être chargée.')
+    expect(await within(card()).findByRole('alert')).toHaveTextContent("La fiche n'a pas pu être chargée : serveur injoignable.")
     expect(within(card()).queryByRole('button', { name: /Ouvrir la fiche/ })).not.toBeInTheDocument()
     const retry = within(card()).getByRole('button', { name: 'Réessayer' })
     expect(retry).toHaveFocus()

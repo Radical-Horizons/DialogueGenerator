@@ -28,6 +28,7 @@ import { useSceneShortcuts } from './useSceneShortcuts'
 import { useSceneAddress } from './useSceneAddress'
 import { useSceneReview } from './useSceneReview'
 import { useSceneViews } from './useSceneViews'
+import { IconNames } from './IconNames'
 import { OpenScene } from './OpenScene'
 import { SceneDrawers } from './SceneDrawers'
 import { SceneHeader } from './SceneHeader'
@@ -51,7 +52,8 @@ import { whenIdle } from '../../../utils/whenIdle'
 
 export { SCENE_BINDER_QUERY_KEY }
 
-export const MISSING_SCENE_MESSAGE = 'Cette scène est introuvable ou a été supprimée.'
+export const MISSING_SCENE_MESSAGE =
+  'Cette scène est introuvable ou a été supprimée. La chercher dans Réglages › Sauvegardes si elle a été supprimée.'
 /** Scène fermée ou absente, le serveur n'en dit pas plus ; une session expirée tombe aussi ici. */
 export const GUEST_MISSING_SCENE_MESSAGE = 'Cette scène est introuvable, ou demande un compte.'
 
@@ -60,10 +62,10 @@ export function SceneShell() {
   const address = useSceneAddress()
   const { sceneId, view, leaveScene, changeScene } = address
 
-  const { entry: currentEntry, isLoading: scenesLoading, isError: scenesFailed } = useOpenSceneEntry(sceneId)
+  const { entry: currentEntry, isLoading: scenesLoading, failure: scenesFailure, retrying: scenesRetrying, retry: retryScenes } = useOpenSceneEntry(sceneId)
   // Une scène absente du classeur ne s'ouvre pas : rien n'est chargé, donc rien d'enregistré.
   // Classeur illisible : on laisse le graphe tenter le chargement, il dit lui-même l'échec.
-  const canOpenScene = Boolean(sceneId) && (Boolean(currentEntry) || scenesFailed)
+  const canOpenScene = Boolean(sceneId) && (Boolean(currentEntry) || scenesFailure !== null)
   const sceneMissing = Boolean(sceneId) && !canOpenScene && !scenesLoading
 
   // Mode Focus (story 20.16) : seulement sur une scène ouverte ; l'Accueil garde son classeur.
@@ -175,7 +177,9 @@ export function SceneShell() {
 
   const binderProps = {
     isLoading: scenesLoading,
-    loadError: scenesFailed,
+    loadFailure: scenesFailure,
+    onRetryLoad: retryScenes,
+    retryingLoad: scenesRetrying,
     currentSceneId: canOpenScene ? sceneId : null,
     onOpenScene: openScene,
     showAccountLinks: !isGuest,
@@ -253,7 +257,9 @@ export function SceneShell() {
             ) : (
               <SceneListHome
                 isLoading={scenesLoading}
-                loadError={scenesFailed}
+                loadFailure={scenesFailure}
+                onRetryLoad={retryScenes}
+                retryingLoad={scenesRetrying}
                 onCreateScene={createScene}
                 creating={newScene.creating}
                 createError={newScene.error}
@@ -292,6 +298,7 @@ export function SceneShell() {
         contextButtonRef={contextButtonRef}
         lotButtonRef={lotButtonRef}
       />
+      <IconNames />
       <RenameMechanicHost allowed={writingDrawersAllowed} />
       <ReplyComparisonHost allowed={readingDrawersAllowed} onGoTo={views.goToReply} />
       {layout.drawerOpen && (

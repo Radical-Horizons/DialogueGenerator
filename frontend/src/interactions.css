@@ -52,7 +52,8 @@
   outline-offset: -2px;
 }
 
-.dg-menu-item:disabled {
+.dg-menu-item:disabled,
+.dg-menu-item[data-inactive] {
   color: var(--dg-ui-text-secondary);
 }
 
@@ -166,4 +167,20 @@
 .dg-search-field:focus {
   outline: none;
   border-color: var(--dg-accent-base);
+}
+
+/** Geste d'un échec réessayable (`RetryNotice`) : bouton secondaire à côté de la cause. */
+.dg-retry-btn {
+  flex: none;
+  min-height: 30px;
+  padding: 0 12px;
+  border-radius: 6px;
+  color: var(--dg-ui-text-primary);
+  font-size: 12.5px;
+}
+
+@media (pointer: coarse) {
+  .dg-retry-btn {
+    min-height: 44px;
+  }
 }

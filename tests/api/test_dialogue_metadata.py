@@ -27,6 +27,7 @@ from services.dialogue_metadata_service import (
 from services.dialogue_access import DialogueAccessDeniedError, DialogueCapabilities
 from services.document_persistence_service import DialogueListingIndexFields
 from services.repositories.sqlite.dialogues_index_repository import DialogueIndexEntry
+from services.unity_persisted_document_io import DAMAGED_SCENE_MESSAGE
 
 
 def _user(user_id: str, role: str = "writer") -> dict[str, object]:
@@ -310,5 +311,5 @@ def test_an_unreadable_scene_is_not_a_missing_one(
         assert (response.status_code, error["code"]) == (404, "NOT_FOUND")
     else:
         assert (response.status_code, error["code"]) == (422, "VALIDATION_ERROR")
-        assert error["message"] == "Le fichier de cette scène est illisible."
+        assert error["message"] == DAMAGED_SCENE_MESSAGE
         assert error["details"] == {}, "l'interface recopie les détails sous le message"

@@ -24,13 +24,15 @@ import {
 } from '../../theme/responsiveChrome'
 import { formatOptionMeta, type OptionDiagnostics } from '../../utils/generationOptionDiagnostics'
 import { DialogueLineText } from '../shared/DialogueLineText'
+import { InactiveAction } from '../shared/InactiveAction'
 
 export interface GenerationOptionsColumnsProps {
   /** Une colonne par option, dans l'ordre. */
   diagnostics: OptionDiagnostics[]
   /** Option retenue : celle qui porte « Garder ». */
   retainedIndex: number
-  canRelaunch: boolean
+  /** Pourquoi « Variante » est inactive ; `null` : elle peut partir. */
+  variantReason: string | null
   onRetain: (index: number) => void
   onKeep: (index: number) => void
   onEdit: (index: number) => void
@@ -66,7 +68,7 @@ const ghostButtonStyle: CSSProperties = {
 export function GenerationOptionsColumns({
   diagnostics,
   retainedIndex,
-  canRelaunch,
+  variantReason,
   onRetain,
   onKeep,
   onEdit,
@@ -326,20 +328,21 @@ export function GenerationOptionsColumns({
             >
               Éditer
             </button>
-            <button
-              type="button"
-              data-testid={`option-variant-${index}`}
-              onClick={onVariant}
-              disabled={!canRelaunch}
-              title="Régénérer uniquement cette option avec la même requête"
-              style={{
-                ...ghostButtonStyle,
-                color: redesignText.secondary,
-                cursor: canRelaunch ? 'pointer' : 'not-allowed',
-              }}
-            >
-              Variante
-            </button>
+            <InactiveAction reason={variantReason}>
+              <button
+                type="button"
+                data-testid={`option-variant-${index}`}
+                onClick={onVariant}
+                title="Régénérer uniquement cette option avec la même requête"
+                style={{
+                  ...ghostButtonStyle,
+                  color: redesignText.secondary,
+                  cursor: variantReason ? 'not-allowed' : 'pointer',
+                }}
+              >
+                Variante
+              </button>
+            </InactiveAction>
           </div>
         ))}
       </div>

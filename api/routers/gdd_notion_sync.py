@@ -393,7 +393,7 @@ def download_gdd_notebooklm_export(
         logger.warning("Export NotebookLM GDD échoué: %s", exc, exc_info=True)
         raise HTTPException(
             status_code=500,
-            detail=f"Échec lecture GDD — {exc}",
+            detail="Export NotebookLM échoué : fiches du GDD illisibles. Réessayer.",
         ) from exc
     return Response(
         content=payload,
@@ -442,6 +442,6 @@ async def restore_gdd_notion_archive(
         logger.warning("Restauration archive GDD échouée: %s", exc, exc_info=True)
         raise HTTPException(
             status_code=500,
-            detail=f"Échec restauration — {exc}",
+            detail="Archive du GDD non restaurée. Réessayer.",
         ) from exc
     return GddArchiveRestoreResponse.model_validate(result)

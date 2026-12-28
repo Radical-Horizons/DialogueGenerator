@@ -35,7 +35,7 @@ describe('GraphEditorHeader — palette CTRL+K (20.25 lot C)', () => {
     expect(publishedIds()).toContain('graph.jump-to-node')
     expect(publishedIds()).not.toContain('graph.new-node')
     expect(publishedIds()).not.toContain('graph.generate-node')
-    expect(within(slot).getByRole('menuitem', { name: 'Nouveau nœud' })).toBeDisabled()
+    expect(within(slot).getByRole('menuitem', { name: 'Nouveau nœud' })).toHaveAttribute('aria-disabled', 'true')
   })
 
   it('invité : « Aller à une réplique » seule', () => {

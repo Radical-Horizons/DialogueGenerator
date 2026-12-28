@@ -40,7 +40,8 @@ function renderHome() {
         <SceneHome
           scenes={[]}
           isLoading={false}
-          loadError={false}
+          loadFailure={null}
+          onRetryLoad={vi.fn()}
           creating={false}
           createError={null}
           onOpenScene={vi.fn()}

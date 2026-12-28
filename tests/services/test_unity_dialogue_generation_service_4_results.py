@@ -178,7 +178,7 @@ async def _four_outcomes(service: UnityDialogueGenerationService, *replies: Any)
         ([OFF_SCHEMA], UNUSABLE_ANSWER_MESSAGE),
         (["Bien sûr, voici la suite."], UNUSABLE_ANSWER_MESSAGE),
         ([{"title": "Suite"}], UNUSABLE_ANSWER_MESSAGE),
-        (_outcome("Une seule réponse", choices=1), "seulement 1 choix"),
+        (_outcome("Une seule réponse", choices=1), "1 réponse au lieu de 2 à 8"),
     ],
     ids=["fournisseur", "tronquée", "hors schéma", "texte libre", "dict invalide", "hors règle"],
 )

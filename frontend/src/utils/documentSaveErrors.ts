@@ -1,5 +1,5 @@
 export const DELETED_DIALOGUE_MESSAGE =
-  "Ce dialogue a été supprimé : les modifications du graphe ne sont plus enregistrées. Ouvrez un autre dialogue."
+  "Cette scène a été supprimée : rien ne s'enregistre plus. La récupérer dans Réglages › Sauvegardes, ou en ouvrir une autre."
 
 export function isDeletedDocumentError(error: unknown): boolean {
   return (error as { response?: { status?: number } })?.response?.status === 404

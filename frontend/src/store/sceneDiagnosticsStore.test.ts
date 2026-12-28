@@ -85,7 +85,7 @@ describe('sceneDiagnosticsStore', () => {
       'EXPORT : VALIDATION STRICTE · VALIDE · 11:24 · À REVÉRIFIER',
     )
 
-    useSceneDiagnosticsStore.getState().setExportCheck({ status: 'invalid', at, errors: ['a'] })
+    useSceneDiagnosticsStore.getState().setExportCheck({ status: 'invalid', at, issues: [{ code: 'x', message: 'a' }] })
     useGraphStore.setState({ document: doc('Bonjour ?', 'Oui.') as never })
     expect(exportCheckLine(useSceneDiagnosticsStore.getState().exportCheck)).toBe(
       'EXPORT : VALIDATION STRICTE · 1 ERREUR · 11:24 · À REVÉRIFIER',

@@ -17,7 +17,9 @@ import { TOUCH_TARGET_MIN_PX } from '../../constants'
 import { useTemplatesNarrow } from './TemplatesNarrowContext'
 import { suggestTemplatesApi } from '../../api/templates'
 import type { TemplateSuggestion, TemplateSuggestionRequest } from '../../types/template'
+import { failureMessage } from '../../types/errors'
 import { ModalFocusTrap } from '../shared/ModalFocusTrap'
+import { RetryNotice } from '../shared/RetryNotice'
 
 export interface TemplateSuggestionsModalProps {
   onClose: () => void
@@ -56,11 +58,11 @@ export function TemplateSuggestionsModal({ onClose, request }: TemplateSuggestio
         return
       }
       setItems(next)
-    } catch {
+    } catch (caught) {
       if (seq !== loadSeq.current) {
         return
       }
-      setError('Impossible de charger les suggestions')
+      setError(failureMessage('Suggestions illisibles', caught))
       setItems([])
     } finally {
       if (seq === loadSeq.current) {
@@ -159,7 +161,7 @@ export function TemplateSuggestionsModal({ onClose, request }: TemplateSuggestio
             {isLoading ? (
               <div data-testid="suggestions-loading">Chargement…</div>
             ) : error ? (
-              <div data-testid="suggestions-error">{error}</div>
+              <RetryNotice testId="suggestions-error" message={error} onRetry={() => void loadSuggestions()} />
             ) : items.length === 0 ? (
               <div data-testid="suggestions-empty">
                 Aucune suggestion. Ajoutez un brief, un personnage ou un lieu.

@@ -71,7 +71,7 @@ class TestValidateDocumentSchemaEndpoint:
         data = response.json()
         assert data["is_valid"] is False
         assert data["error_count"] >= 1
-        assert "Erreur schéma Unity" in data["errors"][0]
+        assert data["errors"][0] == "Une valeur de cette réplique n'est pas acceptée par Unity (identifiant)."
 
     def test_unknown_document_returns_404(self, unity_doc_dir):
         response = client.post("/api/v1/dialogues/missing_doc/validate-schema")

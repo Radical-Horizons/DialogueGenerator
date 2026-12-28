@@ -10,6 +10,7 @@ import type { AIConversationSource } from '../../../api/aiConversations'
 import { ASK_DEFAULT_MAX_MESSAGES, askMessageCount, useAskStore } from '../../../store/askStore'
 import { redesignAccent, redesignHairline, redesignText } from '../../../theme/redesignTokens'
 import { monoCaps } from '../shell/contextDrawerStyles'
+import { RetryNotice } from '../../shared/RetryNotice'
 import { useHelpLinkState } from '../../../hooks/useOpenHelp'
 import { useModalDrawer } from '../../../hooks/useModalDrawer'
 import { ASK_DRAWER_ID, ASK_LABELS as A, extractsLabel, foundLabel, sourceHref } from './askLabels'
@@ -25,6 +26,7 @@ import {
   type LockTexts,
 } from './discussionParts'
 import { useModelLabel } from './useModelLabel'
+import { useHeldFailure } from '../../../hooks/useHeldFailure'
 
 export interface AskDrawerProps {
   onClose: () => void
@@ -114,8 +116,9 @@ export function AskDrawer({ onClose, inertRootRef }: AskDrawerProps) {
   const modelLabel = useModelLabel(conversation?.model_name ?? estimate?.model_name)
   const title = conversation?.title ?? (draft.trim() || pendingQuestion || labels.fieldLabel)
 
-  const failed = !lock && !conversation && previewState === 'error'
-  const loading = !lock && !generation && previewState === 'loading'
+  const held = useHeldFailure(previewState === 'error' ? A.previewFailed : null, previewState === 'loading', mode)
+  const failed = !lock && !conversation && held !== null
+  const loading = !lock && !generation && previewState === 'loading' && !failed
   const showExtracts = !lock && generation !== null && !failed
   const firstTurn = showExtracts && messages.length === 0 && !pendingQuestion
   const fieldLocked = sending || full || budgetBlocked
@@ -187,9 +190,13 @@ export function AskDrawer({ onClose, inertRootRef }: AskDrawerProps) {
           </p>
         )}
         {failed && (
-          <p role="alert" data-testid="ask-preview-error" style={{ margin: 20, fontSize: '13px', lineHeight: 1.5, color: redesignText.body }}>
-            {A.previewFailed}
-          </p>
+          <RetryNotice
+            testId="ask-preview-error"
+            message={A.previewFailed}
+            onRetry={() => void useAskStore.getState().refreshPreview()}
+            busy={previewState === 'loading'}
+            style={{ margin: 20 }}
+          />
         )}
         {showExtracts && <ExtractList mode={mode} sources={sources} screenLabel={generation?.screen_label ?? null} />}
         {firstTurn && (

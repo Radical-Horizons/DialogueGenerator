@@ -1,8 +1,9 @@
 /** Panneau de consultation des métadonnées agrégées d'un dialogue. */
-import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
+import { useCallback, useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 
 import * as dialogueMetadataAPI from '../../api/dialogueMetadata'
 import { TOUCH_TARGET_MIN_PX } from '../../constants'
+import { RetryNotice } from '../shared/RetryNotice'
 import { theme } from '../../theme'
 import {
   redesignBackdrop,
@@ -15,11 +16,12 @@ import {
 } from '../../theme/redesignTokens'
 import { layer } from '../../theme/layers'
 import type { DialogueMetadataResponse } from '../../types/api'
-import { getErrorMessage } from '../../types/errors'
+import { failureMessage } from '../../types/errors'
 import { formatCostEur } from '../../utils/dialogueMetadataFormat'
 import { formatNumber } from '../../utils/formatCurrency'
 import { DialogueCostBreakdown } from '../usage/DialogueCostBreakdown'
 import { DialoguePermissionsPanel } from './DialoguePermissionsPanel'
+import { useHeldFailure } from '../../hooks/useHeldFailure'
 
 export interface DialogueMetadataPanelProps {
   documentId: string
@@ -109,9 +111,9 @@ export function DialogueMetadataPanel({
   const [showCosts, setShowCosts] = useState(false)
   const [showPermissions, setShowPermissions] = useState(false)
   const loadGeneration = useRef(0)
+  const failure = useHeldFailure(error, isLoading, documentId)
 
-  useEffect(() => {
-    if (!open) return
+  const load = useCallback(() => {
     const generation = ++loadGeneration.current
     setMetadata(null)
     setError(null)
@@ -124,12 +126,16 @@ export function DialogueMetadataPanel({
         if (generation === loadGeneration.current) setMetadata(result)
       })
       .catch((reason: unknown) => {
-        if (generation === loadGeneration.current) setError(getErrorMessage(reason))
+        if (generation === loadGeneration.current) setError(failureMessage('Métadonnées illisibles', reason))
       })
       .finally(() => {
         if (generation === loadGeneration.current) setIsLoading(false)
       })
-  }, [documentId, open])
+  }, [documentId])
+
+  useEffect(() => {
+    if (open) load()
+  }, [open, load])
 
   useEffect(() => {
     if (!open) return
@@ -187,15 +193,13 @@ export function DialogueMetadataPanel({
           >
             Métadonnées dialogue
           </h2>
-          {isLoading && (
+          {isLoading && !failure && (
             <p role="status" style={{ margin: 0, fontSize: '13px', color: redesignText.secondary }}>
               Chargement…
             </p>
           )}
-          {error && (
-            <p role="alert" style={{ margin: 0, fontSize: '13px', color: theme.state.error.color }}>
-              {error}
-            </p>
+          {failure && (
+            <RetryNotice message={failure} onRetry={load} busy={isLoading} />
           )}
           {metadata && (
             <>

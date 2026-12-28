@@ -15,6 +15,7 @@ from core.llm.llm_client import ILLMClient
 from core.llm.openai.stream_parser import StreamChunk
 from services.generation_intention import generation_response_model, record_node_intention
 from services.generation_stream import (
+    EMPTY_ANSWER_MESSAGE,
     UNUSABLE_ANSWER_MESSAGE,
     GenerationStreamSink,
     current_generation_sink,
@@ -29,7 +30,11 @@ from services.generated_markup_cleanup import tidy_choice_action_markup
 from services.unity_document_format import UNITY_SCHEMA_VERSION
 from services.sibling_tasks import sibling_tasks
 from services.unity_export_normalizer import normalize_unity_export_document
-from services.unity_node_validation_service import validate_enriched_node
+from services.unity_node_validation_service import (
+    FREE_CHOICE_RANGE,
+    validate_enriched_node,
+    wrong_choice_count_message,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -223,7 +228,7 @@ class UnityDialogueGenerationService:
                     # Un client qui ne diffuse pas inscrit lui-même chacun de ses appels, coupés compris.
                     sink.end_call(True)
             if not variants or len(variants) == 0:
-                raise ValueError("Aucune variante générée par le LLM")
+                raise ValueError(EMPTY_ANSWER_MESSAGE)
             result = variants[0]
 
         result = self.normalize_generation_response(
@@ -288,7 +293,7 @@ class UnityDialogueGenerationService:
             sink.flush()
         sink.end_call(result is not None)
         if result is None:
-            raise ValueError("Aucune variante générée par le LLM")
+            raise ValueError(EMPTY_ANSWER_MESSAGE)
         return result
 
     def normalize_generation_response(
@@ -359,16 +364,8 @@ class UnityDialogueGenerationService:
 
         if node.choices is not None:
             num_choices = len(node.choices)
-            if num_choices == 0:
-                raise ValueError(
-                    "Quand 'Nombre max de choix' est vide (libre), le nœud doit avoir entre "
-                    "2 et 8 choix, mais le nœud généré a une liste vide de choix."
-                )
-            if num_choices == 1:
-                raise ValueError(
-                    "Quand 'Nombre max de choix' est vide (libre), le nœud doit avoir entre "
-                    f"2 et 8 choix, mais le nœud généré a seulement {num_choices} choix."
-                )
+            if num_choices < 2:
+                raise ValueError(wrong_choice_count_message(num_choices, FREE_CHOICE_RANGE))
             if num_choices > 8:
                 logger.warning(
                     "max_choices est libre (None) mais le nœud a %s choix (> 8). Troncature à 8 choix.",

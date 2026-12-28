@@ -16,6 +16,8 @@ from services.gdd_notion_full_sync_checkpoint import (
 from services.gdd_notion_manifest import GddNotionManifest, save_manifest
 from services.gdd_notion_sync_config_store import GddNotionSyncConfigStore
 from services.gdd_notion_sync_errors import (
+    fatal_sync_message,
+    notion_failure_cause,
     SYNC_FATAL_ERRORS,
     SYNC_RECOVERABLE_ERRORS,
     GddNotionSyncUserCancelled,
@@ -308,7 +310,7 @@ class GddNotionSyncService:
         if not token:
             return {
                 "ok": False,
-                "message": "Token Notion absent : configurez notion_token.secret ou NOTION_API_KEY.",
+                "message": "Token Notion absent : le renseigner dans Réglages › Notion et GDD.",
             }
         try:
             client = self._client_factory(token)
@@ -323,7 +325,7 @@ class GddNotionSyncService:
         except SYNC_RECOVERABLE_ERRORS as exc:
             msg = redact_notion_token_from_text(str(exc))
             logger.warning("Test connexion Notion échoué: %s", msg)
-            return {"ok": False, "message": f"Échec connexion Notion — {msg}"}
+            return {"ok": False, "message": f"Connexion à Notion échouée : {notion_failure_cause(exc)}."}
 
     async def sync_entity_by_name(
         self,
@@ -434,18 +436,15 @@ class GddNotionSyncService:
                 message="Synchronisation annulée.",
             )
         except SYNC_FATAL_ERRORS as exc:
-            msg = redact_notion_token_from_text(str(exc))
-            result = GddNotionSyncResult(
-                success=False,
-                message=f"Sync Notion échouée — {msg}",
+            logger.warning(
+                "Sync GDD Notion arrêtée (%s) : %s",
+                type(exc).__name__,
+                redact_notion_token_from_text(str(exc)),
             )
+            result = GddNotionSyncResult(success=False, message=fatal_sync_message(exc))
         except Exception as exc:
             logger.exception("Sync GDD Notion: erreur inattendue après retries")
-            msg = redact_notion_token_from_text(str(exc))
-            result = GddNotionSyncResult(
-                success=False,
-                message=f"Sync Notion échouée — {msg}",
-            )
+            result = GddNotionSyncResult(success=False, message=fatal_sync_message(exc))
         finally:
             self.progress.clear()
         write_finished_status(self._status_path, started, result)

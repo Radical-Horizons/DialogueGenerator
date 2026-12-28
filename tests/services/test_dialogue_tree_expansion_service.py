@@ -190,7 +190,7 @@ async def test_expand_fail_fast_on_parent_error() -> None:
     service = _expansion(_start_with(1), graph_orchestrator)
     context = ContextSelection(characters_full=["Uresaïr"])
 
-    with pytest.raises(TreeExpansionError, match="START"):
+    with pytest.raises(TreeExpansionError, match="Arbre arrêté à une réplique sans titre"):
         await service.expand(
             llm_client=MagicMock(),
             user_instructions="Scène de test",
@@ -261,7 +261,7 @@ async def test_first_blocking_failure_stops_the_sibling_calls(
     if allow_partial:
         assert (await expansion).failed_parents == ["N0"]
     else:
-        with pytest.raises(TreeExpansionError, match="N0"):
+        with pytest.raises(TreeExpansionError, match="Arbre arrêté à une réplique sans titre"):
             await expansion
         await asyncio.sleep(0.05)
         assert (cancelled, after_failure) == (["N1"], [])

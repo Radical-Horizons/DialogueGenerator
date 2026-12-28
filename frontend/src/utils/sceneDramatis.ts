@@ -14,6 +14,26 @@ export type PlayableCharacter = (typeof PLAYABLE_CHARACTERS)[number]
 
 export const DEFAULT_PLAYER_CHARACTER: PlayableCharacter = "L'Éthérée"
 
+const firstWord = (name: string) => comparableText(name).split(/\s+/)[0]
+
+/** Personnages que l'Éthérée peut posséder : tous les jouables sauf elle. */
+const POSSESSED_KEYS = new Set(
+  PLAYABLE_CHARACTERS.filter((name) => name !== DEFAULT_PLAYER_CHARACTER).map(firstWord),
+)
+
+/**
+ * PJ possédé de la scène, dont on suit respect et influence envers l'Éthérée : le PJ de la fiche,
+ * sinon le premier possédable parmi ses PNJ. Le document ne dit pas à qui va un delta : une seule
+ * paire de jauges par scène.
+ */
+export function possessedCharacter(
+  playerName: string | null | undefined,
+  npcNames: ReadonlyArray<string | null | undefined>,
+): string | null {
+  const found = [playerName, ...npcNames].find((name) => name?.trim() && POSSESSED_KEYS.has(firstWord(name.trim())))
+  return found?.trim() ?? null
+}
+
 const FORBIDDEN_NPC_NAMES = ["L'Éthérée"]
 
 export function isPlayableCharacter(name: string | null | undefined): boolean {

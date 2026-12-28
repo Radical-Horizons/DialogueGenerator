@@ -14,8 +14,8 @@ describe('GraphEditorHeader - Undo/Redo (Story 2.14)', () => {
 
   it('↶ ↷ désactivés tant que les piles sont vides', () => {
     renderGraphEditorHeader()
-    expect(screen.getByTestId('btn-undo')).toBeDisabled()
-    expect(screen.getByTestId('btn-redo')).toBeDisabled()
+    expect(screen.getByTestId('btn-undo')).toHaveAttribute('aria-disabled', 'true')
+    expect(screen.getByTestId('btn-redo')).toHaveAttribute('aria-disabled', 'true')
   })
 
   it('Undo button is enabled after a mutation, Redo disabled; after undo Redo enabled', () => {
@@ -28,13 +28,13 @@ describe('GraphEditorHeader - Undo/Redo (Story 2.14)', () => {
         data: { id: 'n1', speaker: '', line: '', choices: [] },
       })
     })
-    expect(screen.getByTestId('btn-undo')).not.toBeDisabled()
-    expect(screen.getByTestId('btn-redo')).toBeDisabled()
+    expect(screen.getByTestId('btn-undo')).toHaveAttribute('aria-disabled', 'false')
+    expect(screen.getByTestId('btn-redo')).toHaveAttribute('aria-disabled', 'true')
 
     act(() => {
       screen.getByTestId('btn-undo').click()
     })
-    expect(screen.getByTestId('btn-redo')).not.toBeDisabled()
+    expect(screen.getByTestId('btn-redo')).toHaveAttribute('aria-disabled', 'false')
   })
 
   it('allows changing spacing mode from auto-layout dropdown', () => {

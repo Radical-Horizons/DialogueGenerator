@@ -1,7 +1,7 @@
 /**
  * Rail « ÉTAT DE LA PARTIE » (board `Jouer`), 260 px, replié en 40 px par son bouton ou par D :
  * flags (cocher en impose un à la position courante ; « POSÉ · TITRE » quand une réplique l'a
- * posé), respect et influence du locuteur courant envers le PJ, traits du PJ, scores des tests de
+ * posé), respect et influence du PJ possédé envers l'Éthérée, traits du PJ, scores des tests de
  * la réplique courante (éditables), trace des choix et aide.
  *
  * Lot C : les sections de simulation (`PlaySimulation`) s'insèrent sous les scores ; l'aide gagne
@@ -34,7 +34,7 @@ export interface PlayRailRelationRow {
 }
 
 export interface PlayRailRelation {
-  /** « GRISH T'VOK — ENVERS URESAÏR ». */
+  /** « URESAÏR — ENVERS L'ÉTHÉRÉE ». */
   label: string
   rows: PlayRailRelationRow[]
 }
@@ -97,12 +97,59 @@ function RailHelp({ minHeight, onJump, onOpenGraph }: { minHeight: number; onJum
   )
 }
 
+/** Respect et influence du PJ, ou pourquoi ils ne sont pas suivis. */
+function RelationSection({
+  relation,
+  untracked,
+  onRelation,
+}: {
+  relation: PlayRailRelation | null
+  untracked: boolean
+  onRelation: (field: PlayRailRelationRow['field'], value: number) => void
+}) {
+  const relationLabelId = useId()
+  if (untracked) {
+    return (
+      <div data-testid="play-relation-untracked" style={sectionStyle}>
+        <span style={sectionLabel}>RESPECT ET INFLUENCE</span>
+        <span style={{ fontSize: '12px', lineHeight: 1.45, color: redesignText.secondary }}>
+          Aucun PJ possédé dans cette scène : respect et influence non suivis.
+        </span>
+      </div>
+    )
+  }
+  return (
+    relation && (
+      <div data-testid="play-relation" role="group" aria-labelledby={relationLabelId} style={sectionStyle}>
+        <span id={relationLabelId} style={sectionLabel}>
+          {relation.label}
+        </span>
+        {relation.rows.map((row) => (
+          <div
+            key={row.field}
+            style={{ display: 'grid', gridTemplateColumns: '74px minmax(0, 1fr) auto', alignItems: 'center', columnGap: 9 }}
+          >
+            <span style={{ fontSize: '12.5px', color: redesignText.body }}>{row.name}</span>
+            <CenteredBar
+              value={row.value}
+              limit={RELATION_BAR_LIMIT}
+              color={row.value >= 0 ? redesignState.ok : redesignState.error}
+            />
+            <RailNumberInput label={row.name} value={row.value} onValue={(value) => onRelation(row.field, value)} />
+          </div>
+        ))}
+      </div>
+    )
+  )
+}
+
 export function PlayRail({
   open,
   onToggle,
   flags,
   onFlag,
   relation,
+  relationUntracked,
   onRelation,
   playerName,
   traits,
@@ -118,8 +165,10 @@ export function PlayRail({
   onToggle: () => void
   flags: PlayRailFlag[]
   onFlag: (flagId: string, value: boolean) => void
-  /** `null` : réplique courante sans locuteur, section absente. */
+  /** `null` : aucun PJ possédé dans la scène. */
   relation: PlayRailRelation | null
+  /** Aucun PJ possédé, mais la scène porte un delta : le dire. */
+  relationUntracked: boolean
   onRelation: (field: PlayRailRelationRow['field'], value: number) => void
   /** Nom du PJ en capitales (titre de la section des traits). */
   playerName: string
@@ -135,7 +184,6 @@ export function PlayRail({
   /** G : la réplique courante dans le graphe. */
   onOpenGraph: () => void
 }) {
-  const relationLabelId = useId()
   const target = useSceneTargetHeight(24)
   return (
     <aside
@@ -235,27 +283,7 @@ export function PlayRail({
             )}
           </div>
 
-          {relation && (
-            <div data-testid="play-relation" role="group" aria-labelledby={relationLabelId} style={sectionStyle}>
-              <span id={relationLabelId} style={sectionLabel}>
-                {relation.label}
-              </span>
-              {relation.rows.map((row) => (
-                <div
-                  key={row.field}
-                  style={{ display: 'grid', gridTemplateColumns: '74px minmax(0, 1fr) auto', alignItems: 'center', columnGap: 9 }}
-                >
-                  <span style={{ fontSize: '12.5px', color: redesignText.body }}>{row.name}</span>
-                  <CenteredBar
-                    value={row.value}
-                    limit={RELATION_BAR_LIMIT}
-                    color={row.value >= 0 ? redesignState.ok : redesignState.error}
-                  />
-                  <RailNumberInput label={row.name} value={row.value} onValue={(value) => onRelation(row.field, value)} />
-                </div>
-              ))}
-            </div>
-          )}
+          <RelationSection relation={relation} untracked={relationUntracked} onRelation={onRelation} />
 
           <div data-testid="play-traits" style={sectionStyle}>
             <span style={sectionLabel}>{`${playerName} — TRAITS DU PJ`}</span>

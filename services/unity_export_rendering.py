@@ -7,6 +7,7 @@ Le fichier de l'auteur n'est jamais modifié.
 from __future__ import annotations
 
 import json
+import logging
 from dataclasses import dataclass
 from typing import Any, Optional
 
@@ -17,16 +18,47 @@ from services.unity_export_validation_service import (
     UnityExportValidationResult,
     validate_unity_export_document,
 )
-from services.unity_persisted_document_io import read_document_blob, resolve_unity_dir
+from services.unity_persisted_document_io import (
+    DAMAGED_SCENE_MESSAGE,
+    read_document_blob,
+    resolve_unity_dir,
+)
+
+logger = logging.getLogger(__name__)
 
 
 class UnityExportRefusedError(ValueError):
-    """Le schéma Unity refuse un dialogue demandé ; ``errors`` dit tout ce qui est à corriger."""
+    """Le schéma Unity refuse un dialogue demandé ; ``structured_errors`` dit tout ce qui est à corriger."""
 
-    def __init__(self, message: str, errors: list[str]) -> None:
-        """Garde le détail à montrer à l'auteur à côté du message court."""
+    def __init__(self, message: str, structured_errors: list[dict[str, Any]]) -> None:
+        """Garde le détail à montrer à l'auteur à côté du message court.
+
+        Args:
+            message: Phrase courte, avec le nombre d'erreurs ou de scènes.
+            structured_errors: Erreurs de ``UnityExport.structured_errors``.
+        """
         super().__init__(message)
-        self.errors = errors
+        self.structured_errors = structured_errors
+
+    @property
+    def errors(self) -> list[str]:
+        """Phrases des erreurs, pour qui n'affiche pas de lien vers la réplique."""
+        return [error["message"] for error in self.structured_errors]
+
+
+def _counted(count: int, noun: str) -> str:
+    """``1 erreur``, ``3 erreurs``."""
+    return f"{count} {noun}{'s' if count > 1 else ''}"
+
+
+def export_refused_message(error_count: int) -> str:
+    """Phrase d'une scène que le schéma refuse."""
+    return f"Export refusé : {_counted(error_count, 'erreur')} à corriger."
+
+
+def archive_refused_message(scene_count: int) -> str:
+    """Phrase d'une archive dont des scènes sont refusées."""
+    return f"Archive refusée : {_counted(scene_count, 'scène')} à corriger."
 
 
 @dataclass(frozen=True)
@@ -54,6 +86,20 @@ class UnityExport:
         nodes = self.document.get("nodes")
         return len(nodes) if isinstance(nodes, list) else 0
 
+    @property
+    def structured_errors(self) -> list[dict[str, Any]]:
+        """Erreurs du schéma, chacune avec sa scène et, si elle en a une, sa réplique."""
+        return [
+            {
+                "document_id": self.document_id,
+                "node_id": error.get("node_id"),
+                "code": error["code"],
+                "message": error["message"],
+                "path": error.get("path", ""),
+            }
+            for error in self.validation.errors_structured
+        ]
+
 
 def render_persisted_export(
     config_service: ConfigurationService,
@@ -73,14 +119,15 @@ def render_persisted_export(
 
     Raises:
         FileNotFoundError: Dialogue absent.
-        AuthorFacingError: Chemin Unity non configuré.
+        ScenesFolderUnavailableError: Dossier des scènes inaccessible.
         ValueError: Identifiant invalide, ou fichier qui n'est pas un dialogue.
     """
     doc_id = validate_document_id(document_id)
     try:
         stored = read_document_blob(resolve_unity_dir(config_service, request_id), doc_id)
-    except json.JSONDecodeError as exc:
-        raise ValueError(f"Fichier JSON illisible : {exc}") from exc
+    except ValueError as exc:
+        logger.warning("Fichier de scène abîmé (%s) : %s", doc_id, exc)
+        raise ValueError(DAMAGED_SCENE_MESSAGE) from exc
     document = normalize_unity_export_document(stored, in_place=True)
     return UnityExport(
         document_id=doc_id,
@@ -104,6 +151,6 @@ def render_deliverable_export(
     export = render_persisted_export(config_service, document_id, request_id)
     if not export.validation.is_valid:
         raise UnityExportRefusedError(
-            "Le dialogue Unity contient des erreurs de validation", export.validation.errors
+            export_refused_message(export.validation.error_count), export.structured_errors
         )
     return export

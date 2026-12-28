@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState } from 'react'
+import { useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react'
 import { theme } from '../../theme'
 import {
   GRAPH_TOOLBAR_DROPDOWN_MAX_HEIGHT,
@@ -6,9 +6,13 @@ import {
 import { graphToolbarChevronStyle, graphToolbarTextEntryStyle } from './graphToolbarTextEntry'
 import { redesignShadow } from '../../theme/redesignTokens'
 import { layer } from '../../theme/layers'
+import { useEscapeLayer } from '../../hooks/useEscapeLayer'
+import { moveMenuFocus } from '../../utils/menuKeyboard'
+import { InactiveAction } from '../shared/InactiveAction'
 
 interface GraphActionsDropdownProps {
-  enabled: boolean
+  /** Pourquoi le menu ne s'ouvre pas ; `null` : il s'ouvre. */
+  blockedReason: string | null
   actionsDropdownRef: React.RefObject<HTMLDivElement>
   actionsDropdownBtnRef?: React.RefObject<HTMLButtonElement>
   showActionsDropdown: boolean
@@ -28,7 +32,7 @@ interface GraphActionsDropdownProps {
 }
 
 export function GraphActionsDropdown({
-  enabled,
+  blockedReason,
   actionsDropdownRef,
   actionsDropdownBtnRef,
   showActionsDropdown,
@@ -66,6 +70,23 @@ export function GraphActionsDropdown({
       window.removeEventListener('resize', close)
     }
   }, [fixedMenu, showActionsDropdown, setShowActionsDropdown])
+  // Le focus suit la position : un menu pas encore calé ferait défiler la barre de vue.
+  const placed = showActionsDropdown && (!fixedMenu || fixedAnchor !== null)
+  useLayoutEffect(() => {
+    if (placed) menuRef.current?.querySelector<HTMLElement>('[role="menuitem"]')?.focus({ preventScroll: true })
+  }, [placed])
+  useEscapeLayer(showActionsDropdown, () => {
+    setShowActionsDropdown(false)
+    buttonRef.current?.focus()
+  })
+  const onMenuKeyDown = (event: KeyboardEvent<HTMLElement>) => {
+    moveMenuFocus(event)
+    // TAB quitte le menu depuis son bouton : le focus va au contrôle qui le suit.
+    if (event.key === 'Tab') {
+      setShowActionsDropdown(false)
+      buttonRef.current?.focus()
+    }
+  }
   return (
     <div
       ref={actionsDropdownRef}
@@ -75,26 +96,29 @@ export function GraphActionsDropdown({
         alignItems: 'center',
       }}
     >
-      <button
-        ref={buttonRef}
-        data-testid={dropdownTestId}
-        type="button"
-        aria-label={dropdownLabel}
-        aria-haspopup="menu"
-        aria-expanded={showActionsDropdown}
-        onClick={() => setShowActionsDropdown((v) => !v)}
-        disabled={!enabled}
-        style={graphToolbarTextEntryStyle({ disabled: !enabled, active: showActionsDropdown })}
-        title={dropdownTitle}
-      >
-        {dropdownLabel}
-        <span style={graphToolbarChevronStyle}>▾</span>
-      </button>
+      <InactiveAction reason={blockedReason}>
+        <button
+          ref={buttonRef}
+          data-testid={dropdownTestId}
+          type="button"
+          aria-label={dropdownLabel}
+          aria-haspopup="menu"
+          aria-expanded={showActionsDropdown}
+          onClick={() => setShowActionsDropdown((v) => !v)}
+          style={graphToolbarTextEntryStyle({ disabled: blockedReason !== null, active: showActionsDropdown })}
+          title={dropdownTitle}
+        >
+          {dropdownLabel}
+          <span style={graphToolbarChevronStyle}>▾</span>
+        </button>
+      </InactiveAction>
 
       {showActionsDropdown && (
         <div
           ref={menuRef}
           role="menu"
+          aria-label={dropdownLabel}
+          onKeyDown={onMenuKeyDown}
           style={{
             ...(fixedMenu && fixedAnchor
               ? { position: 'fixed' as const, top: fixedAnchor.top, right: fixedAnchor.right }

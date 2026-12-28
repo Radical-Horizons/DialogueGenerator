@@ -14,7 +14,8 @@ vi.mock('../api/dialogues', () => ({
 import { previewUnityDialogueExport } from '../api/dialogues'
 import { useGraphStore } from '../store/graphStore'
 import { refusal, renderedExport } from '../testFixtures/unityExport'
-import { EXPORT_VALIDATION_BLOCKED_MESSAGE } from '../utils/graphApiErrors'
+import { apiRefusal, networkFailure } from '../testFixtures/apiErrors'
+import { EMPTY_SCENE_EXPORT_MESSAGE, exportRefusedMessage } from '../utils/graphApiErrors'
 import { useSchemaValidationPanel } from './useSchemaValidationPanel'
 import { useUnityExport } from './useUnityExport'
 
@@ -36,6 +37,17 @@ function openDialogue(overrides: Record<string, unknown> = {}) {
     saveDialogue,
     ...overrides,
   } as never)
+}
+
+/** Panneau de l'éditeur : il suit la scène ouverte. */
+function renderSceneExport(scene: string) {
+  return renderHook(
+    ({ scope }) => {
+      const panel = useSchemaValidationPanel(scope)
+      return { panel, ...useUnityExport(toast, panel, { registerSuccessfulExport }) }
+    },
+    { initialProps: { scope: scene } },
+  )
 }
 
 function renderExport() {
@@ -100,17 +112,17 @@ describe('useUnityExport — Export Unity', () => {
     await act(() => result.current.handleExportUnity())
 
     expect(registerSuccessfulExport).not.toHaveBeenCalled()
-    expect(toast).toHaveBeenCalledExactlyOnceWith(EXPORT_VALIDATION_BLOCKED_MESSAGE, 'error')
+    expect(toast).toHaveBeenCalledExactlyOnceWith(exportRefusedMessage(2), 'error')
     expect(result.current.panel).toMatchObject({
       isOpen: true,
       isValid: false,
-      errorCount: 2,
-      errors: ['[nodes.0] id invalide', '[nodes.1] ligne trop longue'],
+      issues: [{ message: '[nodes.0] id invalide' }, { message: '[nodes.1] ligne trop longue' }],
+      failure: null,
     })
   })
 
   it('enregistrement refusé : pas de rendu d’un fichier périmé, aucun export annoncé', async () => {
-    saveDialogue.mockRejectedValue(new Error('Révision périmée'))
+    saveDialogue.mockRejectedValue(apiRefusal('Révision périmée'))
     openDialogue()
 
     const result = renderExport()
@@ -118,15 +130,65 @@ describe('useUnityExport — Export Unity', () => {
 
     expect(previewUnityDialogueExport).not.toHaveBeenCalled()
     expect(registerSuccessfulExport).not.toHaveBeenCalled()
-    expect(toast).toHaveBeenCalledExactlyOnceWith('Révision périmée', 'error')
+    expect(toast).not.toHaveBeenCalled()
+    expect(result.current.panel).toMatchObject({
+      isOpen: true,
+      issues: [],
+      failure: { message: 'Export impossible : révision périmée.' },
+    })
+  })
+
+  it('autre scène ouverte : la panne de la précédente se ferme avec elle, son verdict tardif se perd', async () => {
+    vi.mocked(previewUnityDialogueExport).mockRejectedValueOnce(networkFailure())
+    openDialogue({ hasUnsavedChanges: false })
+    const { result, rerender } = renderSceneExport('scene_a')
+    await act(() => result.current.handleExportUnity())
+    expect(result.current.panel.failure).not.toBeNull()
+    rerender({ scope: 'scene_b' })
+    expect(result.current.panel).toMatchObject({ isOpen: false, failure: null })
+
+    rerender({ scope: 'scene_a' })
+    let answer: (value: typeof RENDERED) => void = () => undefined
+    vi.mocked(previewUnityDialogueExport).mockReturnValueOnce(new Promise((resolve) => { answer = resolve }))
+    let exporting: Promise<void> = Promise.resolve()
+    act(() => { exporting = result.current.handleExportUnity() })
+    useGraphStore.setState({ documentId: 'scene_b' })
+    rerender({ scope: 'scene_b' })
+    await act(async () => {
+      answer(RENDERED)
+      await exporting
+    })
     expect(result.current.panel.isOpen).toBe(false)
+    expect(registerSuccessfulExport).not.toHaveBeenCalled()
+
+    await act(async () => {
+      let verdict: (value: typeof RENDERED.validation) => void = () => undefined
+      const running = result.current.panel.run(() => new Promise((resolve) => { verdict = resolve }))
+      rerender({ scope: 'scene_c' })
+      verdict(refusal())
+      await running
+    })
+    expect(result.current.panel.isOpen).toBe(false)
+  })
+
+  it('panne : le panneau la dit, aucune erreur comptée ; « Réessayer » livre le fichier', async () => {
+    vi.mocked(previewUnityDialogueExport).mockRejectedValueOnce(networkFailure())
+    openDialogue()
+    const result = renderExport()
+    await act(() => result.current.handleExportUnity())
+    expect(result.current.panel.failure?.message).toBe('Export impossible : serveur injoignable.')
+    expect(registerSuccessfulExport).not.toHaveBeenCalled()
+
+    await act(async () => result.current.panel.failure!.onRetry())
+    expect(result.current.panel).toMatchObject({ isValid: true, failure: null })
+    expect(registerSuccessfulExport).toHaveBeenCalledExactlyOnceWith(RENDERED.json_content, 'scene_a.json')
   })
 
   it('graphe vide : dit, sans appel', async () => {
     openDialogue({ nodes: [] })
     const result = renderExport()
     await act(() => result.current.handleExportUnity())
-    expect(toast).toHaveBeenCalledExactlyOnceWith('Aucun nœud à exporter', 'warning')
+    expect(toast).toHaveBeenCalledExactlyOnceWith(EMPTY_SCENE_EXPORT_MESSAGE, 'warning')
     expect(previewUnityDialogueExport).not.toHaveBeenCalled()
   })
 })
@@ -162,8 +224,8 @@ describe('useUnityExport — aperçu', () => {
     const result = renderExport()
     await act(() => result.current.handlePreviewExport())
     expect(result.current.preview).toBeNull()
-    expect(result.current.panel).toMatchObject({ isOpen: true, errors: ['id invalide'] })
-    expect(toast).toHaveBeenCalledExactlyOnceWith(EXPORT_VALIDATION_BLOCKED_MESSAGE, 'error')
+    expect(result.current.panel).toMatchObject({ isOpen: true, issues: [{ message: 'id invalide' }] })
+    expect(toast).toHaveBeenCalledExactlyOnceWith(exportRefusedMessage(1), 'error')
   })
 
   it('fermer l’aperçu n’exporte rien', async () => {

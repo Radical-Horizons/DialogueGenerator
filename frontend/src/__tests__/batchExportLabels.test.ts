@@ -11,7 +11,7 @@ describe('batchExportLabels', () => {
 
   it('formatBatchExportSummary inclut échecs et annulation', () => {
     expect(formatBatchExportSummary(2, 1, false)).toBe(
-      'Export batch terminé : 2 dialogues prêts à télécharger, 1 échec',
+      'Export batch terminé : 2 dialogues prêts à télécharger. 1 scène refusée : voir la liste.',
     )
     expect(formatBatchExportSummary(2, 0, true)).toBe(
       "Export batch annulé : 2 dialogues prêts avant l'arrêt",

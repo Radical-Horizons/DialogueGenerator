@@ -26,6 +26,7 @@ import { toTextCardsWorkingLayout } from '../../../utils/syncDocLayout'
 import { useAppearanceStore } from '../../../store/appearanceStore'
 import { DEFAULT_APPEARANCE } from '../../../utils/appearance'
 import { mockViewportWidth, type ViewportMock } from '../../../test/mockViewportWidth'
+import { networkFailure } from '../../../testFixtures/apiErrors'
 
 vi.mock('../../../api/graph', () => ({ estimateCost: vi.fn() }))
 vi.mock('../../../api/dialogues', () => ({ previewUnityDialogueExport: vi.fn(), validateDocumentSchema: vi.fn() }))
@@ -333,16 +334,47 @@ describe('SceneStatusBar (story 20.5, lot B)', () => {
     )
     expect(validateSchema).toHaveBeenCalledExactlyOnceWith('scene_a')
 
-    validateSchema.mockResolvedValueOnce({ is_valid: false, errors: ['choices[0]: champ manquant'], error_count: 1 })
+    validateSchema.mockResolvedValueOnce({ is_valid: false, errors: ['La scène est vide.'], error_count: 1 })
     fireEvent.click(screen.getByTestId('scene-health-export-check'))
-    await waitFor(() => expect(screen.getByTestId('scene-health-export-errors')).toHaveTextContent('choices[0]: champ manquant'))
+    await waitFor(() => expect(screen.getByTestId('scene-health-export-error-item')).toHaveTextContent('La scène est vide.'))
+    expect(within(screen.getByTestId('scene-health-export-error-item')).queryByRole('button')).toBeNull()
     expect(screen.getByTestId('scene-health-export-state')).toHaveTextContent('1 ERREUR ·')
 
-    validateSchema.mockRejectedValueOnce(new Error('Réseau indisponible'))
+    validateSchema.mockRejectedValueOnce(networkFailure())
     fireEvent.click(screen.getByTestId('scene-health-export-check'))
-    await waitFor(() => expect(screen.getByTestId('scene-health-export-failed')).toHaveTextContent('Réseau indisponible'))
+    await waitFor(() => expect(screen.getByTestId('scene-health-export-failed')).toHaveTextContent(/serveur injoignable/i))
     expect(screen.getByTestId('scene-health-export-state')).toHaveTextContent('EXPORT : VÉRIFICATION IMPOSSIBLE')
+
+    validateSchema.mockResolvedValueOnce({ is_valid: true, errors: [], error_count: 0 })
+    fireEvent.click(within(screen.getByTestId('scene-health-export-failed')).getByRole('button', { name: 'Réessayer' }))
+    await waitFor(() => expect(screen.getByTestId('scene-health-export-state')).toHaveTextContent('VALIDE'))
   })
+
+  it.each([['graphe'], ['script'], ['jouer']] as const)(
+    'export refusé, vue %s : « aller à » mène à la réplique et ferme le popover',
+    async (view) => {
+      setScene()
+      setDocument([{ id: 'START', title: 'Ouverture', line: 'Bonjour.' }])
+      useGraphStore.setState({ documentId: 'scene_a' })
+      const message = "Une réponse n'a pas de texte : l'écrire ou la supprimer."
+      vi.mocked(validateDocumentSchema).mockResolvedValueOnce({
+        is_valid: false,
+        errors: [message],
+        error_count: 1,
+        structured_errors: [{ code: 'x', message, node_id: 'START' }],
+      })
+      const revealed = () => useGraphViewStore.getState().revealGraphRequests
+      const before = revealed()
+      render(<SceneStatusBar hasScene view={view} />, { wrapper: MemoryRouter })
+      fireEvent.click(screen.getByTestId('scene-health-button'))
+      fireEvent.click(screen.getByTestId('scene-health-export-check'))
+      fireEvent.click(await screen.findByRole('button', { name: `aller à « Ouverture » — ${message}` }))
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+      // Le Script fait défiler son bloc ; les autres vues ouvrent le graphe sur la carte.
+      expect(revealed() - before).toBe(view === 'script' ? 0 : 1)
+      if (view !== 'script') expect(useGraphStore.getState().selectedNodeId).toBe('START')
+    },
+  )
 
   it('autres vérifications : Lore passe par le graphe, qui s’affiche', () => {
     setScene()

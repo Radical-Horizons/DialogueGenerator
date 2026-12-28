@@ -74,7 +74,9 @@ const NODES: Node[] = [
 const SCENE = 'forgeron.json'
 const onOpenInScript = vi.fn()
 
-function setGraph(nodes: Node[] = NODES) {
+const CAST = [{ name: 'Grish', entryId: 'grish' }, { name: 'Uresaïr', entryId: 'uresair' }]
+
+function setGraph(nodes: Node[] = NODES, npcs = CAST) {
   useGraphStore.setState({
     documentId: SCENE,
     document: { title: 'Forgeron', nodes: [] },
@@ -83,7 +85,7 @@ function setGraph(nodes: Node[] = NODES) {
     dialogueFlagBindings: [],
     isLoading: false,
     scene: {
-      npcs: [{ name: 'Grish', entryId: 'grish' }],
+      npcs,
       pc: { name: 'L’Éthérée', entryId: 'etheree' },
       place: null,
       linkedEntries: [],
@@ -474,11 +476,11 @@ describe('PlayView — moteur (story 20.24, lot B)', () => {
     expect(within(screen.getByTestId('play-current')).getByText('Encore.')).toBeInTheDocument()
   })
 
-  it('respect et influence : deltas cumulés chez le locuteur, base éditée sous la valeur affichée', async () => {
+  it('respect et influence du PJ possédé : deltas cumulés, base éditée sous la valeur affichée, gardée par R', async () => {
     renderPlay()
     await waitFor(() => expect(traitInput()).toHaveValue(20))
     const relation = () => screen.getByTestId('play-relation')
-    expect(within(relation()).getByText('GRISH — ENVERS L’ÉTHÉRÉE')).toBeInTheDocument()
+    expect(within(relation()).getByText("URESAÏR — ENVERS L'ÉTHÉRÉE")).toBeInTheDocument()
     press('1', 'Digit1')
     press('1', 'Digit1')
     expect(within(relation()).getByRole('spinbutton', { name: 'Respect' })).toHaveValue(-1)
@@ -487,8 +489,40 @@ describe('PlayView — moteur (story 20.24, lot B)', () => {
     const influence = within(relation()).getByRole('spinbutton', { name: 'Influence' })
     expect(influence).toHaveValue(2)
     fireEvent.change(influence, { target: { value: '5' } })
-    expect(usePlayStore.getState().games.forgeron.relationBase).toEqual({ Grish: { respect: 0, influence: 3 } })
+    expect(usePlayStore.getState().games.forgeron.relationBase).toEqual({ respect: 0, influence: 3 })
     expect(within(relation()).getByRole('spinbutton', { name: 'Influence' })).toHaveValue(5)
+    fireEvent.blur(within(relation()).getByRole('spinbutton', { name: 'Influence' }))
+    act(() => usePlayStore.getState().restart(SCENE))
+    expect(within(relation()).getByRole('spinbutton', { name: 'Influence' })).toHaveValue(3)
+  })
+
+  it('jauges uniques face à deux PNJ : le PNJ qui parle ne les change pas', async () => {
+    setGraph([
+      dialogue('START', { choices: [{ text: 'Un.', respectDelta: 1, targetNode: 'n-b' }] }),
+      dialogue('n-b', { speaker: 'Korga', choices: [{ text: 'Deux.', respectDelta: 2, targetNode: 'n-c' }] }),
+      dialogue('n-c', { speaker: '' }),
+    ])
+    renderPlay()
+    const respect = () => within(screen.getByTestId('play-relation')).getByRole('spinbutton', { name: 'Respect' })
+    fireEvent.change(respect(), { target: { value: '4' } })
+    fireEvent.blur(respect())
+    press('1', 'Digit1')
+    expect(respect()).toHaveValue(5)
+    press('1', 'Digit1')
+    expect(respect()).toHaveValue(7)
+  })
+
+  it('aucun PJ possédé : le dire si la scène porte un delta, sinon rien', () => {
+    setGraph(NODES_B, [{ name: 'Grish', entryId: 'grish' }])
+    const first = renderPlay()
+    expect(screen.queryByTestId('play-relation')).toBeNull()
+    expect(screen.getByTestId('play-relation-untracked')).toHaveTextContent(
+      'Aucun PJ possédé dans cette scène : respect et influence non suivis.',
+    )
+    first.unmount()
+    setGraph(NODES, [{ name: 'Grish', entryId: 'grish' }])
+    renderPlay()
+    expect(screen.queryByTestId('play-relation-untracked')).toBeNull()
   })
 
   it('flag d’ouverture : ligne de début, « POSÉ · OUVERTURE », condition lue vraie ; décoché : NON POSÉ', () => {

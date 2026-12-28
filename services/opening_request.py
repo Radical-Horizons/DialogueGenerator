@@ -1,4 +1,5 @@
 """Demande de la première réplique d'une scène, et base commune des demandes qui construisent un prompt."""
+import logging
 from typing import Any, Dict, List, Literal, Optional
 
 from pydantic import BaseModel, Field, field_validator
@@ -6,6 +7,8 @@ from pydantic import BaseModel, Field, field_validator
 from constants import Defaults, ModelNames
 from core.llm.unity_allowed_models import get_unity_structured_output_allowed_models
 from models.context_selection import ContextSelection
+
+logger = logging.getLogger(__name__)
 
 
 class BasePromptRequest(BaseModel):
@@ -72,12 +75,11 @@ class BasePromptRequest(BaseModel):
     @classmethod
     def validate_max_context_tokens(cls, v: int) -> int:
         """Valide que max_context_tokens est dans les limites autorisées (règle métier)."""
-        if v < Defaults.MIN_CONTEXT_TOKENS:
+        if not Defaults.MIN_CONTEXT_TOKENS <= v <= Defaults.MAX_CONTEXT_TOKENS:
             raise ValueError(
-                f"max_context_tokens doit être au minimum {Defaults.MIN_CONTEXT_TOKENS} (reçu: {v})"
+                f"Taille du contexte : entre {Defaults.MIN_CONTEXT_TOKENS} et "
+                f"{Defaults.MAX_CONTEXT_TOKENS} tokens (Réglages)."
             )
-        if v > Defaults.MAX_CONTEXT_TOKENS:
-            raise ValueError(f"max_context_tokens ne peut pas dépasser {Defaults.MAX_CONTEXT_TOKENS} (reçu: {v})")
         return v
 
 
@@ -110,10 +112,10 @@ class GenerateUnityDialogueRequest(BasePromptRequest):
         allowed = get_unity_structured_output_allowed_models()
         normalized = ModelNames.normalize_model_id(v)
         if normalized not in allowed:
+            logger.warning("Modèle %s refusé ; admis : %s", v, ", ".join(sorted(allowed)))
             raise ValueError(
-                "Modèle non supporté pour la génération Unity (structured output requis). "
-                f"Modèles autorisés: {', '.join(sorted(allowed))}. "
-                f"Reçu: {v}"
+                "Ce modèle ne sait pas écrire de réplique. "
+                "En choisir un autre dans Réglages › Modèles."
             )
         return normalized
     
@@ -144,11 +146,8 @@ class GenerateUnityDialogueRequest(BasePromptRequest):
         Recommandation OpenAI: 25000 tokens minimum pour reasoning summary.
         Limite max alignée avec Defaults.MAX_COMPLETION_TOKENS (capacités modèles récents).
         """
-        if v is not None:
-            if v < 100:
-                raise ValueError(f"max_completion_tokens doit être au minimum 100 (reçu: {v})")
-            if v > Defaults.MAX_COMPLETION_TOKENS:
-                raise ValueError(
-                    f"max_completion_tokens ne peut pas dépasser {Defaults.MAX_COMPLETION_TOKENS} (reçu: {v})"
-                )
+        if v is not None and not 100 <= v <= Defaults.MAX_COMPLETION_TOKENS:
+            raise ValueError(
+                f"Longueur maximale : entre 100 et {Defaults.MAX_COMPLETION_TOKENS} tokens (Réglages)."
+            )
         return v

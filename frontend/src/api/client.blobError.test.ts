@@ -4,7 +4,7 @@
  */
 import { AxiosError, type AxiosAdapter } from 'axios'
 import { afterEach, expect, it } from 'vitest'
-import { extractValidationErrors } from '../utils/graphApiErrors'
+import { refusedExportIssues } from '../utils/graphApiErrors'
 import { downloadUnityDialogue } from './dialogues'
 import apiClient from './client'
 
@@ -26,7 +26,7 @@ it('relit en JSON le refus d’un téléchargement', async () => {
   const body = { error: { message: 'Refusé', details: { validation_errors: ['id invalide'] } } }
   refuseWith(new Blob([JSON.stringify(body)], { type: 'application/json' }))
   const error = await downloadUnityDialogue('scene_a').catch((err: unknown) => err)
-  expect(extractValidationErrors(error)).toEqual(['id invalide'])
+  expect(refusedExportIssues(error)).toMatchObject([{ message: 'id invalide' }])
 })
 
 it('laisse tel quel un corps qui n’est pas du JSON', async () => {

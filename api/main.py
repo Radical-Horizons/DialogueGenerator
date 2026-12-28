@@ -30,6 +30,7 @@ from api.app_version import APP_VERSION
 from api.utils.timestamps import utc_now_iso
 from constants import current_environment, is_production_environment
 from services.dialogue_metadata_service import DialogueMetadataUnreadableError
+from services.unity_persisted_document_io import DAMAGED_SCENE_MESSAGE
 from services.repositories.cost_budget_repository import CostBudgetUnreadableError
 
 # Charger le fichier .env en dev (éviter sous pytest pour des tests déterministes)
@@ -53,6 +54,9 @@ from api.startup import lifespan
 from api.utils.health_check import perform_health_checks
 
 logger = logging.getLogger(__name__)
+
+#: Message d'un corps refusé par Pydantic ; les champs restent dans ``details``, pour les formulaires.
+REFUSED_VALUE_MESSAGE = "Demande refusée : une valeur n'est pas acceptée."
 
 # Créer le limiter global (peut être None si désactivé)
 limiter = get_limiter()
@@ -208,7 +212,7 @@ async def validation_exception_handler(request: Request, exc: RequestValidationE
         content={
             "error": {
                 "code": "VALIDATION_ERROR",
-                "message": "Erreur de validation des données",
+                "message": REFUSED_VALUE_MESSAGE,
                 "details": details,
                 "request_id": request_id
             }
@@ -249,7 +253,7 @@ async def http_exception_handler(request: Request, exc: HTTPException) -> JSONRe
         message = details_body.pop("message", None) or "La demande a été refusée par le serveur."
         request_id = details_body.pop("request_id", request_id)
     elif isinstance(detail, list):
-        message = "Erreur de validation"
+        message = REFUSED_VALUE_MESSAGE
         details_body = {"detail": detail}
     else:
         message = str(detail) if detail is not None else "Erreur HTTP"
@@ -332,7 +336,7 @@ async def unreadable_scene_handler(
     logger.warning("Scène illisible : %s (%s)", exc, exc.__cause__)
     return await api_exception_handler(
         request,
-        ValidationException(message="Le fichier de cette scène est illisible."),
+        ValidationException(message=DAMAGED_SCENE_MESSAGE),
     )
 
 

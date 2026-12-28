@@ -421,7 +421,7 @@ test.describe('Graphe de la scène — cartes de texte (story 20.7)', () => {
     await popover.getByRole('button', { name: 'Ajouter : Test' }).click()
     await popover.getByLabel('Caractéristique').fill('Intelligence')
     await popover.getByLabel('Compétence').fill('Artisanat')
-    await popover.getByLabel('Difficulté').fill('12')
+    await popover.getByLabel('Difficulté', { exact: true }).fill('12')
     await expect(popover).toContainText('4 ISSUES · CHACUNE SA SUITE')
     await page.keyboard.press('Escape')
     await expect(popover).toHaveCount(0)

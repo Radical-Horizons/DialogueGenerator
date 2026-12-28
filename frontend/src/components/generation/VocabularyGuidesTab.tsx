@@ -79,6 +79,7 @@ export function VocabularyGuidesTab() {
         >
           <span>{error}</span>
           <button
+            aria-label="Fermer"
             onClick={() => {
               clearStatsError()
               clearSyncError()

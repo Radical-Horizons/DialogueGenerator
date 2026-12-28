@@ -13,6 +13,6 @@ def test_dialogue_flags_cannot_store_runtime_rep_palier() -> None:
         {
             "code": "reputation_palier_runtime_only",
             "path": "dialogueFlags[0]",
-            "message": "RepPalier est calculé à la volée depuis la Réputation numérique, ne le stockez pas dans dialogueFlags.",
+            "message": "RepPalier est calculé par le jeu : le retirer des flags du dialogue.",
         }
     ]

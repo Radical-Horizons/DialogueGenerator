@@ -13,7 +13,7 @@ describe('BatchOperationsMenu generate CTA', () => {
     render(
       <BatchOperationsMenu
         selectedNodeIds={['a', 'b']}
-        canEditGraph
+        blockedReason={null}
         onBatchDeleteClick={vi.fn()}
         onBatchTagApply={vi.fn()}
         onBatchValidateClick={vi.fn()}
@@ -31,7 +31,7 @@ describe('BatchOperationsMenu generate CTA', () => {
     render(
       <BatchOperationsMenu
         selectedNodeIds={['a', 'b']}
-        canEditGraph
+        blockedReason={null}
         onBatchDeleteClick={vi.fn()}
         onBatchTagApply={vi.fn()}
         onBatchValidateClick={vi.fn()}
@@ -62,7 +62,7 @@ describe('BatchOperationsMenu : « Comparer » (story 12.2)', () => {
   const menu = (selectedNodeIds: string[]) => (
     <BatchOperationsMenu
       selectedNodeIds={selectedNodeIds}
-      canEditGraph={false}
+      blockedReason="La scène se charge."
       onBatchDeleteClick={vi.fn()}
       onBatchTagApply={vi.fn()}
       onBatchValidateClick={vi.fn()}

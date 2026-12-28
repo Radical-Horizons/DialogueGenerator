@@ -15,6 +15,7 @@ import { useAuthStore } from '../../store/authStore'
 import { useCommandPaletteStore } from '../../store/commandPaletteStore'
 import { useDrawerStore } from '../../store/drawerStore'
 import { HelpPage } from './HelpPage'
+import { networkFailure } from '../../testFixtures/apiErrors'
 
 vi.mock('../../api/help', () => ({ listHelpGuides: vi.fn() }))
 vi.mock('../layout/AccountMenu', () => ({ AccountMenu: () => null }))
@@ -235,9 +236,9 @@ describe('HelpPage', () => {
   })
 
   it('guides illisibles : Réessayer relit, le retour reste là', async () => {
-    vi.mocked(helpAPI.listHelpGuides).mockRejectedValueOnce(new Error('hors ligne'))
+    vi.mocked(helpAPI.listHelpGuides).mockRejectedValueOnce(networkFailure())
     renderAt('/aide', { from: FROM })
-    expect(await screen.findByRole('alert')).toHaveTextContent('Guides illisibles.')
+    expect(await screen.findByRole('alert')).toHaveTextContent('Guides illisibles : serveur injoignable.')
     expect(screen.getByTestId('help-return')).toHaveAttribute('href', FROM.path)
     await userEvent.click(screen.getByRole('button', { name: 'Réessayer' }))
     expect(await screen.findByTestId('help-guide')).toBeInTheDocument()
@@ -245,7 +246,7 @@ describe('HelpPage', () => {
 
   it('guide hors liste blanche : le dit, sans contenu', async () => {
     renderAt('/aide?guide=SECURITY')
-    expect(await screen.findByTestId('help-missing')).toHaveTextContent('Guide introuvable.')
+    expect(await screen.findByTestId('help-missing')).toHaveTextContent('Guide introuvable. En choisir un dans la liste.')
     expect(screen.queryByTestId('help-guide')).toBeNull()
   })
 

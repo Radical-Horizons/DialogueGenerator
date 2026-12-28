@@ -6,7 +6,7 @@ import { create } from 'zustand'
 import { createJSONStorage, persist } from 'zustand/middleware'
 import * as configAPI from '../api/config'
 import type { ContextPreviewResponse, FieldInfo } from '../types/contextFields'
-import { getErrorMessage } from '../types/errors'
+import { failureMessage } from '../types/errors'
 import { essentialPathsOf, isEnabledFlag, sentFieldConfigs, withEssentials } from '../utils/contextFields'
 import { safeStorage } from '../utils/safeStorage'
 import { USER_SETTING_STORAGE_KEYS } from '../utils/userSettingsRegistry'
@@ -32,7 +32,8 @@ interface ContextConfigState extends KeptContextSettings {
   uniqueFieldsByItem: Record<string, Record<string, Record<string, string>>>
   suggestions: Record<string, string[]>
   isLoading: boolean
-  error: string | null
+  /** Échec de détection, par type de fiche ; levé quand ce type est lu. */
+  fieldErrors: Record<string, string>
 
   /** Coche ou décoche un champ ; un essentiel du contexte narratif reste coché. */
   toggleField: (elementType: string, fieldPath: string) => void
@@ -62,6 +63,9 @@ const withSelection = (state: FieldSelection, elementType: string, paths: string
   fieldDefaultsInitialized: { ...state.fieldDefaultsInitialized, [elementType]: true },
 })
 
+const omit = (errors: Record<string, string>, elementType: string) =>
+  Object.fromEntries(Object.entries(errors).filter(([key]) => key !== elementType))
+
 const awaitsDefaults = (state: FieldSelection, elementType: string): boolean =>
   state.fieldDefaultsInitialized[elementType] !== true && !state.fieldConfigs[elementType]?.length
 
@@ -74,7 +78,7 @@ export const useContextConfigStore = create<ContextConfigState>()(
       uniqueFieldsByItem: {},
       suggestions: {},
       isLoading: false,
-      error: null,
+      fieldErrors: {},
 
       setContextOptimizationPinnedKeys: (keys) =>
         set({ contextOptimizationPinnedKeys: clampOptimizationPins(keys) }),
@@ -116,7 +120,7 @@ export const useContextConfigStore = create<ContextConfigState>()(
         ),
 
       detectFields: async (elementType) => {
-        set({ isLoading: true, error: null })
+        set({ isLoading: true })
         try {
           try {
             await configAPI.invalidateContextFieldsCache(elementType)
@@ -125,13 +129,17 @@ export const useContextConfigStore = create<ContextConfigState>()(
           }
           const { fields, unique_fields_by_item } = await configAPI.getContextFields(elementType)
           set((state) => ({
+            fieldErrors: omit(state.fieldErrors, elementType),
             availableFields: { ...state.availableFields, [elementType]: fields },
             uniqueFieldsByItem: { ...state.uniqueFieldsByItem, [elementType]: unique_fields_by_item || {} },
             ...(awaitsDefaults(state, elementType) && withSelection(state, elementType, Object.keys(fields))),
             isLoading: false,
           }))
         } catch (err) {
-          set({ error: getErrorMessage(err, 'Erreur lors de la détection des champs'), isLoading: false })
+          set((state) => ({
+            fieldErrors: { ...state.fieldErrors, [elementType]: failureMessage('Champs non détectés', err) },
+            isLoading: false,
+          }))
           throw err
         }
       },
@@ -160,18 +168,20 @@ export const useContextConfigStore = create<ContextConfigState>()(
           )
           let selection: FieldSelection = get()
           const availableFields = { ...get().availableFields }
+          let { fieldErrors } = get()
           toInitialize.forEach((elementType, i) => {
             const result = results[i]
             let paths = default_fields[elementType] || []
             if (result.status === 'fulfilled') {
               availableFields[elementType] = result.value.fields
+              fieldErrors = omit(fieldErrors, elementType)
               paths = withEssentials(essential_fields[elementType], Object.keys(result.value.fields))
             } else {
               console.warn(`Impossible de détecter les champs pour ${elementType}:`, result.reason)
             }
             selection = withSelection(selection, elementType, paths)
           })
-          set({ ...selection, availableFields })
+          set({ ...selection, availableFields, fieldErrors })
         } catch (err) {
           console.error('Erreur lors du chargement de la config par défaut:', err)
         }
@@ -197,18 +207,13 @@ export const useContextConfigStore = create<ContextConfigState>()(
 
       getPreview: async (selectedElements, sceneInstruction, maxTokens = 70000) => {
         const { fieldConfigs, essentialFields, organization } = get()
-        try {
-          return await configAPI.previewContext({
-            selected_elements: selectedElements,
-            field_configs: sentFieldConfigs(fieldConfigs, essentialFields),
-            organization_mode: organization,
-            scene_instruction: sceneInstruction,
-            max_tokens: maxTokens,
-          })
-        } catch (err) {
-          set({ error: getErrorMessage(err, 'Erreur lors de la prévisualisation') })
-          throw err
-        }
+        return configAPI.previewContext({
+          selected_elements: selectedElements,
+          field_configs: sentFieldConfigs(fieldConfigs, essentialFields),
+          organization_mode: organization,
+          scene_instruction: sceneInstruction,
+          max_tokens: maxTokens,
+        })
       },
     }),
     {

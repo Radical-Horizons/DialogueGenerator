@@ -1,5 +1,5 @@
 import { FormEvent, useCallback, useEffect, useState } from 'react'
-import axios from 'axios'
+
 import { useNavigate } from 'react-router-dom'
 
 import { listLLMModels } from '../../api/config'
@@ -10,6 +10,7 @@ import {
 } from '../../api/llmModelsAdmin'
 import type { LLMModelResponse } from '../../types/api'
 import { theme } from '../../theme'
+import { getErrorMessage, readApiError } from '../../types/errors'
 
 const fieldStyle: React.CSSProperties = {
   minHeight: 44,
@@ -22,18 +23,6 @@ const fieldStyle: React.CSSProperties = {
   width: '100%',
 }
 
-function apiErrorMessage(error: unknown): string {
-  if (axios.isAxiosError(error)) {
-    if (error.response?.status === 403) {
-      return 'Accès admin requis.'
-    }
-    const message = error.response?.data?.error?.message
-    if (typeof message === 'string') {
-      return message
-    }
-  }
-  return 'Une erreur est survenue. Réessayez.'
-}
 
 export function LlmModelsPanel() {
   const navigate = useNavigate()
@@ -58,11 +47,11 @@ export function LlmModelsPanel() {
       setModels(data.models || [])
       setError(null)
     } catch (err) {
-      if (axios.isAxiosError(err) && err.response?.status === 403) {
+      if (readApiError(err).status === 403) {
         navigate('/')
         return
       }
-      setError(apiErrorMessage(err))
+      setError(getErrorMessage(err))
     }
   }, [navigate])
 
@@ -85,7 +74,7 @@ export function LlmModelsPanel() {
       })
       await load()
     } catch (err) {
-      setError(apiErrorMessage(err))
+      setError(getErrorMessage(err))
     } finally {
       setBusy(false)
     }
@@ -118,7 +107,7 @@ export function LlmModelsPanel() {
       setEditId(null)
       await load()
     } catch (err) {
-      setError(apiErrorMessage(err))
+      setError(getErrorMessage(err))
     } finally {
       setBusy(false)
     }
@@ -134,7 +123,7 @@ export function LlmModelsPanel() {
       await deleteLLMModel(id)
       await load()
     } catch (err) {
-      setError(apiErrorMessage(err))
+      setError(getErrorMessage(err))
     } finally {
       setBusy(false)
     }

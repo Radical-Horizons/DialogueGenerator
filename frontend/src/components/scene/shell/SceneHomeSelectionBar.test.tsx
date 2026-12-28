@@ -23,6 +23,7 @@ function renderBar(props: Partial<SceneHomeSelectionBarProps> = {}) {
   }
   render(
     <SceneHomeSelectionBar
+      collectionsSettled
       count={2}
       allSelected={false}
       collections={COLLECTIONS}
@@ -36,6 +37,12 @@ function renderBar(props: Partial<SceneHomeSelectionBarProps> = {}) {
 }
 
 describe('SceneHomeSelectionBar', () => {
+  it('collections pas encore lues : dit qu’elles arrivent, pas qu’elles sont illisibles', () => {
+    renderBar({ collections: null, collectionsSettled: false })
+    const select = screen.getByRole('combobox', { name: 'Ajouter à une collection' })
+    expect(select).toHaveAccessibleDescription(expect.stringContaining('Lecture des collections en cours.'))
+  })
+
   it('compte en mono, singulier et pluriel', () => {
     expect(selectedScenesLabel(1)).toBe('1 SÉLECTIONNÉE')
     expect(selectedScenesLabel(3)).toBe('3 SÉLECTIONNÉES')
@@ -84,9 +91,9 @@ describe('SceneHomeSelectionBar', () => {
 
   it('sans collection, l’ajout est inactif ; pendant un lot, les gestes attendent', () => {
     renderBar({ collections: [], busy: true })
-    expect(screen.getByRole('combobox', { name: 'Ajouter à une collection' })).toBeDisabled()
-    expect(screen.getByRole('button', { name: 'Valider' })).toBeDisabled()
-    expect(screen.getByRole('button', { name: 'Exporter' })).toBeDisabled()
+    expect(screen.getByRole('combobox', { name: 'Ajouter à une collection' })).toHaveAttribute('aria-disabled', 'true')
+    expect(screen.getByRole('button', { name: 'Valider' })).toHaveAttribute('aria-disabled', 'true')
+    expect(screen.getByRole('button', { name: 'Exporter' })).toHaveAttribute('aria-disabled', 'true')
     expect(screen.getByRole('button', { name: 'Désélectionner' })).toBeEnabled()
   })
 

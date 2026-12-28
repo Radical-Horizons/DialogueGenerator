@@ -3,6 +3,7 @@
  */
 import { describe, it, expect, beforeEach, vi } from 'vitest'
 import { useGraphStore } from '../store/graphStore'
+import { toastManager } from '../store/toastStore'
 
 describe('graphStore - Intentional Cycles', () => {
   beforeEach(() => {
@@ -61,6 +62,7 @@ describe('graphStore - Intentional Cycles', () => {
         originalSetItem.call(this, key, value)
       })
 
+      const toast = vi.spyOn(toastManager, 'show').mockReturnValue('')
       const { markCycleAsIntentional } = useGraphStore.getState()
       
       // Ne devrait pas crasher
@@ -68,6 +70,11 @@ describe('graphStore - Intentional Cycles', () => {
       
       // console.error devrait être appelé
       expect(consoleErrorSpy).toHaveBeenCalled()
+      expect(toast).toHaveBeenCalledExactlyOnceWith(
+        'Cycle non marqué : le stockage du navigateur est plein. Vider les données du site, puis réessayer.',
+        'error',
+      )
+      toast.mockRestore()
 
       // Restaurer
       Storage.prototype.setItem = originalSetItem

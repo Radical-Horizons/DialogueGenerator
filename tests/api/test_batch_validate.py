@@ -26,6 +26,7 @@ from services.batch_validation_service import (
     BatchValidationService,
 )
 from services.dialogue_access import DialogueAccessDeniedError
+from services.unity_persisted_document_io import ScenesFolderUnavailableError
 
 
 def _user(user_id: str = "writer-1", role: str = "writer") -> dict[str, object]:
@@ -344,6 +345,15 @@ def test_service_schema_issues_are_readable_and_point_to_their_node(tmp_path: Pa
 
     warnings = [issue.message for issue in issues if issue.type == "schema_warning"]
     assert warnings == ["Compteurs liés : 4 (repère GDD ≤ 3)."]
-    errors = [issue for issue in issues if issue.type == "schema_error" and "nextNode" in issue.message]
+    errors = [issue for issue in issues if issue.type == "schema_error" and "(suite)" in issue.message]
     assert [issue.node_id for issue in errors] == ["START", follow_up]
     assert errors[0].message == errors[1].message
+
+
+def test_an_unreachable_folder_is_not_a_fault_of_each_scene() -> None:
+    """Panne du serveur : elle sort comme telle, au lieu de déclarer toutes les scènes illisibles."""
+    config = MagicMock()
+    config.get_unity_dialogues_path.return_value = None
+
+    with pytest.raises(ScenesFolderUnavailableError):
+        BatchValidationService(config_service=config).validate_batch(["a", "b"], can_access=lambda _id: True)

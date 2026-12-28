@@ -105,7 +105,7 @@ class TestBatchExportApiPartialFailure:
 
 @pytest.mark.api
 class TestBatchExportApiPathUnavailable:
-    """AC #4 — chemin Unity null."""
+    """AC #4 — dossier des scènes inaccessible."""
 
     def test_batch_export_rejects_when_unity_path_null(self):
         mock_config = MagicMock()
@@ -116,8 +116,7 @@ class TestBatchExportApiPathUnavailable:
                 "/api/v1/dialogues/batch-export",
                 json={"document_ids": ["doc_a"]},
             )
-            assert response.status_code == 422
-            body = response.json()
-            assert body["error"]["details"]["field"] == "unity_dialogues_path"
+            assert response.status_code == 503
+            assert response.json()["error"]["code"] == "SCENES_FOLDER_UNAVAILABLE"
         finally:
             app.dependency_overrides.pop(get_config_service, None)

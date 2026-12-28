@@ -1137,3 +1137,18 @@ nouvelle entrée de `deferred-work.md`.
   evidence: "`store/slices/sceneSlice.ts` `updateScene` ne fait que `set` + `markDirty`, sans `runGraphTransaction` ; `GraphSnapshot` (`store/types/graphState.ts`) n'a pas de `scene`. Relevé à la revue du lot A de 20.20."
   status: done (dette 2026-12-26) — chaque geste sur la fiche est une étape de CTRL+Z (`GraphSnapshot.scene`, rafale pour le brief et le lieu) ; `sceneSheet.store.test.ts` « CTRL+Z sur la fiche », `SceneSheetBar.complete.test.tsx` pour le brief et le lieu.
 
+- source_plan: `_bmad-output/initiative-dialoguegenerator/tickets/epic-onboarding-et-guidance/tickets/story-trouver-l-aide-depuis-n-importe-quel-ecran-plan.md`
+  summary: "(préexistant) La confirmation de suppression d'une scène dit « irréversible », alors que Réglages › Sauvegardes sait la récupérer."
+  evidence: "`frontend/src/utils/dialogueDeletion.ts` ; récupération livrée en 10.3 (`recover_scene`, `e2e/scene-backup.spec.ts`)."
+  status: done (2026-12-28) — story 11.3 : `utils/dialogueDeletion.ts` dit que la scène se récupère dans Réglages › Sauvegardes, testé par `dialogueDeletion.test.ts`.
+
+- source_plan: `_bmad-output/initiative-dialoguegenerator/tickets/epic-onboarding-et-guidance/tickets/story-trouver-l-aide-depuis-n-importe-quel-ecran-plan.md`
+  summary: "(préexistant) Export Unity refusé par le schéma depuis Script ou Jouer : seul un message court s'affiche, la liste des erreurs n'est visible que dans la vue Graphe."
+  evidence: "`useUnityExport` remplit les erreurs de validation, dont le panneau (`SchemaValidationPanel`) est rendu dans `GraphEditor` par `GraphToolPanels`, masqué hors de la vue Graphe. Le guide `ecrire-et-generer` le dit."
+  status: done (2026-12-28) — story 11.3 : la même liste, avec « aller à », dans Santé, Actions et l'Accueil (`SchemaValidationIssueList`), en Script, Graphe et Jouer ; `e2e/scene-understand.spec.ts`.
+
+- source_plan: `_bmad-output/initiative-dialoguegenerator/tickets/epic-onboarding-et-guidance/tickets/story-trouver-l-aide-depuis-n-importe-quel-ecran-plan.md`
+  summary: "(préexistant) `test_unknown_archive_is_not_found` échoue sur un poste où `frontend/dist` existe : un build local suffit à rendre `test:premerge` rouge."
+  evidence: "`api/main.py` monte `StaticFiles` sur `/` si `frontend/dist` existe ; `POST /scene-backups/..%2Fdehors/scenes/forgeron/recover` répond alors 405 au lieu de 404. Joué le 2026-12-27 : 1 échec avec `dist`, 7 réussites sans. Correctif : accepter 405 dans le test, ou ne pas monter `dist` sous pytest."
+  status: done (2026-12-28) — `tests/conftest.py` ne monte pas `frontend/dist` sous pytest.
+

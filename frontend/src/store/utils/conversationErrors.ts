@@ -4,25 +4,8 @@
  * état, et la phrase d'un échec, la même pour toute demande dont la réponse arrive d'un bloc.
  */
 import { getBudget } from '../../api/costs'
+import { readApiError } from '../../types/errors'
 import { isBudgetReached, isQuotaExceededError } from '../../utils/budgetReached'
-
-export interface ServerError {
-  status?: number
-  code?: string
-  message?: string
-}
-
-/** Statut, code et message d'une erreur Axios de l'API (`{ error: { code, message } }`). */
-export function serverError(error: unknown): ServerError {
-  const response = (error as { response?: { status?: number; data?: { error?: { code?: unknown; message?: unknown } } } })
-    ?.response
-  const data = response?.data?.error
-  return {
-    status: response?.status,
-    code: typeof data?.code === 'string' ? data.code : undefined,
-    message: typeof data?.message === 'string' ? data.message : undefined,
-  }
-}
 
 /**
  * Phrase d'une demande au modèle en échec. Le serveur dit la sienne (`describe_generation_error`) ;
@@ -32,7 +15,7 @@ export function serverError(error: unknown): ServerError {
  */
 export function modelRequestError(error: unknown, subject: string): string {
   if (isQuotaExceededError(error)) return `Budget atteint : ${subject} n’est pas partie.`
-  const { status, message } = serverError(error)
+  const { status, message } = readApiError(error)
   if (message) return message
   if (status) return `${subject[0].toUpperCase()}${subject.slice(1)} a échoué.`
   if ((error as { code?: string } | null)?.code === 'ECONNABORTED') {
@@ -56,7 +39,7 @@ export type TurnFailure =
 
 /** Range l'erreur d'un tour ; lit le budget pour un 429 `QUOTA_EXCEEDED`. */
 export async function classifyTurnFailure(error: unknown): Promise<TurnFailure> {
-  const info = serverError(error)
+  const info = readApiError(error)
   if (info.status === 403) return { kind: 'forbidden' }
   if (info.status === 404 && info.code === 'generation_trace_not_found') {
     return { kind: 'trace_lost', message: info.message }

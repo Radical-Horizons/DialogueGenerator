@@ -1,6 +1,5 @@
 /**
- * Barre d'outils du graphe : « Valider le schéma » rend le verdict du fichier enregistré, et une
- * erreur du panneau mène à son nœud. L'export lui-même : `useUnityExport.test.ts`.
+ * Barre d'outils du graphe : « Valider le schéma » rend le verdict du fichier enregistré. L'export lui-même : `useUnityExport.test.ts`.
  */
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { renderHook, act } from '@testing-library/react'
@@ -14,7 +13,7 @@ vi.mock('../api/dialogues', () => ({
 import { validateDocumentSchema } from '../api/dialogues'
 import { useGraphToolbar } from '../hooks/useGraphToolbar'
 import { useGraphStore } from '../store/graphStore'
-import { useGraphViewStore } from '../store/graphViewStore'
+import { networkFailure } from '../testFixtures/apiErrors'
 import { CONFORMING, refusal } from '../testFixtures/unityExport'
 
 const toastMock = vi.fn()
@@ -71,7 +70,7 @@ describe('useGraphToolbar — validation du schéma Unity', () => {
       isOpen: true,
       isLoading: false,
       isValid: false,
-      errors: ['[nodes.0.choices.0] choiceId is required'],
+      issues: [{ message: '[nodes.0.choices.0] choiceId is required' }],
     })
 
     await act(async () => result.current.handleToggleSchemaValidation())
@@ -83,32 +82,20 @@ describe('useGraphToolbar — validation du schéma Unity', () => {
     vi.mocked(validateDocumentSchema).mockResolvedValue(CONFORMING)
     const result = renderToolbar()
     await act(async () => result.current.handleToggleSchemaValidation())
-    expect(result.current.schemaValidation).toMatchObject({ isOpen: true, isValid: true, errorCount: 0 })
+    expect(result.current.schemaValidation).toMatchObject({ isOpen: true, isValid: true, issues: [] })
   })
 
   it('serveur injoignable : le panneau le dit au lieu de rester en attente', async () => {
-    vi.mocked(validateDocumentSchema).mockRejectedValue(new Error('Serveur occupé'))
+    vi.mocked(validateDocumentSchema).mockRejectedValueOnce(networkFailure()).mockResolvedValueOnce(CONFORMING)
     const result = renderToolbar()
     await act(async () => result.current.handleToggleSchemaValidation())
     expect(result.current.schemaValidation).toMatchObject({
       isOpen: true,
       isLoading: false,
-      isValid: false,
-      errors: ['Serveur occupé'],
+      issues: [],
+      failure: { message: 'Vérification impossible : serveur injoignable.' },
     })
-  })
-
-  it('une erreur du panneau mène à son nœud ([nodes.N…])', () => {
-    const focusSpy = vi.spyOn(useGraphViewStore.getState(), 'focusNode')
-    const result = renderToolbar()
-    act(() => {
-      result.current.handleSchemaIssueClick({
-        code: 'missing_choice_id',
-        message: '[nodes.0.choices.0] choiceId is required',
-        path: 'nodes.0.choices.0',
-      })
-    })
-    expect(focusSpy).toHaveBeenCalledWith(VALID_NODE_ID)
-    focusSpy.mockRestore()
+    await act(async () => result.current.schemaValidation.failure!.onRetry())
+    expect(result.current.schemaValidation).toMatchObject({ isOpen: true, isValid: true, failure: null })
   })
 })

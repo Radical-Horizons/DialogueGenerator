@@ -272,7 +272,7 @@ def create_llm_model(
     """Ajoute (ou remplace) un modèle LLM dans le catalogue (admin)."""
     if body.client_type != "openrouter":
         raise ValidationException(
-            message="L'admin ne peut créer que des modèles client_type=openrouter.",
+            message="Seuls les modèles OpenRouter s'ajoutent ici.",
             details={"client_type": body.client_type},
             request_id=request_id,
         )
@@ -306,7 +306,7 @@ def create_llm_model(
             )
         if (body.input_price_per_1M is None) != (body.output_price_per_1M is None):
             raise ValidationException(
-                message="input_price_per_1M et output_price_per_1M doivent être fournis ensemble.",
+                message="Donner les deux prix, entrée et sortie.",
                 details={
                     "input_price_per_1M": body.input_price_per_1M,
                     "output_price_per_1M": body.output_price_per_1M,
@@ -318,10 +318,9 @@ def create_llm_model(
     except ValidationException:
         raise
     except ValueError as exc:
+        logger.warning("Modèle LLM refusé (request_id: %s) : %s", request_id, exc)
         raise ValidationException(
-            message=str(exc),
-            details={"error": str(exc)},
-            request_id=request_id,
+            message="Modèle refusé : une valeur n'est pas acceptée.", request_id=request_id
         ) from exc
     except OSError as exc:
         raise InternalServerException(
@@ -365,7 +364,7 @@ def patch_llm_model(
         stripped_name = body.display_name.strip()
         if not stripped_name:
             raise ValidationException(
-                message="display_name ne peut pas être vide.",
+                message="Donner un nom au modèle.",
                 details={"display_name": body.display_name},
                 request_id=request_id,
             )
@@ -379,7 +378,7 @@ def patch_llm_model(
     existing["api_identifier"] = api_identifier
     if (body.input_price_per_1M is None) != (body.output_price_per_1M is None):
         raise ValidationException(
-            message="input_price_per_1M et output_price_per_1M doivent être fournis ensemble.",
+            message="Donner les deux prix, entrée et sortie.",
             details={
                 "input_price_per_1M": body.input_price_per_1M,
                 "output_price_per_1M": body.output_price_per_1M,

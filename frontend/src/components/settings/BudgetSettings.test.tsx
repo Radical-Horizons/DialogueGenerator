@@ -9,6 +9,7 @@ import { BUDGET_SAVE_DELAY_MS } from './QuotaField'
 import * as costsAPI from '../../api/costs'
 import { useAuthStore } from '../../store/authStore'
 import type { SettingsSaveState } from '../../utils/settingsModel'
+import { apiRefusal, networkFailure } from '../../testFixtures/apiErrors'
 
 vi.mock('../../api/costs', () => ({
   getBudget: vi.fn(),
@@ -109,8 +110,19 @@ describe('BudgetSettings', () => {
     expect(mockUpdateBudget).not.toHaveBeenCalled()
   })
 
+  it('lecture en échec : cause dite, « Réessayer » la relance', async () => {
+    mockGetBudget.mockRejectedValueOnce(networkFailure())
+    render(<BudgetSettings />)
+    await act(async () => {})
+    expect(screen.getByRole('alert')).toHaveTextContent('Budget illisible : serveur injoignable.')
+    fireEvent.click(screen.getByRole('button', { name: 'Réessayer' }))
+    await act(async () => {})
+    expect(screen.queryByRole('alert')).toBeNull()
+    expect(screen.getByText('Budget mensuel')).toBeInTheDocument()
+  })
+
   it('échec API : NON ENREGISTRÉ avec la raison, valeur gardée', async () => {
-    mockUpdateBudget.mockRejectedValue(new Error('Serveur indisponible'))
+    mockUpdateBudget.mockRejectedValue(apiRefusal('Serveur indisponible'))
     const { input, states } = await renderBudget()
     fireEvent.change(input, { target: { value: '25' } })
     await flush()
@@ -135,13 +147,13 @@ describe('BudgetSettings', () => {
     fireEvent.change(input, { target: { value: '30' } })
     await flush()
     unmount()
-    await act(async () => reject(new Error('Serveur indisponible')))
+    await act(async () => reject(apiRefusal('Serveur indisponible')))
     expect(states.at(-1)).toEqual({ status: 'error', reason: 'Serveur indisponible' })
   })
 
   it('échec puis blur : la valeur repart et finit ENREGISTRÉ', async () => {
     mockUpdateBudget
-      .mockRejectedValueOnce(new Error('Serveur indisponible'))
+      .mockRejectedValueOnce(apiRefusal('Serveur indisponible'))
       .mockImplementationOnce(async (quota: number) => ({ ...baseBudget, quota }))
     const { input, states } = await renderBudget()
     fireEvent.change(input, { target: { value: '25' } })

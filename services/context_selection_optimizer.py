@@ -203,15 +203,13 @@ def optimize_context_selection(
     thr = rules.pre_generation_proxy_warning_threshold_percent
     if proxy < thr:
         warnings.append(
-            f"Proxy pré-génération faible ({proxy} % < seuil {thr} %). "
-            "Envisagez d'augmenter le budget ou d'ajuster les règles / épingles."
+            f"Tokens gardés : {proxy} %, sous le seuil de {thr} %. "
+            "Augmenter le budget ou retirer une épingle."
         )
     budget_respected = tokens_after <= budget_tokens
     if not budget_respected:
         warnings.append(
-            "Le budget tokens n'a pas pu être respecté sans retirer des entités "
-            "(toutes les cibles restantes sont épinglées ou déjà en extrait). "
-            "Augmentez le budget, désépinglez des entités ou retirez des fiches du contexte."
+            "Budget toujours dépassé : les fiches restantes sont épinglées ou déjà en extrait."
         )
 
     return OptimizeContextResponse(

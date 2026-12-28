@@ -10,6 +10,7 @@ import type {
 import type { BatchValidationProgress } from '../../hooks/useBatchDialogueValidation'
 import { redesignBackdrop } from '../../theme/redesignTokens'
 import { layer } from '../../theme/layers'
+import { popoverLinkStyle } from '../scene/shell/statusBarStyles'
 import { ModalFocusTrap } from '../shared/ModalFocusTrap'
 
 export interface BatchValidationModalProps {
@@ -20,6 +21,7 @@ export interface BatchValidationModalProps {
   onCancel: () => void
   onClose: () => void
   onOpenDialogue: (documentId: string, focusNodeId?: string) => void
+  titleOf: (documentId: string) => string
 }
 
 function downloadBlob(filename: string, content: string, mime: string): void {
@@ -89,6 +91,14 @@ function firstErrorNodeId(item: BatchValidationItem): string | undefined {
   return hit?.node_id ?? item.issues.find((issue) => issue.node_id)?.node_id ?? undefined
 }
 
+const STATUS_LABELS: Record<string, string> = {
+  valid: 'conforme',
+  invalid: 'à corriger',
+  skipped: 'ignorée',
+  cancelled: 'annulée',
+  denied: 'droits insuffisants',
+}
+
 const actionStyle: CSSProperties = {
   minHeight: TOUCH_TARGET_MIN_PX,
   padding: '0.45rem 0.8rem',
@@ -108,6 +118,7 @@ export function BatchValidationModal({
   onCancel,
   onClose,
   onOpenDialogue,
+  titleOf,
 }: BatchValidationModalProps) {
   if (!open) return null
 
@@ -221,7 +232,7 @@ export function BatchValidationModal({
                         onOpenDialogue(item.document_id, firstErrorNodeId(item))
                       }
                     >
-                      {item.document_id} — {item.status}
+                      {titleOf(item.document_id)} — {STATUS_LABELS[item.status] ?? item.status}
                     </button>
                     {item.issues.length > 0 && (
                       <ul style={{ margin: '0.35rem 0 0', paddingLeft: '1.1rem' }}>
@@ -236,8 +247,17 @@ export function BatchValidationModal({
                                   : theme.text.secondary,
                             }}
                           >
-                            [{issue.source}] {issue.message}
-                            {issue.node_id ? ` (${issue.node_id})` : ''}
+                            {issue.message}{' '}
+                            {issue.node_id && (
+                              <button
+                                type="button"
+                                aria-label={`aller à la réplique — ${issue.message}`}
+                                style={popoverLinkStyle}
+                                onClick={() => onOpenDialogue(item.document_id, issue.node_id ?? undefined)}
+                              >
+                                aller à
+                              </button>
+                            )}
                           </li>
                         ))}
                         {item.issues.length > 8 && (

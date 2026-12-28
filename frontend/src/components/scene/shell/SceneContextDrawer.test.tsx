@@ -14,12 +14,14 @@ import { useDrawerStore } from '../../../store/drawerStore'
 import { useContextConfigStore } from '../../../store/contextConfigStore'
 import { useSceneCatalogStore } from '../../../store/sceneCatalogStore'
 import { useGraphStore } from '../../../store/graphStore'
+import { expectInactive } from '../../../testFixtures/inactiveAction'
 import { useLLMStore } from '../../../store/llmStore'
 import { SCENE_ESTIMATE_DEBOUNCE_MS } from '../../../hooks/useSceneReplyEstimate'
 import type { PromptPreviewResponse } from '../../../types/graph'
 import type { SceneSheet } from '../../../utils/sceneSheet'
 import { SceneStatusBar } from './SceneStatusBar'
 import { SceneContextDrawer } from './SceneContextDrawer'
+import { networkFailure } from '../../../testFixtures/apiErrors'
 
 vi.mock('../../../api/graph', () => ({ estimateCost: vi.fn(), previewPrompt: vi.fn() }))
 vi.mock('../../../api/config', () => ({ listLLMModels: vi.fn().mockResolvedValue({ models: [] }) }))
@@ -428,14 +430,35 @@ describe('SceneContextDrawer (story 20.25, lot A)', () => {
     expect(scene?.contextBudget).toBe(20000)
   })
 
-  it('aperçu en échec : « APERÇU INDISPONIBLE », aucun chiffre', async () => {
-    vi.mocked(graphAPI.previewPrompt).mockRejectedValue(new Error('500'))
+  it('aperçu en échec : cause dite, aucun chiffre ; « Réessayer » le relit, sans perdre le bouton', async () => {
+    vi.mocked(graphAPI.previewPrompt).mockRejectedValueOnce(networkFailure())
     render(<Harness />)
     const drawer = await openDrawer()
-    await waitFor(() => expect(within(drawer).getByTestId('context-drawer-unavailable')).toBeInTheDocument())
+    const notice = await within(drawer).findByTestId('context-drawer-unavailable')
+    expect(notice).toHaveTextContent('Aperçu indisponible : serveur injoignable.')
     expect(within(drawer).queryByTestId('context-drawer-total')).not.toBeInTheDocument()
     expect(within(drawer).queryByTestId('context-drawer-cost')).not.toBeInTheDocument()
     expect(within(drawer).queryByRole('region', { name: 'Fiches liées' })).not.toBeInTheDocument()
+
+    const calls = vi.mocked(graphAPI.previewPrompt).mock.calls.length
+    const retry = within(notice).getByRole('button', { name: 'Réessayer' })
+    fireEvent.click(retry)
+    expect(retry).toHaveAttribute('aria-disabled', 'true')
+    elapseDebounce()
+    await waitFor(() => expect(within(drawer).getByTestId('context-drawer-total')).toHaveTextContent('≈ 8 100'))
+    expect(vi.mocked(graphAPI.previewPrompt).mock.calls.length).toBe(calls + 1)
+    expect(within(drawer).queryByTestId('context-drawer-unavailable')).toBeNull()
+  })
+
+  it('scène sans réplique : elle le dit, rien à réessayer', async () => {
+    useGraphStore.setState({ nodes: [], edges: [], document: { title: 'Forgeron', nodes: [] } })
+    render(<Harness />)
+    const drawer = await openDrawer()
+    expect(within(drawer).getByTestId('context-drawer-empty')).toHaveTextContent(
+      'Aucune réplique : écrire ou générer la première pour voir le contexte envoyé.',
+    )
+    expect(within(drawer).queryByRole('button', { name: 'Réessayer' })).toBeNull()
+    expect(graphAPI.previewPrompt).not.toHaveBeenCalled()
   })
 
   it('ÉCHAP ferme, rend le focus à CONTEXTE et l’enveloppe n’est plus inert', async () => {
@@ -472,12 +495,27 @@ describe('SceneContextDrawer (story 20.25, lot A)', () => {
     render(<Harness />)
     const drawer = await openDrawer()
     const link = within(drawer).getByRole('button', { name: 'Voir le prompt complet ›' })
-    await waitFor(() => expect(link).not.toBeDisabled())
+    await waitFor(() => expect(link).not.toHaveAttribute('aria-disabled'))
     fireEvent.click(link)
     expect(screen.getByTestId('context-prompt-modal')).toBeInTheDocument()
     fireEvent.keyDown(document.body, { key: 'Escape' })
     expect(screen.queryByTestId('context-prompt-modal')).not.toBeInTheDocument()
     expect(screen.getByTestId('scene-context-drawer')).toBeInTheDocument()
+  })
+
+  it('« Voir le prompt complet › » inactif : calcul, échec, scène sans réplique', async () => {
+    const link = (drawer: HTMLElement) => within(drawer).getByRole('button', { name: 'Voir le prompt complet ›' })
+    let fail!: (error: Error) => void
+    vi.mocked(graphAPI.previewPrompt).mockReturnValue(new Promise((_, reject) => (fail = reject)))
+    render(<Harness />)
+    const drawer = await openDrawer()
+    expectInactive(link(drawer), "L'aperçu se calcule.")
+    await waitFor(() => expect(graphAPI.previewPrompt).toHaveBeenCalled())
+    await act(async () => fail(new Error('réseau')))
+    expectInactive(link(drawer), 'Aperçu indisponible : réessayer.')
+    act(() => useGraphStore.setState({ nodes: [], document: { title: 'Forgeron', nodes: [] } }))
+    expectInactive(link(drawer), 'La scène est vide : écrire une première réplique.')
+    expect(screen.queryByTestId('context-prompt-modal')).toBeNull()
   })
 
   it('modale « Règles de contexte » : TAB reste dedans, ÉCHAP rend le focus au bouton', async () => {

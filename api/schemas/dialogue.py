@@ -4,6 +4,7 @@ from typing import Optional, List, Dict, Literal
 from pydantic import BaseModel, Field
 
 from api.schemas.dialogue_access import DialogueCapabilitiesResponse
+from api.schemas.unity_export import ExportErrorDetail
 from constants import Defaults
 from models.context_optimization import ContextOptimizationRules
 from services.opening_request import BasePromptRequest
@@ -23,6 +24,10 @@ class BatchExportFailedItemResponse(BaseModel):
 
     id: str = Field(..., description="Identifiant document (sans extension)")
     errors: List[str] = Field(default_factory=list, description="Messages d'erreur")
+    structured_errors: List[ExportErrorDetail] = Field(
+        default_factory=list,
+        description="Erreurs du schéma Unity, avec la réplique à ouvrir ; vide si le fichier n'a pas été lu",
+    )
 
 
 class BatchExportRequest(BaseModel):

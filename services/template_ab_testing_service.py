@@ -132,11 +132,11 @@ class TemplateABTestingService:
             )
         if not MIN_GENERATIONS <= generations_per_template <= MAX_GENERATIONS:
             raise TemplateABTestValidationError(
-                f"generationsPerTemplate doit être entre {MIN_GENERATIONS} et {MAX_GENERATIONS}"
+                f"Entre {MIN_GENERATIONS} et {MAX_GENERATIONS} générations par template."
             )
         if not MIN_MAX_DEPTH <= max_depth <= MAX_MAX_DEPTH:
             raise TemplateABTestValidationError(
-                f"maxDepth doit être entre {MIN_MAX_DEPTH} et {MAX_MAX_DEPTH}"
+                f"Profondeur entre {MIN_MAX_DEPTH} et {MAX_MAX_DEPTH}."
             )
 
     def validate_launch(
@@ -329,7 +329,7 @@ class TemplateABTestingService:
             TemplateABTestValidationError: Valeur de pouce invalide.
         """
         if thumb not in ("up", "down", "none"):
-            raise TemplateABTestValidationError("thumb doit être up, down ou none")
+            raise TemplateABTestValidationError("Avis non reconnu. Recharger la page.")
         payload = self._read_results(test_id)
         if payload.get("status") in ACTIVE_STATUSES:
             raise TemplateABTestValidationError(

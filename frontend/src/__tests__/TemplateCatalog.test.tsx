@@ -141,7 +141,7 @@ describe('TemplateCatalog', () => {
         templates: [] as Template[],
         prebuiltTemplates: [] as PrebuiltTemplate[],
         isLoading: false,
-        error: 'Échec du chargement des templates : 500',
+        error: 'Templates illisibles : serveur injoignable.',
         prebuiltError: null,
         prebuiltLoading: false,
         loadTemplates: mockLoadTemplates,
@@ -159,8 +159,11 @@ describe('TemplateCatalog', () => {
       render(<TemplateCatalog />);
 
       expect(screen.getByTestId('mes-templates-error')).toHaveTextContent(
-        'Échec du chargement des templates : 500'
+        'Templates illisibles : serveur injoignable.'
       );
+      mockLoadTemplates.mockClear();
+      fireEvent.click(screen.getByRole('button', { name: 'Réessayer' }));
+      expect(mockLoadTemplates).toHaveBeenCalledOnce();
       expect(screen.queryByTestId('template-catalog-empty')).not.toBeInTheDocument();
     });
 

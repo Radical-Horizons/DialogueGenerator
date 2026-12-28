@@ -19,7 +19,8 @@ function params(overrides: Partial<GraphToolbarMenuItemsParams> = {}): GraphTool
   const setter = () => vi.fn()
   return {
     hasActiveDialogue: true,
-    canEditGraph: true,
+    sceneBlocked: null,
+    phone: false,
     canvasHidden: false,
     revealCanvas: vi.fn(),
     onOpenPlayView: vi.fn(),
@@ -125,7 +126,7 @@ describe('useGraphToolbarMenuItems — palette', () => {
   })
 
   it('sans écriture ou sans sélection : les commandes d’écriture et « Générer nœud » ne sont pas listées', () => {
-    renderHook(() => useGraphToolbarMenuItems(params({ canEditGraph: false })))
+    renderHook(() => useGraphToolbarMenuItems(params({ sceneBlocked: 'La scène se charge.' })))
     expect(published().map((c) => c.id)).not.toContain('graph.new-node')
     expect(published().map((c) => c.id)).not.toContain('graph.generate-node')
 
@@ -133,6 +134,24 @@ describe('useGraphToolbarMenuItems — palette', () => {
     renderHook(() => useGraphToolbarMenuItems(params({ selectedNodeId: null })))
     expect(published().map((c) => c.id)).toContain('graph.new-node')
     expect(published().map((c) => c.id)).not.toContain('graph.generate-node')
+  })
+
+  it.each([
+    ['aucune scène', { hasActiveDialogue: false, sceneBlocked: 'Aucune scène chargée.', hasNodes: false, selectedNodeId: null, reactFlowInstance: null }],
+    ['chargement', { sceneBlocked: 'La scène se charge.' }],
+    ['scène vide', { hasNodes: false, selectedNodeId: null }],
+    ['téléphone', { phone: true }],
+  ] as const)('%s : une entrée inactive d’Actions ▾ ou de Qualités ▾ dit pourquoi', (_state, overrides) => {
+    const { result } = renderHook(() => useGraphToolbarMenuItems(params(overrides)))
+    render(
+      <div role="menu">
+        {result.current.renderActionsMenuItems()}
+        {result.current.renderQualityMenuItems()}
+      </div>,
+    )
+    const inactive = screen.getAllByRole('menuitem').filter((item) => item.matches(':disabled, [aria-disabled="true"]'))
+    expect(inactive.length).toBeGreaterThan(0)
+    expect(inactive.filter((item) => !/\p{L}{2}/u.test(document.getElementById(item.getAttribute('aria-describedby') ?? '')?.textContent ?? '')).map((item) => item.textContent)).toEqual([])
   })
 
   it('canvas masqué (vue Script) : sans export image ; les actions montrent le graphe puis s’exécutent, sauf l’export Unity', () => {
@@ -162,7 +181,7 @@ describe('useGraphToolbarMenuItems — palette', () => {
   it('« Versions de la scène » (10.5) : menu et palette, sans quitter le Script ni droit d’écriture', () => {
     const revealCanvas = vi.fn()
     const onSceneVersions = vi.fn()
-    renderHook(() => useGraphToolbarMenuItems(params({ onSceneVersions, canEditGraph: false, canvasHidden: true, revealCanvas })))
+    renderHook(() => useGraphToolbarMenuItems(params({ onSceneVersions, sceneBlocked: 'La scène se charge.', canvasHidden: true, revealCanvas })))
     const command = published().find((c) => c.id === 'graph.scene-versions')
     expect(command?.label).toBe('Versions de la scène')
     command?.run()

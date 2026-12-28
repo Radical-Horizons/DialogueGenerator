@@ -7,6 +7,7 @@
 import { create } from 'zustand'
 import { createJSONStorage, persist } from 'zustand/middleware'
 import type { UserResponse } from '../types/api'
+import { AuthorError } from '../types/errors'
 import * as authAPI from '../api/auth'
 import { isSessionRefused } from '../api/client'
 import { ACCESS_TOKEN_KEY } from '../utils/accessToken'
@@ -29,6 +30,8 @@ export interface AuthState {
 }
 
 const STORAGE_KEY = 'auth-storage'
+
+const GUEST_SESSION_UNAVAILABLE = 'Session invité indisponible. Connectez-vous avec un compte.'
 
 /** Promise partagée pour StrictMode / appels concurrents à initialize(). */
 let initializePromise: Promise<void> | null = null
@@ -100,7 +103,7 @@ async function establishGuestSession(
       user: null,
       isAuthenticated: false,
       isLoading: false,
-      bootError: 'Session invité indisponible. Connectez-vous avec un compte.',
+      bootError: GUEST_SESSION_UNAVAILABLE,
     })
     return null
   }
@@ -151,7 +154,7 @@ export const useAuthStore = create<AuthState>()(
         set({ isLoading: true, bootError: null })
         const user = await establishGuestSession(set, epoch)
         if (!user && epoch === authEpoch) {
-          throw new Error('Session invité indisponible')
+          throw new AuthorError(GUEST_SESSION_UNAVAILABLE)
         }
       },
 

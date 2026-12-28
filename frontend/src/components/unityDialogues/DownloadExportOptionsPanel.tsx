@@ -5,6 +5,7 @@ import type { CSSProperties } from 'react'
 import { theme } from '../../theme'
 import { remSize } from '../../theme/uiTypography'
 import type { DownloadExportOptions } from '../../utils/downloadExportOptions'
+import { InactiveAction } from '../shared/InactiveAction'
 
 export interface DownloadExportOptionsPanelProps {
   options: DownloadExportOptions
@@ -48,21 +49,22 @@ export function DownloadExportOptionsPanel({
       </label>
       <label style={{ display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
         <span>Compression ZIP :</span>
-        <select
-          data-testid="download-option-zip-compression"
-          value={options.zipCompression}
-          onChange={(e) =>
-            onChange({
-              ...options,
-              zipCompression: e.target.value as DownloadExportOptions['zipCompression'],
-            })
-          }
-          disabled={options.batchFormat === 'individual'}
-          style={selectStyle}
-        >
-          <option value="deflate">Deflate (compressé)</option>
-          <option value="store">Store (sans compression)</option>
-        </select>
+        <InactiveAction reason={options.batchFormat === 'individual' ? "Réservé à l'archive ZIP." : null}>
+          <select
+            data-testid="download-option-zip-compression"
+            value={options.zipCompression}
+            onChange={(e) =>
+              onChange({
+                ...options,
+                zipCompression: e.target.value as DownloadExportOptions['zipCompression'],
+              })
+            }
+            style={selectStyle}
+          >
+            <option value="deflate">Deflate (compressé)</option>
+            <option value="store">Store (sans compression)</option>
+          </select>
+        </InactiveAction>
       </label>
       <label style={{ display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
         <span>Nom de fichier :</span>

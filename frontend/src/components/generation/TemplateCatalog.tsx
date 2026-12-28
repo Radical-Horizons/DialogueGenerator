@@ -9,6 +9,7 @@ import { migrateLocalBriefsToTemplates } from '../../utils/migrateLocalBriefsToT
 import type { Template, TemplateSuggestionRequest } from '../../types/template';
 import { theme } from '../../theme';
 import { ConfirmDialog } from '../shared';
+import { RetryNotice } from '../shared/RetryNotice';
 import { TemplateEditorModal } from './TemplateEditorModal';
 import { TemplateSuggestionsModal } from './TemplateSuggestionsModal';
 import { TemplateABTestingModal } from './TemplateABTestingModal';
@@ -22,6 +23,7 @@ import { useTemplateRowActions } from './catalog/useTemplateRowActions';
 import { useGraphStore } from '../../store/graphStore';
 import { effectiveSceneSheet } from '../../store/slices/sceneSlice';
 import { sceneSuggestionRequest } from '../../utils/templateSuggestionRequest';
+import { useHeldFailure } from '../../hooks/useHeldFailure';
 
 export function TemplateCatalog() {
   const { isNarrow, chrome, gap, buttonStyle, labelStyle } = useCatalogChrome();
@@ -30,10 +32,13 @@ export function TemplateCatalog() {
     prebuiltTemplates,
     loadTemplates,
     loadPrebuiltTemplates,
-    error: templateError,
+    isLoading,
+    error,
     prebuiltError,
     prebuiltLoading,
   } = useTemplateStore();
+  const templateFailure = useHeldFailure(error, isLoading);
+  const prebuiltFailure = useHeldFailure(prebuiltError, prebuiltLoading);
   const { filters, changeFilter, clearTextFilters, groups, categoryOptions } = useCatalogueFilters(templates);
   const { toggleVisibility, toDelete, askDelete, cancelDelete, confirmDelete } = useTemplateRowActions();
   const [editing, setEditing] = useState<Template | null>(null);
@@ -65,13 +70,14 @@ export function TemplateCatalog() {
 
   return (
     <div style={{ marginBottom: '1rem' }}>
-      {templateError && (
-        <div
-          data-testid="mes-templates-error"
-          style={{ color: theme.state.error.color, marginBottom: '0.5rem', fontSize: '0.875rem' }}
-        >
-          {templateError}
-        </div>
+      {templateFailure && (
+        <RetryNotice
+          testId="mes-templates-error"
+          message={templateFailure}
+          onRetry={() => void loadTemplates()}
+          busy={isLoading}
+          style={{ marginBottom: '0.5rem' }}
+        />
       )}
 
       <div style={{ display: 'flex', flexWrap: isNarrow ? 'wrap' : 'nowrap', gap, alignItems: 'center' }}>
@@ -139,15 +145,18 @@ export function TemplateCatalog() {
           filterFields
         )}
 
-        {prebuiltError && (
-          <div data-testid="prebuilt-templates-error" style={{ color: theme.state.error.color }}>
-            {prebuiltError}
-          </div>
+        {prebuiltFailure && (
+          <RetryNotice
+            testId="prebuilt-templates-error"
+            message={prebuiltFailure}
+            onRetry={() => void loadPrebuiltTemplates()}
+            busy={prebuiltLoading}
+          />
         )}
 
         {/* Le catalogue fourni arrive après les templates : on montre ce qu'on a déjà
             plutôt que de remplacer la liste par un indicateur. */}
-        {prebuiltLoading && (
+        {prebuiltLoading && !prebuiltFailure && (
           <div data-testid="template-catalog-loading" style={{ color: theme.text.secondary }}>
             Chargement…
           </div>
@@ -155,7 +164,7 @@ export function TemplateCatalog() {
 
         {/* Une erreur de chargement se dit une fois, en haut : ne pas la doubler d'un
             « rien à afficher » qui laisserait croire que la liste est simplement vide. */}
-        {templates.length === 0 && !templateError && !prebuiltError && (
+        {templates.length === 0 && !templateFailure && !prebuiltFailure && (
           <div data-testid="template-catalog-empty" style={{ color: theme.text.secondary }}>
             Vos templates et ceux de l'équipe s'afficheront ici.
           </div>

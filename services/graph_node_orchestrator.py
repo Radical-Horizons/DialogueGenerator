@@ -24,6 +24,7 @@ from constants import Defaults, PlayableCharacters
 from services.graph_choice_slots import (
     ALL_OUTCOMES_WRITTEN,
     TARGET_OUTCOME_WITHOUT_TEST,
+    NothingToGenerateError,
     choice_has_test,
     outcome_already_written,
     requested_test_outcomes,
@@ -451,7 +452,9 @@ class GraphNodeOrchestrator:
                 )
 
             if target_choice_index is not None and not parent_choices:
-                raise ValueError("Aucun choix disponible pour la génération d'un choix spécifique.")
+                raise NothingToGenerateError(
+                    "Aucun choix disponible pour la génération d'un choix spécifique."
+                )
 
             return await self._generate_normal(
                 llm_client=llm_client,
@@ -532,7 +535,7 @@ class GraphNodeOrchestrator:
         allow_partial: bool = True,
     ) -> GenerationResult:
         if not parent_choices:
-            raise ValueError("Aucun choix disponible pour la génération batch.")
+            raise NothingToGenerateError("Aucun choix disponible pour la génération batch.")
 
         graph_gen = GraphGenerationService(self._generation_service)
         parent_node = {**parent_node_content, "id": parent_node_id}
@@ -556,7 +559,7 @@ class GraphNodeOrchestrator:
         if not generated_nodes:
             if failed_choices:
                 raise ValueError(f"Aucun nœud généré. {failed_choices[0]['error']}")
-            raise ValueError("Tous les choix sont déjà connectés. Aucun nœud à générer.")
+            raise NothingToGenerateError("Tous les choix sont déjà connectés. Aucun nœud à générer.")
 
         return GenerationResult(
             nodes=generated_nodes,
@@ -680,7 +683,7 @@ class GraphNodeOrchestrator:
         target_outcome: Optional[str] = None,
     ) -> GenerationResult:
         if not (0 <= target_choice_index < len(parent_choices)):
-            raise ValueError(f"Index de choix invalide: {target_choice_index}.")
+            raise ValueError("Cette réponse n'existe plus dans la réplique : rien à générer.")
 
         choice_data = parent_choices[target_choice_index]
 

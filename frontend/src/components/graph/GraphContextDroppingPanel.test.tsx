@@ -15,6 +15,7 @@ vi.mock('../../api/graph', () => ({
 }))
 
 import * as graphAPI from '../../api/graph'
+import { apiRefusal } from '../../testFixtures/apiErrors'
 
 function makeResponse(): DetectContextDroppingResponse {
   return {
@@ -112,11 +113,11 @@ describe('GraphContextDroppingPanel', () => {
 
   it('affiche erreur API', async () => {
     seedStoreOneDialogueNode()
-    vi.mocked(graphAPI.detectContextDropping).mockRejectedValue(new Error('API down'))
+    vi.mocked(graphAPI.detectContextDropping).mockRejectedValue(apiRefusal('Analyse indisponible.', { status: 503 }))
     const user = userEvent.setup()
     render(<GraphContextDroppingPanel onClose={() => undefined} />)
     await user.click(screen.getByTestId('graph-context-dropping-detect'))
-    expect(await screen.findByTestId('graph-context-dropping-error')).toHaveTextContent('API down')
+    expect(await screen.findByTestId('graph-context-dropping-error')).toHaveTextContent('Analyse indisponible.')
   })
 
   it('envoie options overlay si un template a posé des règles', async () => {

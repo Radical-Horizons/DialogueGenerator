@@ -110,10 +110,10 @@ describe('ce que l’écran montre', () => {
 
   it('sans scène ouverte : refus dit à l’écran, rien n’est envoyé', async () => {
     state().resetGraph()
-    await expect(state().saveDialogue()).rejects.toThrow('Aucun document canonique chargé')
+    await expect(state().saveDialogue()).rejects.toThrow('Aucune scène chargée.')
     expect(state()).toMatchObject({
       isSaving: false,
-      lastSaveError: 'Aucun document canonique chargé',
+      lastSaveError: 'Aucune scène chargée.',
       syncStatus: 'error',
     })
     expect(documentsAPI.putDocument).not.toHaveBeenCalled()

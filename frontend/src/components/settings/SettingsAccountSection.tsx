@@ -7,7 +7,7 @@ import { Link } from 'react-router-dom'
 import * as authAPI from '../../api/auth'
 import { selectIsActiveAdmin } from '../../store/authSelectors'
 import { useAuthStore } from '../../store/authStore'
-import { getErrorMessage } from '../../types/errors'
+import { failureMessage } from '../../types/errors'
 import { toastManager } from '../../store/toastStore'
 import { ChangePasswordModal } from '../auth/ChangePasswordModal'
 import { redesignFont, redesignText } from '../../theme/redesignTokens'
@@ -27,7 +27,7 @@ export function SettingsAccountSection() {
       await authAPI.logoutEverywhere()
     } catch (error) {
       setClosingAll(false)
-      toastManager.show(getErrorMessage(error, 'Déconnexion impossible : les sessions restent ouvertes.'), 'error')
+      toastManager.show(failureMessage('Déconnexion impossible, les sessions restent ouvertes', error), 'error')
       return
     }
     await logout()

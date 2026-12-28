@@ -1,10 +1,11 @@
 import { FormEvent, useCallback, useEffect, useState } from 'react'
-import axios from 'axios'
+
 
 import * as auditLogsApi from '../../api/auditLogs'
 import type { AuditLogEntry } from '../../types/api'
 import { TOUCH_TARGET_MIN_PX } from '../../constants'
 import { theme } from '../../theme'
+import { failureMessage } from '../../types/errors'
 
 const fieldStyle: React.CSSProperties = {
   minHeight: TOUCH_TARGET_MIN_PX,
@@ -30,42 +31,6 @@ const ACTION_OPTIONS = [
   'dialogue.guests.closed',
 ] as const
 
-function apiErrorMessage(error: unknown): string {
-  if (axios.isAxiosError(error)) {
-    const data = error.response?.data
-    if (data && typeof data === 'object' && !(data instanceof Blob)) {
-      const message = (data as { error?: { message?: unknown } }).error?.message
-      if (typeof message === 'string') {
-        return message
-      }
-    }
-    if (error.response?.status === 403) {
-      return 'Accès réservé aux administrateurs.'
-    }
-    if (error.response?.status === 422) {
-      return 'Filtres invalides (vérifiez la plage de dates).'
-    }
-  }
-  return 'Impossible de charger les journaux d’audit.'
-}
-
-async function resolveApiErrorMessage(error: unknown): Promise<string> {
-  if (axios.isAxiosError(error) && error.response?.data instanceof Blob) {
-    try {
-      const text = await error.response.data.text()
-      const parsed = JSON.parse(text) as { error?: { message?: unknown }; detail?: unknown }
-      if (typeof parsed.error?.message === 'string') {
-        return parsed.error.message
-      }
-      if (typeof parsed.detail === 'string') {
-        return parsed.detail
-      }
-    } catch {
-      // fall through to generic message
-    }
-  }
-  return apiErrorMessage(error)
-}
 
 function downloadBlob(blob: Blob, filename: string): void {
   const url = URL.createObjectURL(blob)
@@ -112,7 +77,7 @@ export function AuditLogsPanel() {
       setItems(response.items)
       setTotal(response.total)
     } catch (loadError) {
-      setError(await resolveApiErrorMessage(loadError))
+      setError(failureMessage("Journaux d'audit illisibles", loadError))
       setItems([])
       setTotal(0)
     } finally {
@@ -159,7 +124,7 @@ export function AuditLogsPanel() {
       })
       downloadBlob(blob, `audit-logs.${format}`)
     } catch (exportError) {
-      setError(await resolveApiErrorMessage(exportError))
+      setError(failureMessage('Export impossible', exportError))
     }
   }
 

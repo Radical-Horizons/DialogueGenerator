@@ -120,10 +120,8 @@ class TestListUnityDialogues:
         
         response = client.get("/api/v1/unity-dialogues")
         
-        assert response.status_code == 422
-        data = response.json()
-        assert "error" in data
-        assert data["error"]["code"] == "VALIDATION_ERROR"
+        assert response.status_code == 503
+        assert response.json()["error"]["code"] == "SCENES_FOLDER_UNAVAILABLE"
     
     def test_list_unity_dialogues_invalid_json_ignored(self, client, mock_config_service, tmp_path):
         """Test que les fichiers JSON invalides sont ignorés lors du listing."""

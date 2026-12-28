@@ -7,6 +7,7 @@ import { TemplateABTestingModal } from './TemplateABTestingModal'
 import type { ABTestResult, Template } from '../../types/template'
 import { useAuthStore } from '../../store/authStore'
 import { useGraphStore } from '../../store/graphStore'
+import { networkFailure } from '../../testFixtures/apiErrors'
 
 const mockList = vi.fn()
 const mockStart = vi.fn()
@@ -149,7 +150,17 @@ describe('TemplateABTestingModal', () => {
     expect(await screen.findByTestId('ab-test-history-empty')).toHaveTextContent('Aucun test A/B')
   })
 
-  it('lancement refusé : la raison du serveur s’affiche', async () => {
+  it('historique illisible : cause dite, « Réessayer » le relit', async () => {
+    mockList.mockRejectedValueOnce(networkFailure())
+    render(<TemplateABTestingModal isOpen onClose={vi.fn()} templates={[]} prebuiltTemplates={[]} />)
+    const notice = await screen.findByTestId('ab-test-history-error')
+    expect(notice).toHaveTextContent('Historique A/B illisible : serveur injoignable.')
+    fireEvent.click(within(notice).getByRole('button', { name: 'Réessayer' }))
+    await waitFor(() => expect(screen.queryByTestId('ab-test-history-error')).toBeNull())
+    expect(mockList).toHaveBeenCalledTimes(2)
+  })
+
+  it('lancement refusé : la raison du serveur s’affiche dans la fenêtre seule', async () => {
     mockStart.mockRejectedValue(
       Object.assign(new Error('Request failed with status code 404'), {
         response: { status: 404, data: { error: { code: 'NOT_FOUND', message: 'Template introuvable' } } },
@@ -166,7 +177,8 @@ describe('TemplateABTestingModal', () => {
     fireEvent.change(screen.getByTestId('ab-test-template-a'), { target: { value: 'tpl-a' } })
     fireEvent.change(screen.getByTestId('ab-test-template-b'), { target: { value: 'tpl-b' } })
     fireEvent.click(screen.getByTestId('ab-test-launch-btn'))
-    await waitFor(() => expect(mockToast).toHaveBeenCalledWith('Template introuvable', 'error'))
+    expect(await screen.findByTestId('ab-test-error')).toHaveTextContent('Template introuvable')
+    expect(mockToast).not.toHaveBeenCalled()
   })
 
   it('lance un test et affiche le gagnant + barres', async () => {

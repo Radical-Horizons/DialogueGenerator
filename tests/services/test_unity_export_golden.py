@@ -84,7 +84,7 @@ def render_stored_file(raw: str, fixture: str, work_dir: Path) -> str:
     try:
         content = render_deliverable_export(config, fixture).json_content
     except UnityExportRefusedError as exc:
-        raise ValueError(f"{exc} : {'; '.join(exc.errors)}") from exc
+        raise ValueError(f"{exc} {' '.join(exc.errors)}") from exc
     archive_bytes, _name = build_batch_download_zip(config, [stored.name])
     with zipfile.ZipFile(io.BytesIO(archive_bytes)) as archive:
         if archive.read(stored.name).decode("utf-8") != content:

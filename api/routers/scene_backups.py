@@ -67,7 +67,7 @@ def _item(archive: SceneArchive) -> SceneArchiveItem:
 
 def _unreadable(consequence: str = "Aucune scène n'a été modifiée.") -> ValidationException:
     return ValidationException(
-        message=f"Cette archive est illisible. {consequence}",
+        message=f"Cette archive est illisible. {consequence} Choisir une autre sauvegarde.",
         code="SCENE_BACKUP_UNREADABLE",
     )
 
@@ -178,7 +178,10 @@ async def recover_archived_scene(
         raise _unreadable() from exc
     except SceneContentUnreadableError as exc:
         raise ValidationException(
-            message="Le contenu archivé de cette scène est illisible. La scène n'a pas été modifiée.",
+            message=(
+                "Le contenu archivé de cette scène est illisible. La scène n'a pas été modifiée. "
+                "Choisir une autre sauvegarde."
+            ),
             code="SCENE_CONTENT_UNREADABLE",
         ) from exc
     return SceneRecoveryResponse(

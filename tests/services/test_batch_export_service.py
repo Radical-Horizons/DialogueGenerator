@@ -12,6 +12,7 @@ import pytest
 from services.batch_export_service import batch_export_documents
 from services.unity_dialogue_download_service import build_batch_download_zip
 from services.unity_export_rendering import render_deliverable_export, render_persisted_export
+from services.unity_persisted_document_io import ScenesFolderUnavailableError
 
 _VALID_NODE_ID = "node-a1b2c3d4e5f6789012345678abcdef01"
 
@@ -102,18 +103,14 @@ class TestBatchExportContinuesAfterValidationFailure:
 
 @pytest.mark.unit
 class TestBatchExportUnityPathNull:
-    """AC #4 — chemin Unity null → échec global."""
+    """AC #4 — dossier des scènes inaccessible → échec global."""
 
     def test_batch_export_fails_when_unity_path_null(self):
         config = MagicMock()
         config.get_unity_dialogues_path.return_value = None
 
-        with pytest.raises(Exception) as exc_info:
+        with pytest.raises(ScenesFolderUnavailableError):
             batch_export_documents(config, ["doc_a"])
-
-        assert "unity_dialogues_path" in str(exc_info.value).lower() or getattr(
-            exc_info.value, "details", {}
-        ).get("field") == "unity_dialogues_path"
 
 
 def _zip_entries(config: MagicMock, filenames: list[str], strategy: str) -> dict:
@@ -258,7 +255,7 @@ class TestBatchExportMissingDocument:
 
         assert result.exported == ["doc_a.json"]
         assert [(item.id, item.errors) for item in result.failed] == [
-            ("missing_doc", ["Scène missing_doc introuvable"])
+            ("missing_doc", ["Scène introuvable : elle a été supprimée."])
         ]
 
 

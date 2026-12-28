@@ -20,6 +20,7 @@ import { useGddNotionSyncRun } from '../../hooks/useGddNotionSyncRun'
 import { useAuthStore } from '../../store/authStore'
 import { selectIsActiveAdmin } from '../../store/authSelectors'
 import { theme } from '../../theme'
+import { NOTION_TOKEN_MISSING_REASON, SYNC_RUNNING_REASON } from '../../utils/inactiveReasons'
 import { AdminOnlyNote } from '../shared/AdminOnlyNote'
 import { GddNotebooklmExportBlock } from './GddNotebooklmExportBlock'
 import { GddNotionSyncArchivesTable } from './GddNotionSyncArchivesTable'
@@ -73,6 +74,8 @@ export function GddNotionSyncSection({ onCheckpointDiskChanged }: GddNotionSyncS
   const busy = phase === 'loading' || perimeterSaving
   const tokenMissing = config?.token_configured === false
   const syncDisabled = busy || !config || tokenMissing
+  const runningReason = phase === 'loading' ? SYNC_RUNNING_REASON : null
+  const syncReason = runningReason ?? (tokenMissing ? NOTION_TOKEN_MISSING_REASON : null)
 
   return (
     <div
@@ -130,7 +133,10 @@ export function GddNotionSyncSection({ onCheckpointDiskChanged }: GddNotionSyncS
           </div>
         )}
 
-        <GddNotebooklmExportBlock disabled={busy || !config || perimeter.sources.length === 0} />
+        <GddNotebooklmExportBlock
+          disabled={busy || !config || perimeter.sources.length === 0}
+          reason={runningReason}
+        />
 
         {configLoadError && (
           <p style={{ color: theme.state.error.color, fontSize: '0.9rem', margin: '0 0 1rem 0' }}>
@@ -149,6 +155,7 @@ export function GddNotionSyncSection({ onCheckpointDiskChanged }: GddNotionSyncS
               runGddSync={runGddSync}
               busy={busy}
               syncDisabled={syncDisabled}
+              syncReason={syncReason}
               onSave={handleSaveSettings}
             />
 
@@ -169,6 +176,7 @@ export function GddNotionSyncSection({ onCheckpointDiskChanged }: GddNotionSyncS
               runGddSync={runGddSync}
               busy={busy}
               syncDisabled={syncDisabled}
+              syncReason={syncReason}
               onCheckpointDiskChanged={onCheckpointDiskChanged}
             />
 

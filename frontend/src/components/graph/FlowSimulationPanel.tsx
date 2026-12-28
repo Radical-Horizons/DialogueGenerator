@@ -10,6 +10,8 @@ import { getErrorMessage } from '../../types/errors'
 import type { SimulateFlowResponse, ValidationErrorDetail } from '../../types/graph'
 import { CoverageSection } from './CoverageSection'
 import { GraphToolFloatingShell } from './GraphToolFloatingShell'
+import { InactiveAction } from '../shared/InactiveAction'
+import { EMPTY_SCENE_REASON } from '../../utils/inactiveReasons'
 
 interface FlowSimulationPanelProps {
   onClose: () => void
@@ -119,20 +121,21 @@ export function FlowSimulationPanel({ onClose }: FlowSimulationPanelProps) {
     >
 
       <p style={{ fontSize: '0.8rem', color: theme.text.secondary, marginBottom: '0.5rem' }}>
-        Détecte les nœuds inatteignables (dead ends) et les cul-de-sacs (nœuds sans sortie
-        non-END).
+        Détecte les répliques jamais atteintes depuis l'ouverture (dead ends) et celles sans suite (cul-de-sacs).
       </p>
 
-      <button
-        type="button"
-        data-testid="flow-simulation-run"
-        disabled={loading || nodes.length === 0}
-        onClick={() => void runSimulation()}
-        className="dg-btn-primary"
-        style={{ padding: '0.5rem 1rem', borderRadius: 6, marginBottom: '0.75rem' }}
-      >
-        {loading ? 'Simulation…' : 'Simuler le flux'}
-      </button>
+      <InactiveAction reason={!loading && nodes.length === 0 ? EMPTY_SCENE_REASON : null}>
+        <button
+          type="button"
+          data-testid="flow-simulation-run"
+          disabled={loading}
+          onClick={() => void runSimulation()}
+          className="dg-btn-primary"
+          style={{ padding: '0.5rem 1rem', borderRadius: 6, marginBottom: '0.75rem' }}
+        >
+          {loading ? 'Simulation…' : 'Simuler le flux'}
+        </button>
+      </InactiveAction>
 
       {error ? (
         <div

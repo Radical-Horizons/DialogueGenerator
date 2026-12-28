@@ -13,6 +13,7 @@ import { DEFAULT_APPEARANCE } from '../../utils/appearance'
 import { defaultPlaceTint } from '../../utils/sceneAmbiance'
 import { useGddImageStore } from '../../store/gddImageStore'
 import { mockViewportWidth } from '../../test/mockViewportWidth'
+import { apiRefusal } from '../../testFixtures/apiErrors'
 
 const gddImageApi = vi.hoisted(() => ({
   getGddImageIndex: vi.fn(),
@@ -602,7 +603,7 @@ describe('SceneSheetBar — images des fiches (story 20.20 lot B)', () => {
 
   it('refus du serveur : son message, rien d’enregistré', async () => {
     setAmbiance('pleine')
-    gddImageApi.uploadGddImage.mockRejectedValue(new Error('Image illisible.'))
+    gddImageApi.uploadGddImage.mockRejectedValue(apiRefusal('Image illisible.'))
     render(<SceneSheetBar />)
     expand()
 

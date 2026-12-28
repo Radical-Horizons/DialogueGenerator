@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import json
 import logging
-from pathlib import Path
 from typing import Annotated, Optional
 
 from fastapi import APIRouter, Depends, status
@@ -23,12 +22,13 @@ from api.schemas.graph import (
     NodePromptResponse,
 )
 from api.utils.dialogue_read_access import readable_dialogue_id
+from core.errors import AuthorFacingError
 from services.configuration_service import ConfigurationService
 from services.dialogue_dramatic_progression import DEFAULT_NODE_SCENE_INSTRUCTIONS
 from services.dialogue_path_context import build_enriched_generation_prompt
 from services.llm_usage_service import LLMUsageService
 from services.repositories.llm_usage_repository import is_same_dialogue
-from services.unity_persisted_document_io import read_document_blob
+from services.unity_persisted_document_io import read_document_blob, resolve_unity_dir
 
 logger = logging.getLogger(__name__)
 
@@ -40,10 +40,7 @@ def _load_unity_nodes_from_dialogue(
     dialogue_id: str,
 ) -> list:
     """Charge la liste des nœuds Unity d'un dialogue (fichier JSON)."""
-    unity_path = config_service.get_unity_dialogues_path()
-    if not unity_path:
-        raise ValueError("Chemin Unity non configuré")
-    return read_document_blob(Path(unity_path), dialogue_id).get("nodes", [])
+    return read_document_blob(resolve_unity_dir(config_service), dialogue_id).get("nodes", [])
 
 
 def _reconstruct_prompt_for_node(
@@ -142,7 +139,7 @@ def get_node_prompt(
         raw_prompt = _reconstruct_prompt_for_node(
             config_service, dialogue_id, node_id, request_id=request_id
         )
-    except NotFoundException:
+    except AuthorFacingError:
         raise
     except FileNotFoundError as e:
         raise NotFoundException(
@@ -154,7 +151,6 @@ def get_node_prompt(
         logger.warning("Erreur chargement document pour prompt (request_id: %s): %s", request_id, e)
         raise ValidationException(
             message="Document invalide ou introuvable pour la reconstruction du prompt",
-            details={"error": str(e)},
             request_id=request_id,
         ) from e
     except Exception as e:

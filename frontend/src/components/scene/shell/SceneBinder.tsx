@@ -13,6 +13,7 @@ import { isSameScene, sceneReplyLabel, sortScenesForBinder } from '../../../util
 import { useGraphStore } from '../../../store/graphStore'
 import { useAmbianceLevel } from '../../../hooks/useSceneAmbiance'
 import { placeTint, tintAccent, type PlaceLike } from '../../../utils/sceneAmbiance'
+import { RetryNotice } from '../../shared/RetryNotice'
 import { SCENE_TOUCH_TARGET_PX, binderIconButtonStyle } from './binderStyles'
 import { HelpLink } from '../../help/HelpLink'
 import { FICHES_PATH } from '../../fiches/gddFichesModel'
@@ -29,7 +30,9 @@ import {
 export interface SceneBinderProps {
   scenes: UnityDialogueMetadata[] | null
   isLoading: boolean
-  loadError: boolean
+  loadFailure: string | null
+  onRetryLoad: () => void
+  retryingLoad?: boolean
   currentSceneId: string | null
   onOpenScene: (scene: UnityDialogueMetadata) => void
   /** Faux pour l'invité : ces écrans demandent un compte. */
@@ -98,7 +101,9 @@ function BinderTintDot({ place }: { place: PlaceLike | null }) {
 export function SceneBinder({
   scenes,
   isLoading,
-  loadError,
+  loadFailure,
+  onRetryLoad,
+  retryingLoad = false,
   currentSceneId,
   onOpenScene,
   showAccountLinks = false,
@@ -160,7 +165,6 @@ export function SceneBinder({
               type="button"
               aria-label="Nouvelle scène"
               aria-keyshortcuts="Alt+N"
-              title="Nouvelle scène · ALT+N"
               data-testid="scene-binder-new"
               onClick={onCreateScene}
               disabled={creating}
@@ -174,7 +178,6 @@ export function SceneBinder({
             <button
               type="button"
               aria-label={collapseLabel}
-                title={collapseLabel}
               data-testid="scene-binder-collapse"
               onClick={onCollapse}
               style={binderIconButtonStyle(buttonSize)}
@@ -199,10 +202,8 @@ export function SceneBinder({
             Chargement des scènes…
           </p>
         )}
-        {loadError && !scenes && (
-          <p role="alert" style={{ margin: 0, padding: '9px 20px', fontSize: '12.5px', color: redesignText.secondary }}>
-            Les scènes n'ont pas pu être lues.
-          </p>
+        {loadFailure && !scenes && (
+          <RetryNotice message={loadFailure} onRetry={onRetryLoad} busy={retryingLoad} style={{ padding: '9px 20px' }} />
         )}
         {scenes && scenes.length === 0 && (
           <p style={{ margin: 0, padding: '5px 20px 0', fontSize: '12.5px', lineHeight: 1.5, color: redesignText.secondary }}>

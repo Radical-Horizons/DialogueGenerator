@@ -74,6 +74,12 @@ label {
   margin-bottom: 0.5rem;
 }
 
+/* « ? » d'une aide de champ : sur la ligne du libellé, dont le parent donne la couleur. */
+label:has(+ .dg-field-help) {
+  color: inherit;
+  margin-bottom: 0;
+}
+
 input[type="text"],
 input[type="password"],
 input[type="number"],
@@ -124,9 +130,16 @@ button:hover:not(:disabled) {
   border-color: var(--dg-ui-button-default-hover-border);
 }
 
-button:disabled {
+button:disabled,
+[data-inactive] {
   opacity: 0.6;
   cursor: not-allowed;
+}
+
+/** Action inactive qui dit sa raison (`InactiveAction`) : elle se survole, elle ne s'éclaire pas. */
+button[data-inactive]:not(.dg-btn-primary):hover:not(:disabled) {
+  background-color: transparent;
+  border-color: var(--dg-ui-button-default-border);
 }
 
 /**
@@ -256,7 +269,7 @@ a:focus-visible,
 
 .dg-mechanical-test-grid {
   display: grid;
-  grid-template-columns: minmax(5.5rem, 1fr) minmax(7rem, 1.5fr) minmax(3.5rem, 4.5rem);
+  grid-template-columns: minmax(5.5rem, 1fr) minmax(7rem, 1.5fr) minmax(5rem, auto);
   grid-template-rows: auto auto auto;
   column-gap: 0.65rem;
   row-gap: 0.25rem;

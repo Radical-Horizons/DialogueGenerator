@@ -23,7 +23,8 @@ import { useGraphStore } from './graphStore'
 import { mentionNames, useSceneCatalogStore } from './sceneCatalogStore'
 import { sceneFicheStatusOf, useSceneFicheStatusStore } from './sceneFicheStatusStore'
 import { effectiveSceneSheet } from './slices/sceneSlice'
-import { classifyTurnFailure, modelRequestError, serverError } from './utils/conversationErrors'
+import { readApiError } from '../types/errors'
+import { classifyTurnFailure, modelRequestError } from './utils/conversationErrors'
 import { isGraphLeft, openDialogueId, openDialogueRef } from './utils/dialogueOrigin'
 import { isSceneReadOnly } from './utils/sceneAccess'
 
@@ -97,7 +98,11 @@ async function failureOf(error: unknown): Promise<SceneSearchFailure> {
   const failure = await classifyTurnFailure(error)
   if (failure.kind === 'budget') return { kind: 'budget', quota: failure.quota }
   if (failure.kind === 'forbidden') {
-    return { kind: 'failed', message: 'Vous ne pouvez pas lancer de recherche.', retry: false }
+    return {
+      kind: 'failed',
+      message: 'Recherche refusée : le droit de modifier la scène est nécessaire. Le demander à son propriétaire.',
+      retry: false,
+    }
   }
   return { kind: 'failed', message: modelRequestError(error, 'la recherche'), retry: true }
 }
@@ -184,7 +189,7 @@ export const useSceneSearchStore = create<SceneSearchState>((set, get) => {
       } catch (error) {
         if (!isCurrent(dialogueId, searchId)) return
         // Délai ou réseau coupé : le serveur cherche peut-être encore, pour rien.
-        if (!serverError(error).status) stopOnServer(searchId)
+        if (!readApiError(error).status) stopOnServer(searchId)
         const failure = await failureOf(error)
         if (isCurrent(dialogueId, searchId)) fail(dialogueId, failure)
       }

@@ -21,9 +21,8 @@ export const SCENE_VERSIONS_LABELS = {
     'La première se garde toute seule à la prochaine modification de la scène, puis une toutes les 10 minutes d’écriture au plus, et avant chaque suppression, lot, renommage ou conflit.',
   loading: 'CHARGEMENT DES VERSIONS…',
   loadingVersion: 'LECTURE DE LA VERSION…',
-  unavailable: 'VERSIONS INDISPONIBLES',
-  unavailableVersion: 'VERSION INDISPONIBLE',
-  retry: 'RÉESSAYER',
+  unavailable: 'Versions indisponibles',
+  unavailableVersion: 'Version indisponible',
   broken: '▲ VERSION ILLISIBLE',
   brokenText:
     'Le fichier de cette version est abîmé : elle ne se compare pas et ne se restaure pas. La scène n’a pas changé.',
@@ -54,7 +53,7 @@ export const SCENE_VERSIONS_LABELS = {
   hintNaming: 'Une version nommée est gardée tant que la scène existe.',
   nameFailed: (reason: string) => `Le nom n’a pas été gardé : ${reason}`,
   restoreFailed: (reason: string) => `Rien n’a été restauré, la scène n’a pas changé : ${reason}`,
-  restoreRefused: 'elle a changé ou ne peut pas s’écrire pour l’instant.',
+  restoreRefused: "elle a changé entre-temps ou n'est pas enregistrée. Attendre ENREGISTRÉ, puis réessayer.",
 } as const
 
 export const SCENE_VERSION_ORIGIN_LABELS: Record<SceneVersionOrigin, string> = {

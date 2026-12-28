@@ -14,6 +14,7 @@ import { useContextConfigStore } from '../../../store/contextConfigStore'
 import { useGraphStore } from '../../../store/graphStore'
 import { useSceneFicheStatusStore } from '../../../store/sceneFicheStatusStore'
 import { useSceneSearchStore } from '../../../store/sceneSearchStore'
+import { expectInactive } from '../../../testFixtures/inactiveAction'
 import type { PromptPreviewResponse } from '../../../types/graph'
 import type { SceneGddSearch, SelectedElement } from '../../../types/sceneSearch'
 import { addMentionedEntry, type SceneSheet } from '../../../utils/sceneSheet'
@@ -323,11 +324,16 @@ describe('SceneContextSearch (story 15.4)', () => {
   })
 
   it('ni brief ni réplique : bouton inactif, raison dite', () => {
+    const NOTHING = 'Rien à chercher : la scène n’a ni brief ni réplique.'
     setScene({ ...SHEET, brief: '' }, '')
     renderDrawer()
     const button = screen.getByRole('button', { name: 'Chercher les fiches utiles' })
-    expect(button).toBeDisabled()
-    expect(button).toHaveAccessibleDescription('Rien à chercher : la scène n’a ni brief ni réplique.')
+    expectInactive(button, NOTHING)
+
+    // Après un échec, la même raison sur « Réessayer ».
+    act(() => useSceneSearchStore.setState({ failures: { 'forgeron.json': { kind: 'failed', message: 'Cause.', retry: true } } }))
+    expectInactive(screen.getByRole('button', { name: 'Réessayer' }), NOTHING)
+    expect(contextAPI.selectContext).not.toHaveBeenCalled()
   })
 
   it('effacer : la fiche redevient celle d’avant, OPTIMISER redevient actif', () => {

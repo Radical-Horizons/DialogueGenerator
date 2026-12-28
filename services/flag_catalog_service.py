@@ -13,6 +13,16 @@ from services.gdd_system_pages import FLAGS, GddSystemPagesReader
 
 logger = logging.getLogger(__name__)
 
+class FlagCatalogUnreadableError(ValueError):
+    """Le fichier du catalogue est abîmé ; ce qui cloche est au journal."""
+
+    def __init__(self) -> None:
+        """Phrase pour l'auteur : les flags de sa scène ne sont pas en cause."""
+        super().__init__(
+            "Flags non vérifiés : le catalogue du serveur est illisible. Prévenir l'administrateur."
+        )
+
+
 _SCOPE_CONVERSATIONAL_CATEGORIES = frozenset({"Event", "Choice", "Item"})
 
 
@@ -159,10 +169,11 @@ class FlagCatalogService:
                 required_columns = ["Id", "Type", "Category", "Label", "Description", "DefaultValue", "Tags", "IsFavorite"]
                 missing_columns = [col for col in required_columns if col not in (reader.fieldnames or [])]
                 if missing_columns:
-                    raise ValueError(
-                        f"Colonnes manquantes dans le CSV: {missing_columns}. "
-                        f"Colonnes disponibles: {reader.fieldnames}"
+                    logger.error(
+                        "Colonnes manquantes dans %s : %s (présentes : %s)",
+                        self.csv_path, missing_columns, reader.fieldnames,
                     )
+                    raise FlagCatalogUnreadableError()
                 
                 for row in reader:
                     flag_id = row.get("Id", "").strip()
@@ -213,9 +224,9 @@ class FlagCatalogService:
             
             return flags
             
-        except csv.Error as e:
+        except (csv.Error, UnicodeDecodeError) as e:
             logger.error(f"Erreur lors du parsing du CSV: {e}")
-            raise ValueError(f"Erreur de format CSV: {e}")
+            raise FlagCatalogUnreadableError() from e
         except Exception as e:
             logger.error(f"Erreur inattendue lors du chargement des flags: {e}")
             raise

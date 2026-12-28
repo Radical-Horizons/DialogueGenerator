@@ -1,0 +1,193 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Comprendre sur place</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&amp;family=Instrument+Sans:ital,wght@0,400;0,500;0,600;1,400&amp;family=Instrument+Serif:ital@0;1&amp;display=swap">
+<style>body{margin:0} .cp{font-family:'Instrument Sans',system-ui,sans-serif} .cp a{text-decoration:none} .cp button{font-family:inherit;cursor:pointer} .cp-mono{font-family:'IBM Plex Mono',monospace} .cp-lab{font-family:'IBM Plex Mono',monospace;font-size:10px;letter-spacing:.1em;font-weight:400} .cp-focus:focus-visible{outline:2px solid #4f7fff;outline-offset:2px}</style>
+</helmet>
+<div class="cp" style="position: relative; width: {{w}}; height: 900px; box-sizing: border-box; overflow: hidden; background: {{fond}}; color: {{t.body}}; padding: {{pad}}">
+
+  <!-- ─────────── Mécaniques : bureau et téléphone ─────────── -->
+  <sc-if value="{{meca}}" hint-placeholder-val="{{true}}">
+  <div style="display: flex; align-items: flex-start; gap: 34px">
+    <sc-for list="{{panneaux}}" as="p" hint-placeholder-count="3">
+      <section data-capture="{{p.id}}" aria-label="{{p.nom}}" style="width: {{p.w}}; flex: none; box-sizing: border-box; background: {{t.card}}; border: 1px solid {{t.chip}}; border-radius: 8px; box-shadow: 0 18px 40px rgba(0,0,0,0.35); padding: 14px; display: flex; flex-direction: column; gap: 9px">
+        <div style="display: flex; align-items: center; justify-content: space-between; gap: 9px">
+          <span class="cp-lab" style="color: {{t.sec}}">{{p.titre}}</span>
+          <button type="button" class="cp-focus cp-mono" style="border: none; background: transparent; padding: 0; min-height: {{cible}}; font-size: 10px; color: {{t.sec}}">{{fermer}}</button>
+        </div>
+        <sc-for list="{{p.rangs}}" as="r" hint-placeholder-count="3">
+          <div style="display: flex; flex-direction: column">
+            <div style="display: grid; grid-template-columns: 138px minmax(0, 1fr) auto; column-gap: 9px; align-items: center; min-height: {{cible}}; font-size: 12.5px">
+              <span style="display: flex; align-items: center; gap: 5px; color: {{t.sec}}">{{r.n}}
+                <sc-if value="{{r.aide}}" hint-placeholder-val="{{true}}"><button type="button" class="cp-focus" aria-label="{{r.aideNom}}" aria-expanded="{{r.ouvert}}" style="width: {{cible}}; height: {{cible}}; flex: none; display: flex; align-items: center; justify-content: center; padding: 0; border: none; background: transparent"><span class="cp-mono" style="width: 16px; height: 16px; box-sizing: border-box; display: flex; align-items: center; justify-content: center; border-radius: 99px; border: 1px solid {{r.qb}}; color: {{r.qc}}; font-size: 10px; outline: {{r.anneau}}; outline-offset: 2px">?</span></button></sc-if>
+              </span>
+              <span class="{{r.cls}}" style="font-size: {{r.fs}}; color: {{t.body}}; border: {{r.bord}}; background: {{r.fond}}; border-radius: 6px; padding: {{r.pad}}; min-width: 0">{{r.v}}</span>
+              <button type="button" class="cp-focus" style="border: none; background: transparent; padding: 0; min-height: {{cible}}; font-size: 12px; color: {{t.sec}}">{{r.g}}</button>
+            </div>
+            <sc-if value="{{r.ouvert}}" hint-placeholder-val="{{false}}">
+              <div role="note" style="margin: 5px 0; padding: 9px 11px; border-radius: 6px; border: 1px solid {{t.hair2}}; background: {{t.input}}; display: flex; flex-direction: column; align-items: flex-start; gap: 5px">
+                <span style="font-size: 12.5px; line-height: 1.5; color: {{t.body}}">{{r.def}}</span>
+                <a href="#" class="cp-focus" style="display: flex; align-items: center; min-height: {{lienH}}; font-size: 12.5px; color: {{t.accText}}"><span>{{r.lien}}</span></a>
+              </div>
+            </sc-if>
+          </div>
+        </sc-for>
+        <span class="cp-mono" style="font-size: 10px; letter-spacing: 0.05em; line-height: 1.5; color: {{t.sec}}">{{p.pied}}</span>
+      </section>
+    </sc-for>
+  </div>
+  </sc-if>
+
+  <!-- ─────────── Tiroir Contexte et Réglages ─────────── -->
+  <sc-if value="{{contexte}}" hint-placeholder-val="{{false}}">
+  <div style="display: flex; align-items: flex-start; gap: 34px">
+    <aside data-capture="contexte" aria-label="Contexte" style="width: 420px; flex: none; box-sizing: border-box; background: {{t.app}}; border: 1px solid {{t.hair2}}; display: flex; flex-direction: column">
+      <div style="display: flex; align-items: center; justify-content: space-between; padding: 14px 20px; border-bottom: 1px solid {{t.hair}}"><span class="cp-lab" style="color: {{t.sec}}">CONTEXTE — CE QUE L'IA SAURA</span><span class="cp-mono" style="font-size: 10px; color: {{t.sec}}">ÉCHAP</span></div>
+      <div style="padding: 14px 20px; display: flex; flex-direction: column; gap: 9px">
+        <div style="display: flex; align-items: center; gap: 9px"><span class="cp-mono" style="font-size: 21px; color: {{t.strong}}">≈ 15 706</span><span class="cp-lab" style="color: {{t.sec}}">TOKENS</span><span style="flex: 1"></span><span class="cp-lab" style="color: {{t.sec}}">BUDGET</span><span class="cp-mono" aria-hidden="true" style="{{q}}">?</span><span class="cp-mono" style="{{sel}}">AUTO ▾</span></div>
+        <p style="margin: 0; font-size: 12px; color: {{t.sec}}">AUTO : tout passe tel quel.</p>
+        <div style="height: 1px; background: {{t.hair}}"></div>
+        <div style="display: flex; align-items: center; gap: 9px; font-size: 12.5px"><span style="flex: 1; color: {{t.body}}">Fiches liées</span><span class="cp-lab" style="color: {{t.sec}}">COMPLET</span><span class="cp-mono" aria-hidden="true" style="{{q}}">?</span></div>
+        <div style="display: flex; align-items: center; gap: 9px"><span class="cp-lab" style="color: {{t.accText}}">OPTIMISER…</span><span class="cp-mono" aria-hidden="true" style="{{qo}}">?</span></div>
+        <div role="note" style="{{note}}"><span>Propose de passer des fiches liées de COMPLET à EXTRAIT pour approcher du budget. Calcul sans IA (gratuit) ; rien ne change avant « Accepter ».</span><a href="#" style="color: {{t.accText}}">Aide : Optimiser le contexte ↗</a></div>
+      </div>
+      <div data-capture="raisonnement" style="border-top: 1px solid {{t.hair2}}; padding: 14px 20px; display: flex; flex-direction: column; gap: 9px">
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 9px">
+          <div style="display: flex; flex-direction: column; gap: 5px"><span class="cp-lab" style="height: 24px; display: flex; align-items: center; color: {{t.sec}}">MODÈLE</span><span class="cp-mono" style="{{champ}}">GPT-6 Sol ▾</span></div>
+          <div style="display: flex; flex-direction: column; gap: 5px"><span class="cp-lab" style="height: 24px; display: flex; align-items: center; gap: 7px; color: {{t.sec}}">RAISONNEMENT<span class="cp-mono" aria-hidden="true" style="{{qf}}">?</span></span><span class="cp-mono" style="{{champ}}">Défaut du modèle ▾</span></div>
+        </div>
+        <div role="note" style="{{note}}"><span>Réflexion du modèle avant d'écrire. Plus élevé : plus lent et plus cher. Défaut du modèle : moyen. Vaut pour toutes les scènes.</span><a href="#" style="color: {{t.accText}}">Aide : Ce que le modèle saura : le tiroir Contexte ↗</a></div>
+        <div style="display: flex; justify-content: space-between"><span class="cp-lab" style="color: {{t.sec}}">ESTIMATION</span><span class="cp-mono" style="font-size: 11px">≈ 0,04 € LA SUITE</span></div>
+      </div>
+    </aside>
+
+    <section data-capture="reglages" aria-label="Réglages, Modèles et budget" style="width: 720px; box-sizing: border-box; padding: 20px; background: {{t.app}}; border: 1px solid {{t.hair2}}; display: flex; flex-direction: column">
+      <h1 style="margin: 0 0 14px; font-family: 'Instrument Serif', Georgia, serif; font-weight: 400; font-size: 30px; color: {{t.strong}}">Modèles et budget</h1>
+      <sc-for list="{{blocs}}" as="b" hint-placeholder-count="8">
+        <div style="padding: 14px 0; border-top: 1px solid {{t.hair2}}; display: flex; flex-direction: column; gap: 5px"><span class="cp-lab" style="color: {{t.sec}}">{{b.n}}</span><span style="font-size: 12.5px; line-height: 1.5; color: {{b.c}}">{{b.d}}</span></div>
+      </sc-for>
+    </section>
+  </div>
+  </sc-if>
+
+  <!-- ─────────── Action inactive et nom d'un bouton à icône ─────────── -->
+  <sc-if value="{{actions}}" hint-placeholder-val="{{false}}">
+  <div data-capture="actions" style="position: relative; width: 760px; height: 470px; box-sizing: border-box; padding: 14px 20px; background: {{t.app}}; border: 1px solid {{t.hair2}}">
+    <div style="display: flex; align-items: center; gap: 9px">
+      <span class="cp-lab" style="{{seg}}">SCRIPT</span><span class="cp-lab" style="{{segOn}}">GRAPHE</span><span class="cp-lab" style="{{seg}}">JOUER</span>
+      <span style="position: relative"><button type="button" aria-label="Annuler, CTRL+Z" style="{{icone}}">↶</button><span role="tooltip" class="cp-mono" style="position: absolute; top: 34px; left: 0; white-space: nowrap; padding: 5px 9px; border-radius: 6px; border: 1px solid {{t.chip}}; background: {{t.raised}}; font-size: 11px; color: {{t.strong}}">Annuler <span style="color: {{t.sec}}">CTRL+Z</span></span></span>
+      <button type="button" aria-label="Rétablir, CTRL+Y" style="{{iconeOff}}">↷</button>
+      <span style="flex: 1"></span>
+      <button type="button" class="cp-focus" style="{{btn}}">Actions ▾</button>
+    </div>
+    <div role="menu" aria-label="Actions" style="position: absolute; top: 52px; right: 20px; width: 262px; box-sizing: border-box; padding: 5px; border-radius: 8px; border: 1px solid {{t.chip}}; background: {{t.card}}; box-shadow: 0 18px 40px rgba(0,0,0,0.35); display: flex; flex-direction: column">
+      <sc-for list="{{menu}}" as="m" hint-placeholder-count="11"><div role="menuitem" aria-disabled="{{m.off}}" style="height: 30px; display: flex; align-items: center; padding: 0 9px; border-radius: 6px; font-size: 13px; color: {{m.c}}; box-shadow: {{m.anneau}}">{{m.n}}</div></sc-for>
+    </div>
+    <div role="note" style="position: absolute; top: 87px; right: 291px; width: 262px; box-sizing: border-box; padding: 9px 11px; border-radius: 8px; border: 1px solid {{t.chip}}; background: {{t.raised}}; font-size: 13px; line-height: 1.5; color: {{t.body}}">Sélectionner d'abord une réplique.</div>
+  </div>
+  </sc-if>
+
+  <!-- ─────────── Erreurs : cause et geste ─────────── -->
+  <sc-if value="{{erreurs}}" hint-placeholder-val="{{false}}">
+  <div data-capture="erreurs" style="display: grid; grid-template-columns: 460px 460px; gap: 20px; width: 940px">
+    <section aria-label="Contexte" style="{{boite}}">
+      <span class="cp-lab" style="color: {{t.sec}}">CONTEXTE</span>
+      <div role="alert" style="{{panne}}"><span style="flex: 1">Aperçu indisponible : le serveur n'a pas répondu à temps.</span><button type="button" class="cp-focus" style="{{btn}}">Réessayer</button></div>
+    </section>
+    <section aria-label="Lot" style="{{boite}}">
+      <span class="cp-lab" style="color: {{t.sec}}">LOT — ESTIMATION</span>
+      <div role="alert" style="{{panne}}"><span style="flex: 1">Estimation indisponible : serveur injoignable.</span><button type="button" class="cp-focus" style="{{btn}}">Réessayer</button></div>
+    </section>
+    <section aria-label="Export refusé" style="{{boite}}">
+      <span class="cp-lab" style="color: {{t.sec}}">EXPORT UNITY — REFUSÉ · <span style="color: {{t.err}}">2 ERREURS</span></span>
+      <sc-for list="{{refus}}" as="r" hint-placeholder-count="2">
+        <div style="display: flex; align-items: center; gap: 9px; padding: 9px 0; border-top: 1px solid {{t.hair}}"><span style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px"><span style="font-size: 13px; line-height: 1.45; color: {{t.body}}">{{r.n}}</span><span style="font-size: 12px; color: {{t.sec}}">{{r.o}}</span></span><button type="button" class="cp-focus" style="border: none; background: transparent; padding: 0; min-height: 24px; font-size: 12.5px; color: {{t.accText}}">aller à</button></div>
+      </sc-for>
+      <button type="button" class="cp-focus" style="{{btn}}">Vérifier l'export Unity</button>
+    </section>
+    <section aria-label="Export impossible" style="{{boite}}">
+      <span class="cp-lab" style="color: {{t.sec}}">EXPORT UNITY — IMPOSSIBLE</span>
+      <div role="alert" style="{{panne}}"><span style="flex: 1">Export impossible : le serveur n'accède plus au dossier des scènes. Si l'erreur revient, prévenir l'administrateur.</span><button type="button" class="cp-focus" style="{{btn}}">Réessayer</button></div>
+    </section>
+  </div>
+  </sc-if>
+
+  <span class="cp-mono" style="position: absolute; left: 20px; bottom: 14px; font-size: 10px; letter-spacing: 0.05em; color: {{t.sec}}">{{pied}}</span>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"etat":{"editor":"enum","options":["mecaniques","contexte","actions","erreurs","telephone"],"default":"mecaniques"},"theme":{"editor":"enum","options":["nuit","papier"],"default":"nuit"},"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const T = {
+      nuit: { app: '#17171b', card: '#1f1f26', input: '#1c1c22', raised: '#2a2a33', hair: 'rgba(255,255,255,0.06)', hair2: 'rgba(255,255,255,0.09)', chip: '#4a4a54', strong: '#f2f2f5', body: '#dcdce4', sec: '#9a9aa4', off: '#74747f', accent: '#4f7fff', accText: '#8fb0ff', ctrl: '#2e2e36', inputB: '#6a6a78', err: '#ff6b6b', fond: '#101013' },
+      papier: { app: '#f5f2ea', card: '#fbfaf6', input: '#f5f2ea', raised: '#ebe6da', hair: 'rgba(28,25,20,0.08)', hair2: 'rgba(28,25,20,0.13)', chip: '#b9b2a2', strong: '#1b1916', body: '#2c2924', sec: '#5c574d', off: '#8b8577', accent: '#2f5bd3', accText: '#2a52c0', ctrl: '#d6d0c3', inputB: '#8a8373', err: '#b3261e', fond: '#e9e4d8' }
+    };
+    const t = T[this.props.theme] || T.nuit;
+    const e = this.props.etat || 'mecaniques';
+    const tel = e === 'telephone';
+    const rang = (n, v, g, o) => {
+      const x = o || {};
+      return { n: n, v: v, g: g, aide: x.aide !== false, aideNom: 'Aide : ' + n, ouvert: Boolean(x.def), def: x.def || '', lien: x.lien ? 'Aide : ' + x.lien + ' ↗' : '',
+        cls: x.champ || x.mono ? 'cp-mono' : '', fs: x.champ || x.mono ? '11px' : '12.5px', bord: x.champ ? '1px solid ' + t.inputB : 'none', fond: x.champ ? t.input : 'transparent', pad: x.champ ? '6px 9px' : '0',
+        qb: x.def ? t.accText : t.inputB, qc: x.def ? t.accText : t.sec, anneau: x.def ? '2px solid ' + t.accent : 'none' };
+    };
+    const flags = 'Conditions, effets et flags';
+    const replique = { id: 'flag', nom: 'Mécaniques de la réplique', titre: tel ? 'MÉCANIQUES — OUVERTURE' : 'MÉCANIQUES — RÉPLIQUE, OUVERTURE', w: tel ? '343px' : '380px', pied: 'ENREGISTRÉ AU FIL DE LA SAISIE', rangs: [
+      rang("Condition d'entrée", 'toujours atteignable', '+ ajouter'),
+      rang('Flag posé', 'CADRAN_EMPORTE', 'retirer', { champ: true, def: 'Flag mis à vrai quand la réplique est jouée. Pour un compteur ou un flag à états, utiliser un effet de réponse.', lien: flags })
+    ] };
+    const reponse = { id: 'respect', nom: 'Mécaniques de la réponse', titre: 'MÉCANIQUES — RÉPONSE 01, OUVERTURE', w: '380px', pied: 'ENREGISTRÉ AU FIL DE LA SAISIE', rangs: [
+      rang('Test', 'aucun', '+ ajouter'),
+      rang('Trait requis', 'Empathique ≥ 5', 'modifier', { mono: true }),
+      rang('Respect', '+1', 'modifier', { mono: true, def: "Confiance du PJ possédé envers l'Éthérée, modifiée quand la réponse est choisie. ±1 : petit écart ; ±2 à ±3 : marquant ; ±5 : rare.", lien: 'Trait requis, respect et influence' }),
+      rang('Influence', 'aucune', '+ ajouter'),
+      rang('Condition', 'toujours visible', '+ ajouter'),
+      rang('Effets', 'aucun', '+ ajouter', { aide: false })
+    ] };
+    const condition = { id: 'type', nom: "Condition d'entrée", titre: "CONDITION D'ENTRÉE — MODIFIER", w: '380px', pied: 'ENREGISTRÉ AU FIL DE LA SAISIE', rangs: [
+      rang('Type', 'Flag à états ▾', '', { champ: true, def: 'Un état parmi une liste fixe (exemple : une étape de quête).', lien: 'Types de flag' }),
+      rang('Flag', 'QUETE_DU_PASSEUR', '', { champ: true, aide: false }),
+      rang('État', '= EN_COURS ▾', '', { champ: true, aide: false })
+    ] };
+    const q = (c, b, f) => 'width: 16px; height: 16px; box-sizing: border-box; flex: none; display: flex; align-items: center; justify-content: center; border-radius: 99px; border: 1px solid ' + b + '; color: ' + c + '; font-size: 10px; letter-spacing: 0' + (f ? '; outline: 2px solid ' + t.accent + '; outline-offset: 2px' : '');
+    const seg = 'height: 26px; box-sizing: border-box; display: flex; align-items: center; padding: 0 11px; border: 1px solid ' + t.ctrl + '; border-radius: 6px; ';
+    const btn = 'height: 30px; flex: none; align-self: flex-start; padding: 0 12px; border-radius: 6px; border: 1px solid ' + t.chip + '; background: transparent; font-size: 12.5px; color: ' + t.body;
+    const icone = 'width: 28px; height: 28px; padding: 0; border-radius: 6px; border: 1px solid ' + t.ctrl + '; background: transparent; font-size: 14px; ';
+    const off = ['Générer nœud'];
+    return {
+      t: t, w: tel ? '375px' : '1440px', pad: tel ? '16px' : '34px', fond: t.fond, cible: tel ? '44px' : '24px', lienH: tel ? '44px' : '24px', fermer: tel ? 'Fermer' : 'ÉCHAP',
+      meca: e === 'mecaniques' || tel, contexte: e === 'contexte', actions: e === 'actions', erreurs: e === 'erreurs',
+      panneaux: tel ? [replique] : [replique, reponse, condition],
+      pied: tel ? 'EXEMPLE (SCÈNE INVENTÉE)' : 'EXEMPLE (SCÈNE ET CHIFFRES INVENTÉS) · ↗ : NOUVEL ONGLET',
+      q: q(t.sec, t.inputB), qo: q(t.accText, t.accText), qf: q(t.accText, t.accText, true),
+      sel: 'padding: 5px 9px; border-radius: 6px; border: 1px solid ' + t.inputB + '; background: ' + t.input + '; font-size: 11px',
+      champ: 'height: 30px; box-sizing: border-box; display: flex; align-items: center; padding: 0 9px; border-radius: 6px; border: 1px solid ' + t.inputB + '; background: ' + t.input + '; font-size: 11px',
+      note: 'padding: 9px 11px; border-radius: 6px; border: 1px solid ' + t.hair2 + '; background: ' + t.input + '; display: flex; flex-direction: column; gap: 9px; font-size: 12.5px; line-height: 1.5; color: ' + t.body,
+      blocs: [
+        ['MODÈLE PAR DÉFAUT', 'Celui de MODÈLE dans la barre d’état des scènes et des générations. Il s’applique aussitôt.', 1],
+        ['BUDGET LLM', 'Dépense IA du mois, remise à zéro chaque mois. Génération refusée si la dépense et le coût estimé atteignent le quota.'],
+        ['GÉNÉRATION DES SCÈNES', 'Première réplique, suite, test, lot et régénération d’une scène lisent ces réglages.', 1],
+        ['ORGANISATION DU PROMPT', 'Ordre des champs dans « Prévisualiser le contexte » et dans le calcul d’Optimiser. Les générations de scène utilisent toujours Narratif.'],
+        ['PROMPTS', 'Emplacement des fichiers de prompt sur le serveur. Cliquer sur un chemin pour le copier.'],
+        ['USAGE IA', 'Appels au modèle de toute l’équipe : durée, échecs et coût, par période, modèle et compte.'],
+        ['LOGS DE GÉNÉRATION', 'Prompts envoyés, réponses reçues et coûts d’un dialogue.']
+      ].map((b) => ({ n: b[0], d: b[1], c: b[2] ? t.sec : t.body })),
+      seg: seg + 'color: ' + t.sec, segOn: seg + 'background: ' + t.raised + '; color: ' + t.strong, btn: btn, icone: icone + 'color: ' + t.body, iconeOff: icone + 'color: ' + t.off,
+      menu: ['Nouveau nœud', 'Générer nœud', 'Aller à un nœud (CTRL+J)', 'Exporter en image (PNG/SVG)', 'Export Unity', 'Prévisualiser export', 'Filtres', 'Simulation flow', 'Systèmes de jeu', 'Règles de contexte', 'Renommer une mécanique…', 'Versions de la scène'].map((n) => ({ n: n, off: off.includes(n) ? 'true' : 'false', c: off.includes(n) ? t.off : t.body, anneau: off.includes(n) ? 'inset 0 0 0 2px ' + t.accent : 'none' })),
+      boite: 'box-sizing: border-box; padding: 14px 20px; background: ' + t.app + '; border: 1px solid ' + t.hair2 + '; border-radius: 8px; display: flex; flex-direction: column; gap: 9px',
+      panne: 'display: flex; align-items: center; gap: 14px; font-size: 13px; line-height: 1.5; color: ' + t.err,
+      refus: [{ n: 'Une réponse n’a pas de texte : l’écrire ou la supprimer.', o: 'Ouverture' }, { n: 'Condition non reconnue : « pont ouvert ». Choisir un flag du catalogue.', o: 'Le passeur refuse' }]
+    };
+  }
+}
+</script>
+</body>
+</html>

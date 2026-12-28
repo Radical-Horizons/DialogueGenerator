@@ -11,6 +11,8 @@ import { redesignControl, redesignRadius, redesignText } from '../../theme/redes
 import { useAuthStore } from '../../store/authStore'
 import { selectIsActiveAdmin } from '../../store/authSelectors'
 import { AdminOnlyNote } from '../shared/AdminOnlyNote'
+import { InactiveAction } from '../shared/InactiveAction'
+import { RetryNotice } from '../shared/RetryNotice'
 import { StyledSelect } from '../shared/StyledSelect'
 
 const ENTITY_TYPE_OPTIONS: { value: EntityTypeStr; label: string }[] = [
@@ -90,8 +92,7 @@ const RuleItem = memo(function RuleItem({
       {canChange && (
         <>
           <button
-            aria-label={`Activer/Désactiver ${rule.name}`}
-            title={rule.enabled ? 'Désactiver' : 'Activer'}
+            aria-label={`${rule.enabled ? 'Désactiver' : 'Activer'} ${rule.name}`}
             onClick={onToggle}
             style={iconBtnStyle}
           >
@@ -99,25 +100,22 @@ const RuleItem = memo(function RuleItem({
           </button>
           <button
             aria-label={`Monter ${rule.name}`}
-            title="Monter"
-            onClick={onMoveUp}
-            disabled={isFirst}
+            onClick={isFirst ? undefined : onMoveUp}
+            aria-disabled={isFirst || undefined}
             style={ruleActionStyle(isFirst)}
           >
             ↑
           </button>
           <button
             aria-label={`Descendre ${rule.name}`}
-            title="Descendre"
-            onClick={onMoveDown}
-            disabled={isLast}
+            onClick={isLast ? undefined : onMoveDown}
+            aria-disabled={isLast || undefined}
             style={ruleActionStyle(isLast)}
           >
             ↓
           </button>
           <button
             aria-label={`Supprimer ${rule.name}`}
-            title="Supprimer"
             onClick={onDelete}
             style={{ ...iconBtnStyle, color: theme.state.error.color }}
           >
@@ -216,6 +214,7 @@ export function ContextRulesEditor() {
     selectedDialogueType,
     source,
     isLoading,
+    loadError,
     error,
     loadRulesByDialogueType,
     createRule,
@@ -344,14 +343,22 @@ export function ContextRulesEditor() {
         </p>
       </details>
 
+      {loadError && (
+        <RetryNotice
+          message={loadError}
+          onRetry={() => void loadRulesByDialogueType(selectedDialogueType)}
+          busy={isLoading}
+          style={{ padding: '0.3rem 0.5rem' }}
+        />
+      )}
       {error && (
-        <div style={{ padding: '0.3rem 0.5rem', color: theme.state.error.color, fontSize: remSize('small') }}>
+        <div role="alert" style={{ padding: '0.3rem 0.5rem', color: theme.state.error.color, fontSize: remSize('small') }}>
           {error}
         </div>
       )}
 
       {/* Liste des règles */}
-      {isLoading ? (
+      {loadError ? null : isLoading ? (
         <div style={{ padding: '0.4rem 0.5rem', color: theme.text.secondary, fontSize: remSize('small') }}>
           Chargement…
         </div>
@@ -476,14 +483,15 @@ export function ContextRulesEditor() {
           </div>
 
           <div style={{ display: 'flex', gap: '0.4rem' }}>
-            <button
-              aria-label="Sauvegarder"
-              onClick={() => void handleSubmit()}
-              disabled={!isValid}
-              style={{ ...actionBtnStyle, opacity: isValid ? 1 : 0.5, cursor: isValid ? 'pointer' : 'not-allowed' }}
-            >
-              Sauvegarder
-            </button>
+            <InactiveAction reason={isValid ? null : 'Nommer la règle et choisir au moins un type suggéré.'}>
+              <button
+                aria-label="Sauvegarder"
+                onClick={() => void handleSubmit()}
+                style={{ ...actionBtnStyle, opacity: isValid ? 1 : 0.5, cursor: isValid ? 'pointer' : 'not-allowed' }}
+              >
+                Sauvegarder
+              </button>
+            </InactiveAction>
             <button
               onClick={() => { reset(); setShowForm(false) }}
               style={actionBtnStyle}

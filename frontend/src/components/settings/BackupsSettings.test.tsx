@@ -235,7 +235,7 @@ describe('BackupsSettings', () => {
   it('liste injoignable : le dit et se relit', async () => {
     vi.mocked(getSceneBackups).mockRejectedValueOnce(refusal('Panne'))
     renderSection()
-    expect(await screen.findByRole('alert')).toHaveTextContent('Sauvegardes indisponibles : Panne')
+    expect(await screen.findByRole('alert')).toHaveTextContent('Sauvegardes indisponibles : panne.')
     await userEvent.click(screen.getByRole('button', { name: 'Réessayer' }))
     expect(await screen.findByText('ARCHIVES · 1')).toBeInTheDocument()
   })

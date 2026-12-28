@@ -19,6 +19,7 @@ import { listFiches, sceneKeptFiches } from '../../../utils/sceneFicheChoices'
 import type { StaleReason } from '../../../utils/sceneSearchFreshness'
 import { speakerKey } from '../../../utils/sceneDramatis'
 import type { SceneSheet } from '../../../utils/sceneSheet'
+import { InactiveAction } from '../../shared/InactiveAction'
 import { BudgetReachedNotice } from '../../graph/BudgetReachedNotice'
 import { drawerLinkStyle, monoCaps, sectionStyle } from './contextDrawerStyles'
 import { formatEuros } from '../../../utils/formatCurrency'
@@ -28,6 +29,8 @@ const EXPECTED_SECONDS = 10
 
 const INTRO =
   'Un modèle économique lit la fiche de scène et choisit dans le GDD les passages, flags et règles du jeu utiles. Toutes les générations de la scène s’en servent ensuite.'
+
+const NOTHING_TO_SEARCH = 'Rien à chercher : la scène n’a ni brief ni réplique.'
 
 /** Un plafond s'arrondit au-dessus : « AU PLUS » reste vrai. */
 function maxCostLabel(value: number): string {
@@ -222,9 +225,7 @@ export function SceneContextSearch({
       ) : !hasMatter ? (
         <>
           {staleReasons.length > 0 && <StaleNotice reasons={staleReasons} />}
-          <p id="context-search-reason" style={{ ...textStyle, color: redesignText.secondary }}>
-            Rien à chercher : la scène n’a ni brief ni réplique.
-          </p>
+          <p style={{ ...textStyle, color: redesignText.secondary }}>{NOTHING_TO_SEARCH}</p>
         </>
       ) : staleReasons.length > 0 ? (
         <>
@@ -243,28 +244,28 @@ export function SceneContextSearch({
       )}
       <div style={{ display: 'flex', alignItems: 'center', gap: 14, marginTop: 7, minHeight: 28 }}>
         {(run || canRetry) && (
-          <button
-            type="button"
-            data-testid="context-search-action"
-            disabled={disabled}
-            aria-describedby={disabled && !failure ? 'context-search-reason' : undefined}
-            onClick={() => (run ? interrupt() : void start())}
-            style={{
-              height: 28,
-              padding: '0 12px',
-              borderRadius: redesignRadius.control,
-              border: `1px solid ${redesignHairline.keycap}`,
-              background: 'transparent',
-              color: disabled ? redesignText.muted : redesignText.strong,
-              fontFamily: redesignFont.sans,
-              fontSize: '12.5px',
-              fontWeight: 400,
-              whiteSpace: 'nowrap',
-              cursor: disabled ? 'default' : 'pointer',
-            }}
-          >
-            {label}
-          </button>
+          <InactiveAction reason={disabled ? NOTHING_TO_SEARCH : null}>
+            <button
+              type="button"
+              data-testid="context-search-action"
+              onClick={() => (run ? interrupt() : void start())}
+              style={{
+                height: 28,
+                padding: '0 12px',
+                borderRadius: redesignRadius.control,
+                border: `1px solid ${redesignHairline.keycap}`,
+                background: 'transparent',
+                color: disabled ? redesignText.muted : redesignText.strong,
+                fontFamily: redesignFont.sans,
+                fontSize: '12.5px',
+                fontWeight: 400,
+                whiteSpace: 'nowrap',
+                cursor: disabled ? 'default' : 'pointer',
+              }}
+            >
+              {label}
+            </button>
+          </InactiveAction>
         )}
         {!run && canRetry && maxCostEur !== null && (
           <span data-testid="context-search-cost" style={monoCaps(10, '0.06em')}>

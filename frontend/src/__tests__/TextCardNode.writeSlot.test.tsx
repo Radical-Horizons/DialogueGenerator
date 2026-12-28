@@ -321,7 +321,7 @@ describe('TextCardNode — options sur la carte (story 20.11 lot C, board Gestes
   it('« ‹ n/N › » dans l’en-tête, mêmes actions au pied À VALIDER ; parcourir écrit l’option dans la carte', () => {
     renderCard()
     expect(screen.getByTestId('reply-options-counter')).toHaveTextContent('2/2')
-    expect(screen.getByRole('button', { name: 'Option suivante' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Option suivante' })).toHaveAttribute('aria-disabled', 'true')
     const footer = screen.getByTestId('text-card-pending-actions')
     expect(Array.from(footer.querySelectorAll('button')).map((b) => b.textContent)).toEqual([
       'Garder',

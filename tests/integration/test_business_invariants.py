@@ -142,7 +142,7 @@ class TestUnityDialogueBusinessInvariants:
         if num_choices == 0 or num_choices == 1:
             # Cas invalides : doivent lever une erreur
             # 0 choix (liste vide []) est invalide, différent de None (nœud de fin valide)
-            with pytest.raises(ValueError, match="doit avoir entre 2 et 8 choix"):
+            with pytest.raises(ValueError, match="au lieu de 2 à 8"):
                 await unity_service.generate_dialogue_node(
                     llm_client=mock_llm_client,
                     prompt="Test prompt",

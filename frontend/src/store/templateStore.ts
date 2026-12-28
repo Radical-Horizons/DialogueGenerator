@@ -1,7 +1,6 @@
 /**
  * Store Zustand pour la liste et le CRUD des templates custom.
  */
-import { AxiosError } from 'axios'
 import { create } from 'zustand'
 import type { PrebuiltTemplate, Template, TemplateCreate, TemplateUpdate } from '../types/template'
 import {
@@ -11,16 +10,7 @@ import {
   listTemplatesApi,
   updateTemplateApi,
 } from '../api/templates'
-
-function formatTemplateRequestError(actionLabel: string, error: unknown): string {
-  if (error instanceof AxiosError && error.response?.status != null) {
-    return `Échec ${actionLabel} : ${error.response.status}`
-  }
-  if (error instanceof Error) {
-    return error.message
-  }
-  return `Échec ${actionLabel}`
-}
+import { failureMessage } from '../types/errors'
 
 export interface TemplateWriteOutcome {
   warnings: string[]
@@ -33,6 +23,7 @@ interface TemplateStore {
   prebuiltTemplates: PrebuiltTemplate[]
   isLoading: boolean
   prebuiltLoading: boolean
+  /** Liste illisible. Un échec d'écriture est dit par l'écran qui l'a demandée. */
   error: string | null
   prebuiltError: string | null
   loadTemplates: () => Promise<void>
@@ -101,7 +92,7 @@ export const useTemplateStore = create<TemplateStore>((set) => ({
         return
       }
       set({
-        error: formatTemplateRequestError('du chargement des templates', error),
+        error: failureMessage('Templates illisibles', error),
         isLoading: false,
       })
     }
@@ -121,14 +112,14 @@ export const useTemplateStore = create<TemplateStore>((set) => ({
         return
       }
       set({
-        prebuiltError: formatTemplateRequestError('du chargement des templates pré-built', error),
+        prebuiltError: failureMessage('Templates fournis illisibles', error),
         prebuiltLoading: false,
       })
     }
   },
 
   createTemplate: async (templateData: TemplateCreate) => {
-    set({ isLoading: true, error: null })
+    set({ isLoading: true })
     try {
       const created = await createTemplateApi(templateData)
       const { warnings, ...newTemplate } = created
@@ -138,17 +129,13 @@ export const useTemplateStore = create<TemplateStore>((set) => ({
       }))
       return { warnings }
     } catch (error) {
-      const message = formatTemplateRequestError('de la création du template', error)
-      set({
-        error: message,
-        isLoading: false,
-      })
-      throw new Error(message, { cause: error })
+      set({ isLoading: false })
+      throw error
     }
   },
 
   updateTemplate: async (id, updateData) => {
-    set({ isLoading: true, error: null })
+    set({ isLoading: true })
     try {
       const updated = await updateTemplateApi(id, updateData)
       const { warnings, ...template } = updated
@@ -158,17 +145,13 @@ export const useTemplateStore = create<TemplateStore>((set) => ({
       }))
       return { warnings, template }
     } catch (error) {
-      const message = formatTemplateRequestError('de la mise à jour du template', error)
-      set({
-        error: message,
-        isLoading: false,
-      })
-      throw new Error(message, { cause: error })
+      set({ isLoading: false })
+      throw error
     }
   },
 
   deleteTemplate: async (id) => {
-    set({ isLoading: true, error: null })
+    set({ isLoading: true })
     try {
       await deleteTemplateApi(id)
       listRequestSeq += 1
@@ -177,12 +160,8 @@ export const useTemplateStore = create<TemplateStore>((set) => ({
         isLoading: false,
       }))
     } catch (error) {
-      const message = formatTemplateRequestError('de la suppression du template', error)
-      set({
-        error: message,
-        isLoading: false,
-      })
-      throw new Error(message, { cause: error })
+      set({ isLoading: false })
+      throw error
     }
   },
 

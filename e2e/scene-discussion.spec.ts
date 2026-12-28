@@ -68,13 +68,13 @@ test.describe('Discussion avec l’IA', () => {
     const why = opening.getByTestId('why-button')
     await expect(why).toHaveAttribute('data-why', 'on', { timeout: E2E_MS.ui })
 
-    // Réplique écrite à la main : grisé, la raison au clic, aucun tiroir.
+    // Réplique écrite à la main : grisé, la raison au clic (rendue hors du bloc), aucun tiroir.
     const manual = page.getByRole('article', { name: /Réplique À la main de Grish/ })
     const manualWhy = manual.getByTestId('why-button')
     await expect(manualWhy).toHaveAttribute('aria-disabled', 'true')
     // `aria-disabled` : Playwright le tient pour inactif, le clic reste celui de l'auteur.
     await manualWhy.click({ force: true })
-    await expect(manual.getByTestId('why-off-note')).toContainText('AUCUNE GÉNÉRATION RATTACHÉE')
+    await expect(page.getByTestId('inactive-reason')).toContainText('AUCUNE GÉNÉRATION RATTACHÉE')
     await expect(page.getByTestId('scene-discussion-drawer')).toHaveCount(0)
 
     await why.click()

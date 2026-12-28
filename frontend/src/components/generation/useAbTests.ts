@@ -8,7 +8,7 @@ import {
   startAbTestApi,
 } from '../../api/templates'
 import { MAX_TRANSIENT_POLL_FAILURES, isTransientPollError } from '../../store/batchJobPolling'
-import { getErrorMessage } from '../../types/errors'
+import { failureMessage, getErrorMessage } from '../../types/errors'
 import type { ABTestCreateRequest, ABTestHistoryItem, ABTestResult } from '../../types/template'
 import { isAbTestActive } from '../../utils/abTestCharts'
 import { useToast } from '../shared'
@@ -24,6 +24,7 @@ export function useAbTests(isOpen: boolean) {
   const [result, setResult] = useState<ABTestResult | null>(null)
   const [parentResult, setParentResult] = useState<ABTestResult | null>(null)
   const [busy, setBusy] = useState(false)
+  const [historyError, setHistoryError] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   const pollRef = useRef<ReturnType<typeof setInterval> | null>(null)
   const loadSeq = useRef(0)
@@ -43,11 +44,12 @@ export function useAbTests(isOpen: boolean) {
         return
       }
       setHistory(next)
-    } catch {
+      setHistoryError(null)
+    } catch (caught) {
       if (seq !== loadSeq.current) {
         return
       }
-      setError('Impossible de charger l’historique A/B')
+      setHistoryError(failureMessage('Historique A/B illisible', caught))
     }
   }, [])
 
@@ -93,7 +95,7 @@ export function useAbTests(isOpen: boolean) {
           // Serveur qui redémarre : l'essai se relira « interrompu » dès son retour.
           if (isTransientPollError(caught) && failures <= MAX_TRANSIENT_POLL_FAILURES) return
           stopPoll()
-          setError(getErrorMessage(caught, 'Impossible de suivre l’essai'))
+          setError(failureMessage("Suivi de l'essai interrompu", caught))
         }
       })()
     }, 1000)
@@ -107,9 +109,7 @@ export function useAbTests(isOpen: boolean) {
       await loadTest(created.testId)
       startPolling(created.testId)
     } catch (caught) {
-      const message = getErrorMessage(caught)
-      setError(message)
-      toast(message, 'error')
+      setError(getErrorMessage(caught))
     } finally {
       setBusy(false)
     }
@@ -122,8 +122,8 @@ export function useAbTests(isOpen: boolean) {
     try {
       const updated = await patchAbTestFeedbackApi(result.testId, { generationId, thumb })
       setResult(updated)
-    } catch {
-      toast('Impossible d’enregistrer le pouce', 'error')
+    } catch (caught) {
+      toast(failureMessage('Avis non enregistré', caught), 'error')
     }
   }
 
@@ -136,8 +136,8 @@ export function useAbTests(isOpen: boolean) {
       const created = await rerunAbTestApi(result.testId)
       await loadTest(created.testId)
       startPolling(created.testId)
-    } catch {
-      toast('Impossible de relancer le test', 'error')
+    } catch (caught) {
+      toast(failureMessage('Essai non relancé', caught), 'error')
     } finally {
       setBusy(false)
     }
@@ -145,11 +145,13 @@ export function useAbTests(isOpen: boolean) {
 
   /** Ouvre un essai de l'historique, et le suit s'il tourne encore. */
   const open = async (testId: string) => {
-    const next = await loadTest(testId)
-    if (isAbTestActive(next.status)) {
-      startPolling(testId)
+    try {
+      const next = await loadTest(testId)
+      if (isAbTestActive(next.status)) startPolling(testId)
+    } catch (caught) {
+      toast(failureMessage('Essai non ouvert', caught), 'error')
     }
   }
 
-  return { history, result, parentResult, busy, error, launch, rerun, rate, open }
+  return { history, historyError, loadHistory, result, parentResult, busy, error, launch, rerun, rate, open }
 }

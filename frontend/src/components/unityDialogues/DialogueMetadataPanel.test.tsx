@@ -1,4 +1,5 @@
-import { render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { apiRefusal } from '../../testFixtures/apiErrors'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -97,8 +98,12 @@ describe('DialogueMetadataPanel', () => {
   })
 
   it('affiche une erreur de chargement sans planter', async () => {
-    mockGetMetadata.mockRejectedValueOnce(new Error('Dialogue introuvable'))
+    mockGetMetadata.mockRejectedValueOnce(apiRefusal('Scène introuvable.', { status: 404 }))
     render(<DialogueMetadataPanel documentId="missing" open onClose={() => {}} />)
-    expect(await screen.findByRole('alert')).toHaveTextContent('Dialogue introuvable')
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Métadonnées illisibles : scène introuvable.',
+    )
+    fireEvent.click(screen.getByRole('button', { name: 'Réessayer' }))
+    await waitFor(() => expect(mockGetMetadata).toHaveBeenCalledTimes(2))
   })
 })

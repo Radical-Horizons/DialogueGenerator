@@ -25,7 +25,7 @@ export function isLotForgotten(err: unknown): boolean {
 
 export function pollErrorMessage(err: unknown, fallback: string): string {
   if (isLotForgotten(err)) {
-    return 'Lot introuvable : expiré ou supprimé côté serveur'
+    return "Lot introuvable : le serveur ne le garde qu'une heure. Relancer le lot."
   }
   return getErrorMessage(err, fallback)
 }

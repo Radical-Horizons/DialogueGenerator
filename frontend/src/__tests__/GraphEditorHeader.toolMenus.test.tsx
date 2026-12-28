@@ -3,6 +3,7 @@
  * nœud apparaît dans la zone visible, et « Actions ▾ » ouvre les trois fenêtres ponctuelles
  * (Simulation flow, Systèmes de jeu, Règles de contexte — story 20.15).
  */
+import { expectInactive } from '../testFixtures/inactiveAction'
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
@@ -120,6 +121,7 @@ describe('GraphEditorHeader — menus', () => {
       canEditGraph: false,
       toolbar: makeMockToolbar({ showActionsDropdown: true, setShowContextRulesModal }),
     })
-    expect(screen.getByTestId('btn-context-rules')).toBeDisabled()
+    expectInactive(screen.getByTestId('btn-context-rules'), 'La scène se charge.')
+    expect(setShowContextRulesModal).not.toHaveBeenCalled()
   })
 })

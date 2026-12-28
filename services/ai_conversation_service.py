@@ -249,7 +249,10 @@ class AIConversationService:
         if requested and requested.strip():
             normalized = ModelNames.normalize_model_id(requested.strip())
             if not self._is_available_model(normalized):
-                raise UnknownModelError(f"Modèle inconnu ou non configuré : {requested.strip()!r}")
+                raise UnknownModelError(
+                    f"Modèle « {requested.strip()} » indisponible. "
+                    "En choisir un autre dans Réglages › Modèles."
+                )
             return normalized
         if origin:
             normalized = ModelNames.normalize_model_id(origin)

@@ -162,7 +162,7 @@ class TestGraphNodeOrchestrator:
 
     @pytest.mark.asyncio
     async def test_generate_invalid_choice_index_raises(self, orchestrator, mock_llm_client):
-        with pytest.raises(ValueError, match="Index de choix invalide"):
+        with pytest.raises(ValueError, match="n'existe plus"):
             await orchestrator.generate(
                 llm_client=mock_llm_client,
                 parent_node_id="NODE_P",

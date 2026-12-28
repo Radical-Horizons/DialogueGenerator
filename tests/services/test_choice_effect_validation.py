@@ -8,7 +8,7 @@ from services.choice_effect_validation import (
     parse_and_validate_choice_effects,
     validate_effect_atom_against_catalog,
 )
-from services.flag_catalog_index import definitions_by_id_from_catalog
+from services.flag_catalog_index import CatalogRefusalError, definitions_by_id_from_catalog
 from services.flag_catalog_service import FlagCatalogService
 
 
@@ -31,8 +31,9 @@ def test_validate_bool_effect_wrong_semantic_raises(tmp_path):
 
     atom = SetBoolEffect(kind="set_bool", flagId="C", value=True)
     doc = {}
-    with pytest.raises(ValueError, match="bool"):
+    with pytest.raises(CatalogRefusalError, match="type vrai/faux attendu") as refused:
         validate_effect_atom_against_catalog(atom, defs, doc, "test")
+    assert refused.value.path == "test" and "test" not in str(refused.value)
 
 
 def test_parse_list_round_trip(tmp_path):

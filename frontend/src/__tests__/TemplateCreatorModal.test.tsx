@@ -8,6 +8,7 @@ import { useTemplateStore } from '../store/templateStore'
 import type { TemplateConfiguration } from '../types/template'
 import { DEFAULT_CONTEXT_DROPPING_RULES } from '../utils/contextDroppingOverlay'
 import * as graphAPI from '../api/graph'
+import { apiRefusal } from '../testFixtures/apiErrors'
 
 vi.mock('../store/templateStore')
 
@@ -176,7 +177,7 @@ describe('TemplateCreatorModal', () => {
   })
 
   it('affiche un toast d’erreur et garde le modal ouvert si create échoue', async () => {
-    mockCreateTemplate.mockRejectedValueOnce(new Error('Échec de la création du template : 500'))
+    mockCreateTemplate.mockRejectedValueOnce(apiRefusal('Nom déjà pris.'))
 
     render(
       <TemplateCreatorModal snapshot={snapshot} onClose={mockOnClose} />
@@ -189,7 +190,7 @@ describe('TemplateCreatorModal', () => {
     fireEvent.click(screen.getByTestId('template-modal-create-btn'))
 
     await waitFor(() => {
-      expect(mockToast).toHaveBeenCalledWith('Échec de la création du template : 500', 'error')
+      expect(mockToast).toHaveBeenCalledWith('Template non créé : nom déjà pris.', 'error')
     })
     expect(mockOnClose).not.toHaveBeenCalled()
     expect(screen.getByTestId('template-creator-modal')).toBeInTheDocument()

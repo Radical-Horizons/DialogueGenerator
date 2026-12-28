@@ -10,6 +10,7 @@ import { triggerBlobDownload } from '../../utils/downloadBlob'
 import { consumePendingValidationFocus } from '../../utils/pendingValidationFocus'
 import { USAGE_EMPTY_TEXT } from './UsageDashboard'
 import { renderUsage, setUsageAccount, STATISTICS, usageDay } from './usageTestUtils'
+import { apiRefusal, networkFailure } from '../../testFixtures/apiErrors'
 
 vi.mock('../../api/llmUsage', () => ({ getUsageStatistics: vi.fn(), getUsageHistory: vi.fn(), exportUsage: vi.fn() }))
 vi.mock('../../utils/downloadBlob', () => ({ triggerBlobDownload: vi.fn() }))
@@ -204,10 +205,12 @@ describe('Usage et coûts', () => {
   })
 
   it('une lecture refusée se dit, sans masquer les autres', async () => {
-    vi.mocked(usageAPI.getUsageStatistics).mockRejectedValue(new Error('panne'))
+    vi.mocked(usageAPI.getUsageStatistics).mockRejectedValueOnce(networkFailure())
     renderUsage()
-    expect(await screen.findByRole('alert')).toHaveTextContent('Erreur : panne')
+    expect(await screen.findByRole('alert')).toHaveTextContent('Usage illisible : serveur injoignable.')
     expect(await screen.findByRole('region', { name: 'Budget du mois' })).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Réessayer' }))
+    await waitFor(() => expect(screen.queryByRole('alert')).toBeNull())
   })
 
   it('rien avant : une phrase datée, aucun écart', async () => {
@@ -269,12 +272,12 @@ describe('Usage et coûts', () => {
   })
 
   it('export en échec : dit à l’écran, puis oublié au filtre suivant', async () => {
-    vi.mocked(usageAPI.exportUsage).mockRejectedValue(new Error('panne'))
+    vi.mocked(usageAPI.exportUsage).mockRejectedValue(networkFailure())
     renderUsage()
     const button = screen.getByRole('button', { name: 'Exporter en CSV' })
     await waitFor(() => expect(button).toBeEnabled())
     await userEvent.click(button)
-    expect(await screen.findByRole('alert')).toHaveTextContent('Export impossible : panne')
+    expect(await screen.findByRole('alert')).toHaveTextContent('Export impossible : serveur injoignable.')
     expect(triggerBlobDownload).not.toHaveBeenCalled()
     await userEvent.selectOptions(screen.getByLabelText('MODÈLE'), 'modele-b')
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
@@ -294,17 +297,17 @@ describe('Usage et coûts', () => {
     const button = screen.getByRole('button', { name: 'Exporter en CSV' })
     await waitFor(() => expect(button).toBeEnabled())
     await userEvent.click(button)
-    vi.mocked(usageAPI.getUsageStatistics).mockRejectedValue(new Error('chiffres illisibles'))
+    vi.mocked(usageAPI.getUsageStatistics).mockRejectedValue(apiRefusal('chiffres illisibles'))
     await userEvent.selectOptions(screen.getByLabelText('MODÈLE'), 'modele-b')
-    await screen.findByText('Erreur : chiffres illisibles')
+    await screen.findByText('Usage illisible : chiffres illisibles.')
     return { button, resolve, reject }
   }
 
   it('filtre changé pendant l’export : bouton toujours pris, échec dit', async () => {
     const { button, reject } = await exportThenFilter()
     expect(button).toHaveTextContent('Export en cours…')
-    await act(async () => reject(new Error('panne')))
-    expect(await screen.findByText('Export impossible : panne')).toBeInTheDocument()
+    await act(async () => reject(networkFailure()))
+    expect(await screen.findByText('Export impossible : serveur injoignable.')).toBeInTheDocument()
     expect(usageAPI.exportUsage).toHaveBeenCalledOnce()
   })
 

@@ -33,7 +33,7 @@ _MAX_BATCH_PARENT_COUNT = 100
 _DEFAULT_BATCH_PARENT_COUNT = 10  # seuil job FR88
 
 BUDGET_CHECK_ERROR_MESSAGE = (
-    "Erreur lors de la vérification du budget. La génération a été bloquée pour protéger votre budget."
+    "Budget illisible : rien n'a été lancé. Réessayer ; si l'erreur revient, prévenir l'administrateur."
 )
 
 _HEADER_PROMPT = "x-estimated-prompt-tokens"
@@ -165,7 +165,7 @@ class CostGovernanceMiddleware(BaseHTTPMiddleware):
                 content={
                     "error": {
                         "code": "QUOTA_EXCEEDED",
-                        "message": budget_check.get("warning", "Monthly quota reached"),
+                        "message": budget_check.get("warning", "Budget mensuel atteint."),
                         "details": {
                             "percentage": budget_check["percentage"],
                             "estimated_cost": estimated_cost,

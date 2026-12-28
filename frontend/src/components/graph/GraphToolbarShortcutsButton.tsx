@@ -12,6 +12,7 @@ import {
 import type { GraphToolbarToolsRowProps } from './graphToolbarTypes'
 import { redesignShadow } from '../../theme/redesignTokens'
 import { graphToolbarChrome } from '../../theme/responsiveChrome'
+import { lastInteractionWasKeyboard } from '../../utils/inputModality'
 import { layer } from '../../theme/layers'
 
 export function GraphToolbarShortcutsButton({
@@ -86,6 +87,12 @@ export function GraphToolbarShortcutsButton({
           setShowShortcutsTooltip(true)
         }}
         onMouseLeave={() => scheduleHideShortcutsTooltip()}
+        onFocus={() => {
+          if (!lastInteractionWasKeyboard()) return
+          clearHideShortcutsTooltip()
+          setShowShortcutsTooltip(true)
+        }}
+        onBlur={() => scheduleHideShortcutsTooltip()}
         style={{
           minWidth: graphToolbarChrome.touchMinPx,
           minHeight: graphToolbarChrome.touchMinPx,
@@ -102,7 +109,9 @@ export function GraphToolbarShortcutsButton({
           alignItems: 'center',
           justifyContent: 'center',
         }}
-        title="Raccourcis du graphe"
+        aria-label="Raccourcis du graphe"
+        // Sa bulle liste les raccourcis : pas de seconde bulle avec le nom.
+        data-own-bubble=""
         aria-describedby={showShortcutsTooltip ? 'graph-shortcuts-tooltip' : undefined}
       >
         ?

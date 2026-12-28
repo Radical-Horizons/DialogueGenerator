@@ -24,7 +24,7 @@ export function OptimizationRules({ selections, fontSize }: { selections: Contex
         </StyledSelect>
       </div>
       <div style={{ marginBottom: 6 }}>
-        <label style={ruleLabel}>Seuil avertissement proxy pré-génération (1–100)</label>
+        <label style={ruleLabel}>Avertir sous (% de tokens gardés)</label>
         <input
           type="number"
           min={1}

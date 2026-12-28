@@ -64,7 +64,7 @@ function SceneHealthContent({ onClose, compact, view, cursor, setCursor, onOpenF
         <HealthWarnings view={view} cursor={cursor} setCursor={setCursor} />
         <HealthReview view={view} canFix={canReview} onClose={onClose} />
       </div>
-      <HealthFooter canReview={canReview} onClose={onClose} onOpenFlags={onOpenFlags} />
+      <HealthFooter view={view} canReview={canReview} onClose={onClose} onOpenFlags={onOpenFlags} />
     </>
   )
 }

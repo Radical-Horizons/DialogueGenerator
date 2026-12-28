@@ -29,18 +29,21 @@ import { FICHES_PATH } from '../fiches/gddFichesModel'
 import { AppPageShell } from '../layout/AppPageShell'
 import { profilesHref } from '../profiles/profilesModel'
 import { openScenePaletteUnlessSelection } from '../scene/palette/paletteCommands'
+import { failureMessage } from '../../types/errors'
 import { settingsHref } from '../../utils/settingsModel'
-import { settingsHairline, settingsMonoLabel, settingsOutlineButton } from '../settings/settingsStyles'
+import { settingsHairline, settingsMonoLabel } from '../settings/settingsStyles'
+import { RetryNotice } from '../shared/RetryNotice'
 import { HelpGuideArticle, HelpSummary } from './HelpGuideArticle'
 import { HelpGuideList, HelpGuidesColumn, HelpReturnLink } from './HelpGuidesColumn'
 import { HelpNoResult, HelpResults, HelpSearchBar } from './HelpSearchView'
 import { buildHelpIndex, searchHelp, summarySections } from './helpSearch'
 import { useReadingSection } from './useReadingSection'
+import { useHeldFailure } from '../../hooks/useHeldFailure'
 
 /** Sommaire à droite de l'article ; en dessous, il se déplie au-dessus. */
 const HELP_SUMMARY_RAIL_QUERY = '(min-width: 1280px)'
 
-type GuidesState = { status: 'loading' } | { status: 'ready'; guides: HelpGuide[] } | { status: 'error' }
+type GuidesState = { status: 'loading' } | { status: 'ready'; guides: HelpGuide[] } | { status: 'error'; message: string }
 
 const NO_GUIDES: HelpGuide[] = []
 
@@ -68,11 +71,13 @@ export function HelpPage() {
     setState({ status: 'loading' })
     listHelpGuides()
       .then((guides) => alive && setState({ status: 'ready', guides }))
-      .catch(() => alive && setState({ status: 'error' }))
+      .catch((error: unknown) => alive && setState({ status: 'error', message: failureMessage('Guides illisibles', error) }))
     return () => {
       alive = false
     }
   }, [attempt])
+
+  const failure = useHeldFailure(state.status === 'error' ? state.message : null, state.status === 'loading')
 
   const guides = state.status === 'ready' ? state.guides : NO_GUIDES
   const guide = guides.find((candidate) => candidate.id === guideId) ?? null
@@ -179,21 +184,18 @@ export function HelpPage() {
     )
 
   let content: ReactNode
-  if (state.status === 'loading') {
-    content = <p style={{ ...settingsMonoLabel, margin: 0, padding: stacked ? '20px 16px' : '26px 40px' }}>LECTURE DES GUIDES…</p>
-  } else if (state.status === 'error') {
+  if (failure) {
     content = (
-      <div role="alert" data-testid="help-error" style={{ padding: stacked ? '20px 16px' : '26px 40px', fontSize: '14px', color: redesignText.body }}>
-        <p style={{ margin: '0 0 14px' }}>Guides illisibles.</p>
-        <button
-          type="button"
-          onClick={() => setAttempt((n) => n + 1)}
-          style={{ ...settingsOutlineButton, minHeight: stacked ? TOUCH_TARGET_MIN_PX : 32 }}
-        >
-          Réessayer
-        </button>
-      </div>
+      <RetryNotice
+        testId="help-error"
+        message={failure}
+        onRetry={() => setAttempt((n) => n + 1)}
+        busy={state.status === 'loading'}
+        style={{ padding: stacked ? '20px 16px' : '26px 40px' }}
+      />
     )
+  } else if (state.status !== 'ready') {
+    content = <p style={{ ...settingsMonoLabel, margin: 0, padding: stacked ? '20px 16px' : '26px 40px' }}>LECTURE DES GUIDES…</p>
   } else if (results) {
     content = results.length ? (
       <HelpResults results={results} linkState={linkState} stacked={stacked} />
@@ -203,7 +205,7 @@ export function HelpPage() {
   } else if (!guide) {
     content = (
       <p data-testid="help-missing" style={{ margin: 0, padding: stacked ? '20px 16px' : '26px 40px', fontSize: '14px', color: redesignText.body }}>
-        Guide introuvable.
+        Guide introuvable. En choisir un dans la liste.
       </p>
     )
   } else {

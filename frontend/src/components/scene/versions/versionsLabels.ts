@@ -31,8 +31,7 @@ export const VERSIONS_LABELS = {
   readOnly: 'LECTURE SEULE',
   readOnlyHint: 'Les versions se lisent ; restaurer demande le droit d’écrire dans la scène.',
   loading: 'CHARGEMENT DES VERSIONS…',
-  unavailable: 'VERSIONS INDISPONIBLES',
-  retry: 'RÉESSAYER',
+
   unavailableHint: 'Le journal des versions n’a pas pu être lu : la scène reste ouverte et s’écrit normalement.',
   empty: 'Aucune version encore : la première génération ou la première retouche de la réplique en créera une.',
   prompt: 'Voir le prompt',

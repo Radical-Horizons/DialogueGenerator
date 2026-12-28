@@ -3,22 +3,24 @@
  */
 import { useState } from 'react'
 import { theme } from '../../theme'
+import { RetryNotice } from '../shared/RetryNotice'
 import { GraphToolFloatingShell } from './GraphToolFloatingShell'
 import { SchemaValidationIssueList } from './SchemaValidationIssueList'
 import { UnitySchemaReferencePanel } from './UnitySchemaReferencePanel'
+import type { SchemaPanelFailure } from '../../hooks/useSchemaValidationPanel'
 import type { SchemaValidationIssue } from '../../types/graph'
+import { useHeldFailure } from '../../hooks/useHeldFailure'
 
 interface SchemaValidationPanelProps {
   isOpen: boolean
   isLoading: boolean
   isValid: boolean
-  errors: string[]
-  errorCount: number
+  issues: SchemaValidationIssue[]
   warnings?: SchemaValidationIssue[]
-  structuredErrors?: SchemaValidationIssue[]
+  failure: SchemaPanelFailure | null
   onClose: () => void
-  /** Appelé au clic sur une erreur structurée — focalise le nœud concerné. */
-  onIssueClick?: (issue: SchemaValidationIssue) => void
+  onReveal?: (issue: SchemaValidationIssue) => void
+  whereOf?: (issue: SchemaValidationIssue) => string | null
 }
 
 const SCHEMA_STATUS_STYLES = {
@@ -31,36 +33,23 @@ const SCHEMA_STATUS_STYLES = {
   },
 } as const
 
-function buildStructuredErrors(
-  structuredErrors: SchemaValidationIssue[] | undefined,
-  errors: string[],
-): SchemaValidationIssue[] {
-  if (structuredErrors && structuredErrors.length > 0) {
-    return structuredErrors
-  }
-  return errors.map((message) => ({
-    code: 'validation_error',
-    message,
-    path: '',
-  }))
-}
-
 export function SchemaValidationPanel({
   isOpen,
   isLoading,
   isValid,
-  errors,
-  errorCount,
+  issues,
   warnings = [],
-  structuredErrors,
+  failure,
   onClose,
-  onIssueClick,
+  onReveal,
+  whereOf,
 }: SchemaValidationPanelProps) {
   const [showSchemaReference, setShowSchemaReference] = useState(false)
+  const shownFailure = useHeldFailure(failure, isLoading, isOpen)
 
   if (!isOpen) return null
 
-  const errorIssues = buildStructuredErrors(structuredErrors, errors)
+  const errorCount = issues.length
   const errorSummary =
     errorCount === 1
       ? '1 erreur de schéma détectée'
@@ -87,7 +76,7 @@ export function SchemaValidationPanel({
           padding: '0 4px',
         }}
       >
-        {isLoading && (
+        {isLoading && !shownFailure && (
           <div
             data-testid="schema-loading-indicator"
             style={{ textAlign: 'center', padding: '1rem 0', color: theme.text.secondary }}
@@ -96,7 +85,16 @@ export function SchemaValidationPanel({
           </div>
         )}
 
-        {!isLoading && (
+        {shownFailure && (
+          <RetryNotice
+            testId="schema-failure"
+            message={shownFailure.message}
+            onRetry={shownFailure.onRetry}
+            busy={isLoading}
+          />
+        )}
+
+        {!isLoading && !failure && (
           <>
             <div
               data-testid="schema-status-badge"
@@ -127,12 +125,13 @@ export function SchemaValidationPanel({
               </p>
             )}
 
-            {!isValid && errorIssues.length > 0 && (
+            {!isValid && (
               <SchemaValidationIssueList
                 title={errorSummary}
-                issues={errorIssues}
+                issues={issues}
                 variant="error"
-                onIssueClick={onIssueClick}
+                onReveal={onReveal}
+                whereOf={whereOf}
                 testIdPrefix="schema-error"
               />
             )}

@@ -29,6 +29,7 @@ from api.schemas.dialogue import (
 from api.schemas.unity_export import (
     BatchExportPreviewItemResponse,
     BatchExportPreviewResponse,
+    ExportErrorDetail,
     ExportPreviewResponse,
     ValidateSchemaResponse,
 )
@@ -94,7 +95,7 @@ def _unity_export_errors(request_id: str, subject: str) -> Iterator[None]:
     except UnityExportRefusedError as exc:
         raise ValidationException(
             message=str(exc),
-            details={"validation_errors": exc.errors},
+            details={"validation_errors": exc.errors, "structured_errors": exc.structured_errors},
             request_id=request_id,
         ) from exc
     except ValueError as exc:
@@ -144,7 +145,11 @@ def batch_export_unity_dialogues(
     return BatchExportResponse(
         exported=result.exported,
         failed=[
-            BatchExportFailedItemResponse(id=item.id, errors=item.errors)
+            BatchExportFailedItemResponse(
+                id=item.id,
+                errors=item.errors,
+                structured_errors=[ExportErrorDetail(**error) for error in item.structured_errors],
+            )
             for item in result.failed
         ],
         cancelled=result.cancelled,

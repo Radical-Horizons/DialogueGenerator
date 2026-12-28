@@ -9,12 +9,37 @@ from core.errors import AuthorFacingError
 from services.configuration_service import ConfigurationService
 from services.unity_document_format import to_canonical_document
 
+#: Fichier de scène présent mais abîmé : la seule issue pour l'auteur est la sauvegarde.
+DAMAGED_SCENE_MESSAGE = (
+    "Le fichier de cette scène est abîmé. Récupérer la scène dans Réglages › Sauvegardes."
+)
+
+#: Fichier que le disque refuse de lire, sans qu'on sache s'il est abîmé.
+UNREADABLE_SCENE_MESSAGE = (
+    "Le fichier de cette scène ne se lit pas sur le serveur. "
+    "Réessayer ; si l'erreur revient, prévenir l'administrateur."
+)
+
+
+class ScenesFolderUnavailableError(AuthorFacingError):
+    """Dossier des scènes absent ou inaccessible : une panne du serveur, pas une faute de la scène."""
+
+    def __init__(self, request_id: Optional[str] = None) -> None:
+        """Ne prend que la requête : la panne n'a rien à préciser à l'auteur."""
+        super().__init__(
+            "Le serveur n'accède plus au dossier des scènes. Réessayer dans un instant ; "
+            "si l'erreur revient, prévenir l'administrateur.",
+            status_code=503,
+            code="SCENES_FOLDER_UNAVAILABLE",
+            request_id=request_id,
+        )
+
 
 def resolve_unity_dir(
     config_service: ConfigurationService,
     request_id: Optional[str] = None,
 ) -> Path:
-    """Retourne le répertoire Unity dialogues ou lève une ``AuthorFacingError``.
+    """Retourne le répertoire Unity dialogues.
 
     Args:
         config_service: Service de configuration.
@@ -24,17 +49,11 @@ def resolve_unity_dir(
         Chemin du répertoire Unity dialogues.
 
     Raises:
-        AuthorFacingError: Si le chemin Unity n'est pas configuré.
+        ScenesFolderUnavailableError: Dossier absent ou inaccessible.
     """
     unity_path = config_service.get_unity_dialogues_path()
     if not unity_path:
-        raise AuthorFacingError(
-            "Le chemin Unity dialogues n'est pas configuré.",
-            status_code=422,
-            code="VALIDATION_ERROR",
-            details={"field": "unity_dialogues_path"},
-            request_id=request_id,
-        )
+        raise ScenesFolderUnavailableError(request_id)
     return Path(unity_path)
 
 

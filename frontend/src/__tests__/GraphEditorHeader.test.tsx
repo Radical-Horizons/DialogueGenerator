@@ -4,6 +4,7 @@
  */
 import { fireEvent, screen, within } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { expectInactive } from '../testFixtures/inactiveAction'
 import { useGraphStore } from '../store/graphStore'
 import { makeMockToolbar, renderGraphEditorHeader, signInAs } from './graphEditorHeaderTestUtils'
 import { SCENE_LENS_STORAGE_KEY, useGraphViewStore } from '../store/graphViewStore'
@@ -96,15 +97,21 @@ describe('GraphEditorHeader', () => {
       for (const canvasHidden of [true, false]) {
         const { slot, unmount } = renderGraphEditorHeader({ toolbar, canvasHidden })
         const menu = within(slot).getByRole('menu')
-        expect(within(menu).getByRole('menuitem', { name: 'Nouveau nœud' })).toBeDisabled()
-        expect(within(menu).getByRole('menuitem', { name: 'Générer nœud' })).toBeDisabled()
-        expect(screen.getByRole('button', { name: /Auto-layout/ })).toBeDisabled()
+        for (const name of ['Nouveau nœud', 'Générer nœud']) {
+          expectInactive(
+            within(menu).getByRole('menuitem', { name }),
+            'Le graphe se lit seulement sur téléphone. Écrire depuis le Script.',
+          )
+        }
+        expectInactive(within(menu).getByRole('menuitem', { name: 'Règles de contexte' }), 'Indisponible sur téléphone.')
+        expectInactive(screen.getByRole('button', { name: /Auto-layout/ }), 'Le graphe se lit seulement sur téléphone.')
+        expectInactive(screen.getByRole('button', { name: 'Qualités' }), 'Indisponible sur téléphone.')
         expect(within(slot).getByRole('button', { name: 'Annuler CTRL+Z' })).toBeInTheDocument()
         unmount()
       }
       viewport.setWidth(900)
       const { slot } = renderGraphEditorHeader({ toolbar, canvasHidden: true })
-      expect(within(within(slot).getByRole('menu')).getByRole('menuitem', { name: 'Nouveau nœud' })).toBeEnabled()
+      expect(within(within(slot).getByRole('menu')).getByRole('menuitem', { name: 'Nouveau nœud' })).not.toHaveAttribute('aria-disabled')
     } finally {
       viewport.restore()
     }

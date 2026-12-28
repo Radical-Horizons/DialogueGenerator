@@ -37,6 +37,7 @@ import {
 import { countWords } from '../../../utils/sceneWordCount'
 import { lineDiffCounts } from '../../../utils/wordDiff'
 import { LineDiff, LineDiffLegend } from '../../shared/LineDiff'
+import { RetryNotice } from '../../shared/RetryNotice'
 import { speakerColor } from '../script/scriptModel'
 import { drawerLinkStyle, monoCaps } from '../shell/contextDrawerStyles'
 import { useModalDrawer } from '../../../hooks/useModalDrawer'
@@ -45,6 +46,7 @@ import { messageTimeLabel } from '../discussion/discussionLabels'
 import { useDiscussionAccess } from '../discussion/discussionAccess'
 import { useNodeVersions, type NodeVersions } from './useNodeVersions'
 import { VERSIONS_DRAWER_ID, VERSIONS_LABELS as L } from './versionsLabels'
+import { useHeldFailure } from '../../../hooks/useHeldFailure'
 
 export interface VersionsDrawerProps {
   onClose: () => void
@@ -396,6 +398,9 @@ export function VersionsDrawer({ onClose, inertRootRef }: VersionsDrawerProps) {
 
   const nodeId = useDrawerStore((s) => drawerNodeId(s, 'versions'))
   const status = useEditJournalStore((s) => s.status)
+  const failure = useEditJournalStore((s) => s.failure)
+  const journalOf = useEditJournalStore((s) => s.dialogueId)
+  const shownFailure = useHeldFailure(status === 'error' ? failure : null, status === 'loading', journalOf)
   const readOnly = useSceneReadOnly()
   const versions = useNodeVersions(nodeId)
   const nodeData = useGraphStore((s) => (nodeId ? s.nodes.find((n) => n.id === nodeId)?.data : undefined)) as
@@ -427,26 +432,17 @@ export function VersionsDrawer({ onClose, inertRootRef }: VersionsDrawerProps) {
         }
       />
       {nodeId && <PromptRow nodeId={nodeId} />}
-      {status === 'loading' || status === 'idle' ? (
+      {!shownFailure && (status === 'loading' || status === 'idle') ? (
         <p role="status" data-testid="versions-loading" style={statusStyle}>
           {L.loading}
         </p>
-      ) : status === 'error' ? (
-        <div role="alert" data-testid="versions-unavailable" style={{ margin: 20, display: 'flex', flexDirection: 'column', gap: 9 }}>
-          <span style={{ display: 'flex', alignItems: 'baseline', whiteSpace: 'pre', ...monoCaps(10, '0.06em') }}>
-            <span>
-              {L.unavailable}
-              {' · '}
-            </span>
-            <button
-              type="button"
-              data-testid="versions-retry"
-              onClick={() => void useEditJournalStore.getState().retry()}
-              style={{ border: 'none', background: 'transparent', padding: 0, cursor: 'pointer', ...monoCaps(10, '0.06em', redesignAccent.text) }}
-            >
-              {L.retry}
-            </button>
-          </span>
+      ) : shownFailure ? (
+        <div data-testid="versions-unavailable" style={{ margin: 20, display: 'flex', flexDirection: 'column', gap: 9 }}>
+          <RetryNotice
+            message={shownFailure}
+            onRetry={() => void useEditJournalStore.getState().retry()}
+            busy={status === 'loading'}
+          />
           <p style={{ margin: 0, fontSize: '12px', lineHeight: 1.45, color: redesignText.secondary }}>{L.unavailableHint}</p>
         </div>
       ) : !versions || !nodeId ? null : versions.recorded === 0 ? (

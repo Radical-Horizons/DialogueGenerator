@@ -117,7 +117,7 @@ def raise_if_over_budget(
     raise APIException(
         status_code=status.HTTP_429_TOO_MANY_REQUESTS,
         code="QUOTA_EXCEEDED",
-        message=budget_check.get("warning") or "Monthly quota reached",
+        message=budget_check.get("warning") or "Budget mensuel atteint.",
         details={
             "percentage": budget_check["percentage"],
             "estimated_cost": estimated_cost,

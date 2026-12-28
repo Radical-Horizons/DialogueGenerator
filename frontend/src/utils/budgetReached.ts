@@ -3,6 +3,7 @@
  * reprise qu'il annonce.
  */
 import type { BudgetResponse } from '../types/costs'
+import { readApiError } from '../types/errors'
 
 const MONTHS = [
   'janvier',
@@ -32,6 +33,6 @@ export function nextBudgetResetMonth(now: Date): string {
 
 /** Corps d'une réponse 429 du middleware de coûts : `{ error: { code: 'QUOTA_EXCEEDED' } }`. */
 export function isQuotaExceededError(error: unknown): boolean {
-  const response = (error as { response?: { status?: number; data?: { error?: { code?: string } } } })?.response
-  return response?.status === 429 && response.data?.error?.code === 'QUOTA_EXCEEDED'
+  const { status, code } = readApiError(error)
+  return status === 429 && code === 'QUOTA_EXCEEDED'
 }

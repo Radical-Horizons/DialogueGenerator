@@ -182,8 +182,8 @@ export function GraphSearchBar({ onClose }: GraphSearchBarProps) {
       </span>
       <button
         type="button"
-        onClick={handlePrev}
-        disabled={!hasResults}
+        onClick={hasResults ? handlePrev : undefined}
+        aria-disabled={!hasResults}
         aria-label="Résultat précédent"
         style={{
           flexShrink: 0,
@@ -201,8 +201,8 @@ export function GraphSearchBar({ onClose }: GraphSearchBarProps) {
       </button>
       <button
         type="button"
-        onClick={handleNext}
-        disabled={!hasResults}
+        onClick={hasResults ? handleNext : undefined}
+        aria-disabled={!hasResults}
         aria-label="Résultat suivant"
         style={{
           flexShrink: 0,

@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import {
-  extractJsonPathFromMessage,
+
   unityPathToFormField,
   extractValidationIssuesFromApiError,
   type ValidationReportRow,
@@ -11,13 +11,6 @@ const fieldErrorsOf = (validationReport: ValidationReportRow[], unityNodes: Arra
   extractValidationIssuesFromApiError({ response: { status: 400, data: { validationReport } } }, unityNodes).fieldErrors
 
 describe('documentValidationFieldErrors', () => {
-  it('parse path from bracket message', () => {
-    expect(
-      extractJsonPathFromMessage(
-        "Erreur schéma Unity : [nodes.0.choices.0.test] does not match pattern",
-      ),
-    ).toBe('nodes.0.choices.0.test')
-  })
 
   it('maps structured row to form field', () => {
     const nodes = [{ id: 'START' }]
@@ -25,7 +18,7 @@ describe('documentValidationFieldErrors', () => {
       [
         {
           code: 'schema_pattern',
-          message: "Erreur schéma Unity : champ 'test' — invalid",
+          message: 'Le test de la réponse 1 est mal écrit.',
           path: 'nodes.0.choices.0.test',
         },
       ],
@@ -40,20 +33,14 @@ describe('documentValidationFieldErrors', () => {
     expect(unityPathToFormField('nodes.0.consequences.flag')).toBe('consequences.flag')
   })
 
-  it('maps legacy choices too long message without path', () => {
-    const nodes = [{ id: 'START' }]
-    const errors = fieldErrorsOf(
-      [
-        {
-          message:
-            "Erreur schéma Unity : champ 'choices' — [{'choiceId': 'choice_START_0'}] is too long",
-        },
-      ],
-      nodes,
+  it('ne devine jamais le champ depuis le texte : une ligne sans chemin reste une erreur générale', () => {
+    const message = "Erreur schéma Unity : champ 'choices' — trop de réponses"
+    const { fieldErrors, unmappedMessages } = extractValidationIssuesFromApiError(
+      { response: { status: 400, data: { validationReport: [{ message }] } } },
+      [{ id: 'START' }],
     )
-    expect(errors).toHaveLength(1)
-    expect(errors[0].field).toBe('choices')
-    expect(errors[0].message).toContain('Trop de choix')
+    expect(fieldErrors).toEqual([])
+    expect(unmappedMessages).toEqual([message])
   })
 
   it('maps choices array errors to the choices section', () => {
@@ -74,22 +61,16 @@ describe('documentValidationFieldErrors', () => {
     expect(errors[0].message).toContain('maximum 4')
   })
 
-  it('humanizes legacy test regex error for inline display', () => {
-    const nodes = [{ id: 'START' }]
-    const errors = fieldErrorsOf(
-      [
-        {
-          message:
-            "Erreur schéma Unity : champ 'test' — 'Raison+Déplacement silencieux:9' does not match '^[^\\\\s:+]+\\\\+[^\\\\s:+]+:\\\\d+$'",
-          path: 'nodes.0.choices.0.test',
-        },
-      ],
-      nodes,
-    )
-    expect(errors[0].field).toBe('choices.0.test')
-    expect(errors[0].message).toContain('espace')
-    expect(errors[0].message).not.toContain('does not match')
-    expect(errors[0].message.length).toBeLessThan(80)
+  it('reconnaît un test hors format à son code, pas à son texte', () => {
+    const path = 'nodes.0.choices.0.test'
+    const message = 'Le test « Raison+Pas feutrés:9 » contient un espace'
+    const [byCode] = fieldErrorsOf([{ code: 'schema_pattern_test', message, path }], [{ id: 'START' }])
+    const [byText] = fieldErrorsOf([{ message, path }], [{ id: 'START' }])
+    expect(byCode).toMatchObject({
+      field: 'choices.0.test',
+      message: 'Format attendu : Attribut+Compétence:DD, sans espace.',
+    })
+    expect(byText.message).toBe(message)
   })
 
   it('extracts structured_errors from API error envelope', () => {

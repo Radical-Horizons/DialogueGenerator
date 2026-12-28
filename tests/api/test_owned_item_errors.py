@@ -17,8 +17,13 @@ from api.routers.auth import get_current_user
 from services.owned_item_access import ItemAccessForbiddenError
 
 ROUTES = [
-    ("/api/v1/templates", get_template_service, "template", "Template not found"),
-    ("/api/v1/author-profiles", get_author_profile_service, "profile", "Author profile not found"),
+    ("/api/v1/templates", get_template_service, "template", "Template introuvable : il a été supprimé."),
+    (
+        "/api/v1/author-profiles",
+        get_author_profile_service,
+        "profile",
+        "Voix introuvable : elle a été supprimée.",
+    ),
 ]
 
 

@@ -3,9 +3,12 @@
 from __future__ import annotations
 
 import json
+import logging
 from typing import Any, Final
 
 from services.repositories.sqlite.connection import DatabaseConnection
+
+logger = logging.getLogger(__name__)
 
 ALLOWED_USER_SETTING_KEYS: Final[dict[str, frozenset[str]]] = {
     "context": frozenset({"config"}),
@@ -128,6 +131,5 @@ class UserSettingsRepository:
         """Refuse toute clé absente de la liste blanche du namespace."""
         invalid_keys = sorted(set(settings) - ALLOWED_USER_SETTING_KEYS[namespace])
         if invalid_keys:
-            raise UnsupportedUserSettingKeyError(
-                f"Clé(s) de préférences non autorisée(s): {', '.join(invalid_keys)}"
-            )
+            logger.warning("Réglages inconnus dans %s : %s", namespace, ", ".join(invalid_keys))
+            raise UnsupportedUserSettingKeyError("Réglage inconnu du serveur. Recharger la page.")

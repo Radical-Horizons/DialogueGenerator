@@ -1,5 +1,6 @@
 """Tests pour l'endpoint POST /api/v1/unity-dialogues/graph/estimate-cost."""
 import pytest
+from fastapi import HTTPException
 from fastapi.testclient import TestClient
 from unittest.mock import MagicMock
 
@@ -8,8 +9,10 @@ from api.dependencies import (
     get_config_service,
     get_llm_pricing_service,
 )
+from api.routers import graph_cost
 from api.routers.graph_cost import _prompt_cache
 from constants import ModelNames
+from core.errors import AuthorFacingError
 from services.configuration_service import ConfigurationService
 from services.llm_cost_estimation import usd_to_eur
 from services.llm_pricing_service import LLMPricingService
@@ -246,3 +249,28 @@ def test_estimate_cost_counts_intent_notes(client, mock_config_service, valid_es
     mock_config_service.get_llm_setting.return_value = True
     assert _completion_tokens(client, valid_estimate_body) == without + INTENT_NOTE_COMPLETION_TOKENS
     assert _completion_tokens(client, valid_estimate_body, intent_notes=False) == without
+
+
+@pytest.mark.parametrize("route", ["estimate-cost", "prompt-preview"])
+@pytest.mark.parametrize(
+    ("raised", "status_code", "code"),
+    [
+        (HTTPException(status_code=403, detail="Lecture seule en invité."), 403, "AUTHORIZATION_ERROR"),
+        (AuthorFacingError("Scène trop longue.", status_code=422, code="SCENE_TOO_LONG"), 422, "SCENE_TOO_LONG"),
+        (ValueError("contexte de génération non résolu"), 500, "INTERNAL_ERROR"),
+        (RuntimeError("panne"), 500, "INTERNAL_ERROR"),
+    ],
+    ids=["interdit", "cause écrite", "valeur interne", "imprévu"],
+)
+def test_a_written_cause_reaches_the_author(
+    client, valid_estimate_body, monkeypatch, route, raised, status_code, code
+):
+    """Une cause écrite pour l'auteur passe telle quelle ; tout le reste demeure une erreur interne."""
+    monkeypatch.setattr(graph_cost, "build_request_prompt", MagicMock(side_effect=raised))
+
+    response = client.post(f"/api/v1/unity-dialogues/graph/{route}", json=valid_estimate_body)
+
+    error = response.json()["error"]
+    assert (response.status_code, error["code"]) == (status_code, code)
+    if status_code != 500:
+        assert error["message"] == str(raised.detail)

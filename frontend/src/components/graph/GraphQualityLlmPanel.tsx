@@ -16,6 +16,8 @@ import {
 import { GraphQualityLlmHistorySparkline } from './GraphQualityLlmHistorySparkline'
 import { GraphQualityLlmCriteriaList } from './GraphQualityLlmCriteriaList'
 import { GraphToolFloatingShell } from './GraphToolFloatingShell'
+import { InactiveAction } from '../shared/InactiveAction'
+import { EMPTY_SCENE_REASON } from '../../utils/inactiveReasons'
 import { toGraphNodePayloads, toGraphEdgePayloads } from '../../utils/graphPayload'
 
 interface GraphQualityLlmPanelProps {
@@ -56,8 +58,6 @@ export function GraphQualityLlmPanel({ onClose }: GraphQualityLlmPanelProps) {
     }
   }, [nodes, edges])
 
-  const evaluateDisabled = loading || nodes.length === 0
-
   const band = last ? qualityBandForOverallScore(last.overall_score) : null
   const lowSuggestions =
     last && band === 'low'
@@ -82,16 +82,18 @@ export function GraphQualityLlmPanel({ onClose }: GraphQualityLlmPanelProps) {
       <p style={{ margin: '0 0 0.5rem', color: theme.text.secondary, fontSize: '0.8rem' }}>
         {SCORE_VARIANCE_SESSION_REMINDER}
       </p>
-      <button
-        type="button"
-        data-testid="graph-quality-llm-evaluate"
-        disabled={evaluateDisabled}
-        onClick={() => void runEvaluate()}
-        className="dg-btn-primary"
-        style={{ padding: '0.5rem 1rem', borderRadius: 6, marginBottom: '0.75rem' }}
-      >
-        {loading ? 'Évaluation…' : 'Évaluer la qualité'}
-      </button>
+      <InactiveAction reason={!loading && nodes.length === 0 ? EMPTY_SCENE_REASON : null}>
+        <button
+          type="button"
+          data-testid="graph-quality-llm-evaluate"
+          disabled={loading}
+          onClick={() => void runEvaluate()}
+          className="dg-btn-primary"
+          style={{ padding: '0.5rem 1rem', borderRadius: 6, marginBottom: '0.75rem' }}
+        >
+          {loading ? 'Évaluation…' : 'Évaluer la qualité'}
+        </button>
+      </InactiveAction>
       {error ? (
         <div
           role="alert"

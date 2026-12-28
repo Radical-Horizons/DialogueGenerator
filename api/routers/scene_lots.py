@@ -103,7 +103,11 @@ logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/scene-lots", dependencies=[Depends(get_current_user)])
 
-_RESOURCE = "SceneLot"
+_RESOURCE = "Lot"
+
+_SLOTS_CHANGED = (
+    "Des suites ont été écrites entre-temps. Le compte est refait : relancer le lot."
+)
 
 # Raisons d'un emplacement ignoré à la reprise : aucun appel, donc rien de facturé.
 _SKIPPED_ALREADY_WRITTEN = "Emplacement déjà écrit depuis le lancement."
@@ -560,12 +564,12 @@ async def preview_scene_lot(
     """Comptes de chaque portée, emplacements retenus et coût total estimé, sans appel LLM."""
     if request_data.scope in ("choice", "node") and not request_data.parent_node_id:
         raise ValidationException(
-            message="La portée réponse ou réplique demande un parent (parent_node_id).",
+            message="Choisir une réplique pour cette portée.",
             request_id=request_id,
         )
     if request_data.scope == "choice" and request_data.choice_index is None:
         raise ValidationException(
-            message="La portée réponse demande l'index de la réponse (choice_index).",
+            message="Choisir une réponse pour cette portée.",
             request_id=request_id,
         )
     f = request_data.filters
@@ -690,7 +694,10 @@ async def start_scene_lot(
             raise ValidationException(message="Aucun emplacement à écrire.", request_id=request_id)
         if len(keys) > SCENE_LOT_HARD_MAX:
             raise ValidationException(
-                message=f"Maximum {SCENE_LOT_HARD_MAX} emplacements par lot",
+                message=(
+                    f"Lot trop grand : {SCENE_LOT_HARD_MAX} suites au plus. "
+                    "Réduire la portée ou la profondeur."
+                ),
                 details={"count": len(keys)},
                 request_id=request_id,
             )
@@ -698,14 +705,14 @@ async def start_scene_lot(
         closed = [key for key in keys if key not in current]
         if closed:
             raise ValidationException(
-                message="Des emplacements sont déjà écrits ou inconnus : relancez l'aperçu.",
+                message=_SLOTS_CHANGED,
                 details={"closed_keys": closed},
                 request_id=request_id,
             )
         to_run = [current[key] for key in keys if current[key].identity not in busy]
         if not to_run:
             raise ValidationException(
-                message="Ces suites sont déjà en cours de génération : relancez l'aperçu.",
+                message=_SLOTS_CHANGED,
                 request_id=request_id,
             )
         done_count = 0
@@ -715,7 +722,7 @@ async def start_scene_lot(
         spec = _parent_spec(request_data, parent_id, required=True)
         if spec is None:
             raise ValidationException(
-                message="Un parent du lot n'a pas de requête de génération.",
+                message="Le lot n'a pas pu être préparé. Relancer l'estimation.",
                 details={"parent_node_id": parent_id},
                 request_id=request_id,
             )

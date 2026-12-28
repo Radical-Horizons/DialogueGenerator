@@ -1,4 +1,6 @@
 import { act, renderHook } from '@testing-library/react'
+import { networkFailure } from '../../testFixtures/apiErrors'
+import { toastManager } from '../../store/toastStore'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { useGraphStore } from '../../store/graphStore'
 import { useGraphViewStore, type SceneCheckKind } from '../../store/graphViewStore'
@@ -50,4 +52,22 @@ it.each([
   }
   expect(requestRevealGraph).toHaveBeenCalledTimes(1)
   expect(useGraphViewStore.getState().sceneCheckRequest).toBeNull()
+})
+
+it.each([
+  ['cycles', validateGraph],
+  ['lore', validateLoreExplicit],
+] as const)('« %s » en panne : dite, l’ancien résultat ne passe pas pour le nouveau', async (kind, check) => {
+  const show = vi.spyOn(toastManager, 'show')
+  check.mockRejectedValueOnce(networkFailure())
+  renderHook(() =>
+    useSceneCheckRequest({
+      setShowValidationPanel: vi.fn(),
+      setShowQualityLlmPanel: vi.fn(),
+      setShowContextDroppingPanel: vi.fn(),
+    }),
+  )
+  await act(async () => useGraphViewStore.getState().requestSceneCheck(kind))
+  expect(show).toHaveBeenCalledExactlyOnceWith('Vérification impossible : serveur injoignable.', 'error')
+  show.mockRestore()
 })

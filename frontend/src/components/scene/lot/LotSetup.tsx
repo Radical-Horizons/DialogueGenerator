@@ -13,6 +13,8 @@ import {
 } from '../../../theme/redesignTokens'
 import { depthApplies, LOT_LABELS, scopeAvailable, scopeCounts, type LotAnchor } from '../../../utils/sceneLotModel'
 import { groupThousands, pad2 } from '../../../utils/scriptPath'
+import { FieldHelp } from '../../help/FieldHelp'
+import { InactiveAction } from '../../shared/InactiveAction'
 import { monoCaps } from '../shell/contextDrawerStyles'
 import { LotEstimate } from './LotEstimate'
 
@@ -134,6 +136,7 @@ function SlotFilters() {
   const counts = useSceneLotStore((s) => s.preview?.counts ?? null)
   const setSettings = useSceneLotStore((s) => s.setSettings)
   const depthActive = depthApplies(settings.scope)
+  const depthReason = depthActive ? null : LOT_LABELS.depthReason
   return (
     <>
       <div
@@ -171,19 +174,22 @@ function SlotFilters() {
           )
         })}
         <div style={{ ...optionRow, cursor: 'default', opacity: depthActive ? 1 : 0.55 }}>
-          <input
-            id="lot-depth"
-            type="checkbox"
-            data-testid="lot-depth-toggle"
-            checked={settings.depthOn && depthActive}
-            disabled={!depthActive}
-            onChange={() => setSettings({ depthOn: !settings.depthOn })}
-            style={{ margin: '3px 0 0', accentColor: redesignAccent.base }}
-          />
+          <InactiveAction reason={depthReason}>
+            <input
+              id="lot-depth"
+              type="checkbox"
+              data-testid="lot-depth-toggle"
+              checked={settings.depthOn && depthActive}
+              onChange={() => setSettings({ depthOn: !settings.depthOn })}
+              style={{ margin: '3px 0 0', opacity: 1, accentColor: redesignAccent.base }}
+            />
+          </InactiveAction>
           <span style={{ display: 'flex', flexDirection: 'column', gap: 5, minWidth: 0 }}>
-            <label htmlFor="lot-depth" style={{ fontSize: '13.5px', lineHeight: 1.35, color: redesignText.body, cursor: 'pointer' }}>
-              {LOT_LABELS.depth}
-            </label>
+            <FieldHelp help="depth">
+              <label htmlFor="lot-depth" style={{ fontSize: '13.5px', lineHeight: 1.35, color: redesignText.body, cursor: 'pointer' }}>
+                {LOT_LABELS.depth}
+              </label>
+            </FieldHelp>
             <span style={{ display: 'flex', alignItems: 'center', gap: 9 }}>
               <span
                 role="radiogroup"
@@ -193,29 +199,29 @@ function SlotFilters() {
                 {[0, 1, 2].map((d, i) => {
                   const on = settings.depth === d
                   return (
-                    <button
-                      key={d}
-                      type="button"
-                      role="radio"
-                      aria-checked={on}
-                      aria-label={LOT_LABELS.depthOption(d)}
-                      disabled={!depthActive}
-                      onClick={() => setSettings({ depth: d, depthOn: true })}
-                      style={{
-                        height: 22,
-                        minWidth: 28,
-                        padding: '0 7px',
-                        border: 'none',
-                        borderLeft: i ? `1px solid ${redesignControl.border}` : 'none',
-                        background: on ? redesignSurface.nodeHeader : 'transparent',
-                        color: on ? redesignText.strong : redesignText.secondary,
-                        fontFamily: redesignFont.mono,
-                        fontSize: '10px',
-                        cursor: depthActive ? 'pointer' : 'not-allowed',
-                      }}
-                    >
-                      {d}
-                    </button>
+                    <InactiveAction key={d} reason={depthReason}>
+                      <button
+                        type="button"
+                        role="radio"
+                        aria-checked={on}
+                        aria-label={LOT_LABELS.depthOption(d)}
+                        onClick={() => setSettings({ depth: d, depthOn: true })}
+                        style={{
+                          height: 22,
+                          minWidth: 28,
+                          padding: '0 7px',
+                          border: 'none',
+                          borderLeft: i ? `1px solid ${redesignControl.border}` : 'none',
+                          background: on ? redesignSurface.nodeHeader : 'transparent',
+                          color: on ? redesignText.strong : redesignText.secondary,
+                          fontFamily: redesignFont.mono,
+                          fontSize: '10px',
+                          cursor: depthActive ? 'pointer' : 'not-allowed',
+                        }}
+                      >
+                        {d}
+                      </button>
+                    </InactiveAction>
                   )
                 })}
               </span>

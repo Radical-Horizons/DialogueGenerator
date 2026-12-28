@@ -13,20 +13,18 @@ import { useScenePhone } from './useSceneBinderLayout'
 import { exportGraphToPNG, exportGraphToSVG } from '../utils/graphExport'
 import { useKeyboardShortcuts, type KeyboardShortcut } from './useKeyboardShortcuts'
 import { GRAPH_SHORTCUT_KEYS } from '../utils/graphShortcutKeys'
-import { getErrorMessage } from '../types/errors'
 import type { UseToastFn } from '../store/toastStore'
 import type { GraphLayoutSpacingMode, TextCardLayoutDirection } from '../utils/textCardLayout'
 import { validateSavedDialogue } from '../store/utils/savedDialogueRender'
-import {
-  buildUnityNodeIndexToIdMap,
-  resolveGraphNodeIdFromUnityPath,
-} from '../utils/unityNodeIndexMap'
 import { useSchemaValidationPanel, type SchemaValidationPanelState } from './useSchemaValidationPanel'
 import { useUnityExport } from './useUnityExport'
 import { useUnityExportDownload } from './useUnityExportDownload'
 import { removeNodesWithUndoToast } from './useNodeRemovalToast'
 import type { LastExportDownload } from './useUnityExportDownload'
-import type { SchemaValidationIssue, ExportPreviewResponse } from '../types/graph'
+import type { ExportPreviewResponse } from '../types/graph'
+
+const IMAGE_EXPORT_FAILED_MESSAGE = 'Image non exportée. Réessayer.'
+const GRAPH_NOT_READY_MESSAGE = "Image non exportée : le graphe n'est pas encore affiché. Réessayer."
 
 export interface UseGraphToolbarReturn {
   showAutoLayoutDropdown: boolean
@@ -54,7 +52,6 @@ export interface UseGraphToolbarReturn {
   setShowContextRulesModal: (v: boolean | ((prev: boolean) => boolean)) => void
   schemaValidation: SchemaValidationPanelState
   handleToggleSchemaValidation: () => void
-  handleSchemaIssueClick: (issue: SchemaValidationIssue) => void
   showCostBreakdown: boolean
   setShowCostBreakdown: (v: boolean | ((prev: boolean) => boolean)) => void
   showShortcutsTooltip: boolean
@@ -162,7 +159,7 @@ export function useGraphToolbar(
   const [showFlowSimulationPanel, setShowFlowSimulationPanel] = useState(false)
   const [showGameSystemsIntegrationPanel, setShowGameSystemsIntegrationPanel] = useState(false)
   const [showContextRulesModal, setShowContextRulesModal] = useState(false)
-  const schemaValidation = useSchemaValidationPanel()
+  const schemaValidation = useSchemaValidationPanel(activeDialogueFilename)
   const [showCostBreakdown, setShowCostBreakdown] = useState(false)
   const [showShortcutsTooltip, setShowShortcutsTooltip] = useState(false)
   const [showSearchBar, setShowSearchBar] = useState(false)
@@ -222,7 +219,8 @@ export function useGraphToolbar(
         useGraphStore.getState().applyAutoLayout(direction)
         toast('Layout appliqué', 'success', 2000)
       } catch (err) {
-        toast(`Erreur lors de l'auto-layout: ${getErrorMessage(err)}`, 'error')
+        console.error('Rangement du graphe impossible :', err)
+        toast('Rangement impossible. Réessayer.', 'error')
       }
     },
     [toast]
@@ -230,7 +228,7 @@ export function useGraphToolbar(
 
   const handleOpenExportDialog = useCallback(() => {
     if (!reactFlowInstance || !activeDialogueFilename) {
-      toast('Aucun dialogue sélectionné', 'warning')
+      toast(GRAPH_NOT_READY_MESSAGE, 'warning')
       return
     }
     setShowExportFormatDialog(true)
@@ -238,7 +236,7 @@ export function useGraphToolbar(
 
   const handleExportPNG = useCallback(async () => {
     if (!reactFlowInstance || !activeDialogueFilename) {
-      toast('Aucun dialogue sélectionné', 'warning')
+      toast(GRAPH_NOT_READY_MESSAGE, 'warning')
       return
     }
     try {
@@ -247,13 +245,14 @@ export function useGraphToolbar(
       await exportGraphToPNG(reactFlowInstance, filename, 1.0)
       toast('Export PNG réussi', 'success', 2000)
     } catch (err) {
-      toast(`Erreur lors de l'export PNG: ${getErrorMessage(err)}`, 'error')
+      console.error('Export PNG impossible :', err)
+      toast(IMAGE_EXPORT_FAILED_MESSAGE, 'error')
     }
   }, [reactFlowInstance, activeDialogueFilename, toast])
 
   const handleExportSVG = useCallback(async () => {
     if (!reactFlowInstance || !activeDialogueFilename) {
-      toast('Aucun dialogue sélectionné', 'warning')
+      toast(GRAPH_NOT_READY_MESSAGE, 'warning')
       return
     }
     try {
@@ -262,7 +261,8 @@ export function useGraphToolbar(
       await exportGraphToSVG(reactFlowInstance, filename)
       toast('Export SVG réussi', 'success', 2000)
     } catch (err) {
-      toast(`Erreur lors de l'export SVG: ${getErrorMessage(err)}`, 'error')
+      console.error('Export SVG impossible :', err)
+      toast(IMAGE_EXPORT_FAILED_MESSAGE, 'error')
     }
   }, [reactFlowInstance, activeDialogueFilename, toast])
 
@@ -453,26 +453,6 @@ export function useGraphToolbar(
   const exportDownload = useUnityExportDownload()
   const unityExport = useUnityExport(toast, schemaValidation, exportDownload)
 
-  const handleSchemaIssueClick = useCallback((issue: SchemaValidationIssue) => {
-    if (issue.node_id) {
-      useGraphViewStore.getState().focusNode(issue.node_id)
-      return
-    }
-    const { nodes } = useGraphStore.getState()
-    const unityIndexMap = buildUnityNodeIndexToIdMap(nodes)
-    const graphNodeId = resolveGraphNodeIdFromUnityPath(issue.path ?? undefined, unityIndexMap)
-    if (graphNodeId) {
-      useGraphViewStore.getState().focusNode(graphNodeId)
-      return
-    }
-    const legacyMatch = /\[nodes\.(\d+)/.exec(issue.message)
-    if (!legacyMatch) return
-    const legacyId = unityIndexMap.get(parseInt(legacyMatch[1], 10))
-    if (legacyId) {
-      useGraphViewStore.getState().focusNode(legacyId)
-    }
-  }, [])
-
   return {
     showAutoLayoutDropdown,
     setShowAutoLayoutDropdown,
@@ -498,7 +478,6 @@ export function useGraphToolbar(
     setShowContextRulesModal,
     schemaValidation,
     handleToggleSchemaValidation,
-    handleSchemaIssueClick,
     showCostBreakdown,
     setShowCostBreakdown,
     showShortcutsTooltip,

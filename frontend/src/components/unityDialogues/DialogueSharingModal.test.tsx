@@ -1,6 +1,7 @@
 /**
  * Tests DialogueSharingModal — co-éditeurs et ouverture aux invités.
  */
+import { apiRefusal } from '../../testFixtures/apiErrors'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -124,7 +125,7 @@ describe('DialogueSharingModal', () => {
 
   it("revient à l'état du serveur quand le changement échoue", async () => {
     vi.mocked(dialoguePermissionsAPI.getDialoguePermissions).mockResolvedValue(permissions(true))
-    vi.mocked(dialoguePermissionsAPI.putGuestVisibility).mockRejectedValue(new Error('Panne'))
+    vi.mocked(dialoguePermissionsAPI.putGuestVisibility).mockRejectedValue(apiRefusal('Panne'))
     openModal()
 
     const field = await screen.findByRole('switch', { name: 'Visible par les invités' })

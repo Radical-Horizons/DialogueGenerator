@@ -20,9 +20,18 @@ import {
   formatVisibilityConditionsSummary,
   evaluateVisibilityConditions,
 } from '../../../utils/visibilityConditions'
+import { HELP_TERMS, type HelpTermId } from '../../../utils/helpTerms'
+import { useFieldHelp } from '../../help/useFieldHelp'
 import { useGraphViewStore } from '../../../store/graphViewStore'
 
 type Variant = 'node' | 'choice'
+
+const KIND_HELP: Record<ConditionAtom['kind'], HelpTermId> = {
+  flag_bool: 'flagBool',
+  flag_counter: 'flagCounter',
+  flag_enum: 'flagEnum',
+  reputation: 'reputation',
+}
 const REPUTATION_AXES = ['Admiration', 'Prestige', 'Crainte'] as const
 
 export interface ConditionEditorProps {
@@ -160,25 +169,6 @@ export const ConditionEditor = memo(function ConditionEditor({
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
         <h4 style={{ margin: 0, fontSize: '0.85rem', color: theme.text.primary }}>
           Conditions {variant === 'choice' ? `(choix #${choiceIndex + 1})` : '(nœud)'}
-          <span
-            aria-label="Aide conditions"
-            title="Ces conditions structurées pilotent la visibilité du nœud ou du choix. Les variables globales du dialogue se déclarent dans « Variables et flags »."
-            style={{
-              display: 'inline-flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              width: 16,
-              height: 16,
-              marginLeft: 6,
-              borderRadius: '50%',
-              border: `1px solid ${theme.border.primary}`,
-              color: theme.text.secondary,
-              fontSize: '0.7rem',
-              cursor: 'help',
-            }}
-          >
-            ?
-          </span>
         </h4>
         <button
           type="button"
@@ -382,6 +372,7 @@ const ConditionRow = memo(function ConditionRow({
   // même convention que le `useFieldArray` plus haut.
   const atom = watch(base as 'visibilityConditions.items.0') as ConditionAtom | undefined
   const kind = atom?.kind ?? 'flag_bool'
+  const help = useFieldHelp(KIND_HELP[kind])
 
   return (
     <div
@@ -403,15 +394,17 @@ const ConditionRow = memo(function ConditionRow({
           }}
           style={{ fontSize: '0.75rem', padding: '0.2rem', flex: '0 0 auto' }}
         >
-          <option value="flag_bool">Flag bool</option>
-          <option value="flag_counter">Flag compteur</option>
-          <option value="flag_enum">Flag enum</option>
-          <option value="reputation">Réputation</option>
+          <option value="flag_bool">{HELP_TERMS.flagBool.name}</option>
+          <option value="flag_counter">{HELP_TERMS.flagCounter.name}</option>
+          <option value="flag_enum">{HELP_TERMS.flagEnum.name}</option>
+          <option value="reputation">{HELP_TERMS.reputation.name}</option>
         </select>
+        {help.button}
         <button type="button" onClick={onRemove} style={{ marginLeft: 'auto', fontSize: '0.7rem' }}>
           Retirer
         </button>
       </div>
+      {help.note && <div style={{ marginBottom: 6 }}>{help.note}</div>}
 
       {kind === 'flag_bool' && (
         <>

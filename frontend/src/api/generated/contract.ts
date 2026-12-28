@@ -1,5 +1,5 @@
 // Généré par `npm run api:contract` ; ne pas éditer.
-// Schéma : 0b1ae5293aa4c815
+// Schéma : 05fdc16b8d7f22d4
 
 import type { components } from './schema'
 import type * as M0 from '@/types/template'

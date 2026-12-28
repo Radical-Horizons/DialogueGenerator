@@ -13,6 +13,8 @@ import { GraphContextDroppingCaseList } from './GraphContextDroppingCaseList'
 import { GraphContextDroppingSummary } from './GraphContextDroppingSummary'
 import { ContextDroppingRulesEditor } from './ContextDroppingRulesEditor'
 import { GraphToolFloatingShell } from './GraphToolFloatingShell'
+import { InactiveAction } from '../shared/InactiveAction'
+import { EMPTY_SCENE_REASON } from '../../utils/inactiveReasons'
 import { buildContextDroppingInputLines } from './contextDroppingInputSummary'
 import { toGraphNodePayloads, toGraphEdgePayloads } from '../../utils/graphPayload'
 import { rulesToDetectOptions } from '../../utils/contextDroppingOverlay'
@@ -135,16 +137,18 @@ export function GraphContextDroppingPanel({ onClose }: GraphContextDroppingPanel
         </ul>
       </div>
 
-      <button
-        type="button"
-        data-testid="graph-context-dropping-detect"
-        disabled={loading || nodes.length === 0}
-        onClick={() => void runDetect()}
-        className="dg-btn-primary"
-        style={{ padding: '0.5rem 1rem', borderRadius: 6, marginBottom: '0.75rem' }}
-      >
-        {loading ? 'Analyse…' : 'Détecter context dropping'}
-      </button>
+      <InactiveAction reason={!loading && nodes.length === 0 ? EMPTY_SCENE_REASON : null}>
+        <button
+          type="button"
+          data-testid="graph-context-dropping-detect"
+          disabled={loading}
+          onClick={() => void runDetect()}
+          className="dg-btn-primary"
+          style={{ padding: '0.5rem 1rem', borderRadius: 6, marginBottom: '0.75rem' }}
+        >
+          {loading ? 'Analyse…' : 'Détecter context dropping'}
+        </button>
+      </InactiveAction>
 
       {error ? (
         <div

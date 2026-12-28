@@ -70,20 +70,18 @@ function ReadingTools({ focusActive, onToggleFocus }: { focusActive: boolean; on
       <div style={{ display: 'flex', gap: 5 }}>
         <button
           type="button"
-          aria-label="Réduire le texte"
-          title={`Réduire le texte (${fontSize} PX)`}
-          disabled={atMin}
-          onClick={() => step(-1)}
+          aria-label={`Réduire le texte (${fontSize} PX)`}
+          aria-disabled={atMin || undefined}
+          onClick={() => !atMin && step(-1)}
           style={{ ...readingButtonStyle(size), fontSize: '12px', opacity: atMin ? 0.4 : 1, cursor: atMin ? 'default' : 'pointer' }}
         >
           A−
         </button>
         <button
           type="button"
-          aria-label="Agrandir le texte"
-          title={`Agrandir le texte (${fontSize} PX)`}
-          disabled={atMax}
-          onClick={() => step(1)}
+          aria-label={`Agrandir le texte (${fontSize} PX)`}
+          aria-disabled={atMax || undefined}
+          onClick={() => !atMax && step(1)}
           style={{ ...readingButtonStyle(size), fontSize: '14px', opacity: atMax ? 0.4 : 1, cursor: atMax ? 'default' : 'pointer' }}
         >
           A+

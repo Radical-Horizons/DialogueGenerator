@@ -92,7 +92,7 @@ function PlayGame({ sceneId, crumbSlot, toolsSlot, onOpenInScript, onOpenInGraph
   const { tail } = replay
   const actions = usePlayActions(session, onOpenInScript, onOpenInGraph)
   usePlayKeyboard(tail, actions, compact)
-  const { titleOf, scores, setScore, flags, otherFlags, setFlag, relation, setRelation, traits, setTrait, trace } =
+  const { titleOf, scores, setScore, flags, otherFlags, setFlag, relation, relationUntracked, setRelation, traits, setTrait, trace } =
     usePlayRail(session)
   const simulation = usePlaySimulation(session, titleOf, actions.jump)
 
@@ -134,6 +134,7 @@ function PlayGame({ sceneId, crumbSlot, toolsSlot, onOpenInScript, onOpenInGraph
             flags={flags}
             onFlag={setFlag}
             relation={relation}
+            relationUntracked={relationUntracked}
             onRelation={setRelation}
             playerName={playerName}
             traits={traits}

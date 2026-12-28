@@ -1,6 +1,6 @@
 /**
  * Socle des popovers de mécaniques (story 20.9, board `Graphe`) : réponse (lot A) et réplique
- * (lot B). 340 px, ancré sous le bouton qui l'a ouvert (au-dessus si la place manque), borné à la
+ * (lot B). 380 px, ancré sous le bouton qui l'a ouvert (au-dessus si la place manque), borné à la
  * fenêtre, hors du zoom du canvas (portail dans `body`) ; titre mono, « ÉCHAP », contenu, pied mono.
  *
  * ÉCHAP (même dans un champ, sauf pour fermer une liste de suggestions) ou « ÉCHAP » ferment et
@@ -21,9 +21,11 @@ import { createPortal } from 'react-dom'
 import { redesignFont, redesignNodeBorder, redesignRadius, redesignShadow, redesignSurface, redesignText } from '../../../theme/redesignTokens'
 import { layer } from '../../../theme/layers'
 import { isStoreUndoField, isStoreUndoShortcut, STORE_UNDO_ATTRIBUTE } from '../../../hooks/useKeyboardShortcuts'
-import { mechanicsLinkButtonStyle } from './mechanicChipsModel'
+import { useFieldHelp } from '../../help/useFieldHelp'
+import type { HelpTermId } from '../../../utils/helpTerms'
+import { mechanicsLabelStyle, mechanicsLinkButtonStyle } from './mechanicChipsModel'
 
-export const MECHANICS_POPOVER_WIDTH_PX = 340
+export const MECHANICS_POPOVER_WIDTH_PX = 380
 const ANCHOR_GAP_PX = 9
 const VIEWPORT_MARGIN_PX = 12
 /** Le popover commence un peu à gauche de son bouton (board `Graphe`). */
@@ -38,6 +40,7 @@ export function MechanicsRow({
   mono,
   open,
   empty,
+  help = null,
   onToggle,
   children,
 }: {
@@ -46,12 +49,18 @@ export function MechanicsRow({
   mono: boolean
   open: boolean
   empty: boolean
+  /** « ? » à côté du libellé, définition sous la rangée. */
+  help?: HelpTermId | null
   onToggle: () => void
   children?: ReactNode
 }) {
+  const { button, note } = useFieldHelp(help)
   return (
     <>
-      <span style={{ color: redesignText.secondary }}>{label}</span>
+      <span style={mechanicsLabelStyle}>
+        {label}
+        {button}
+      </span>
       <span
         style={{
           ...(mono && !empty ? monoValue : { color: redesignText.body }),
@@ -70,6 +79,7 @@ export function MechanicsRow({
       >
         {open ? 'replier' : empty ? '+ ajouter' : 'modifier'}
       </button>
+      {note && <div style={{ gridColumn: '1 / -1', minWidth: 0 }}>{note}</div>}
       {open && (
         <div {...{ [STORE_UNDO_ATTRIBUTE]: '' }} style={{ gridColumn: '1 / -1', minWidth: 0 }}>
           {children}

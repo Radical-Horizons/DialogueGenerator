@@ -17,6 +17,7 @@ import {
   type GddImageEntry,
   type GddImageVariant,
 } from '../api/gddImages'
+import { AuthorError } from '../types/errors'
 import { useAppearanceStore } from './appearanceStore'
 
 type IndexStatus = 'idle' | 'loading' | 'ready' | 'error'
@@ -67,7 +68,7 @@ export const useGddImageStore = create<GddImageState>((set, get) => ({
   },
   upload: async (entryId, file, filename) => {
     const key = gddImageKey(entryId)
-    if (!key) throw new Error('Fiche sans identifiant Notion.')
+    if (!key) throw new AuthorError("Cette fiche ne peut pas recevoir d'image : la synchroniser depuis Notion d'abord.")
     const result = await uploadGddImage(key, file, filename)
     const entry: GddImageEntry = { version: result.version, source: result.source }
     set((state) => ({ index: { ...state.index, [key]: entry } }))

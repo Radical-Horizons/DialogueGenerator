@@ -128,12 +128,12 @@ class TestGetNodePrompt:
         )
         assert response.status_code == 404
 
-    def test_get_prompt_422_unity_path_not_configured(
+    def test_get_prompt_503_scenes_folder_unavailable(
         self, client: TestClient, unity_dialogue_file
     ):
         """GIVEN get_unity_dialogues_path retourne None
         WHEN GET /graph/prompt
-        THEN 422."""
+        THEN 503 et le code de la panne."""
         mock_config = MagicMock()
         mock_config.get_unity_dialogues_path.return_value = None
         app.dependency_overrides[get_config_service] = lambda: mock_config
@@ -142,7 +142,8 @@ class TestGetNodePrompt:
                 "/api/v1/unity-dialogues/graph/prompt",
                 params={"dialogue_id": "Test_Dialogue", "node_id": "NODE_START_CHOICE_0"},
             )
-            assert response.status_code == 422
+            assert response.status_code == 503
+            assert response.json()["error"]["code"] == "SCENES_FOLDER_UNAVAILABLE"
         finally:
             app.dependency_overrides.pop(get_config_service, None)
 

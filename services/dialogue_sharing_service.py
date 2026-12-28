@@ -110,9 +110,7 @@ class DialogueSharingService:
             DialogueShareNotFoundError: Scène inconnue.
         """
         if not self._is_manager(document_id, current_user):
-            raise DialogueAccessDeniedError(
-                f"Gestion des partages refusée pour {document_id}"
-            )
+            raise DialogueAccessDeniedError("Seul le propriétaire peut partager cette scène.")
         return self._known_entry(document_id, document_path)
 
     def _is_manager(self, document_id: str, current_user: Mapping[str, object]) -> bool:
@@ -127,7 +125,7 @@ class DialogueSharingService:
         try:
             stat = document_path.stat()
         except FileNotFoundError as exc:
-            raise DialogueShareNotFoundError(f"Scène introuvable : {document_id}") from exc
+            raise DialogueShareNotFoundError("Scène introuvable.") from exc
         return DialogueIndexEntry(
             document_id=document_id,
             owner_id=None,
@@ -179,7 +177,7 @@ class DialogueSharingService:
         capabilities = self._access.capabilities(document_id, current_user)
         if not capabilities.can_read:
             raise DialogueAccessDeniedError(
-                f"Lecture des permissions refusée pour {document_id}"
+                "Seul le propriétaire peut voir les droits de cette scène."
             )
 
         if not entry.owner_id:
@@ -304,9 +302,7 @@ class DialogueSharingService:
         """Révoque le partage d'un co-éditeur."""
         self._managed_entry(document_id, current_user, document_path)
         if not self._shares.delete(document_id, user_id):
-            raise DialogueShareNotFoundError(
-                f"Partage introuvable: {document_id}/{user_id}"
-            )
+            raise DialogueShareNotFoundError("Ce partage a déjà été retiré.")
         if self._audit_log_service is not None:
             self._audit_log_service.log_action(
                 action="dialogue.share.revoked",

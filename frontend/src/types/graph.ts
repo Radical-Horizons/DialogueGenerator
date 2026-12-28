@@ -469,6 +469,8 @@ export interface SchemaValidationIssue {
   message: string
   path?: string | null
   node_id?: string | null
+  /** Scène qui porte l'erreur : rendue par un export refusé, absente du verdict d'une seule scène. */
+  document_id?: string | null
 }
 
 /** Réponse validation schéma JSON Unity (FR48 / Story 4.13, FR51). */

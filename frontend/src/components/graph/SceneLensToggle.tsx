@@ -20,9 +20,9 @@ const lensButtonStyle = (pressed: boolean, height: number): CSSProperties => ({
   cursor: 'pointer',
 })
 
-const LENSES: Array<{ lens: SceneLens; label: string }> = [
+const LENSES: Array<{ lens: SceneLens; label: string; title?: string }> = [
   { lens: 'texte', label: 'TEXTE' },
-  { lens: 'technique', label: 'TECHNIQUE' },
+  { lens: 'technique', label: 'TECHNIQUE', title: 'Affiche identifiants, tags, conditions et effets.' },
 ]
 
 export function SceneLensToggle() {
@@ -46,11 +46,13 @@ export function SceneLensToggle() {
             overflow: 'hidden',
           }}
         >
-          {LENSES.map(({ lens, label }, index) => (
+          {LENSES.map(({ lens, label, title }, index) => (
             <button
               key={lens}
               type="button"
               aria-pressed={current === lens}
+              title={title}
+              aria-description={title}
               onClick={() => setSceneLens(lens)}
               style={{
                 ...lensButtonStyle(current === lens, height),

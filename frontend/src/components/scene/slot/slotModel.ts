@@ -4,8 +4,9 @@
  */
 import { useGraphStore } from '../../../store/graphStore'
 import type { WriteSlotGeneration, WriteSlotTarget } from '../../../store/writeSlot/model'
-import { firstOpenTarget, slotChildPosition } from '../../../store/writeSlot/targets'
+import { choicesOf, firstOpenTarget, slotChildPosition } from '../../../store/writeSlot/targets'
 import { useWriteSlotStore } from '../../../store/writeSlotStore'
+import { isIntendedEnd } from '../../../utils/graphChoiceLabels'
 import { TEXT_CARD_WIDTH, textCardWidth } from '../../../utils/textCardLayout'
 import { TEST_RESULT_EDGE_CONFIG, type TestOutcomeHandle } from '../../../utils/graphEdgeBuilders'
 import { bringCardSpanToWriteTier, bringCardToWriteTier } from '../../graph/enterTextCard'
@@ -33,8 +34,18 @@ export function cardSlotLabel(target: Pick<WriteSlotTarget, 'choiceIndex' | 'out
   return `${outcome ? outcome.shortLabel : 'SUITE'} · RÉP. ${num}`
 }
 
-/** Rien à écrire : ni réponse ouverte, ni issue vide, ni suite libre. */
-export const NOTHING_TO_WRITE_MESSAGE = 'Rien à écrire sur cette réplique'
+/**
+ * Pourquoi « Générer nœud » n'ouvre rien : ni réponse ouverte, ni issue vide, ni suite libre.
+ * `choiceIndex` : la demande vise cette réponse (barre de test), d'autres peuvent rester ouvertes.
+ */
+export function nothingToWriteMessage(nodeId: string, choiceIndex: number | null): string {
+  const { nodes } = useGraphStore.getState()
+  const choices = choicesOf(nodes, nodeId)
+  if (!choices || (choices.length > 0 && choices.every(isIntendedEnd))) return 'Cette réplique termine la scène.'
+  if (choices.length === 0) return 'Cette réplique a déjà une suite.'
+  if (choiceIndex !== null && firstOpenTarget(nodes, nodeId)) return 'Cette réponse a déjà une suite.'
+  return 'Toutes les réponses ont déjà une suite.'
+}
 
 /**
  * « Générer nœud », CTRL+G, « Générer » du menu de carte (lot D) : l'emplacement de la carte sur sa

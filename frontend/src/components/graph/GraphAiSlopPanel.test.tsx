@@ -13,6 +13,7 @@ vi.mock('../../api/graph', () => ({
 }))
 
 import * as graphAPI from '../../api/graph'
+import { apiRefusal } from '../../testFixtures/apiErrors'
 
 function makeResponse(): DetectAiSlopResponse {
   return {
@@ -80,11 +81,11 @@ describe('GraphAiSlopPanel', () => {
 
   it('affiche erreur API', async () => {
     seedStoreOneDialogueNode()
-    vi.mocked(graphAPI.detectAiSlop).mockRejectedValue(new Error('API down'))
+    vi.mocked(graphAPI.detectAiSlop).mockRejectedValue(apiRefusal('Analyse indisponible.', { status: 503 }))
     const user = userEvent.setup()
     render(<GraphAiSlopPanel onClose={() => undefined} />)
     await user.click(screen.getByTestId('graph-ai-slop-detect'))
-    expect(await screen.findByTestId('graph-ai-slop-error')).toHaveTextContent('API down')
+    expect(await screen.findByTestId('graph-ai-slop-error')).toHaveTextContent('Analyse indisponible.')
   })
 
   it('envoie include_repetitions: false quand la case est décochée', async () => {

@@ -72,8 +72,14 @@ function Overlay({
   )
 }
 
-export function DialogueBatchDialogs({ actions }: { actions: DialogueBatchActions }) {
-  const { batch, batchValidation, batchPreview, schemaPanel } = actions
+export function DialogueBatchDialogs({
+  actions,
+  titleOf,
+}: {
+  actions: DialogueBatchActions
+  titleOf: (documentId: string) => string
+}) {
+  const { batch, batchValidation, batchPreview, schemaPanel, openFromValidationReport: openDialogue } = actions
 
   return (
     <>
@@ -81,10 +87,11 @@ export function DialogueBatchDialogs({ actions }: { actions: DialogueBatchAction
         isOpen={schemaPanel.isOpen}
         isLoading={schemaPanel.isLoading}
         isValid={schemaPanel.isValid}
-        errors={schemaPanel.errors}
-        errorCount={schemaPanel.errorCount}
+        issues={schemaPanel.issues}
         warnings={schemaPanel.warnings}
-        structuredErrors={schemaPanel.structuredErrors}
+        failure={schemaPanel.failure}
+        whereOf={(issue) => (issue.document_id ? titleOf(issue.document_id) : null)}
+        onReveal={(issue) => issue.document_id && openDialogue(issue.document_id, issue.node_id ?? undefined)}
         onClose={schemaPanel.close}
       />
       <ExportPreviewModal
@@ -94,6 +101,7 @@ export function DialogueBatchDialogs({ actions }: { actions: DialogueBatchAction
         error={batchPreview.error}
         batchPreview={batchPreview.preview}
         onClose={batchPreview.close}
+        onOpenDialogue={openDialogue}
       />
       {actions.showDownloadOptionsPanel && (
         <Overlay
@@ -117,7 +125,8 @@ export function DialogueBatchDialogs({ actions }: { actions: DialogueBatchAction
           report={batchValidation.report}
           onCancel={batchValidation.cancelBatchValidation}
           onClose={actions.closeValidationReport}
-          onOpenDialogue={actions.openFromValidationReport}
+          onOpenDialogue={openDialogue}
+          titleOf={titleOf}
         />
       )}
       {actions.showExportLogsPanel && (
@@ -134,7 +143,7 @@ export function DialogueBatchDialogs({ actions }: { actions: DialogueBatchAction
             overflow: 'auto',
           }}
         >
-          <ExportLogsPanel onClose={() => actions.setShowExportLogsPanel(false)} />
+          <ExportLogsPanel onClose={() => actions.setShowExportLogsPanel(false)} onOpenDialogue={openDialogue} />
         </Overlay>
       )}
     </>

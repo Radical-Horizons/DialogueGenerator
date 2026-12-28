@@ -258,7 +258,7 @@ export const GraphEditor = memo(function GraphEditor({
               </ReactFlowProvider>
               <SceneFirstSlot />
             </div>
-            <GraphToolPanels toolbar={toolbar} activeDialogueFilename={activeDialogueFilename} />
+            <GraphToolPanels toolbar={toolbar} activeDialogueFilename={activeDialogueFilename} view={sceneView} />
           </div>
         )}
       </div>

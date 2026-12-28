@@ -45,7 +45,8 @@ const OFFLINE_VOLATILE_LABEL = 'HORS LIGNE — NON ENREGISTRÉ'
 const OFFLINE_VOLATILE_DETAIL =
   "Hors ligne : les modifications restent dans cet onglet tant qu'il est ouvert et partiront au retour du réseau."
 
-const ERROR_FALLBACK_DETAIL = "Le serveur a refusé l'enregistrement."
+const ERROR_FALLBACK_DETAIL =
+  "Enregistrement refusé par le serveur. Modifier la scène relance l'enregistrement ; si l'échec revient, prévenir l'administrateur."
 
 /** Coupure réseau : la requête n'a reçu aucune réponse HTTP. */
 export function isNetworkSaveError(error: unknown): boolean {

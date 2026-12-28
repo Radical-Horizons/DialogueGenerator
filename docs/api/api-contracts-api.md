@@ -376,7 +376,7 @@ Download the Unity export copy of a dialogue, normalized on the fly (FR52). `Con
 **Errors:** `422` with `details.validation_errors[]` when the schema refuses the document: nothing is delivered.
 
 ### POST `/dialogues/batch-download`
-Download multiple export copies as ZIP. One refused document refuses the whole archive (`422`), each error prefixed by its dialogue id.
+Download multiple export copies as ZIP. One refused document refuses the whole archive (`422`), each entry of `details.structured_errors[]` carrying its `document_id` and `node_id`.
 
 **Request Body:** `BatchDownloadRequest` — `filenames[]`, `compression`, `filename_strategy` (`preserve` | `slug`, entry names).
 

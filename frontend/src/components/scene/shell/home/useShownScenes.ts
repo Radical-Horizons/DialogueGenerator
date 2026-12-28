@@ -106,6 +106,7 @@ export function useShownScenes(scenes: UnityDialogueMetadata[] | null, withColle
     /** Recherche du serveur en attente : son résultat peut encore ajouter des scènes. */
     searchPending,
     collections,
+    collectionsSettled,
     refreshCollections,
     /** Choix et comptes de la barre « Filtrer et trier », sur toute la liste. */
     filterOptions: { collections, characters, authors, counts },
