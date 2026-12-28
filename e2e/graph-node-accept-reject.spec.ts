@@ -15,6 +15,7 @@ import { test, expect, type APIRequestContext, type Page } from '@playwright/tes
 import { gotoSceneGraphAndWaitForDocument, seedDocumentWithRetry, showCardAtFullZoom, uniqueE2EDocumentId } from './helpers'
 import { completeEvent, draftEvent, mockWriteSlotJobs, singleNodeResult } from './helpers/writeSlotJob'
 import { E2E_MS, E2E_TEST_TIMEOUT_MS } from './timeouts'
+import { toastText } from './helpers/toast'
 
 // 127.0.0.1 pour éviter résolution IPv6 (::1) qui peut donner ECONNREFUSED si l'API n'écoute qu'en IPv4
 const API_BASE = process.env.API_BASE ?? 'http://127.0.0.1:4243'
@@ -142,7 +143,7 @@ test.describe('Graph Node Accept/Reject (Story 1.4)', () => {
     const reject = pendingNode.locator('button:has-text("Rejeter")')
     await expect(reject).toBeVisible({ timeout: E2E_MS.probe })
     await reject.click()
-    await expect(page.locator('text="Nœud rejeté"')).toBeVisible({ timeout: E2E_MS.toast })
+    await expect(toastText(page, 'Nœud rejeté')).toBeVisible({ timeout: E2E_MS.toast })
     await expect(pendingNodes(page)).toHaveCount(0, { timeout: E2E_MS.short })
     await expect(page.locator(`.react-flow__node[data-id="${rejectedId}"]`)).toHaveCount(0)
     await expect.poll(() => canvasNodeCount(page), { timeout: E2E_MS.short }).toBe(countBefore - 1)

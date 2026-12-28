@@ -292,7 +292,7 @@ test.describe('Fenêtres modales : clavier et audit', () => {
     }
   })
 
-  test('mot de passe, collection, validation par lot, template, aperçu Notion', async ({ page, request }) => {
+  test('mot de passe, validation par lot, template, confirmation, aperçu Notion', async ({ page, request }) => {
     await openPage(page, '/scene', (p) => p.getByTestId('scene-home-row'))
     await page.getByRole('button', { name: /^Menu utilisateur/ }).click()
     await page.getByRole('menuitem', { name: 'Changer mon mot de passe' }).click()
@@ -310,6 +310,8 @@ test.describe('Fenêtres modales : clavier et audit', () => {
       await openTemplatesSection(page)
       await templateRow(page, `Template E2E a11y ${id}`).getByRole('button', { name: /diter/ }).first().click()
       await checkWindow(page, 'éditeur de template', modal(page), /diter|Templates|Profils/)
+      await templateRow(page, `Template E2E a11y ${id}`).getByRole('button', { name: /upprimer/ }).first().click()
+      await checkWindow(page, 'confirmation', modal(page), /upprimer/)
     } finally {
       await deleteTemplateViaApi(request, templateId)
     }
