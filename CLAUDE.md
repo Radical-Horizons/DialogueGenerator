@@ -121,7 +121,7 @@ Une seule branche longue, `main`, non protégée sur GitHub (choix assumé) : to
 
 | Moment | Attendu |
 |---|---|
-| Ouvrir une PR vers `main` (**`/pr`**) | **T2** (`npm run test:premerge`, ~7 min) vert avant d'ouvrir + typecheck si le frontend bouge. La CI rejoue T2 et ajoute les e2e. |
+| Ouvrir une PR vers `main` (**`/pr`**) | **T2** (`npm run test:premerge`, ~11 min) vert avant d'ouvrir + typecheck si le frontend bouge. La CI rejoue T2 et ajoute les e2e. |
 | Fusionner | CI de la PR verte ; `ci.yml` rejoue **T3** sur le push `main` |
 | Déployer | **T3** local complet — `.claude/rules/ci_before_push.md` |
 

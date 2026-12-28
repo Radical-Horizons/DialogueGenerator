@@ -6,11 +6,15 @@ paths:
   - "frontend/src/components/unityDialogues/**"
   - "frontend/src/store/sceneHomeStore.ts"
   - "frontend/src/utils/{sceneHomeFilters,sceneResume,dialogueListSort}.ts"
-  - "frontend/src/hooks/{useDialogueBatchActions,useNewScene}.ts"
+  - "frontend/src/hooks/{useDialogueBatchActions,useNewScene,useCopyScene}.ts"
   - "services/dialogue_listing_service.py"
   - "services/unity_dialogue_search_fields.py"
   - "api/routers/unity_dialogues.py"
-  - "e2e/scene-{home,old-links}.spec.ts"
+  - "e2e/scene-{home,old-links,sample}.spec.ts"
+  - "services/sample_scene/**"
+  - "services/{sample_scene_summary,scene_copy_service}.py"
+  - "frontend/src/utils/sampleScene.ts"
+  - "frontend/src/store/sampleSceneStore.ts"
   - "frontend/src/utils/createScene.ts"
 ---
 # Accueil des scènes
@@ -22,3 +26,5 @@ paths:
 - **Alerte de sauvegarde** : `home/HomeBackupAlert`, sous le titre et dans l'état vide, pour l'administrateur seulement (aucune requête sinon) ; règles dans `scene_backups.md`.
 - **Ouverture aux invités** (2026-12-26) : interrupteur « Visible par les invités » dans la fenêtre de partage (`unityDialogues/GuestVisibilityField`), enregistré au clic, liste des scènes relue. À l'Accueil, « OUVERTE AUX INVITÉS » dans la méta de la scène, seulement pour qui peut la refermer (`capabilities.can_delete`). L'invité ne voit que ces scènes, sans collections, réglages, sélection ni menu de ligne ; aucune ouverte : une phrase et « Connexion ». Droits : `guest_first_auth.md`.
 - **Un fichier de scène est un objet** `{schemaVersion, nodes: [...]}`, pas un tableau nu : lu comme un tableau, il rendait `title` à `null` dans tout le listing. Passer par `count_nodes` (`services/unity_dialogue_search_fields.py`).
+- **Scène d'exemple** (story 11.4, board `Exemple`) : `services/sample_scene/` (identifiant réservé `SAMPLE_SCENE_ID`, répété dans `utils/sampleScene.ts`), livrée avec l'app, jamais dans le dossier des scènes. Lecture seule pour tous, administrateur et `DISABLE_AUTH=true` compris (`DialogueAccess.capabilities`, `refuse_sample_scene`). Listing : champ `sample`, à part de `dialogues` et `total`. Route nouvelle qui porte une scène : la ranger dans `tests/api/test_sample_scene_inventory.py`. Texte changé : rejouer `e2e/scene-sample.spec.ts` (toutes les fins).
+- **Copier et Dupliquer** : `SceneCopyService`, `POST /documents/{id}/copy`, appelé par `useCopyScene` (saisie enregistrée d'abord, une copie à la fois). Un champ nouveau posé par une génération s'ajoute à `_GENERATION_NODE_FIELDS` ; un fichier nouveau à côté d'une scène se décide dans la copie.

@@ -22,7 +22,7 @@ Une seule branche longue, `main` : tout y entre par PR, par convention — voir
 
 **T2 vert avant d'ouvrir** — `.claude/rules/branching.md`.
 
-1. `npm run test:premerge` (pytest `not slow` + ESLint + Vitest, ~7 min). Rouge → corriger
+1. `npm run test:premerge` (pytest `not slow` + ESLint + Vitest, ~11 min). Rouge → corriger
    d'abord, ne pas ouvrir la PR en comptant sur la CI.
 2. Si le diff touche `frontend/` : `npm --prefix frontend run typecheck` (absent de `test:premerge`).
 3. Preuve UI si le changement est visible (`.claude/rules/workflow.md`).

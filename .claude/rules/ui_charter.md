@@ -3,8 +3,8 @@ description: "Charte de l'interface — bouton, chiffres, espacements, tokens, r
 paths:
   - "frontend/src/**/*.{tsx,css}"
   - "frontend/src/theme/**"
-  - "frontend/src/hooks/{useKeyboardShortcuts,useNarrowInlineSize,useModalDrawer}.ts"
-  - "frontend/src/utils/menuKeyboard.ts"
+  - "frontend/src/hooks/{useKeyboardShortcuts,useNarrowInlineSize,useModalDrawer,useEscapeLayer}.ts"
+  - "frontend/src/utils/{menuKeyboard,helpTerms,inactiveReasons,errorCodes}.ts"
   - "frontend/src/components/scene/sceneStyles.ts"
 ---
 # Charte de l'interface
@@ -32,7 +32,13 @@ Un écran repris d'une maquette : ouvrir son HTML et relever les valeurs, `docs/
   fenêtre (`ABTreeReading`, chemin en état local) et ne devient éditable que par « Garder comme scène »
   (`createScene({ document, title })`). Les fiches d'une scène viennent de sa fiche seule : la palette ouvre `/fiches`, l'aperçu des Réglages lit `openSceneContext`.
 
+## Textes visibles
+
+Demande de l'auteur (2026-12-25), pour l'écran, les guides et les messages d'erreur : terme usuel, phrase courte, précision entre parenthèses, consigne à l'infinitif, libellé exact du bouton. Ni périphrase ni formule à effet : « (optionnel) », pas « Rien n'est obligatoire ».
+
 ## Composants
+
+- **Comprendre sur place** (story 11.3, board `Comprendre`) : un terme s'explique par `FieldHelp` (« ? », définition dépliée, jamais au survol), texte de `utils/helpTerms.ts` repris mot pour mot dans le guide (`helpTerms.test.ts`). Un contrôle inactif passe par `InactiveAction` (`reason`), jamais par `disabled` seul ; phrases communes dans `utils/inactiveReasons.ts`. Un bouton sans mot visible porte un `aria-label`, pas de `title` (`IconNames.inventory.test.ts`). Un échec réessayable : `RetryNotice` et `failureMessage(quoi, erreur)` ; un code (`utils/errorCodes.ts`), jamais un texte, décide d'un comportement. ÉCHAP d'une couche ouverte sur un popover ou un tiroir : `useEscapeLayer`.
 
 - **Fenêtre ou tiroir modal** : l'élément `aria-modal` va dans `ModalFocusTrap` (`components/shared/`), monté seulement fenêtre ouverte : ÉCHAP ferme sans atteindre ce qui est dessous, TAB reste dedans, le focus revient au bouton. Travail en cours : pas d'`onClose`. Un tiroir appelle `hooks/useModalDrawer.ts`. Jamais d'écouteur ÉCHAP maison. Nouvelle fenêtre : une ligne dans `src/__tests__/modalKeyboard.test.tsx`.
 - **Menu** (`role="menu"`, entrées `menuitem`) : flèches, Début et Fin par `moveMenuFocus` (`utils/menuKeyboard.ts`) ; à l'ouverture le focus va sur la première entrée, ÉCHAP et TAB ferment et le rendent au bouton. Le menu écoute la page seulement ouvert.

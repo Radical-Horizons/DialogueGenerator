@@ -49,9 +49,9 @@ inerte ; `docs.yml` les rejoue sur une PR de documentation seule.
 
 ### Pourquoi T2 avant d'ouvrir la PR
 
-Mesures du 2026-09-30 sur le poste Windows, `npm run test:premerge` : pytest `not slow`
-3 min 58, ESLint quelques secondes, Vitest 2 min 56 — **7 min 06**. C'est le prix d'une
-PR qui arrive verte ; la CI reste le second filet, pas le premier.
+pytest `not slow` part en 8 processus (`--parts 8`) : 3 min 23 le 2026-12-28 pour 5207 tests, contre
+9 à 19 min en un seul pendant l'epic 11. S'y ajoutent ESLint et Vitest. C'est le prix d'une PR qui
+arrive verte ; la CI reste le second filet, pas le premier.
 
 ## Vérifier avant de pousser
 
