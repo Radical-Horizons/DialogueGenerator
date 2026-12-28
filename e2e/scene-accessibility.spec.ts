@@ -15,6 +15,7 @@ import { completeEvent, draftEvent, mockWriteSlotJobs, singleNodeResult } from '
 import { E2E_MS, E2E_TEST_TIMEOUT_MS } from './timeouts'
 
 const API_BASE = process.env.API_BASE ?? 'http://127.0.0.1:4243'
+const SETTINGS_URL = `${API_BASE}/api/v1/users/me/settings/interface`
 const TITLE = 'Lecteur e2e'
 
 const FIXTURE_DOC = {
@@ -106,7 +107,7 @@ test.afterEach(async ({ request }) => {
 test.describe('Audit des écrans', () => {
   test.setTimeout(E2E_TEST_TIMEOUT_MS.graphHeavy)
 
-  test('scène : Accueil, Script, Graphe, Jouer, mode Focus', async ({ page }) => {
+  test('scène : Accueil, Script, Graphe, Jouer', async ({ page }) => {
     await openPage(page, '/scene', (p) => p.getByTestId('scene-home-row'))
     await auditScreen(page, 'accueil')
     await openScript(page)
@@ -119,13 +120,23 @@ test.describe('Audit des écrans', () => {
     await page.keyboard.press('1')
     await expect(page.getByTestId('play-past-line')).toBeVisible()
     await auditScreen(page, 'jouer')
-    // Le mode Focus atténue exprès l'en-tête et les autres répliques ; le contraste élevé supprime cette atténuation.
-    await page.emulateMedia({ contrast: 'more' })
-    await openScript(page)
-    await page.keyboard.press('Control+\\')
-    await expect(page.getByTestId('scene-focus-status')).toBeVisible()
-    await page.waitForTimeout(E2E_MS.viewSettle)
-    await auditScreen(page, 'mode Focus, contraste élevé')
+  })
+
+  // Le mode Focus atténue exprès l'en-tête et les autres répliques ; le contraste élevé supprime cette atténuation.
+  test('mode Focus, contraste élevé', async ({ page, request }) => {
+    const { appearance } = (await (await request.get(SETTINGS_URL)).json()) as { appearance?: Record<string, unknown> }
+    try {
+      // Le choix du compte l'emporte sur le système : le poste peut en avoir gardé un.
+      await request.put(SETTINGS_URL, { data: { appearance: { ...appearance, contrast: 'eleve' } } })
+      await openScript(page)
+      await expect(page.locator('html')).toHaveAttribute('data-contrast', 'eleve')
+      await page.keyboard.press('Control+\\')
+      await expect(page.getByTestId('scene-focus-status')).toBeVisible()
+      await page.waitForTimeout(E2E_MS.viewSettle)
+      await auditScreen(page, 'mode Focus, contraste élevé')
+    } finally {
+      await request.put(SETTINGS_URL, { data: { appearance: appearance ?? { contrast: 'systeme' } } })
+    }
   })
 
   test('Fiches, Réglages, Profils, Usage, Aide, administration, connexion', async ({ page }) => {
