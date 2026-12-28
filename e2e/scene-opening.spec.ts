@@ -111,9 +111,10 @@ test.describe('Première réplique', () => {
 
   test('coût annoncé au-delà du budget restant : l’alerte s’affiche avant tout appel', async ({ page, request }) => {
     const budgetUrl = `${API_BASE}/api/v1/costs/budget`
-    const { quota } = (await (await request.get(budgetUrl)).json()) as { quota: number }
+    const { quota, amount } = (await (await request.get(budgetUrl)).json()) as { quota: number; amount: number }
     try {
-      await request.put(budgetUrl, { data: { quota: 0.0001 } })
+      // Ajouté à la dépense du mois : au-dessous, l'écran dirait « Budget mensuel atteint ».
+      await request.put(budgetUrl, { data: { quota: amount + 0.0001 } })
       await gotoSceneGraphAndWaitForDocument(page, id)
       const slot = slotOf(page)
       await expect(slot.getByTestId('write-slot-estimate')).toContainText(/TOKENS · ≈ .*€/, { timeout: E2E_MS.ui })
@@ -126,7 +127,7 @@ test.describe('Première réplique', () => {
 
   test('écrite par le job d’ouverture, refusée sans job quand le quota ne la couvre pas', async ({ page, request }) => {
     const budgetUrl = `${API_BASE}/api/v1/costs/budget`
-    const { quota } = (await (await request.get(budgetUrl)).json()) as { quota: number }
+    const { quota, amount } = (await (await request.get(budgetUrl)).json()) as { quota: number; amount: number }
     try {
       await gotoSceneGraphAndWaitForDocument(page, id)
       const body = await generate(page)
@@ -134,7 +135,7 @@ test.describe('Première réplique', () => {
       await expect(start(page)).toBeVisible({ timeout: E2E_MS.graphField })
       await expect(slotOf(page)).toHaveCount(0)
 
-      await request.put(budgetUrl, { data: { quota: 0.0001 } })
+      await request.put(budgetUrl, { data: { quota: amount + 0.0001 } })
       const refused = await request.post(`${API_BASE}${OPENING_JOBS}`, { data: body })
       expect(refused.status()).toBe(429)
       const { error } = (await refused.json()) as { error: { code: string; details: { estimated_cost: number } } }

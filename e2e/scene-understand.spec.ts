@@ -270,14 +270,19 @@ test.describe('Comprendre sur place', () => {
       id = uniqueE2EDocumentId('e2e-understand', testInfo)
       await seedDocumentWithRetry(request, API_BASE, id, SCENE)
       await gotoSceneGraphAndWaitForDocument(page, id)
-      const cut = (route: Route) => route.abort('connectionrefused')
-      await page.route(`${GRAPH_API}/scene-lots/preview*`, cut)
+      // L'app relance aussi l'estimation seule : la panne dure jusqu'au clic, sinon elle guérit avant lui.
+      await page.evaluate(() =>
+        document.addEventListener('click', () => document.documentElement.setAttribute('data-e2e-clicked', ''), { capture: true, once: true }),
+      )
+      await page.route(`${GRAPH_API}/scene-lots/preview*`, async (route) => {
+        const clicked = await page.locator('html[data-e2e-clicked]').count()
+        return clicked > 0 ? route.fallback() : route.abort('connectionrefused')
+      })
       await page.keyboard.press('Control+Shift+Enter')
       const drawer = page.getByTestId('scene-lot-drawer')
       const failure = drawer.getByRole('alert').filter({ hasText: 'Estimation' })
       await expect(failure).toContainText('serveur injoignable.', { timeout: E2E_MS.ui })
       await capture(page, 'lot-panne', drawer)
-      await page.unroute(`${GRAPH_API}/scene-lots/preview*`, cut)
       await failure.getByRole('button', { name: 'Réessayer' }).click()
       await expect(drawer.getByTestId('lot-estimate-cost')).toBeVisible({ timeout: E2E_MS.graphLoad })
     })

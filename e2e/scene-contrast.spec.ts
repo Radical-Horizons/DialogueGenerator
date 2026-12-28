@@ -6,7 +6,7 @@
  * Aucun appel LLM. Captures dans `tmp/e2e-contrast/`.
  */
 import path from 'node:path'
-import { test, expect, type Page } from '@playwright/test'
+import { test, expect, type APIRequestContext, type Page } from '@playwright/test'
 
 import { seedDocumentWithRetry, uniqueE2EDocumentId } from './helpers'
 import { contrastFindings, type ContrastThresholds } from './helpers/contrast'
@@ -98,6 +98,8 @@ test.describe('Contraste', () => {
   })
 
   const html = (page: Page) => page.locator('html')
+  const savedContrast = async (request: APIRequestContext) =>
+    ((await (await request.get(SETTINGS_URL)).json()) as { appearance?: { contrast?: string } }).appearance?.contrast
   const sceneUrl = (view: string) => `/scene?scene=${encodeURIComponent(fixtureId)}&vue=${view}`
 
   /** ENTRÉE ouvre la carte et son champ ; ÉCHAP ferme le champ, la carte reste sélectionnée. */
@@ -124,9 +126,7 @@ test.describe('Contraste', () => {
     await expect(html(page)).toHaveAttribute('data-contrast', 'eleve')
     expect(await labelColor()).not.toBe(normal)
     await expect(page.getByText(/ENREGISTRÉ · \d\d:\d\d/)).toBeVisible({ timeout: E2E_MS.ui })
-    await expect
-      .poll(async () => ((await (await request.get(SETTINGS_URL)).json()) as { appearance?: { contrast?: string } }).appearance?.contrast)
-      .toBe('eleve')
+    await expect.poll(() => savedContrast(request)).toBe('eleve')
 
     // Module de l'app coupé : seul le script d'`index.html` a pu poser l'attribut.
     await page.route('**/src/main.tsx*', (route) => route.abort())
@@ -134,7 +134,7 @@ test.describe('Contraste', () => {
     await expect(html(page)).toHaveAttribute('data-contrast', 'eleve')
   })
 
-  test('« Suivre le système » : première image selon le système, stockage illisible compris, puis bascule en direct', async ({ page }) => {
+  test('« Suivre le système » : première image selon le système, stockage illisible compris, puis bascule en direct', async ({ page, request }) => {
     await page.emulateMedia({ contrast: 'more' })
     await page.route('**/src/main.tsx*', (route) => route.abort())
     await page.goto('/reglages?section=apparence', { waitUntil: 'domcontentloaded' })
@@ -161,6 +161,8 @@ test.describe('Contraste', () => {
     await page.getByRole('radiogroup', { name: 'Contraste' }).getByRole('radio', { name: 'Normal' }).click()
     await page.emulateMedia({ contrast: 'more' })
     await expect(html(page)).toHaveAttribute('data-contrast', 'normal')
+    // Enregistrement attendu : arrivé après `afterEach`, il laisserait « Normal » au compte du poste.
+    await expect.poll(() => savedContrast(request)).toBe('normal')
   })
 
   for (const theme of ['nuit', 'papier'] as const) {
