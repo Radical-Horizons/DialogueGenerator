@@ -2,6 +2,7 @@
  * Catalogue GDD de la fiche : chargé par la barre, rechargé quand le GDD change.
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { AppProviders } from '../../testFixtures/AppProviders'
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { SceneSheetBar } from './SceneSheetBar'
 import * as contextAPI from '../../api/context'
@@ -63,7 +64,7 @@ beforeEach(() => {
 
 describe('SceneSheetBar — catalogue GDD', () => {
   it('charge les deux listes, remplit les sélecteurs et recharge quand le GDD change', async () => {
-    render(<SceneSheetBar />)
+    render(<SceneSheetBar />, { wrapper: AppProviders })
     const revision = useGddRevisionStore.getState().revision
     await waitFor(() =>
       expect(useSceneCatalogStore.getState().loadedRevision).toBe(revision),

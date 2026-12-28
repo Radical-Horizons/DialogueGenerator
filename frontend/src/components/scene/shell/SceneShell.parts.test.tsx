@@ -4,6 +4,7 @@
  * un texte payé qui arrive ne se pose plus.
  */
 import { Suspense, useEffect, useLayoutEffect } from 'react'
+import { SAMPLE_LISTING } from '../../../testFixtures/sampleListing'
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
@@ -80,7 +81,7 @@ beforeEach(() => {
     dialogues: [
       { filename: 'forgeron.json', file_path: '', size_bytes: 0, modified_time: '2026-12-02T09:00:00', title: 'Le forgeron', reply_count: 1 },
     ],
-    total: 1,
+    total: 1, sample: SAMPLE_LISTING,
   })
   useAuthStore.setState({ user: { id: 'w', username: 'marc', role: 'writer', is_active: true }, isAuthenticated: true })
   useGraphStore.getState().resetGraph()

@@ -2,6 +2,7 @@
  * Panneau « Qualité LLM » : évaluation juge + rapport + historique session (FR42).
  */
 import { useCallback, useState } from 'react'
+import { useSampleSceneReason } from '../../hooks/useSceneReadOnly'
 import { useGraphStore } from '../../store/graphStore'
 import { theme } from '../../theme'
 import * as graphAPI from '../../api/graph'
@@ -35,6 +36,7 @@ interface HistoryEntry {
 export function GraphQualityLlmPanel({ onClose }: GraphQualityLlmPanelProps) {
   const nodes = useGraphStore((s) => s.nodes)
   const edges = useGraphStore((s) => s.edges)
+  const sampleReason = useSampleSceneReason()
 
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -82,7 +84,7 @@ export function GraphQualityLlmPanel({ onClose }: GraphQualityLlmPanelProps) {
       <p style={{ margin: '0 0 0.5rem', color: theme.text.secondary, fontSize: '0.8rem' }}>
         {SCORE_VARIANCE_SESSION_REMINDER}
       </p>
-      <InactiveAction reason={!loading && nodes.length === 0 ? EMPTY_SCENE_REASON : null}>
+      <InactiveAction reason={sampleReason ?? (!loading && nodes.length === 0 ? EMPTY_SCENE_REASON : null)}>
         <button
           type="button"
           data-testid="graph-quality-llm-evaluate"

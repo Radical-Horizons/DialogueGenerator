@@ -25,6 +25,7 @@ from api.dependencies import (
     get_request_id,
     get_visibility_condition_validation_service,
 )
+from api.authz import require_non_guest_user
 from api.routers.auth import get_current_user
 from api.exceptions import APIException, NotFoundException, ValidationException, InternalServerException
 from api.schemas.documents import (
@@ -39,6 +40,7 @@ from api.schemas.documents import (
     PutEditJournalResponse,
     PutLayoutRequest,
     PutLayoutResponse,
+    CopySceneResponse,
     SceneVersionItem,
     SceneVersionListResponse,
     SceneVersionResponse,
@@ -58,11 +60,17 @@ from services.dialogue_flags_service import DialogueFlagsService
 from services.choice_effect_validation import ChoiceEffectValidationService
 from services.visibility_condition_validation import VisibilityConditionValidationService
 from services.game_systems_social_diagnostics import validate_document_social_systems
-from services.dialogue_access import DialogueAccessDeniedError
+from services.dialogue_access import SAMPLE_SCENE_READ_ONLY, DialogueAccessDeniedError
 from services.document_persistence_service import DocumentPersistenceService
 from services.flag_catalog_index import CatalogRefusalError
 from services.flag_catalog_service import FlagCatalogUnreadableError
-from services.scene_files import DialogueNotFoundError, DialogueRevisionConflictError, SCENE_KEY
+from services.sample_scene import is_sample_scene
+from services.scene_files import (
+    SCENE_KEY,
+    DialogueNotFoundError,
+    DialogueRevisionConflictError,
+    scene_exists,
+)
 from services.unity_document_format import to_canonical_document
 from services.unity_export_rendering import export_refused_message
 from services.unity_persisted_document_io import DAMAGED_SCENE_MESSAGE
@@ -100,13 +108,10 @@ def _with_scene(document: dict, scene: dict | None) -> dict:
 
 def _raise_access_denied(document_id: str) -> NoReturn:
     """Traduit un refus métier en réponse HTTP 403 stable."""
-    raise HTTPException(
-        status_code=status.HTTP_403_FORBIDDEN,
-        detail={
-            "code": "dialogue_access_denied",
-            "document_id": document_id,
-        },
-    )
+    detail = {"code": "dialogue_access_denied", "document_id": document_id}
+    if is_sample_scene(document_id):
+        detail["message"] = SAMPLE_SCENE_READ_ONLY
+    raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=detail)
 
 
 @dataclass(frozen=True)
@@ -174,11 +179,6 @@ def _catalog_refusals(
         except CatalogRefusalError as exc:
             issues.append(_CatalogIssue(field, code, str(exc), exc.path))
     return issues, warnings
-
-
-def _document_exists(base_dir: Path, document_id: str) -> bool:
-    """Indique si le document existe (fichier .json présent)."""
-    return (base_dir / f"{document_id}.json").exists()
 
 
 @router.get(
@@ -259,8 +259,6 @@ def get_layout(
     """
     try:
         doc_base_dir, doc_id = resolve_document_base(document_id, config_service, request_id)
-        if not _document_exists(doc_base_dir, doc_id):
-            raise DialogueNotFoundError(doc_id)
         layout_base_dir, _ = resolve_layout_base(document_id, config_service, request_id)
         persisted = persistence_service.read_layout(
             doc_base_dir,
@@ -322,7 +320,7 @@ def put_layout(
     """
     try:
         doc_base_dir, doc_id = resolve_document_base(document_id, config_service, request_id)
-        if not _document_exists(doc_base_dir, doc_id):
+        if not scene_exists(doc_base_dir, doc_id):
             raise NotFoundException(
                 resource_type="Scène",
                 resource_id=document_id,
@@ -846,7 +844,11 @@ def delete_document(
         raise APIException(
             status_code=status.HTTP_403_FORBIDDEN,
             code="DIALOGUE_DELETE_DENIED",
-            message="Seul le propriétaire de la scène ou un administrateur peut la supprimer.",
+            message=(
+                SAMPLE_SCENE_READ_ONLY
+                if is_sample_scene(document_id)
+                else "Seul le propriétaire de la scène ou un administrateur peut la supprimer."
+            ),
             request_id=request_id,
         ) from e
     except DialogueNotFoundError:
@@ -864,3 +866,40 @@ def delete_document(
             details={"error": str(e)},
             request_id=request_id,
         )
+
+
+@router.post(
+    "/{document_id}/copy",
+    response_model=CopySceneResponse,
+    status_code=status.HTTP_201_CREATED,
+    responses={422: {"description": "Un fichier de la scène est abîmé : rien n'est copié."}},
+)
+def copy_document(
+    document_id: str,
+    config_service: Annotated[ConfigurationService, Depends(get_config_service)],
+    persistence_service: Annotated[
+        DocumentPersistenceService,
+        Depends(get_document_persistence_service),
+    ],
+    current_user: Annotated[dict[str, object], Depends(require_non_guest_user)],
+    request_id: Annotated[str, Depends(get_request_id)],
+) -> CopySceneResponse:
+    """Copie une scène que l'auteur peut écrire, ou la scène d'exemple ; la copie lui appartient.
+
+    Dialogue, fiche de scène et positions sont repris ; ni versions, ni partages, ni coûts.
+    """
+    base_dir, doc_id = resolve_document_base(document_id, config_service, request_id)
+    layout_base_dir, _ = resolve_layout_base(document_id, config_service, request_id)
+    try:
+        copied = persistence_service.copies.copy(base_dir, layout_base_dir, doc_id, current_user)
+    except DialogueAccessDeniedError:
+        _raise_access_denied(document_id)
+    except DialogueNotFoundError as exc:
+        raise NotFoundException(
+            resource_type="Scène", resource_id=document_id, request_id=request_id
+        ) from exc
+    except ValueError as exc:
+        logger.warning("Scène %s non copiée, fichier abîmé (request_id: %s) : %s", doc_id, request_id, exc)
+        raise ValidationException(message=DAMAGED_SCENE_MESSAGE, request_id=request_id) from exc
+    logger.info("Scène %s copiée vers %s (request_id: %s)", doc_id, copied.document_id, request_id)
+    return CopySceneResponse(documentId=copied.document_id, title=copied.title)

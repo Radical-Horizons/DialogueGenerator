@@ -18,6 +18,7 @@ import { useGraphStore } from '../store/graphStore'
 import { useLLMStore } from '../store/llmStore'
 import type { BeforeApply } from '../store/slices/generationSlice'
 import { choiceKeysOfNode, keepUnplacedNodes, placeBatchResult } from '../store/utils/batchPlacement'
+import { isSceneReadOnly } from '../store/utils/sceneAccess'
 import { savePendingEdits } from '../store/utils/versionOrigin'
 import {
   captureDialogueOrigin,
@@ -252,7 +253,7 @@ export function useBatchGenerateFromNodes(
       reportDialogueRef.current = origin
       const leftDialogue = () => {
         const state = useGraphStore.getState()
-        return isGraphLeft(state) || !isOriginStillOpen(origin, state)
+        return isGraphLeft(state) || !isOriginStillOpen(origin, state) || isSceneReadOnly(state)
       }
       const collected: BatchGenerateParentItem[] = []
       let versionKept = false
@@ -475,7 +476,7 @@ export function useBatchGenerateFromNodes(
 
   const startBatchGenerate = useCallback(
     async (parentIds?: string[]) => {
-      if (submittingRef.current || isGeneratingLocal || jobIsPolling) return
+      if (submittingRef.current || isGeneratingLocal || jobIsPolling || isSceneReadOnly(useGraphStore.getState())) return
       const ids =
         parentIds && parentIds.length > 0
           ? [...parentIds]
@@ -508,7 +509,7 @@ export function useBatchGenerateFromNodes(
     const parentIds = partial?.items.map((i) => i.parent_node_id) ?? []
     if (!jobId || parentIds.length === 0) return
     if (submittingRef.current || jobIsPolling) return
-    if (!requireDialogue(dialogue)) return
+    if (!requireDialogue(dialogue) || isSceneReadOnly(useGraphStore.getState())) return
     submittingRef.current = true
     setIsGeneratingLocal(true)
     try {

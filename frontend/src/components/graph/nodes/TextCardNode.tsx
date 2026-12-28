@@ -91,16 +91,15 @@ export const TextCardNode = memo(function TextCardNode({
   // Téléphone : la carte se lit comme pour un invité (story 20.18 lot A).
   const canvasReadOnly = useContext(TextCardCanvasReadOnlyContext)
   const signedIn = useAuthStore((s) => !!s.user && s.user.role !== 'guest')
-  const canWrite = signedIn && !canvasReadOnly
-  const canEditDocument = useGraphStore((s) => s.canEditDocument)
+  const readOnly = useSceneReadOnly() || canvasReadOnly
+  const canWrite = signedIn && !readOnly
   const errors = data.validationErrors ?? []
   const warnings = data.validationWarnings ?? []
   const condition = formatVisibilityConditionsSummary(data.visibilityConditions)
   const pending = data.status === 'pending'
-  const readOnly = useSceneReadOnly() || canvasReadOnly
   // Options générées (lot C) : « ‹ n/N › » dans l'en-tête ; invité ou lecture seule, rien.
   const replyOptions = useReplyOptions(id)
-  const cardOptions = canWrite && canEditDocument !== false && !readOnly ? replyOptions : null
+  const cardOptions = canWrite ? replyOptions : null
   // Un seul état « en écriture » par carte, réplique ou réponse.
   const { editing, onFieldEditingChange, resetEditingFields } = useEditingFields()
   // La carte en écriture ne change jamais de palier (board `Paliers`, story 18.9) : un champ ouvert
@@ -268,7 +267,7 @@ export const TextCardNode = memo(function TextCardNode({
           selected={selected}
           readOnly={readOnly}
           technical={technical}
-          showPendingActions={(pending || cardOptions !== null) && canWrite && canEditDocument !== false}
+          showPendingActions={(pending || cardOptions !== null) && canWrite}
           onEditingChange={onFieldEditingChange}
         />
       ) : tier === 'read' ? (

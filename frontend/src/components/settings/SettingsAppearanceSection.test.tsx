@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { SettingsAppearanceSection } from './SettingsAppearanceSection'
 import { useAppearanceStore } from '../../store/appearanceStore'
 import { useAuthStore } from '../../store/authStore'
+import { useSampleSceneStore } from '../../store/sampleSceneStore'
 import { APPEARANCE_STORAGE_KEY, DEFAULT_APPEARANCE } from '../../utils/appearance'
 import { settingsSaveLabel, type SettingsSaveState } from '../../utils/settingsModel'
 
@@ -57,6 +58,18 @@ describe('SettingsAppearanceSection', () => {
     expect(levels.map((r) => r.getAttribute('aria-label'))).toEqual(['Pleine', 'Réduite', 'Aucune'])
     expect(levels[0]).toHaveAttribute('aria-checked', 'true')
     expect(screen.queryByRole('button', { name: /Enregistrer|Appliquer|Sauvegarder/ })).toBeNull()
+  })
+
+  it('« Scène d’exemple » masquée se remet ici, et s’enregistre dans le compte', async () => {
+    const states: SettingsSaveState[] = []
+    useSampleSceneStore.setState({ hidden: true, saveState: { status: 'idle' } })
+    render(<SettingsAppearanceSection onSaveStateChange={(state) => states.push(state)} />)
+    const row = within(screen.getByRole('radiogroup', { name: "Scène d'exemple" }))
+    expect(row.getByRole('radio', { name: 'Masquée' })).toHaveAttribute('aria-checked', 'true')
+    fireEvent.click(row.getByRole('radio', { name: 'Affichée' }))
+    expect(useSampleSceneStore.getState().hidden).toBe(false)
+    await vi.waitFor(() => expect(states.at(-1)?.status).toBe('saved'))
+    expect(putUserSettingsNamespace).toHaveBeenCalledWith('interface', { sample_scene: { hidden: false } })
   })
 
   it('choisir Papier : `data-theme="papier"` aussitôt, copie locale, puis compte ; « ENREGISTRÉ · hh:mm »', async () => {

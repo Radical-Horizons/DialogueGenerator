@@ -6,12 +6,22 @@ import type { SceneHomeView } from '../../../../store/sceneHomeStore'
 const TWO_COLUMNS_BELOW = 1100
 
 /** Liste des scènes : une grille de cartes en Couvertures, des lignes sinon. */
-export function SceneGrid({ view, compact, children }: { view: SceneHomeView; compact: boolean; children: ReactNode }) {
+export function SceneGrid({
+  view,
+  compact,
+  label = 'Toutes les scènes',
+  children,
+}: {
+  view: SceneHomeView
+  compact: boolean
+  label?: string
+  children: ReactNode
+}) {
   const { ref, isNarrow } = useNarrowInlineSize(TWO_COLUMNS_BELOW)
   return (
     <div ref={ref}>
       <ol
-        aria-label="Toutes les scènes"
+        aria-label={label}
         data-view={view}
         style={
           view === 'couvertures'

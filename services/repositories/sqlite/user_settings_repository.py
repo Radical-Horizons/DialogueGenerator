@@ -14,7 +14,8 @@ ALLOWED_USER_SETTING_KEYS: Final[dict[str, frozenset[str]]] = {
     "context": frozenset({"config"}),
     "generation": frozenset({"author_profile", "draft", "slop_detection", "scene_generation"}),
     # Apparence de l'interface (story 20.16) : thème, taille, mesure, densité, mouvement.
-    "interface": frozenset({"appearance"}),
+    # Scène d'exemple masquée à l'Accueil (story 11.4).
+    "interface": frozenset({"appearance", "sample_scene"}),
 }
 
 _UNSET: Final[object] = object()

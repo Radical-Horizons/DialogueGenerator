@@ -3,6 +3,7 @@
  * de l'auteur : celui qui arrive remplace celui qui est là, et la page reste inerte derrière lui.
  */
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { SAMPLE_LISTING } from '../../../testFixtures/sampleListing'
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes, useNavigate } from 'react-router-dom'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
@@ -168,7 +169,7 @@ beforeEach(() => {
   })
   vi.mocked(unityDialoguesAPI.listUnityDialogues).mockResolvedValue({
     dialogues: [scene('forgeron.json', 'Le forgeron'), scene('korga.json', 'Korga')],
-    total: 2,
+    total: 2, sample: SAMPLE_LISTING,
   })
   useAuthStore.setState({ user: { id: 'w', username: 'marc', role: 'writer', is_active: true }, isAuthenticated: true })
   useCommandPaletteStore.getState().close()

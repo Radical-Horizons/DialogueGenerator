@@ -1,8 +1,8 @@
 """Autorité unique pour l'accès et les mutations des documents dialogue.
 
 Ce module écrit le document, sa fiche et ses positions, et assemble ceux qui travaillent sous le même
-verrou : les droits (``access``), le journal d'édition (``journal``), les versions (``history``) et
-l'archivage (``recovery``).
+verrou : les droits (``access``), le journal d'édition (``journal``), les versions (``history``),
+l'archivage (``recovery``) et la copie (``copies``).
 """
 
 from __future__ import annotations
@@ -21,6 +21,7 @@ from services.dialogue_access import (
     DialogueAccessDeniedError,
     DialogueCapabilities,
     is_guest,
+    refuse_sample_scene,
 )
 from services.edit_journal_service import EditJournalService
 from services.guest_scene import document_for_guest, sheet_for_guest
@@ -30,6 +31,8 @@ from services.repositories.sqlite.dialogue_shares_repository import (
 from services.repositories.sqlite.dialogues_index_repository import (
     DialoguesIndexRepository,
 )
+from services.sample_scene import is_sample_scene, read_sample_scene
+from services.scene_copy_service import SceneCopyService
 from services.scene_files import (
     SCENE_KEY,
     DialogueNotFoundError,
@@ -48,6 +51,7 @@ from services.scene_files import (
     read_scene_sheet,
     replace_file,
     restored_on_failure,
+    scene_exists,
     scene_sheet_path,
     without_scene,
 )
@@ -132,6 +136,9 @@ class DocumentPersistenceService:
             self._index_document,
             audit_log_service,
         )
+        self.copies = SceneCopyService(
+            repository, self.access, self._lock, self._index_document, audit_log_service
+        )
 
     def get_listing_index_fields(self, document_id: str) -> DialogueListingIndexFields:
         """Retourne date, propriétaire et ouverture aux invités, indexés, en une seule lecture.
@@ -198,6 +205,14 @@ class DocumentPersistenceService:
         capabilities: DialogueCapabilities,
     ) -> PersistedDocument:
         """Lit le document et ses compagnons, sans verrou ni contrôle d'accès."""
+        if is_sample_scene(document_id):
+            sample = read_sample_scene()
+            return PersistedDocument(
+                document=to_canonical_document(sample.document),
+                revision=1,
+                capabilities=capabilities,
+                scene=sample.scene,
+            )
         path = base_dir / f"{document_id}.json"
         if not path.exists():
             raise DialogueNotFoundError(document_id)
@@ -250,7 +265,9 @@ class DocumentPersistenceService:
 
         Raises:
             ValueError: ``scene`` n'est ni un objet ni ``None``.
+            DialogueAccessDeniedError: Compte sans droit d'écrire, ou scène d'exemple.
         """
+        refuse_sample_scene(document_id)
         has_scene = SCENE_KEY in document
         scene = document.get(SCENE_KEY)
         if scene is not None and not isinstance(scene, dict):
@@ -408,11 +425,15 @@ class DocumentPersistenceService:
     ) -> PersistedLayout:
         """Lit un layout après contrôle d'accès."""
         with self._lock:
+            if not scene_exists(document_base_dir, document_id):
+                raise DialogueNotFoundError(document_id)
             self.access.require_access(
                 document_id,
                 current_user,
                 document_base_dir / f"{document_id}.json",
             )
+            if is_sample_scene(document_id):
+                return PersistedLayout(layout=read_sample_scene().layout, revision=1)
             path, meta_path = layout_paths(layout_base_dir, document_id)
             if not path.exists():
                 raise DialogueNotFoundError(document_id)

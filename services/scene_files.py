@@ -17,6 +17,7 @@ from pathlib import Path
 from uuid import uuid4
 
 from services.atomic_io import replace_with_retry
+from services.sample_scene import is_sample_scene
 from services.scene_version_service import (
     VERSIONS_DIRECTORY,
     VERSIONS_SUFFIX,
@@ -84,6 +85,11 @@ def scene_sheet_path(base_dir: Path, document_id: str) -> Path:
         ``<base_dir>/../Scenes/{document_id}.scene.json``.
     """
     return base_dir.parent / SCENE_DIRECTORY / f"{document_id}.scene.json"
+
+
+def scene_exists(base_dir: Path, document_id: str) -> bool:
+    """Vrai si la scène a son fichier dans ``base_dir``, ou si c'est l'exemple, livré avec l'app."""
+    return is_sample_scene(document_id) or (base_dir / f"{document_id}.json").exists()
 
 
 def layout_paths(layout_base_dir: Path, document_id: str) -> tuple[Path, Path]:

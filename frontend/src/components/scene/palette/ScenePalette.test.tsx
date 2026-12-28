@@ -2,6 +2,7 @@
  * Palette CTRL+K (story 20.25, lot C ; board `Palette`) : matrice de la spec.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { SAMPLE_LISTING } from '../../../testFixtures/sampleListing'
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter, useLocation } from 'react-router-dom'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
@@ -11,7 +12,7 @@ import * as gddFichesAPI from '../../../api/gddFiches'
 import { useAuthStore } from '../../../store/authStore'
 import { useCommandPaletteStore, type PaletteCommand } from '../../../store/commandPaletteStore'
 import { useGraphStore } from '../../../store/graphStore'
-import type { UnityDialogueMetadata } from '../../../types/api'
+import type { UnityDialogueListResponse, UnityDialogueMetadata } from '../../../types/api'
 import type { GddFichesSearchResponse } from '../../../types/gddFiches'
 import { GENERAL_SHORTCUTS } from '../../../utils/generalShortcuts'
 import { GRAPH_SHORTCUT_KEYS } from '../../../utils/graphShortcutKeys'
@@ -108,7 +109,7 @@ const selectedOption = () => screen.getAllByRole('option').find((o) => o.getAttr
 describe('ScenePalette (story 20.25, lot C)', () => {
   beforeEach(() => {
     useAuthStore.setState({ user: { id: 'w', username: 'marc', role: 'writer', is_active: true }, isAuthenticated: true })
-    vi.mocked(unityDialoguesAPI.listUnityDialogues).mockResolvedValue({ dialogues: SCENES, total: 3 })
+    vi.mocked(unityDialoguesAPI.listUnityDialogues).mockResolvedValue({ dialogues: SCENES, total: 3, sample: SAMPLE_LISTING })
     vi.mocked(gddFichesAPI.searchGddFiches).mockResolvedValue(FICHES)
     useGraphStore.getState().resetGraph()
     useGraphStore.setState({ nodes: NODES })
@@ -316,7 +317,7 @@ describe('ScenePalette (story 20.25, lot C)', () => {
   })
 
   it('rangées arrivées après ↓ : la sélection reste sur sa rangée, ↵ ouvre celle-là', async () => {
-    let resolveScenes: (value: { dialogues: UnityDialogueMetadata[]; total: number }) => void = () => {}
+    let resolveScenes: (value: UnityDialogueListResponse) => void = () => {}
     vi.mocked(unityDialoguesAPI.listUnityDialogues).mockImplementation(
       () => new Promise((resolve) => { resolveScenes = resolve }),
     )
@@ -328,7 +329,7 @@ describe('ScenePalette (story 20.25, lot C)', () => {
     fireEvent.keyDown(screen.getByRole('dialog'), { key: 'ArrowDown' })
     expect(selectedOption()).toHaveTextContent('3836')
 
-    await act(async () => resolveScenes({ dialogues: SCENES, total: 3 }))
+    await act(async () => resolveScenes({ dialogues: SCENES, total: 3, sample: SAMPLE_LISTING }))
     await waitFor(() => expect(groupLabels()).toEqual(['SCÈNES', 'RÉPLIQUES DE CETTE SCÈNE', 'COMMANDES']))
 
     expect(selectedOption()).toHaveTextContent('3836')
@@ -337,7 +338,7 @@ describe('ScenePalette (story 20.25, lot C)', () => {
   })
 
   it('scènes en chargement : pas de message vide, puis la première scène trouvée est sélectionnée', async () => {
-    let resolveScenes: (value: { dialogues: UnityDialogueMetadata[]; total: number }) => void = () => {}
+    let resolveScenes: (value: UnityDialogueListResponse) => void = () => {}
     vi.mocked(unityDialoguesAPI.listUnityDialogues).mockImplementation(
       () => new Promise((resolve) => { resolveScenes = resolve }),
     )
@@ -351,7 +352,7 @@ describe('ScenePalette (story 20.25, lot C)', () => {
     expect(screen.getAllByRole('option').map((o) => o.firstChild?.textContent)).toEqual(["Ouvrir l'aide"])
     expect(screen.queryByTestId('scene-palette-empty')).toBeNull()
 
-    await act(async () => resolveScenes({ dialogues: SCENES, total: 3 }))
+    await act(async () => resolveScenes({ dialogues: SCENES, total: 3, sample: SAMPLE_LISTING }))
 
     await waitFor(() => expect(selectedOption()).toHaveTextContent("Rencontre dans les plis d'ossements"))
     expect(screen.queryByTestId('scene-palette-empty')).toBeNull()

@@ -6,5 +6,7 @@ export const SCENE_LOADING_REASON = 'La scène se charge.'
 export const PHONE_REASON = 'Indisponible sur téléphone.'
 export const PHONE_GRAPH_REASON = 'Le graphe se lit seulement sur téléphone.'
 export const PHONE_WRITE_REASON = `${PHONE_GRAPH_REASON} Écrire depuis le Script.`
+export const READ_ONLY_REASON = 'Scène en lecture seule.'
+export const SAMPLE_READ_ONLY_REASON = "Scène d'exemple (lecture seule). Copier la scène pour la modifier."
 export const SYNC_RUNNING_REASON = 'Synchronisation en cours.'
 export const NOTION_TOKEN_MISSING_REASON = 'Token Notion absent.'

@@ -17,7 +17,12 @@ import threading
 import time
 from typing import TYPE_CHECKING, Literal
 
-from services.dialogue_access import DialogueAccess, DialogueAccessDeniedError, is_guest
+from services.dialogue_access import (
+    DialogueAccess,
+    DialogueAccessDeniedError,
+    is_guest,
+    refuse_sample_scene,
+)
 from services.repositories.sqlite.dialogues_index_repository import (
     DialogueIndexEntry,
     DialoguesIndexRepository,
@@ -196,10 +201,11 @@ class SceneRecoveryService:
         La présence se décide ici, sous verrou, à la création exclusive du fichier du dialogue.
 
         Raises:
-            DialogueAccessDeniedError: Invité.
+            DialogueAccessDeniedError: Invité, ou scène d'exemple.
             SceneContentUnreadableError: Scène présente et contenu archivé illisible.
         """
         document_id = archived.document_id
+        refuse_sample_scene(document_id)
         with self._lock:
             if is_guest(current_user):
                 raise DialogueAccessDeniedError(f"Récupération refusée pour {document_id}")

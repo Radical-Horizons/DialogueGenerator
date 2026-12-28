@@ -1,8 +1,10 @@
 /** Là où la partie s'arrête : une suite pas encore écrite, ou la fin de la scène. */
 import type { CSSProperties, RefObject } from 'react'
 import { useSceneTargetHeight } from '../../../hooks/useSceneBinderLayout'
+import { useReadOnlyReason } from '../../../hooks/useSceneReadOnly'
 import { redesignHairline, redesignText } from '../../../theme/redesignTokens'
 import { monoText } from '../script/scriptModel'
+import { InactiveAction } from '../../shared/InactiveAction'
 import { endTextStyle, keyHintStyle, toolButtonStyle } from './playModel'
 import type { PlayActions } from './usePlayActions'
 
@@ -39,6 +41,7 @@ export function PlayMissing({
   actions: PlayActions
 }) {
   const action = actionStyle(useSceneTargetHeight(30))
+  const readOnlyReason = useReadOnlyReason()
   return (
     <section ref={sectionRef} aria-label="Fin de ce qui est écrit" data-testid="play-missing" style={endBoxStyle}>
       <span style={{ ...monoText(10, '0.08em'), color: redesignText.label }}>
@@ -52,13 +55,11 @@ export function PlayMissing({
           : "La partie s'arrête ici : la suite de cette réponse n'est pas encore écrite."}
       </p>
       <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 9, marginTop: 5 }}>
-        <button
-          type="button"
-          onClick={() => openInScript(parentNodeId)}
-          style={action}
-        >
-          Écrire la suite dans le script{!compact && <span style={keyHintStyle}>CTRL+CLIC</span>}
-        </button>
+        <InactiveAction reason={readOnlyReason}>
+          <button type="button" onClick={() => openInScript(parentNodeId)} style={action}>
+            Écrire la suite dans le script{!compact && <span style={keyHintStyle}>CTRL+CLIC</span>}
+          </button>
+        </InactiveAction>
         {canGoBack && (
           <button type="button" onClick={back} style={action}>
             {compact ? 'Choisir une autre réponse' : "↶ Revenir d'un choix"}

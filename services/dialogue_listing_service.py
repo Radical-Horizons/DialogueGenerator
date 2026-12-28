@@ -16,6 +16,7 @@ from services.document_persistence_service import (
     DialogueListingIndexFields,
     DocumentPersistenceService,
 )
+from services.sample_scene import is_sample_scene
 from services.scene_files import (
     file_creation_time_iso,
     read_recorded_created_at,
@@ -133,6 +134,7 @@ class DialogueListingService:
             path
             for path in unity_dir.glob("*.json")
             if not path.name.endswith((".layout.json", ".json.json"))
+            and not is_sample_scene(path.stem)
         ]
         share_counts = self._sharing.count_shares_by_document_ids([path.stem for path in paths])
         characters = self._characters()

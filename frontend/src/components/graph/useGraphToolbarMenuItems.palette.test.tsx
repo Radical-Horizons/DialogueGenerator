@@ -20,6 +20,8 @@ function params(overrides: Partial<GraphToolbarMenuItemsParams> = {}): GraphTool
   return {
     hasActiveDialogue: true,
     sceneBlocked: null,
+    readOnlyReason: null,
+    sampleReason: null,
     phone: false,
     canvasHidden: false,
     revealCanvas: vi.fn(),

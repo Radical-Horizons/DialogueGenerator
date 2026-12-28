@@ -15,6 +15,7 @@ Réglages, voix d'écriture, templates, usage et sauvegardes. Enregistrement aut
 - **Mesure de lecture** : 64, 72 ou 80 caractères par ligne.
 - **Densité** : Confortable, Compacte.
 - **Mouvement réduit** : Suivre le système, Toujours réduire.
+- **Scène d'exemple** : Affichée, Masquée (« Le passeur du gué », à l'Accueil, sous les scènes).
 
 Taille et mesure : Script et vue Jouer seulement.
 

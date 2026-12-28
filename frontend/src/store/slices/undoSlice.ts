@@ -12,6 +12,7 @@ import type {
   StepReplyOptions,
 } from '../types/graphState'
 import { openDialogueId } from '../utils/dialogueOrigin'
+import { isSceneReadOnly } from '../utils/sceneAccess'
 import { cloneJson } from '../../utils/cloneJson'
 import { describeHistoryChange } from '../../utils/historyAnnouncement'
 import { rebaseSnapshot } from '../../utils/sceneRebase'
@@ -192,7 +193,7 @@ function withoutPendingRestore(state: GraphState): GraphState['pendingVersionOri
 export const createUndoSlice: StateCreator<GraphState, [], [], UndoSlice> = (set, get) => ({
   undo: () => {
     const state = get()
-    if (state.undoStack.length === 0) return
+    if (state.undoStack.length === 0 || isSceneReadOnly(state)) return
     const snapshot = snapshotToRestore(state.undoStack[state.undoStack.length - 1], state)
     const redoSnapshot = oppositeOf(snapshot, state)
     const restoredNodes = snapshot.nodes.map((n) => ({
@@ -225,7 +226,7 @@ export const createUndoSlice: StateCreator<GraphState, [], [], UndoSlice> = (set
 
   redo: () => {
     const state = get()
-    if (state.redoStack.length === 0) return
+    if (state.redoStack.length === 0 || isSceneReadOnly(state)) return
     const snapshot = snapshotToRestore(state.redoStack[state.redoStack.length - 1], state)
     const undoSnapshot = oppositeOf(snapshot, state)
     const restoredNodes = snapshot.nodes.map((n) => ({

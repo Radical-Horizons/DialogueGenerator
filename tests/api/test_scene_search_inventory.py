@@ -8,13 +8,11 @@ from __future__ import annotations
 
 import json
 import re
-import typing
 from pathlib import Path
 from typing import Any, Callable, Dict, Iterator, List, Set, Tuple
 
 import pytest
 from fastapi.testclient import TestClient
-from pydantic import BaseModel
 
 import api.routers.context_select as context_select
 from api.dependencies import get_config_service
@@ -26,6 +24,7 @@ from constants import ModelNames
 from core.prompt.prompt_engine import BuiltPrompt, PromptEngine, PromptInput
 from services.gdd_passage_selector import GddPassageSelector
 from services.token_estimation_service import expected_completion_tokens
+from tests.api.route_bodies import body_models
 from tests.fixtures.mini_gdd import AMBRE, GUILDE, REPUTATION
 from tests.fixtures.scene_search import ARCHIVES, COTE, build_scene_gdd, chosen, scene_search, scene_selections
 
@@ -94,30 +93,14 @@ OTHER_ROUTES = {
 }
 
 
-def _models(annotation: Any, seen: Set[type]) -> None:
-    """Modèles Pydantic atteints depuis une annotation."""
-    if isinstance(annotation, type) and issubclass(annotation, BaseModel):
-        if annotation in seen:
-            return
-        seen.add(annotation)
-        for field in annotation.model_fields.values():
-            _models(field.annotation, seen)
-    for argument in typing.get_args(annotation):
-        _models(argument, seen)
-
-
 def _routes_with_selections() -> Set[str]:
     """Chemins dont le corps porte des fiches de scène."""
     paths = set()
     for route in api_routes(app):
-        if route.body_field is None:
-            continue
-        seen: Set[type] = set()
-        _models(route.body_field.field_info.annotation, seen)
         if any(
             "context_selections" in model.model_fields
             or any("ContextSelection" in str(field.annotation) for field in model.model_fields.values())
-            for model in seen
+            for model in body_models(route)
         ):
             paths.add(route.path)
     return paths

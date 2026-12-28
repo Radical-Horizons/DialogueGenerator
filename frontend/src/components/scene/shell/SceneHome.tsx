@@ -21,14 +21,15 @@
 import { useCallback, useEffect, useMemo, useRef } from 'react'
 import { useToast } from '../../shared'
 import { RetryNotice } from '../../shared/RetryNotice'
+import { useCopyScene } from '../../../hooks/useCopyScene'
 import { useDialogueBatchActions } from '../../../hooks/useDialogueBatchActions'
 import { BatchExportSummaryBanner } from '../../unityDialogues/BatchExportSummaryBanner'
 import { DialogueBatchDialogs } from '../../unityDialogues/DialogueBatchDialogs'
 import { DialogueListContextMenu } from '../../unityDialogues/DialogueListContextMenu'
 import { useSceneHomeStore } from '../../../store/sceneHomeStore'
-import type { UnityDialogueMetadata } from '../../../types/api'
+import type { SampleSceneListing, UnityDialogueMetadata } from '../../../types/api'
 import { dialogueDocumentId, getDialogueDisplayTitle } from '../../../utils/formatDialogueTitle'
-import { sceneHomeShownLabel } from '../../../utils/sceneHomeFilters'
+import { hasActiveSceneFilters, sceneHomeShownLabel } from '../../../utils/sceneHomeFilters'
 import type { SceneResume } from '../../../utils/sceneResume'
 import { redesignHairline } from '../../../theme/redesignTokens'
 import { SceneHomeFilterBar, type SceneHomeCollectionActions } from './SceneHomeFilterBar'
@@ -40,6 +41,8 @@ import { homeGutter, secondaryText } from './home/homeStyles'
 import { NoSceneMatches } from './home/NoSceneMatches'
 import { ResumeCard } from './home/ResumeCard'
 import { ResumeLine } from './home/ResumeLine'
+import { SampleScene } from './home/SampleScene'
+import { useSampleSceneShown } from '../../../hooks/useSampleSceneShown'
 import { SceneGrid } from './home/SceneGrid'
 import { SceneHomeHeader } from './home/SceneHomeHeader'
 import { SceneHomeViewToggle } from './home/SceneHomeViewToggle'
@@ -51,6 +54,8 @@ import { useShownScenes } from './home/useShownScenes'
 
 export interface SceneHomeProps {
   scenes: UnityDialogueMetadata[] | null
+  /** Scène d'exemple, hors de la liste ; `null` tant qu'elle n'est pas lue. */
+  sample?: SampleSceneListing | null
   isLoading: boolean
   loadFailure: string | null
   onRetryLoad: () => void
@@ -59,7 +64,7 @@ export interface SceneHomeProps {
   onCreateScene?: () => void
   creating: boolean
   createError: string | null
-  onOpenScene: (scene: UnityDialogueMetadata) => void
+  onOpenScene: (scene: Pick<UnityDialogueMetadata, 'filename'>) => void
   /** « REPRENDRE » et ↵ : la scène dans la vue où elle a été laissée. */
   onResumeScene?: (resume: SceneResume) => void
   /** Avis en tête (scène demandée introuvable). */
@@ -78,6 +83,7 @@ export interface SceneHomeProps {
 
 export function SceneHome({
   scenes,
+  sample = null,
   isLoading,
   loadFailure,
   onRetryLoad,
@@ -99,6 +105,9 @@ export function SceneHome({
   const view = useSceneHomeStore((s) => s.view)
   const setView = useSceneHomeStore((s) => s.setView)
   const setFilters = useSceneHomeStore((s) => s.setFilters)
+  const filtered = useSceneHomeStore((s) => hasActiveSceneFilters(s.filters))
+  const sampleShown = useSampleSceneShown(canWrite)
+  const { copying, copyScene } = useCopyScene()
   const hasList = Boolean(scenes && scenes.length > 0)
   const couvertures = view === 'couvertures'
 
@@ -151,6 +160,19 @@ export function SceneHome({
     return () => onShownChange(null)
   }, [onShownChange])
 
+  const sampleGroup = (alone: boolean) =>
+    sample && sampleShown && (
+      <SampleScene
+        sample={sample}
+        alone={alone}
+        view={view}
+        compact={compact}
+        canWrite={canWrite}
+        washesOf={covers.washesOf}
+        onOpenScene={onOpenScene}
+      />
+    )
+
   if (scenes && scenes.length === 0) {
     return (
       <EmptySceneHome
@@ -159,7 +181,9 @@ export function SceneHome({
         creating={creating}
         createError={createError}
         compact={compact}
-      />
+      >
+        {sampleGroup(true)}
+      </EmptySceneHome>
     )
   }
 
@@ -300,6 +324,7 @@ export function SceneHome({
             })}
           </SceneGrid>
         )}
+        {hasList && !filtered && sampleGroup(false)}
       </div>
       {menu && (
         <DialogueListContextMenu
@@ -310,6 +335,8 @@ export function SceneHome({
           onSelect={onOpenScene}
           onValidateSchema={actions.validateDocumentSchema}
           onDownload={(scene) => void actions.downloadDialogue(scene)}
+          onDuplicate={(scene) => void copyScene(dialogueDocumentId(scene.filename))}
+          duplicating={copying}
           onDeleted={async () => {
             refocusOnNextList()
             await onScenesChanged?.()

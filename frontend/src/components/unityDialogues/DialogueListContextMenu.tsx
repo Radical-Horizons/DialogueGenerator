@@ -3,6 +3,7 @@
  */
 import { useCallback, useEffect, useRef, useState } from 'react'
 
+import { COPYING_SCENE } from '../../hooks/useCopyScene'
 import { useGraphStore } from '../../store/graphStore'
 import { theme } from '../../theme'
 import type { UnityDialogueMetadata } from '../../types/api'
@@ -26,6 +27,10 @@ interface DialogueListContextMenuProps {
   onSelect?: (dialogue: UnityDialogueMetadata) => void
   onValidateSchema?: (dialogue: UnityDialogueMetadata) => void
   onDownload?: (dialogue: UnityDialogueMetadata) => void
+  /** Copie de la scène ; proposée à qui peut l'écrire. */
+  onDuplicate?: (dialogue: UnityDialogueMetadata) => void
+  /** Une copie est en cours : l'entrée le dit et ne relance rien. */
+  duplicating?: boolean
   onDeleted?: () => void | Promise<void>
   /** Suppression refusée par le serveur : en plus du message dans le menu (Accueil : toast). */
   onDeleteError?: (message: string) => void
@@ -41,6 +46,8 @@ export function DialogueListContextMenu({
   onSelect,
   onValidateSchema,
   onDownload,
+  onDuplicate,
+  duplicating = false,
   onDeleted,
   onDeleteError,
   autoFocusFirstItem = false,
@@ -56,7 +63,7 @@ export function DialogueListContextMenu({
     state.clientX,
     state.clientY,
     220,
-    onValidateSchema ? 200 : 120,
+    onValidateSchema ? 230 : 150,
   )
 
   const title = getDialogueDisplayTitle(dialogue)
@@ -147,7 +154,7 @@ export function DialogueListContextMenu({
             onClose()
           }}
         >
-          Ouvrir le dialogue
+          Ouvrir la scène
         </button>
       )}
       {onValidateSchema && (
@@ -180,6 +187,22 @@ export function DialogueListContextMenu({
           Télécharger
         </button>
       )}
+      {onDuplicate && dialogue.capabilities?.can_edit === true && (
+        <button
+          type="button"
+          role="menuitem"
+          data-testid="dialogue-list-context-duplicate"
+          disabled={duplicating}
+          className="dg-menu-item"
+          style={MENU_ITEM_SIZE}
+          onClick={() => {
+            onDuplicate(dialogue)
+            onClose()
+          }}
+        >
+          {duplicating ? COPYING_SCENE : 'Dupliquer la scène'}
+        </button>
+      )}
       {dialogue.capabilities?.can_delete === true && <button
         type="button"
         role="menuitem"
@@ -190,7 +213,7 @@ export function DialogueListContextMenu({
         style={MENU_ITEM_SIZE}
         onClick={() => void handleDelete()}
       >
-        {isDeleting ? 'Suppression…' : 'Supprimer le dialogue'}
+        {isDeleting ? 'Suppression…' : 'Supprimer la scène'}
       </button>}
       {error && (
         <div

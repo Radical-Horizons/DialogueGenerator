@@ -115,7 +115,8 @@ export interface SceneGddSearch {
   elements: ElementsByType<SelectedElement>
   /** Heure d'arrivée, ISO. */
   searchedAt: string
-  costEur: number
+  /** Absent d'une copie : la recherche n'y a rien coûté. */
+  costEur?: number
   start: SceneSearchStart
   /** Absent d'une première recherche. */
   changes?: SearchChanges

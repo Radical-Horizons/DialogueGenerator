@@ -3,6 +3,7 @@
  * ligne de contexte et premier emplacement d'une scène neuve.
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { AppProviders } from '../../testFixtures/AppProviders'
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { SceneSheetBar } from './SceneSheetBar'
 import { SceneFirstSlot } from './SceneFirstSlot'
@@ -81,7 +82,7 @@ function openScene(patch: Record<string, unknown> = {}, nodes = [node('START', G
 }
 
 function renderExpanded() {
-  render(<SceneSheetBar />)
+  render(<SceneSheetBar />, { wrapper: AppProviders })
   const toggle = screen.queryByRole('button', { name: /déplier la fiche/ })
   if (toggle) fireEvent.click(toggle)
 }
@@ -493,6 +494,7 @@ describe('scène neuve', () => {
         <SceneSheetBar />
         <SceneFirstSlot />
       </>,
+      { wrapper: AppProviders },
     )
     expect(screen.getByRole('button', { name: /replier la fiche/ })).toBeInTheDocument()
 

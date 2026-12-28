@@ -3,6 +3,7 @@
  * Le graphe est remplacé par un témoin : c'est l'enveloppe qui est testée ici.
  */
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { SAMPLE_LISTING } from '../../../testFixtures/sampleListing'
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { createPortal } from 'react-dom'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
@@ -182,7 +183,7 @@ beforeAll(async () => {
 beforeEach(() => useSceneFocusStore.setState({ active: false, block: null }))
 
 function resetShellStores() {
-  vi.mocked(unityDialoguesAPI.listUnityDialogues).mockResolvedValue({ dialogues: SCENES, total: 3 })
+  vi.mocked(unityDialoguesAPI.listUnityDialogues).mockResolvedValue({ dialogues: SCENES, total: 3, sample: SAMPLE_LISTING })
   useAuthStore.setState({
     user: { id: 'w', username: 'marc', role: 'writer', is_active: true },
     isAuthenticated: true,
@@ -200,7 +201,7 @@ describe('SceneShell (story 20.5, lot A)', () => {
     window.localStorage.removeItem(SCENE_BINDER_COLLAPSED_STORAGE_KEY)
     resetSceneHomeStore()
     viewport = mockViewportWidth(1440)
-    vi.mocked(unityDialoguesAPI.listUnityDialogues).mockResolvedValue({ dialogues: SCENES, total: 3 })
+    vi.mocked(unityDialoguesAPI.listUnityDialogues).mockResolvedValue({ dialogues: SCENES, total: 3, sample: SAMPLE_LISTING })
     useAuthStore.setState({
       user: { id: 'w', username: 'marc', role: 'writer', is_active: true },
       isAuthenticated: true,
@@ -315,7 +316,7 @@ describe('SceneShell (story 20.5, lot A)', () => {
   })
 
   it('aucun dialogue : Accueil vide et classeur vide disent ce qui viendra', async () => {
-    vi.mocked(unityDialoguesAPI.listUnityDialogues).mockResolvedValue({ dialogues: [], total: 0 })
+    vi.mocked(unityDialoguesAPI.listUnityDialogues).mockResolvedValue({ dialogues: [], total: 0, sample: SAMPLE_LISTING })
     renderShell('/scene')
     expect(await screen.findByRole('heading', { name: "Aucune scène pour l'instant." })).toBeInTheDocument()
     const binder = screen.getByRole('complementary', { name: 'Classeur' })
@@ -1694,7 +1695,7 @@ describe('SceneShell — fonctions de la liste dans l’Accueil (story 20.26, lo
       ...s,
       capabilities: { can_read: true, can_edit: true, can_delete: true, is_owner: true },
     }))
-    vi.mocked(unityDialoguesAPI.listUnityDialogues).mockResolvedValue({ dialogues: deletable, total: 3 })
+    vi.mocked(unityDialoguesAPI.listUnityDialogues).mockResolvedValue({ dialogues: deletable, total: 3, sample: SAMPLE_LISTING })
     vi.mocked(unityDialoguesAPI.deleteUnityDialogue).mockResolvedValue(undefined as never)
     const confirmSpy = vi.spyOn(window, 'confirm').mockReturnValue(true)
     renderShell('/scene')
@@ -1703,7 +1704,7 @@ describe('SceneShell — fonctions de la liste dans l’Accueil (story 20.26, lo
     const calls = vi.mocked(unityDialoguesAPI.listUnityDialogues).mock.calls.length
     vi.mocked(unityDialoguesAPI.listUnityDialogues).mockResolvedValue({
       dialogues: deletable.filter((s) => s.filename !== 'korga.json'),
-      total: 2,
+      total: 2, sample: SAMPLE_LISTING,
     })
     fireEvent.contextMenu(within(home).getAllByTestId('scene-home-row')[2])
     fireEvent.click(screen.getByTestId('dialogue-list-context-delete'))
@@ -2202,7 +2203,7 @@ describe('SceneShell : Comparer deux répliques (story 12.2)', () => {
 describe('Bandeaux au-dessus des trois vues (story 11.2)', () => {
   beforeEach(() => {
     viewport = mockViewportWidth(1440)
-    vi.mocked(unityDialoguesAPI.listUnityDialogues).mockResolvedValue({ dialogues: SCENES, total: 3 })
+    vi.mocked(unityDialoguesAPI.listUnityDialogues).mockResolvedValue({ dialogues: SCENES, total: 3, sample: SAMPLE_LISTING })
     useAuthStore.setState({ user: { id: 'w', username: 'marc', role: 'writer', is_active: true }, isAuthenticated: true })
     useGraphStore.getState().resetGraph()
   })
@@ -2248,7 +2249,7 @@ describe('Bandeaux au-dessus des trois vues (story 11.2)', () => {
 describe('Aide depuis la scène (story 11.2)', () => {
   beforeEach(() => {
     viewport = mockViewportWidth(1440)
-    vi.mocked(unityDialoguesAPI.listUnityDialogues).mockResolvedValue({ dialogues: SCENES, total: 3 })
+    vi.mocked(unityDialoguesAPI.listUnityDialogues).mockResolvedValue({ dialogues: SCENES, total: 3, sample: SAMPLE_LISTING })
     useAuthStore.setState({ user: { id: 'w', username: 'marc', role: 'writer', is_active: true }, isAuthenticated: true })
     useGraphStore.getState().resetGraph()
   })

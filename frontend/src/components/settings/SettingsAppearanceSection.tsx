@@ -6,6 +6,7 @@
  */
 import { useEffect, type CSSProperties, type ReactNode } from 'react'
 import { effectiveTheme, useAppearanceStore } from '../../store/appearanceStore'
+import { useSampleSceneStore } from '../../store/sampleSceneStore'
 import { nightTokens, paperTokens } from '../../theme/tokenValues'
 import {
   redesignAccent,
@@ -369,6 +370,11 @@ const MOTIONS: readonly { value: AppearanceMotion; label: string }[] = [
   { value: 'reduire', label: 'Toujours réduire' },
 ]
 
+const SAMPLE_SCENE_OPTIONS = [
+  { value: 'affichee', label: 'Affichée' },
+  { value: 'masquee', label: 'Masquée' },
+] as const
+
 const PREVIEW_RESPONSES = [
   'Je vous tends l’anneau de lumière. Faites ce que vous savez faire.',
   'Approche, alors. Tu peux toucher aussi l’armure — ses griffes me gênent.',
@@ -508,10 +514,15 @@ export function SettingsAppearanceSection({
   const systemReducedMotion = useAppearanceStore((s) => s.systemReducedMotion)
   const saveState = useAppearanceStore((s) => s.saveState)
   const update = useAppearanceStore((s) => s.update)
+  const sampleHidden = useSampleSceneStore((s) => s.hidden)
+  const sampleSaveState = useSampleSceneStore((s) => s.saveState)
 
   useEffect(() => {
     onSaveStateChange?.(saveState)
   }, [saveState, onSaveStateChange])
+  useEffect(() => {
+    if (sampleSaveState.status !== 'idle') onSaveStateChange?.(sampleSaveState)
+  }, [sampleSaveState, onSaveStateChange])
 
   const effective = effectiveTheme({ appearance, systemDark })
   const motionState =
@@ -702,6 +713,20 @@ export function SettingsAppearanceSection({
             value={appearance.motion}
             options={MOTIONS}
             onPick={(motion) => update({ motion })}
+          />
+        </Row>
+        <Row
+          labelId="appearance-sample"
+          label="Scène d'exemple"
+          compact={compact}
+          hint={<span style={hintStyle}>« Le passeur du gué », à l'Accueil, sous les scènes.</span>}
+          style={{ ...cell('left', true), gridTemplateColumns: compact ? 'minmax(0, 1fr)' : '240px minmax(0, 1fr)' }}
+        >
+          <Segmented
+            labelledBy="appearance-sample"
+            value={sampleHidden ? 'masquee' : 'affichee'}
+            options={SAMPLE_SCENE_OPTIONS}
+            onPick={(choice) => useSampleSceneStore.getState().setHidden(choice === 'masquee')}
           />
         </Row>
       </div>

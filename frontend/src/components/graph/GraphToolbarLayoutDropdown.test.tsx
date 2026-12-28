@@ -9,6 +9,7 @@ describe('GraphToolbarLayoutDropdown', () => {
     render(
       <GraphToolbarLayoutDropdown
         sceneBlocked={null}
+        readOnlyReason={null}
         phone={false}
         showAutoLayoutDropdown
         setShowAutoLayoutDropdown={vi.fn()}

@@ -14,7 +14,7 @@ import { createPortal } from 'react-dom'
 import * as contextAPI from '../../api/context'
 import { TOUCH_TARGET_MIN_PX } from '../../constants'
 import { useSceneTargetHeight } from '../../hooks/useSceneBinderLayout'
-import { useAuthStore } from '../../store/authStore'
+import { COPYING_SCENE, useCopyScene } from '../../hooks/useCopyScene'
 import { useGraphStore } from '../../store/graphStore'
 import { useSceneCatalogStore } from '../../store/sceneCatalogStore'
 import { effectiveSceneSheet } from '../../store/slices/sceneSlice'
@@ -31,6 +31,7 @@ import { getErrorMessage } from '../../types/errors'
 import type { TemplateConfiguration } from '../../types/template'
 import { confirmDialogueDeletion, deleteDialogueAndNotify } from '../../utils/dialogueDeletion'
 import { dialogueDocumentId } from '../../utils/formatDialogueTitle'
+import { isSampleScene } from '../../utils/sampleScene'
 import { moveMenuFocus } from '../../utils/menuKeyboard'
 import { speakerKey } from '../../utils/sceneDramatis'
 import { buildSceneTemplateConfiguration, locateGeneratorPlace } from '../../utils/sceneTemplate'
@@ -87,9 +88,8 @@ export function SceneSheetMenu({
   title: string
   readOnly: boolean
 }) {
-  const user = useAuthStore((state) => state.user)
+  const { copying, copyScene } = useCopyScene()
   const canDelete = useGraphStore((state) => state.canDeleteDocument)
-  const isOwner = useGraphStore((state) => state.isDocumentOwner)
   const isDeleting = useGraphStore((state) => state.isDeletingDocument)
   const versionsAllowed = useDrawerStore((state) => state.allowed.versions)
   const toast = useToast()
@@ -189,11 +189,25 @@ export function SceneSheetMenu({
     ...(!readOnly
       ? [{ label: 'Appliquer un template…', onSelect: () => setOpenWindow('apply') }]
       : []),
-    { label: 'Métadonnées', onSelect: () => setOpenWindow('metadata') },
-    ...(isOwner || user?.role === 'admin'
+    ...(!readOnly
+      ? [
+          {
+            label: copying ? COPYING_SCENE : 'Dupliquer la scène',
+            onSelect: () => void copyScene(serverId),
+            disabled: copying,
+          },
+        ]
+      : []),
+    // L'exemple n'a ni propriétaire, ni coût, ni partage.
+    ...(!isSampleScene(documentId)
+      ? [{ label: 'Métadonnées', onSelect: () => setOpenWindow('metadata') }]
+      : []),
+    ...(canDelete
       ? [{ label: 'Partager', onSelect: () => setOpenWindow('share') }]
       : []),
-    { label: 'Permissions', onSelect: () => setOpenWindow('permissions') },
+    ...(!isSampleScene(documentId)
+      ? [{ label: 'Permissions', onSelect: () => setOpenWindow('permissions') }]
+      : []),
     ...(canDelete
       ? [
           {

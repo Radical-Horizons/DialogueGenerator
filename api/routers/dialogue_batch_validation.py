@@ -37,7 +37,7 @@ from services.batch_validation_service import (
     BatchValidationService,
 )
 from services.configuration_service import ConfigurationService
-from services.dialogue_access import DialogueAccessDeniedError
+from services.dialogue_access import DialogueAccessDeniedError, refuse_sample_scene
 from services.document_persistence_service import DocumentPersistenceService
 from services.job_ownership import job_owner_key
 
@@ -104,9 +104,10 @@ def _can_access_document(
     """Indique si l'utilisateur peut lire le dialogue (sans lever 403).
 
     Les IDs invalides ne sont pas traités comme un refus RBAC : le service
-    les classera en ``skipped``.
+    les classera en ``skipped``. La scène d'exemple se lit, mais ne se valide pas.
     """
     try:
+        refuse_sample_scene(document_id)
         require_dialogue_read(document_id, persistence_service, current_user, config_service)
     except DialogueAccessDeniedError:
         return False

@@ -7,7 +7,7 @@
 ## Authentication
 All endpoints (except `/auth/login` and `/auth/guest`) require JWT authentication via `Authorization: Bearer <token>` header.
 
-**Session invité** : une requête répond `403` si elle ne figure pas dans `GUEST_ALLOWED_READS` ou `GUEST_ALLOWED_WRITES` (`api/authz.py`). Restent ouverts : session, santé, `GET /unity-dialogues` et sa recherche, `GET /documents/{id}` et `/layout`, `GET /gdd-images`, `GET /gdd-fiches/trait-axes/{entry_id}`, `POST /logs/frontend`. Ces lectures ne portent que sur les scènes ouvertes aux invités ; une scène fermée répond comme une scène absente. `PUT /config/llm` est réservé à l'administrateur.
+**Session invité** : une requête répond `403` si elle ne figure pas dans `GUEST_ALLOWED_READS` ou `GUEST_ALLOWED_WRITES` (`api/authz.py`). Restent ouverts : session, santé, `GET /unity-dialogues` et sa recherche, `GET /documents/{id}` et `/layout`, `GET /gdd-images`, `GET /gdd-fiches/trait-axes/{entry_id}`, `POST /logs/frontend`. Ces lectures ne portent que sur les scènes ouvertes aux invités et sur la scène d'exemple livrée avec l'app ; une scène fermée répond comme une scène absente. `PUT /config/llm` est réservé à l'administrateur.
 
 **Routes payantes** : `expand-tree` (500 appels au modèle au plus : `422` si l'estimation les dépasse, arrêt en `partial` si les réponses à test, à quatre issues chacune, y mènent en cours de route), `evaluate-dialogue-quality` et l'essai A/B de templates vérifient le budget mensuel avant tout appel (`429` `QUOTA_EXCEEDED`).
 
@@ -156,7 +156,7 @@ Invalid range (`start_date` > `end_date`) → `422`.
 ```
 
 MVP actions: `user.created`, `user.role_status.updated`, `dialogue.saved`,
-`dialogue.deleted`, `dialogue.share.granted`, `dialogue.share.revoked`, `dialogue.guests.opened`,
+`dialogue.copied`, `dialogue.deleted`, `dialogue.share.granted`, `dialogue.share.revoked`, `dialogue.guests.opened`,
 `dialogue.guests.closed`.
 Autosave writes `dialogue.saved` once per author, scene and ten-minute window (a creation is always
 logged). Deleting a scene logs one `dialogue.share.revoked` per co-editor, with
@@ -777,6 +777,13 @@ client à l'enregistrement qui a écrit cette révision, `null` sinon), `capabil
 (`can_read`, `can_edit`, `can_delete`, `is_owner`). Un invité reçoit la scène sans les champs d'éditeur
 de ses nœuds, et sa fiche réduite à la distribution et au lieu (`services/guest_scene.py`).
 
+### POST `/documents/{document_id}/copy`
+Copie une scène, ou la scène d'exemple, dans une scène neuve de l'appelant, « <titre> (copie) » : dialogue, fiche et
+positions ; ni versions, ni partages, ni ouverture aux invités, ni collections, ni coûts. Demande un compte, et le droit
+d'écrire l'original sauf pour l'exemple.
+
+**Response:** `201` `CopySceneResponse` — `documentId`, `title`. Refus : `403`, `404`, `422` (fichier abîmé).
+
 ### PUT `/documents/{document_id}`
 Met à jour le document avec contrôle de révision optimiste (409 si conflit).
 
@@ -1015,6 +1022,8 @@ Liste uniquement les dialogues lisibles par l'utilisateur courant. Chaque item
 expose les capacités serveur et `share_count` (entier ≥ 0, nombre de
 co-éditeurs) et `guest_visible` ; les scènes d'avant l'index sont visibles aux admins. Le comptage
 est agrégé en une requête batch. Un invité reçoit les scènes ouvertes, sans comptes, coûts ni chemins.
+`sample` décrit à part la scène d'exemple (`services/sample_scene/`), lisible par tous et en lecture seule pour tous,
+administrateur compris : elle n'entre ni dans `dialogues`, ni dans `total`.
 
 **Response:** Dialogue file list
 

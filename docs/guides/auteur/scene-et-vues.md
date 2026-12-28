@@ -8,7 +8,7 @@ Une scène : une fiche, un dialogue, trois vues. Sauvegarde automatique.
 - Classeur, à gauche : cliquer sur la scène (vue en cours conservée).
 - Palette (CTRL+K) : taper le titre.
 
-Créer une scène : **Nouvelle scène** sur l'Accueil, **+** dans le classeur ou ALT+N.
+Créer une scène : **Nouvelle scène** sur l'Accueil, **+** dans le classeur ou ALT+N. Partir d'une scène existante : [Dupliquer une scène](accueil.md#dupliquer-une-scene).
 
 Classeur : replié sous 1280 px de large, bouton **CLASSEUR** sous 1024 px, « ⋯ » au téléphone.
 
@@ -18,14 +18,14 @@ Titre, PNJ, PJ, lieu, teinte, brief, tons, profil d'auteur et fiches liées : co
 
 Locuteur d'une suite générée : PNJ de la réplique précédente s'il est dans la fiche, sinon premier PNJ de la fiche.
 
-**fiche de scène ▾** : versions, flags, templates, métadonnées, partage, permissions, suppression.
+**fiche de scène ▾** : versions, flags, templates, métadonnées, partage, permissions, duplication, suppression.
 
 ## Partager une scène
 
 1. **fiche de scène ▾**, puis **Partager** (propriétaire ou administrateur).
 2. Saisir le nom d'utilisateur et cliquer sur **Inviter**.
 
-Co-éditeur : lecture et écriture, sans suppression ni partage. **Révoquer** : retirer l'accès. Pas de partage en lecture seule.
+Co-éditeur : lecture et écriture, sans suppression ni partage. **Révoquer** : retirer l'accès. Pas de partage en lecture seule. Seule scène en lecture seule pour tous : la [scène d'exemple](accueil.md#scene-d-exemple).
 
 **Permissions** : propriétaire et co-éditeurs de la scène.
 

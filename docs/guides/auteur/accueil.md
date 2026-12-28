@@ -6,7 +6,24 @@ Liste des scènes : ouverture, recherche, tri, export et collections.
 
 - Cliquer sur une scène (vue Graphe).
 - **Reprendre** (↵) : dernière scène ouverte dans ce navigateur, même vue, même endroit du chemin lu. Masqué quand un filtre est actif.
-- Clic droit ou « ⋯ » sur une scène : **Ouvrir le dialogue**, **Valider le schéma Unity**, **Télécharger**, **Supprimer le dialogue**.
+- Clic droit ou « ⋯ » sur une scène : **Ouvrir la scène**, **Valider le schéma Unity**, **Télécharger**, **Dupliquer la scène**, **Supprimer la scène**.
+
+## Scène d'exemple
+
+**EXEMPLE**, sous les scènes : « Le passeur du gué », scène terminée (fiche de scène, réponses, un test à quatre issues, des fins). Lecture seule pour tous les comptes. Hors du nombre de scènes, des filtres, des collections et des exports.
+
+- **Ouvrir** : vues Script, Graphe et Jouer.
+- **Copier la scène** : copie modifiable, ouverte aussitôt.
+- **Masquer** : retirer l'exemple de l'Accueil (réglage du compte). Le réafficher : [Apparence](reglages-et-profils.md#apparence).
+
+Invité : ouvrir et jouer seulement.
+
+## Dupliquer une scène
+
+Clic droit ou « ⋯ » sur la scène, puis **Dupliquer la scène**. Aussi dans **fiche de scène ▾**. La copie s'ouvre aussitôt, « (copie) » ajouté au titre.
+
+- Copié : répliques, fiche de scène, mécaniques, positions des cartes.
+- Non copié : versions, options, discussions, collections, partages, ouverture aux invités, coûts et provenance des générations.
 
 ## Couvertures et liste
 
@@ -38,6 +55,6 @@ Créer une collection : menu **Collection** de la barre de filtres. La renommer 
 
 ## Supprimer une scène
 
-Clic droit sur la scène, puis **Supprimer le dialogue** (propriétaire ou administrateur).
+Clic droit sur la scène, puis **Supprimer la scène** (propriétaire ou administrateur).
 
 Scène supprimée par erreur : [Sauvegardes](reglages-et-profils.md#sauvegardes).

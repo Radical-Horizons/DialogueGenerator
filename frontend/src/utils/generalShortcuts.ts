@@ -173,6 +173,11 @@ export function openToGuests(entry: ShortcutHelpEntry): boolean {
   return !entry.account && !ACCOUNT_CONTEXTS.has(entry.context)
 }
 
+/** Ce que l'aide montre à un compte dans une scène en lecture seule : ni écriture, ni génération. */
+export function openToReaders(entry: ShortcutHelpEntry): boolean {
+  return openToGuests(entry) || entry.context === 'Partout' || entry.context === 'Discussion'
+}
+
 /** Groupes de l'aide, dans l'ordre des contextes, filtrés par la recherche (touche, action ou contexte). */
 export function groupHelpShortcuts(
   entries: readonly ShortcutHelpEntry[],

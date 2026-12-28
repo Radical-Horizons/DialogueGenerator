@@ -8,6 +8,7 @@ import { normalizeTestBarsAfterLayout } from '../../utils/graphNormalizers'
 import { syncDocAndLayout } from '../../utils/syncDocLayout'
 import { relayoutTextCards, TEXT_CARDS_DIRECTION_KEY } from '../../utils/textCardLayout'
 import { useGraphViewStore } from '../graphViewStore'
+import { isSceneReadOnly } from '../utils/sceneAccess'
 
 export type LayoutSlice = Pick<
   GraphState,
@@ -19,6 +20,7 @@ export type LayoutSlice = Pick<
 
 export const createLayoutSlice: StateCreator<GraphState, [], [], LayoutSlice> = (set, get) => ({
   applyAutoLayout: (direction) => {
+    if (isSceneReadOnly(get())) return
     get()._pushUndoSnapshot()
     const state = get()
     // De gauche à droite, ou de haut en bas dans l'ordre des frères du graphe d'avant (`nodesTB`) ;
@@ -47,6 +49,7 @@ export const createLayoutSlice: StateCreator<GraphState, [], [], LayoutSlice> = 
     skipMarkDirty?: boolean,
     pushUndoSnapshot?: boolean
   ) => {
+    if (isSceneReadOnly(get())) return
     const node = get().nodes.find((n) => n.id === nodeId)
     const positionChanged =
       !node ||

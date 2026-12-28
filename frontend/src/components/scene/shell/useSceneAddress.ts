@@ -52,7 +52,7 @@ export function useSceneAddress() {
   )
   /** Depuis l'Accueil : vue Graphe, quelle que soit la vue de l'adresse. */
   const openSceneFromHome = useCallback(
-    (scene: UnityDialogueMetadata) => navigate(buildSceneHref(scene.filename)),
+    (scene: Pick<UnityDialogueMetadata, 'filename'>) => navigate(buildSceneHref(scene.filename)),
     [navigate],
   )
   /** Depuis le rapport de validation : vue Graphe ; `useDialogueLoader` y sélectionne le nœud. */

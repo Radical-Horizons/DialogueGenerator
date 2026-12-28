@@ -21,6 +21,7 @@ from services.scene_files import (
     read_revision,
     replace_file,
     restored_on_failure,
+    scene_exists,
 )
 
 logger = logging.getLogger(__name__)
@@ -62,7 +63,7 @@ class EditJournalService:
         """
         with self._lock:
             document_path = document_base_dir / f"{document_id}.json"
-            if not document_path.exists():
+            if not scene_exists(document_base_dir, document_id):
                 raise DialogueNotFoundError(document_id)
             self._access.require_access(document_id, current_user, document_path)
             return self._read_unlocked(journal_base_dir, document_id)
@@ -129,7 +130,7 @@ class EditJournalService:
         """
         with self._lock:
             document_path = document_base_dir / f"{document_id}.json"
-            if not document_path.exists():
+            if not scene_exists(document_base_dir, document_id):
                 raise DialogueNotFoundError(document_id)
             self._access.require_edit(document_id, current_user, document_path)
             current = self._read_unlocked(journal_base_dir, document_id)

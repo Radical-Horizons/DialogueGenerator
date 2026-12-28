@@ -18,7 +18,12 @@ from fastapi.responses import StreamingResponse
 
 from api.authz import require_admin_user, require_non_guest_user
 from api.dependencies import get_scene_backup_service
-from api.exceptions import APIException, NotFoundException, ValidationException
+from api.exceptions import (
+    APIException,
+    AuthorizationException,
+    NotFoundException,
+    ValidationException,
+)
 from api.schemas.scene_backups import (
     ArchivedSceneItem,
     ArchivedScenesResponse,
@@ -27,6 +32,7 @@ from api.schemas.scene_backups import (
     SceneBackupsResponse,
     SceneRecoveryResponse,
 )
+from services.dialogue_access import DialogueAccessDeniedError
 from services.scene_recovery_service import SceneContentUnreadableError
 from services.scene_backup_archive import SceneArchiveUnreadableError
 from services.scene_backup_service import (
@@ -174,6 +180,8 @@ async def recover_archived_scene(
         recovery = await asyncio.to_thread(service.recover, archive_id, document_id, current_user)
     except SceneArchiveNotFoundError as exc:
         raise NotFoundException("Archive ou scène") from exc
+    except DialogueAccessDeniedError as exc:
+        raise AuthorizationException(message=str(exc)) from exc
     except SceneArchiveUnreadableError as exc:
         raise _unreadable() from exc
     except SceneContentUnreadableError as exc:

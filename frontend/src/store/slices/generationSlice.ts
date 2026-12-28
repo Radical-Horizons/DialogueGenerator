@@ -18,6 +18,7 @@ import {
 } from '../utils/dialogueOrigin'
 import { buildGenerateNodeRequest } from '../utils/generateNodeRequest'
 import { runGraphTransaction } from '../utils/runGraphTransaction'
+import { isSceneReadOnly } from '../utils/sceneAccess'
 
 /** Le drapeau appartient au graphe affiché : un autre dialogue ouvert gère le sien. */
 function releaseGenerating(
@@ -86,11 +87,15 @@ export const createGenerationSlice: StateCreator<GraphState, [], [], GenerationS
       set({ isGenerating: true })
     }
     try {
-      // Rien n'attend avant les écritures : ce seul contrôle suffit.
+      // Rien n'attend avant les écritures : ces contrôles suffisent.
       if (!isOriginStillOpen(origin, get())) {
         throw new AuthorError(
           `Vous avez changé de dialogue : la génération demandée dans « ${origin.label} » n’a pas été appliquée.`,
         )
+      }
+      // Droits perdus pendant l'appel (déconnexion) : l'appelant garde le texte payé, sans place.
+      if (isSceneReadOnly(get())) {
+        throw new AuthorError(`Scène en lecture seule : la génération demandée dans « ${origin.label} » n’a pas été appliquée.`)
       }
       const state = get()
       const parent = state.nodes.find((n) => n.id === parentNodeId)

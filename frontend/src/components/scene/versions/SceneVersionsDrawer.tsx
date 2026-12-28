@@ -7,6 +7,7 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type RefObject } from 'react'
 import { useSceneReadOnly } from '../../../hooks/useSceneReadOnly'
 import { useGraphStore } from '../../../store/graphStore'
+import { isSampleScene } from '../../../utils/sampleScene'
 import { comparableScene, comparableVersion } from '../../../utils/comparableScene'
 import { openDialogueId } from '../../../store/utils/dialogueOrigin'
 import { restoreSceneVersionInScene } from '../../../store/utils/restoreSceneVersion'
@@ -544,7 +545,7 @@ export function SceneVersionsDrawer({ onClose, inertRootRef }: SceneVersionsDraw
       {list && versions.length === 0 && (
         <div data-testid="scene-history-empty" style={{ padding: 20, display: 'flex', flexDirection: 'column', gap: 7 }}>
           <span style={{ fontSize: '13.5px', color: redesignText.body }}>{L.empty}</span>
-          <span style={noteStyle}>{L.emptyHint}</span>
+          <span style={noteStyle}>{isSampleScene(documentId) ? L.sampleHint : L.emptyHint}</span>
         </div>
       )}
       {list && versions.length > 0 && (

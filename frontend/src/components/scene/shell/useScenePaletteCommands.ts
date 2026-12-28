@@ -17,6 +17,7 @@ import { readNodes, resolveScriptPath, scriptNodeTitle } from '../../../utils/sc
 import { parseTestNodeId } from '../../../utils/testNodeSync'
 import { FICHES_PATH } from '../../fiches/gddFichesModel'
 import { profilesHref } from '../../profiles/profilesModel'
+import { useSceneReadOnly } from '../../../hooks/useSceneReadOnly'
 import { useDiscussionAccess } from '../discussion/discussionAccess'
 import { COMPARISON_LABELS } from '../compare/comparisonLabels'
 import { DISCUSSION_LABELS } from '../discussion/discussionLabels'
@@ -92,6 +93,7 @@ export function useScenePaletteCommands({
   lotDrawerAllowed,
 }: ScenePaletteCommandsOptions): { commands: PaletteCommand[]; trailingCommands: PaletteCommand[] } {
   const navigate = useNavigate()
+  const readOnly = useSceneReadOnly()
   const discussionAccess = useDiscussionAccess()
   const reviewPending = useLotPendingCount(useOpenSceneLot(open))
   const sceneLens = useGraphViewStore((s) => s.sceneLens)
@@ -108,7 +110,7 @@ export function useScenePaletteCommands({
             { id: 'scene.view-script', label: 'Vue Script', shortcut: 'alt+1', run: () => switchView('script') },
             { id: 'scene.view-graph', label: 'Vue Graphe', shortcut: 'alt+2', run: () => switchView('graphe') },
             { id: 'scene.view-play', label: 'Vue Jouer', shortcut: 'alt+3', run: () => switchView('jouer') },
-            ...(view === 'script'
+            ...(view === 'script' && !readOnly
               ? [
                   {
                     id: 'scene.next-slot',
@@ -159,7 +161,7 @@ export function useScenePaletteCommands({
             { id: 'scene.focus', label: 'Mode focus', shortcut: 'ctrl+\\', run: toggleFocus },
           ]
         : NO_COMMANDS,
-    [open, sceneOpen, switchView, toggleFocus, view, sceneLens, readingDrawersAllowed, whyTarget, whyAvailable, discussionAccess],
+    [open, sceneOpen, switchView, toggleFocus, view, readOnly, sceneLens, readingDrawersAllowed, whyTarget, whyAvailable, discussionAccess],
   )
   const trailingCommands = useMemo<PaletteCommand[]>(() => {
     if (!open) return NO_COMMANDS

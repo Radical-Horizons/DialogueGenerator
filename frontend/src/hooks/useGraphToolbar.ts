@@ -6,10 +6,11 @@ import { useState, useRef, useEffect, useCallback } from 'react'
 import type { RefObject } from 'react'
 import type { ReactFlowInstance } from 'reactflow'
 import { useShallow } from 'zustand/react/shallow'
-import { useAuthStore } from '../store/authStore'
 import { useGraphStore } from '../store/graphStore'
 import { useGraphViewStore } from '../store/graphViewStore'
+import { isSceneReadOnly } from '../store/utils/sceneAccess'
 import { useScenePhone } from './useSceneBinderLayout'
+import { useSceneReadOnly } from './useSceneReadOnly'
 import { exportGraphToPNG, exportGraphToSVG } from '../utils/graphExport'
 import { useKeyboardShortcuts, type KeyboardShortcut } from './useKeyboardShortcuts'
 import { GRAPH_SHORTCUT_KEYS } from '../utils/graphShortcutKeys'
@@ -93,8 +94,8 @@ export interface UseGraphToolbarReturn {
  */
 export function graphUndoRedoShortcuts(isLoadingDialogue: boolean): KeyboardShortcut[] {
   const store = useGraphStore.getState
-  const canUndo = () => !isLoadingDialogue && store().canUndo()
-  const canRedo = () => !isLoadingDialogue && store().canRedo()
+  const canUndo = () => !isLoadingDialogue && !isSceneReadOnly(store()) && store().canUndo()
+  const canRedo = () => !isLoadingDialogue && !isSceneReadOnly(store()) && store().canRedo()
   return [
     {
       key: 'ctrl+z',
@@ -267,10 +268,10 @@ export function useGraphToolbar(
   }, [reactFlowInstance, activeDialogueFilename, toast])
 
   const PAN_DELTA = 50
-  // Invité, ou graphe d'une scène au téléphone (story 20.18 lot A) : en lecture, ni Suppr ni CTRL+G.
+  // Scène en lecture seule, ou graphe au téléphone (story 20.18 lot A) : ni Suppr ni CTRL+G.
   const phone = useScenePhone()
-  const isGuest = useAuthStore((s) => s.user?.role === 'guest')
-  const cardsReadOnly = phone || isGuest
+  const sceneReadOnly = useSceneReadOnly()
+  const cardsReadOnly = phone || sceneReadOnly
 
   useKeyboardShortcuts(
     silencedWhen(canvasHidden, [

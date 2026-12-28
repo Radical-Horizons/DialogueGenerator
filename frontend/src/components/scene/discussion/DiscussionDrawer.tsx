@@ -11,6 +11,7 @@ import { useSceneSheet } from '../../../hooks/useSceneSheet'
 import { discussionMessageCount, useDiscussionStore, DEFAULT_MAX_MESSAGES } from '../../../store/discussionStore'
 import { drawerNodeId, useDrawerStore } from '../../../store/drawerStore'
 import { useGraphStore } from '../../../store/graphStore'
+import { isSampleScene } from '../../../utils/sampleScene'
 import { useReplyOptions } from '../../../store/writeSlotStore'
 import { redesignAccent, redesignFont, redesignHairline, redesignText } from '../../../theme/redesignTokens'
 import type { AIConversationGeneration } from '../../../api/aiConversations'
@@ -82,6 +83,7 @@ function useOptionLabel(nodeId: string, generation: AIConversationGeneration | n
 }
 
 const LOCK_TEXTS: LockTexts = { lock: L.readerLock, text: L.readerText, hint: L.readerHint, foot: L.lockedFoot }
+const SAMPLE_LOCK_TEXTS: LockTexts = { lock: L.sampleLock, text: L.sampleText, hint: L.sampleHint, foot: L.lockedFoot }
 
 function TraceSections({
   nodeId,
@@ -258,6 +260,7 @@ export function DiscussionDrawer({ onClose, inertRootRef }: DiscussionDrawerProp
   const estimate = useDiscussionStore((s) => s.estimate)
   const messageCount = useDiscussionStore(discussionMessageCount)
 
+  const sample = useGraphStore((s) => isSampleScene(s.documentId))
   const nodeData = useGraphStore((s) => (nodeId ? s.nodes.find((n) => n.id === nodeId)?.data : undefined)) as
     | { speaker?: unknown; title?: unknown; line?: unknown }
     | undefined
@@ -336,7 +339,7 @@ export function DiscussionDrawer({ onClose, inertRootRef }: DiscussionDrawerProp
       />
 
       <DrawerBody>
-        {lock && <LockSection texts={LOCK_TEXTS} testId="discussion-lock" />}
+        {lock && <LockSection texts={sample ? SAMPLE_LOCK_TEXTS : LOCK_TEXTS} testId="discussion-lock" />}
         {loading && (
           <p role="status" style={{ margin: 20, ...monoCaps(10, '0.06em') }}>
             {L.loading}

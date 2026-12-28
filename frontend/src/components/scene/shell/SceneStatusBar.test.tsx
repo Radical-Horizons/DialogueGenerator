@@ -249,6 +249,26 @@ describe('SceneStatusBar (story 20.5, lot B)', () => {
     expect(useGraphStore.getState().undoStack).toHaveLength(1)
   })
 
+  it('compte sans droit d’écriture : LECTURE SEULE, ni ENREGISTRÉ, ni modèle, ni lot, ni aide de gestes, ni estimation', () => {
+    vi.useFakeTimers()
+    setScene()
+    useGraphStore.setState({ canEditDocument: false })
+    render(<SceneStatusBar hasScene view="graphe" />, { wrapper: MemoryRouter })
+    const bar = footer()
+    expect(within(bar).getByTestId('scene-read-only')).toHaveTextContent('LECTURE SEULE')
+    expect(bar).not.toHaveTextContent(/ENREGISTR|SUITES? À ÉCRIRE|GPT/)
+    expect(within(bar).queryByTestId('scene-gesture-hint')).toBeNull()
+    expect(within(bar).getAllByRole('button').map((b) => b.dataset.testid)).toEqual([
+      'scene-health-button',
+      'scene-shortcuts-button',
+    ])
+    elapseDebounce()
+    expect(graphAPI.estimateCost).not.toHaveBeenCalled()
+    act(() => useGraphStore.setState({ canEditDocument: true }))
+    expect(bar).toHaveTextContent('ENREGISTRÉ')
+    expect(within(bar).queryByTestId('scene-read-only')).toBeNull()
+  })
+
   it('sans droit d’écriture : ni « écrire » ni « délier », « aller à » reste', () => {
     setScene()
     setDocument(PROBLEM_NODES)

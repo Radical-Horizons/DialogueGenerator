@@ -7,6 +7,7 @@ import { API_TIMEOUTS } from '../constants'
 import { ACCESS_TOKEN_KEY } from '../utils/accessToken'
 import { safeStorage } from '../utils/safeStorage'
 import type {
+  CopySceneResponse,
   DocumentGetResponse,
   PutDocumentRequest,
   PutDocumentResponse,
@@ -38,6 +39,19 @@ export async function putDocument(
     `/api/v1/documents/${encodeURIComponent(documentId)}`,
     body,
     { timeout: API_TIMEOUTS.DOCUMENT_IO }
+  )
+  return response.data
+}
+
+/**
+ * Copie d'une scène : dialogue, fiche de scène et positions, sous un nouvel id.
+ * POST /api/v1/documents/{id}/copy.
+ */
+export async function copyDocument(documentId: string): Promise<CopySceneResponse> {
+  const response = await apiClient.post<CopySceneResponse>(
+    `/api/v1/documents/${encodeURIComponent(documentId)}/copy`,
+    undefined,
+    { timeout: API_TIMEOUTS.DOCUMENT_IO },
   )
   return response.data
 }

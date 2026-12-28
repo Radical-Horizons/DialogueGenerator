@@ -280,10 +280,29 @@ def test_user_settings_interface_appearance_round_trip(
     assert fetched.json() == {"interface": {"appearance": value}}
 
 
+def test_user_settings_hidden_sample_scene_round_trip(
+    authenticated_client: TestClient,
+) -> None:
+    """Story 11.4 : la scène d'exemple masquée suit le compte, sans toucher à l'apparence."""
+    repository = app.state.container.get_user_repository()
+    _insert_user(repository, "writer-sample")
+    headers = _auth_headers("writer-sample")
+    route = "/api/v1/users/me/settings/interface"
+
+    authenticated_client.put(route, json={"appearance": {"theme": "papier"}}, headers=headers)
+    saved = authenticated_client.put(route, json={"sample_scene": {"hidden": True}}, headers=headers)
+    fetched = authenticated_client.get("/api/v1/users/me/settings", headers=headers)
+
+    assert saved.status_code == 200, saved.text
+    assert fetched.json() == {
+        "interface": {"appearance": {"theme": "papier"}, "sample_scene": {"hidden": True}}
+    }
+
+
 def test_user_settings_interface_unknown_key_returns_422(
     authenticated_client: TestClient,
 ) -> None:
-    """Story 20.16 : le namespace `interface` n'accepte que `appearance`."""
+    """Stories 20.16 et 11.4 : le namespace `interface` n'accepte que `appearance` et `sample_scene`."""
     repository = app.state.container.get_user_repository()
     _insert_user(repository, "writer-interface-key")
 

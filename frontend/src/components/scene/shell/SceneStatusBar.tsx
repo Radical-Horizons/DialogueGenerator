@@ -1,7 +1,8 @@
 /**
  * Barre d'état d'une scène, 28 px, 44 sous 1024 px et au doigt (boards `Main`, `Problemes`, `Etats`), story 20.5 :
  * ENREGISTRÉ · PROBLÈMES · CONTEXTE · TOKENS / RÉPLIQUE · MODÈLE ··· MOTS · LECTURE · ? RACCOURCIS.
- * Invité : LECTURE SEULE ··· MOTS · LECTURE, rien d'autre.
+ * Invité : LECTURE SEULE ··· MOTS · LECTURE, rien d'autre. Compte sans droit d'écriture, scène d'exemple
+ * comprise : LECTURE SEULE · PROBLÈMES · CONTEXTE, sans enregistrement, tokens, modèle, lot ni aide de gestes.
  * Écrivain : CONTEXTE ouvre le tiroir de génération (story 20.25) ; un seul tiroir ou popover de la
  * barre à la fois.
  * Sous 768 px (`compact`, lot D) : ENREGISTRÉ · PROBLÈMES · MODÈLE ··· ? ; vue Graphe : ENREGISTRÉ ·
@@ -34,6 +35,7 @@ import { staleSearchTitle } from '../../../utils/sceneSearchFreshness'
 import { countSceneWords, formatSceneReading } from '../../../utils/sceneWordCount'
 import { derivedSelector } from '../../../utils/reuseUnchanged'
 import { SCENE_WIDE_QUERY, useSceneNarrowerThan, useSceneTouchTargets } from '../../../hooks/useSceneBinderLayout'
+import { useSceneReadOnly } from '../../../hooks/useSceneReadOnly'
 import { useSceneReplyEstimate } from '../../../hooks/useSceneReplyEstimate'
 import { useSearchStaleReasons } from '../../../hooks/useSceneFicheStatus'
 import { selectContentNodes } from '../../../hooks/useSceneSheet'
@@ -113,7 +115,10 @@ export function SceneStatusBar({
   const belowWide = useSceneNarrowerThan(SCENE_WIDE_QUERY)
   const game = usePlayGame(view === 'jouer' ? filename : null)
   const shown = hasScene && Boolean(filename)
-  const writer = shown && !isGuest
+  // Session pas encore connue : comme un invité.
+  const readOnly = useSceneReadOnly() || isGuest
+  const signedIn = shown && !isGuest
+  const writer = shown && !readOnly
   // Mode Focus : ni problèmes, contexte, tokens, modèle, lot, aide de gestes ni compte de partie.
   const full = !(focusActive && shown)
 
@@ -190,7 +195,7 @@ export function SceneStatusBar({
         </>
       ) : (
         <>
-          {shown && isGuest && (
+          {shown && readOnly && (
             <span
               data-testid="scene-read-only"
               style={{ display: 'flex', alignItems: 'center', gap: 7, color: redesignText.body }}
@@ -210,7 +215,7 @@ export function SceneStatusBar({
           )}
           {writer && <GraphSaveStatusIndicator activeDialogueFilename={filename} />}
           {focusActive && shown && <span data-testid="scene-focus-status">{FOCUS_STATUS_LABEL}</span>}
-          {writer && full && (
+          {signedIn && full && (
             <SceneHealthPopover
               open={openPopover === 'health'}
               onToggle={toggleHealth}
@@ -219,7 +224,7 @@ export function SceneStatusBar({
               view={view}
             />
           )}
-          {!(writer && full && !compact) ? null : contextDrawerAllowed ? (
+          {!(signedIn && full && !compact) ? null : contextDrawerAllowed ? (
             <button
               ref={contextButtonRef}
               type="button"

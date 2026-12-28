@@ -2,6 +2,8 @@
 
 Construction d'un dialogue en huit étapes, avec sauvegarde automatique.
 
+Scène terminée à ouvrir, à jouer et à copier : [Scène d'exemple](accueil.md#scene-d-exemple).
+
 ## Créer la scène
 
 1. Sur l'Accueil, cliquer sur **Nouvelle scène** (ALT+N).

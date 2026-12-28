@@ -1,5 +1,5 @@
 // Généré par `npm run api:contract` ; ne pas éditer.
-// Schéma : 05fdc16b8d7f22d4
+// Schéma : 34e17621c70be1c8
 
 export type paths = Record<string, never>;
 export type webhooks = Record<string, never>;
@@ -703,6 +703,10 @@ export interface components {
             scene_location: any | null;
             generation_settings: any | null;
             gdd_search?: components["schemas"]["GddSearch-Output"] | null;
+        };
+        CopySceneResponse: {
+            documentId: string;
+            title: string;
         };
         CreateRuleRequest: {
             name: string;
@@ -2149,6 +2153,16 @@ export interface components {
             editing_blocked: boolean;
             message: string;
         };
+        SampleSceneListing: {
+            document_id: string;
+            title: string;
+            reply_count: number;
+            ending_count: number;
+            excerpt: string;
+            cast: components["schemas"]["SceneCastMember"][];
+            place_name: string | null;
+            place_tint: string | null;
+        };
         SceneArchiveItem: {
             id: string;
             /** Format: date-time */
@@ -2821,6 +2835,7 @@ export interface components {
             page: number | null;
             page_size: number | null;
             total_pages: number | null;
+            sample: components["schemas"]["SampleSceneListing"];
         };
         UnityDialogueMetadata: {
             filename: string;

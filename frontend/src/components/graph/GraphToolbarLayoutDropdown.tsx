@@ -16,6 +16,7 @@ const DIRECTIONS = [
 
 export function GraphToolbarLayoutDropdown({
   sceneBlocked,
+  readOnlyReason,
   phone,
   showAutoLayoutDropdown,
   setShowAutoLayoutDropdown,
@@ -27,6 +28,7 @@ export function GraphToolbarLayoutDropdown({
 }: Pick<
   GraphToolbarToolsRowProps,
   | 'sceneBlocked'
+  | 'readOnlyReason'
   | 'phone'
   | 'showAutoLayoutDropdown'
   | 'setShowAutoLayoutDropdown'
@@ -36,7 +38,7 @@ export function GraphToolbarLayoutDropdown({
   | 'setLayoutSpacingMode'
   | 'handleAutoLayout'
 >) {
-  const reason = sceneBlocked ?? (phone ? PHONE_GRAPH_REASON : null)
+  const reason = sceneBlocked ?? readOnlyReason ?? (phone ? PHONE_GRAPH_REASON : null)
   return (
     <div ref={autoLayoutDropdownRef} style={{ position: 'relative' }}>
       <InactiveAction reason={reason}>

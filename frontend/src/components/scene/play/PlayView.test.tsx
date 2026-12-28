@@ -3,6 +3,8 @@
  * figée et forçable, verrou expliqué, fins, rail, touches. Rien n'est écrit dans le document.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { expectInactive } from '../../../testFixtures/inactiveAction'
+import { READ_ONLY_REASON } from '../../../utils/inactiveReasons'
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import type { Node } from 'reactflow'
@@ -245,6 +247,19 @@ describe('PlayView (story 20.24, lot A)', () => {
       { choiceIndex: 1 },
       { choiceIndex: 0, outcome: 2, revisits: 'START' },
     ])
+  })
+
+  it('scène en lecture seule : « Écrire la suite dans le script » est inactif et dit pourquoi', () => {
+    renderPlay()
+    act(() => useGraphStore.setState({ canEditDocument: false }))
+    press('2', 'Digit2')
+    press('Enter')
+    press('1', 'Digit1')
+    expectInactive(
+      within(screen.getByTestId('play-missing')).getByRole('button', { name: /Écrire la suite dans le script/ }),
+      READ_ONLY_REASON,
+    )
+    act(() => useGraphStore.setState({ canEditDocument: true }))
   })
 
   it('suite manquante (END) puis fin voulue', () => {

@@ -54,7 +54,6 @@ describe('lue au serveur', () => {
     expect(state()).toMatchObject({
       canEditDocument: false,
       canDeleteDocument: true,
-      isDocumentOwner: true,
       documentRevision: 3,
       layoutRevision: 2,
       acknowledgedLayout: { nodesLR: LAYOUT.nodesLR },

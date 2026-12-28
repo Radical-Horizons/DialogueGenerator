@@ -1,5 +1,5 @@
 // Généré par `npm run api:contract` ; ne pas éditer.
-// Schéma : 05fdc16b8d7f22d4
+// Schéma : 34e17621c70be1c8
 
 import type { components } from './schema'
 import type * as M0 from '@/types/template'
@@ -80,6 +80,7 @@ export type Contract = [
   Received<M4.ContextSectionUsageItem, Api['ContextSectionUsageItem'], Unknown<M4.ContextSectionUsageItem, Api['ContextSectionUsageItem']>>,
   Sent<M5.ContextSelection, Api['ContextSelection-Input'], Unknown<M5.ContextSelection, Api['ContextSelection-Input']>>,
   Received<M5.ContextSelection, Api['ContextSelection-Output'], Unknown<M5.ContextSelection, Api['ContextSelection-Output']>>,
+  Received<M13.CopySceneResponse, Api['CopySceneResponse'], Unknown<M13.CopySceneResponse, Api['CopySceneResponse']>>,
   Sent<M5.CreateRuleRequest, Api['CreateRuleRequest'], Unknown<M5.CreateRuleRequest, Api['CreateRuleRequest']>>,
   Sent<M3.DetectAiSlopRequest, Api['DetectAiSlopRequest'], Unknown<M3.DetectAiSlopRequest, Api['DetectAiSlopRequest']>>,
   Received<M3.DetectAiSlopResponse, Api['DetectAiSlopResponse'], Unknown<M3.DetectAiSlopResponse, Api['DetectAiSlopResponse']>>,
@@ -179,6 +180,7 @@ export type Contract = [
   Sent<M5.RuleCondition, Api['RuleCondition-Input'], Unknown<M5.RuleCondition, Api['RuleCondition-Input']>>,
   Received<M5.RuleCondition, Api['RuleCondition-Output'], Unknown<M5.RuleCondition, Api['RuleCondition-Output']>>,
   Received<M17.RuntimeSourceStatus, Api['RuntimeSourceStatus'], Unknown<M17.RuntimeSourceStatus, Api['RuntimeSourceStatus']>>,
+  Received<M5.SampleSceneListing, Api['SampleSceneListing'], Unknown<M5.SampleSceneListing, Api['SampleSceneListing']>>,
   Received<M5.SceneCastMember, Api['SceneCastMember'], Unknown<M5.SceneCastMember, Api['SceneCastMember']>>,
   Sent<M25.SceneLotCreateRequest, Api['SceneLotCreateRequest'], Unknown<M25.SceneLotCreateRequest, Api['SceneLotCreateRequest']>>,
   Sent<M25.SceneLotFilters, Api['SceneLotFilters'], Unknown<M25.SceneLotFilters, Api['SceneLotFilters']>>,

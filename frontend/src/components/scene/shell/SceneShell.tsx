@@ -48,6 +48,7 @@ import { useBinderRefreshAfterSave } from './useBinderRefreshAfterSave'
 import { useNewScene, useNewSceneStore } from '../../../hooks/useNewScene'
 import { useSceneReadOnly } from '../../../hooks/useSceneReadOnly'
 import { useSceneAmbiance } from '../../../hooks/useSceneAmbiance'
+import { isSampleScene } from '../../../utils/sampleScene'
 import { whenIdle } from '../../../utils/whenIdle'
 
 export { SCENE_BINDER_QUERY_KEY }
@@ -277,7 +278,8 @@ export function SceneShell() {
         </main>
       </div>
       {readingDrawersAllowed && <SceneFicheStatusChecker />}
-      {sceneOpen && sceneId && <SceneResumeRecorder key={sceneId} sceneId={sceneId} view={view} />}
+      {/* L'exemple ne prend pas la place de la dernière scène de l'auteur dans REPRENDRE. */}
+      {sceneOpen && sceneId && !isSampleScene(sceneId) && <SceneResumeRecorder key={sceneId} sceneId={sceneId} view={view} />}
       <SceneStatusBar
         hasScene={canOpenScene && storeHoldsScene}
         compact={layout.compact}
