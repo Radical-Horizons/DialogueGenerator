@@ -23,6 +23,7 @@ import {
 } from './helpers'
 import { mockWriteSlotJobs } from './helpers/writeSlotJob'
 import { E2E_MS, E2E_TEST_TIMEOUT_MS } from './timeouts'
+import { toastText } from './helpers/toast'
 
 const API_BASE = process.env.API_BASE ?? 'http://127.0.0.1:4243'
 
@@ -154,7 +155,7 @@ test.describe('Cost Governance — UI (Story 0.7)', () => {
       await expect(slot.getByTestId('budget-reached')).toHaveCount(0)
 
       await slot.getByTestId('write-slot-instructions').press('Control+Enter')
-      await expect(page.getByText(/Budget atteint à 92/)).toBeVisible({ timeout: E2E_MS.graphField })
+      await expect(toastText(page, /Budget atteint à 92/)).toBeVisible({ timeout: E2E_MS.graphField })
       expect(jobs.requests).toHaveLength(1)
     } finally {
       await request.delete(`${API_BASE}/api/v1/documents/${encodeURIComponent(fixtureId)}`).catch(() => {})

@@ -7,6 +7,7 @@ import { test, expect, type Page } from '@playwright/test'
 
 import { seedDocumentWithRetry, uniqueE2EDocumentId } from './helpers'
 import { E2E_MS, E2E_TEST_TIMEOUT_MS } from './timeouts'
+import { toastText } from './helpers/toast'
 
 const API_BASE = process.env.API_BASE ?? 'http://127.0.0.1:4243'
 const SAMPLE_ID = 'exemple-passeur-du-gue-7c1f4e2a'
@@ -178,7 +179,7 @@ test.describe('Scène d’exemple', () => {
     await page.getByRole('textbox', { name: 'Titre de la scène' }).fill(`Brasier ${id}`)
     await page.getByTestId('scene-sheet').getByRole('button', { name: 'fiche de scène ▾' }).click()
     await page.getByRole('menuitem', { name: 'Dupliquer la scène' }).click()
-    await expect(page.getByText(`Scène copiée : « Brasier ${id} (copie) ».`)).toBeVisible({ timeout: E2E_MS.graphLoad })
+    await expect(toastText(page, `Scène copiée : « Brasier ${id} (copie) ».`)).toBeVisible({ timeout: E2E_MS.graphLoad })
     await expect.poll(() => created.length).toBe(1)
     toDelete.push(...created)
     await expect(page).toHaveURL(new RegExp(created[0]!))
@@ -200,7 +201,7 @@ test.describe('Scène d’exemple', () => {
     await expect(sample).toBeVisible({ timeout: E2E_MS.sceneList })
     await page.getByTestId('scene-home-sample-hide').click()
     await expect(sample).toHaveCount(0)
-    await expect(page.getByText('Exemple masqué. Pour le réafficher : Réglages › Apparence.')).toBeVisible()
+    await expect(toastText(page, 'Exemple masqué. Pour le réafficher : Réglages › Apparence.')).toBeVisible()
     const stored = async () =>
       ((await (await request.get(SETTINGS_URL)).json()) as { sample_scene?: { hidden?: boolean } }).sample_scene?.hidden
     await expect.poll(stored).toBe(true)

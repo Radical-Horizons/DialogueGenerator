@@ -139,9 +139,9 @@ export function LotProgress({ titleOf }: { titleOf: (id: string) => string }) {
         </dl>
         {(launchError || pollError) &&
           (launchError?.budgetQuota !== undefined ? (
-            <BudgetReachedNotice quota={launchError.budgetQuota} />
+            <BudgetReachedNotice quota={launchError.budgetQuota} announced />
           ) : (
-            <p role="alert" data-testid="lot-error" style={{ margin: 0, fontSize: '12px', lineHeight: 1.5, color: redesignState.error }}>
+            <p data-testid="lot-error" style={{ margin: 0, fontSize: '12px', lineHeight: 1.5, color: redesignState.error }}>
               {launchError?.message ?? pollError}
             </p>
           ))}

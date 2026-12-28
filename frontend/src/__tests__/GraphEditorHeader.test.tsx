@@ -104,7 +104,7 @@ describe('GraphEditorHeader', () => {
           )
         }
         expectInactive(within(menu).getByRole('menuitem', { name: 'Règles de contexte' }), 'Indisponible sur téléphone.')
-        expectInactive(screen.getByRole('button', { name: /Auto-layout/ }), 'Le graphe se lit seulement sur téléphone.')
+        expectInactive(screen.getByRole('button', { name: /^Disposer/ }), 'Le graphe se lit seulement sur téléphone.')
         expectInactive(screen.getByRole('button', { name: 'Qualités' }), 'Indisponible sur téléphone.')
         expect(within(slot).getByRole('button', { name: 'Annuler CTRL+Z' })).toBeInTheDocument()
         unmount()

@@ -29,7 +29,6 @@ import { DialogueLineText } from '../../shared/DialogueLineText'
 import { LineDiff, LineDiffLegend } from '../../shared/LineDiff'
 import { RetryNotice } from '../../shared/RetryNotice'
 import { DrawerFrame, DrawerHeader } from '../discussion/discussionParts'
-import { focusSceneFallback } from '../focusSceneFallback'
 import { monoCaps } from '../shell/contextDrawerStyles'
 import { useModalDrawer } from '../../../hooks/useModalDrawer'
 import {
@@ -448,8 +447,6 @@ export function SceneVersionsDrawer({ onClose, inertRootRef }: SceneVersionsDraw
     wasNaming.current = naming !== null
   }, [naming])
 
-  // Après le retour du focus sur l'ouvreur, s'il est encore là (pas l'entrée d'« Actions ▾ »).
-  useEffect(() => () => queueMicrotask(focusSceneFallback), [])
   useModalDrawer({
     panelRef,
     onClose: () => (namingRef.current ? stopNaming() : onClose()),

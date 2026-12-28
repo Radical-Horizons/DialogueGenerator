@@ -290,14 +290,15 @@ export function useDialogueLoader(
   useEffect(() => {
     let timer: ReturnType<typeof setTimeout> | undefined
 
+    // `silent` : `GraphSaveStatusAnnouncer` annonce déjà l'échec d'enregistrement.
     const handleSaveError = (err: unknown) => {
       if (isDeletedDocumentError(err)) {
-        toast(DELETED_DIALOGUE_MESSAGE, 'error')
+        toast(DELETED_DIALOGUE_MESSAGE, 'error', undefined, undefined, { silent: true })
         return
       }
       // Hors ligne, l'indicateur dit déjà « MODIFICATIONS GARDÉES » : un toast d'erreur le contredirait.
       if (isNetworkSaveError(err)) return
-      toast(failureMessage(SCENE_NOT_SAVED, err), 'error')
+      toast(failureMessage(SCENE_NOT_SAVED, err), 'error', undefined, undefined, { silent: true })
     }
 
     const send = (storeFilename: string) => {
@@ -407,7 +408,7 @@ export function useDialogueLoader(
     } catch (err) {
       const fieldErrorCount = useGraphStore.getState().documentFieldErrors.length
       if (fieldErrorCount === 0) {
-        toast(failureMessage(SCENE_NOT_SAVED, err), 'error')
+        toast(failureMessage(SCENE_NOT_SAVED, err), 'error', undefined, undefined, { silent: true })
       }
     } finally {
       setIsLoadingDialogue(false)

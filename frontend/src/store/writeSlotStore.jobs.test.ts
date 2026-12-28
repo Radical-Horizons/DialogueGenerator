@@ -4,6 +4,7 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { act } from '@testing-library/react'
+import { useAnnouncerStore } from './announcerStore'
 import { useGraphStore } from './graphStore'
 import { useReceivedTextsStore } from './receivedTexts'
 import { useWriteSlotStore } from './writeSlotStore'
@@ -87,6 +88,7 @@ beforeEach(async () => {
   FakeEventSource.instances = []
   localStorage.clear()
   sessionStorage.clear()
+  useAnnouncerStore.setState({ announcements: [] })
   useReceivedTextsStore.getState().reload()
   vi.stubGlobal('EventSource', FakeEventSource)
   vi.stubGlobal('requestAnimationFrame', (callback: () => void) => {
@@ -283,5 +285,92 @@ describe('coupure que le navigateur rattrape', () => {
     act(() => lastStream().cut(FakeEventSource.CONNECTING))
     act(() => void vi.advanceTimersByTime(WRITE_SLOT_RECONNECT_GRACE_MS + 1))
     expect(slots().generations[KEY]).toMatchObject({ status: 'error', error: { code: 'network' } })
+  })
+})
+
+describe('annonces au lecteur d’écran', () => {
+  const said = () => useAnnouncerStore.getState().announcements.map(({ message, urgent }) => (urgent ? `! ${message}` : message))
+
+  it('début et fin ; les morceaux reçus ne disent rien', async () => {
+    await generate()
+    act(() => lastStream().emit({ type: 'draft', draft: { title: '', line: 'Je', choices: [] } }))
+    act(() => lastStream().emit({ type: 'draft', draft: { title: '', line: 'Je pars', choices: [] } }))
+    expect(said()).toEqual(['Génération en cours'])
+    await act(async () => lastStream().emit(COMPLETE))
+    await flush()
+    expect(lines()).toContain('Je pars, voilà.')
+    expect(said()).toEqual(['Génération en cours', 'Réplique générée'])
+  })
+
+  it('« 4 ISSUES » : un seul début, une fin par réplique', async () => {
+    await load(TESTED)
+    await generate()
+    expect(createGenerateNodeJob).toHaveBeenCalledTimes(4)
+    expect(said()).toEqual(['Génération en cours'])
+    await act(async () => FakeEventSource.instances[1].emit(outcomeResult('failure')))
+    await flush()
+    expect(said()).toEqual(['Génération en cours', 'Réplique générée'])
+  })
+
+  it('interrompue : dite une fois, même arrêtée avant la création du job', async () => {
+    await generate()
+    await act(async () => lastStream().emit({ type: 'cancelled' }))
+    expect(said()).toEqual(['Génération en cours', 'Génération interrompue'])
+
+    useAnnouncerStore.setState({ announcements: [] })
+    act(() => slots().discard(KEY))
+    let create!: (job: { job_id: string; stream_url: string; status: 'running' }) => void
+    vi.mocked(createGenerateNodeJob).mockReturnValueOnce(new Promise((resolve) => (create = resolve)))
+    const launched = act(async () => {
+      void slots().generate(TARGET, { expectedTokens: 4000 })
+    })
+    await launched
+    await act(async () => void (await slots().interrupt(KEY)))
+    await act(async () => create({ job_id: 'job-9', stream_url: '/jobs/job-9/stream', status: 'running' }))
+    await flush()
+    expect(said()).toEqual(['Génération en cours', 'Génération interrompue'])
+  })
+
+  it('budget déjà atteint à l’ouverture d’un emplacement : dit une fois, pas à chaque relecture', async () => {
+    const { getBudget } = await import('../api/costs')
+    vi.mocked(getBudget).mockResolvedValueOnce({ quota: 20, amount: 20, percentage: 100, remaining: 0 } as never)
+    await act(async () => slots().refreshBudget())
+    vi.mocked(getBudget).mockResolvedValueOnce({ quota: 20, amount: 20, percentage: 100, remaining: 0 } as never)
+    await act(async () => slots().refreshBudget())
+    expect(said()).toEqual(['Budget mensuel atteint'])
+  })
+
+  it('réessai d’un job que le serveur a oublié : la nouvelle génération ne redit pas son début', async () => {
+    vi.useFakeTimers()
+    await generate()
+    act(() => lastStream().cut(FakeEventSource.CONNECTING))
+    act(() => void vi.advanceTimersByTime(WRITE_SLOT_RECONNECT_GRACE_MS + 1))
+    vi.useRealTimers()
+    useAnnouncerStore.setState({ announcements: [] })
+    await act(async () => void (await slots().retry(KEY)))
+    await act(async () => lastStream().emit({ type: 'error', message: 'Job introuvable', code: 'not_found' }))
+    await flush()
+    expect(createGenerateNodeJob).toHaveBeenCalledTimes(2)
+    expect(said()).toEqual(['Génération en cours'])
+    // La garde ne vaut que pour cette relance.
+    await act(async () => lastStream().emit({ type: 'cancelled' }))
+    act(() => slots().discard(KEY))
+    useAnnouncerStore.setState({ announcements: [] })
+    await generate()
+    expect(said()).toEqual(['Génération en cours'])
+  })
+
+  it('échec : la raison, tout de suite', async () => {
+    await generate()
+    await act(async () => lastStream().emit({ type: 'error', code: 'api_error', message: 'Refus du fournisseur.' }))
+    expect(said()).toEqual(['Génération en cours', '! Échec de la génération : Refus du fournisseur.'])
+  })
+
+  it('seconde demande pendant la première : ni appel, ni annonce', async () => {
+    await generate()
+    useAnnouncerStore.setState({ announcements: [] })
+    await generate()
+    expect(createGenerateNodeJob).toHaveBeenCalledTimes(1)
+    expect(said()).toEqual([])
   })
 })

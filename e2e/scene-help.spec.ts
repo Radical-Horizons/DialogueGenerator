@@ -165,7 +165,7 @@ test.describe('Aide', () => {
     await expect(popover).toHaveCount(0)
     await expect(card).toContainText('4 ISSUES')
     await showCardAtFullZoom(page, 'START')
-    await card.getByRole('button', { name: 'Écrire les 4 issues de la réponse 02' }).click()
+    await card.getByRole('button', { name: 'À écrire : les 4 issues de la réponse 02' }).click()
     await card.getByTestId('card-write-slot').getByRole('button', { name: /^Générer les issues/ }).click()
     const outcomes = async () => {
       const choice = (await replies(request, id)).find((reply) => reply.id === 'START')?.choices?.[1]

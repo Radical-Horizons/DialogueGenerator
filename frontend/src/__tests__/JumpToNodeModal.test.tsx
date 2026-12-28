@@ -21,7 +21,7 @@ describe('JumpToNodeModal', () => {
   })
 
   function getInput() {
-    return screen.getByRole('textbox', { name: /Jump to node/i })
+    return screen.getByRole('combobox', { name: 'ID ou nom du nœud' })
   }
 
   it('renders input and label when open', () => {
@@ -32,7 +32,7 @@ describe('JumpToNodeModal', () => {
 
   it('does not render when isOpen is false', () => {
     render(<JumpToNodeModal isOpen={false} onClose={onClose} />)
-    expect(screen.queryByRole('textbox', { name: /Jump to node/i })).not.toBeInTheDocument()
+    expect(screen.queryByRole('combobox', { name: 'ID ou nom du nœud' })).not.toBeInTheDocument()
   })
 
   it('shows suggestions when typing and Enter on first result calls jumpToNode and onClose', async () => {

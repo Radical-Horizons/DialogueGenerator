@@ -177,7 +177,6 @@ export function QuotaField({ label, hint, initialQuota, save: send, onSaved, onS
       {fieldError ? (
         <div
           id={errorId}
-          role="alert"
           style={{ marginTop: redesignSpacing.xs, fontSize: '12px', color: theme.state.error.color }}
         >
           {fieldError}

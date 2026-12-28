@@ -142,7 +142,7 @@ describe('useDialogueLoader — stabilité', () => {
     await advanceInSteps(30_000)
 
     expect(saveDialogueMock).toHaveBeenCalledTimes(1)
-    expect(toastMock).toHaveBeenCalledWith(DELETED_DIALOGUE_MESSAGE, 'error')
+    expect(toastMock).toHaveBeenCalledWith(DELETED_DIALOGUE_MESSAGE, 'error', undefined, undefined, { silent: true })
   })
 
   it('suppression du dialogue ouvert : le graphe est vidé', async () => {

@@ -230,9 +230,8 @@ describe('Comparer deux répliques', () => {
     expect(dialog()).toBeInTheDocument()
   })
 
-  it('ouvreur disparu (menu d’une carte) : le focus va à la réplique', async () => {
-    const card = document.body.appendChild(document.createElement('article'))
-    card.innerHTML = '<div data-block="START"><button data-testid="compare-with-button">Comparer avec…</button></div>'
+  it('ouvreur disparu (menu d’une carte) : le focus suit le repli commun, ici le titre de la page', async () => {
+    const title = document.body.appendChild(document.createElement('h1'))
     const item = document.body.appendChild(document.createElement('button'))
     render(<Scene />)
     item.focus()
@@ -240,8 +239,8 @@ describe('Comparer deux répliques', () => {
     await screen.findByRole('dialog')
     item.remove()
     act(() => comparison().close())
-    await waitFor(() => expect(card.querySelector('button')).toHaveFocus())
-    card.remove()
+    await waitFor(() => expect(title).toHaveFocus())
+    title.remove()
   })
 
   it('aucune touche n’atteint la scène ; CTRL+K ne va pas au navigateur', async () => {

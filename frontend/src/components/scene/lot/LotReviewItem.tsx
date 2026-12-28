@@ -176,7 +176,7 @@ export function LotReviewItem({
                             choiceKey={choiceKey}
                             readOnly={false}
                             variant="script"
-                            label={`Réponse ${pad2(index + 1)}`}
+                            label={`Réponse ${index + 1}`}
                           />
                         ) : (
                           <span style={{ fontSize: '14.5px', lineHeight: 1.45, color: redesignText.body }}>

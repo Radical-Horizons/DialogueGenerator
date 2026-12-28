@@ -143,7 +143,7 @@ export function AnchoredMechanicsPopover({
   footer,
   footerTestId,
   footerEmphasis = false,
-  closeLabel = 'Fermer les mécaniques (ÉCHAP)',
+  closeLabel = 'Fermer les mécaniques, ÉCHAP',
   getAnchorElement,
   isInsideOwner,
   getInitialFocus,

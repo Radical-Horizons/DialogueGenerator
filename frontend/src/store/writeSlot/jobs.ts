@@ -21,6 +21,7 @@ import type { GraphState } from '../types/graphState'
 import { captureDialogueOrigin, openDialogueId, type DialogueOrigin } from '../utils/dialogueOrigin'
 import { buildGenerateNodeRequest } from '../utils/generateNodeRequest'
 import { isSceneReadOnly } from '../utils/sceneAccess'
+import { announceFailure, announceReceived, announceStart, announceStopped } from './announcements'
 import { warnIfBudgetNear } from './budget'
 import { openJobStream, type JobEnd } from './jobStream'
 import {
@@ -90,6 +91,7 @@ export function createJobs(
     const generation = generationOf(store, key, runId)
     if (!generation || !ACTIVE_STATUSES.has(generation.status)) return
     markError(key, runId, message, code, draft)
+    announceFailure(message)
     // La réponse a pu disparaître pendant l'écriture.
     placement.settleWaiting()
   }
@@ -104,6 +106,7 @@ export function createJobs(
       draft: draft ?? generation.draft,
       costEngagedUsd: costEngagedUsd ?? generation.costEngagedUsd,
     })
+    announceStopped()
     if (generation.keepOnStop) void placement.keepWaiting(key)
     else placement.settleWaiting()
   }
@@ -137,7 +140,7 @@ export function createJobs(
           },
         },
         origin,
-      )
+      ).then(announceReceived)
       return
     }
     const draft = readGenerationDraft(event.draft)
@@ -232,6 +235,7 @@ export function createJobs(
       if (!generationOf(store, key, runId)) return
       if (isQuotaExceededError(error)) {
         dropKey(store, 'generations', key)
+        announceFailure(getErrorMessage(error))
         const budget = await getBudget().catch(() => null)
         if (isBudgetReached(budget)) store.setState({ reachedBudget: budget })
         else blockSlot(store, key, getErrorMessage(error))
@@ -269,6 +273,7 @@ export function createJobs(
     if (from.group) runtime.groups.set(generation.runId, from.group)
     // Avant tout `await` : un second CTRL+↵ voit déjà l'emplacement occupé.
     setGeneration(key, generation)
+    announceStart(runtime, key, generation.runId)
     dropKey(store, 'blocked', key)
     await start(key, generation, from)
     warnIfBudgetNear(runtime)
@@ -282,6 +287,7 @@ export function createJobs(
     if (generation.status === 'starting') {
       // Le job n'existe pas encore : `start` l'annulera à sa création.
       patchGeneration(store, key, runId, { status: 'interrupted' })
+      announceStopped()
       return
     }
     if (generation.status !== 'streaming' || !generation.jobId) return

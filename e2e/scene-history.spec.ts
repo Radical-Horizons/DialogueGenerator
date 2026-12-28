@@ -7,6 +7,7 @@ import { test, expect, type APIRequestContext, type Locator, type Page } from '@
 
 import { gotoSceneGraphAndWaitForDocument, seedDocumentWithRetry, showCardAtFullZoom, uniqueE2EDocumentId } from './helpers'
 import { E2E_MS, E2E_TEST_TIMEOUT_MS } from './timeouts'
+import { toastText } from './helpers/toast'
 
 const API_BASE = process.env.API_BASE ?? 'http://127.0.0.1:4243'
 /** Preuve UI : dossier où poser des captures (absent : aucune capture). */
@@ -111,7 +112,7 @@ test.describe('Versions de la scène', () => {
     await drawer.getByTestId('scene-history-restore').click()
     await expect(drawer).toHaveCount(0)
     await expect(page.locator('.react-flow__node[data-id="N1"]')).toHaveCount(1)
-    await expect(page.getByText(/^Version de \d\d:\d\d restaurée$/)).toBeVisible()
+    await expect(toastText(page, /^Version de \d\d:\d\d restaurée$/)).toBeVisible()
     await expect.poll(() => targetOf(request, 'e2e_a'), { timeout: E2E_MS.documentLoad }).toBe('N1')
     await expect.poll(() => count(request, 'restore'), { timeout: E2E_MS.documentLoad }).toBe(1)
 

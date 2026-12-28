@@ -505,10 +505,10 @@ describe('SceneHome — barre « Filtrer et trier » (20.26 lot B)', () => {
     expect(within(bar).getByTestId('scene-home-collection-skin')).toHaveTextContent('Collectiontoutes')
     expect(within(bar).getByTestId('scene-home-character-skin')).toHaveTextContent('Personnagetous')
     expect(within(bar).getByText('ÉTAT')).toBeInTheDocument()
-    expect(within(bar).getByTestId('scene-home-chip-pending')).toHaveTextContent('À VALIDER2')
+    expect(within(bar).getByTestId('scene-home-chip-pending')).toHaveTextContent('À VALIDER 2')
     expect(within(bar).getByRole('button', { name: 'À VALIDER, 2 scènes' })).toBeInTheDocument()
     expect(within(bar).getByTestId('scene-home-chip-pending')).toHaveAttribute('aria-pressed', 'false')
-    expect(within(bar).getByTestId('scene-home-chip-open-slots')).toHaveTextContent('SUITES À ÉCRIRE2')
+    expect(within(bar).getByTestId('scene-home-chip-open-slots')).toHaveTextContent('SUITES À ÉCRIRE 2')
     expect(within(bar).getByTestId('scene-home-sort-skin')).toHaveTextContent("Trirécentes d'abord")
     expect(within(bar).getByRole('button', { name: /^Plus/ })).toHaveAttribute('aria-expanded', 'false')
     expect(lastShown(onShownChange)).toBe('TOUTES LES SCÈNES AFFICHÉES')
@@ -621,7 +621,7 @@ describe('SceneHome — barre « Filtrer et trier » (20.26 lot B)', () => {
     expect(screen.getByTestId('scene-home-chip-open-slots')).toHaveAttribute('aria-pressed', 'true')
     expect(rowTitles()).toEqual(['Le seuil'])
     // Les comptes portent toujours sur toute la liste.
-    expect(screen.getByTestId('scene-home-chip-pending')).toHaveTextContent('À VALIDER2')
+    expect(screen.getByTestId('scene-home-chip-pending')).toHaveTextContent('À VALIDER 2')
   })
 
   it('personnage : distribution et locuteurs réunis, un seul « Uresaïr »', () => {

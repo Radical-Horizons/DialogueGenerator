@@ -12,10 +12,12 @@ import { useGraphStore } from '../graphStore'
 import type { GraphState } from '../types/graphState'
 import { captureDialogueOrigin, openDialogueId } from '../utils/dialogueOrigin'
 import { isSceneReadOnly } from '../utils/sceneAccess'
+import { announceRefusal, announceStart } from './announcements'
 import type { Jobs, LaunchFields, LaunchScene } from './jobs'
 import {
   ACTIVE_STATUSES,
   holdsText,
+  LOT_READING_MESSAGE,
   lostStream,
   OPENING_DEFAULT_INSTRUCTION,
   openingSlotKey,
@@ -76,6 +78,12 @@ export function createLaunches(
   jobs: Pick<Jobs, 'launch' | 'reopen'>,
   startVariant: OptionGestures['startVariant'],
 ) {
+  /** Refus avant tout appel : dit dans l'emplacement et annoncé. */
+  const refuse = (key: string, reason: string): void => {
+    blockSlot(store, key, reason)
+    announceRefusal(reason)
+  }
+
   const writtenAt = (key: string): string => (store.getState().instructions[key] ?? '').trim()
 
   /**
@@ -112,6 +120,7 @@ export function createLaunches(
       return choiceKeyOf(choicesOf(useGraphStore.getState().nodes, parentNodeId)?.[choiceIndex], choiceIndex)
     }
     const asked = targetKey()
+    announceRefusal(LOT_READING_MESSAGE)
     dropKey(store, 'blocked', key)
     store.setState((state) => ({ held: { ...state.held, [key]: true } }))
     for (let reading = runtime.lotGuard.reading(dialogueId); reading && isHeld(); ) {
@@ -123,7 +132,7 @@ export function createLaunches(
     const graph = useGraphStore.getState()
     if (openDialogueId(graph) !== dialogueId || isSceneReadOnly(graph)) return false
     if (targetKey() === asked) return true
-    blockSlot(store, key, TARGET_CHANGED_MESSAGE)
+    refuse(key, TARGET_CHANGED_MESSAGE)
     return false
   }
 
@@ -145,7 +154,7 @@ export function createLaunches(
       return reason === null
     })
     if (outcomes.length === 0) {
-      if (refusal) blockSlot(store, groupKey, refusal)
+      if (refusal) refuse(groupKey, refusal)
       return false
     }
     // Une copie : les issues suivantes partent de cette scène, même si l'auteur en ouvre une autre.
@@ -207,7 +216,7 @@ export function createLaunches(
       // Réponse partie ou déjà reliée : l'appel serait payé pour un texte sans place.
       (resolveTargetIndex(graph.nodes, parentNodeId, choiceKey, outcome) === undefined ? TARGET_CHANGED_MESSAGE : null)
     if (refusal) {
-      blockSlot(store, key, refusal)
+      refuse(key, refusal)
       return false
     }
     return jobs.launch(key, continuation(dialogueId, target, choiceKey, writtenAt(key)), expectedTokens)
@@ -244,7 +253,11 @@ export function createLaunches(
     const lost = lostStream(generation) ? persistedJobOf(generation) : null
     if (lost && openDialogueId(useGraphStore.getState()) === generation.dialogueId) {
       // Job que le serveur ne connaît plus : une nouvelle génération part.
-      jobs.reopen(key, lost, generation.draft, () => void retry(key))
+      announceStart(runtime, key)
+      jobs.reopen(key, lost, generation.draft, () => {
+        runtime.relaunching.add(key)
+        void retry(key).finally(() => runtime.relaunching.delete(key))
+      })
       return true
     }
     const { expectedTokens } = generation

@@ -43,7 +43,6 @@ export function BatchExportSummaryBanner({
   return (
     <div
       data-testid="batch-export-summary"
-      role="status"
       style={{
         margin: '0.5rem',
         padding: '0.65rem',

@@ -72,7 +72,7 @@ test.describe('Deux pages sur la même scène', () => {
     await page.keyboard.type(text)
     await expect(field).toHaveValue(text)
   }
-  const announce = (page: Page) => page.getByTestId('scene-toast-region').getByRole('status')
+  const announce = (page: Page) => page.getByTestId('scene-toast-region').getByTestId('scene-toast')
   /** Le canvas ne rend que les cartes à l'écran : celle qu'on lit s'y place d'abord. */
   async function expectShown(page: Page, nodeId: string, text: string) {
     const card = await showCardAtFullZoom(page, nodeId)

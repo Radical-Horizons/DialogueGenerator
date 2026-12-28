@@ -264,7 +264,6 @@ export function VoiceEditor({
           <div
             id="voice-editor-name-error"
             data-testid="voice-editor-name-error"
-            role="alert"
             style={{ marginTop: 5, fontSize: '12px', color: redesignState.error }}
           >
             {VOICE_NAME_REQUIRED}

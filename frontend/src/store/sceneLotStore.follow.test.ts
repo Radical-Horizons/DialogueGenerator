@@ -17,6 +17,7 @@ import {
   type SceneLotJob,
 } from '../api/sceneLots'
 import { DOC, job, PREVIEW, SCENE, SLOTS } from '../testFixtures/sceneLot'
+import { useAnnouncerStore } from './announcerStore'
 import { useDrawerStore } from './drawerStore'
 import { useGraphStore } from './graphStore'
 import { useReceivedTextsStore } from './receivedTexts'
@@ -95,6 +96,7 @@ beforeEach(async () => {
   vi.mocked(previewSceneLot).mockResolvedValue(PREVIEW)
   vi.mocked(getBudget).mockResolvedValue({ quota: 20, amount: 1, percentage: 5, remaining: 19 } as never)
   localStorage.clear()
+  useAnnouncerStore.setState({ announcements: [] })
   useReceivedTextsStore.getState().reload()
   store().reset()
   useWriteSlotStore.getState().reset()
@@ -379,6 +381,7 @@ describe('suites que le lot va écrire', () => {
       await finishAgain(null)
       expect(createGenerateNodeJob).not.toHaveBeenCalled()
       expect(slot().blocked[key]).toBe(TARGET_CHANGED_MESSAGE)
+      expect(useAnnouncerStore.getState().announcements.at(-1)?.message).toBe(TARGET_CHANGED_MESSAGE)
     })
   })
 
@@ -654,5 +657,66 @@ describe('revue en série', () => {
     expect(store()).toMatchObject({ reviewOpen: true, reviewCurrent: null })
     store().setReviewCurrent('START|1|-')
     expect(store().reviewCurrent).toBe('START|1|-')
+  })
+})
+
+describe('annonces au lecteur d’écran', () => {
+  const said = () => useAnnouncerStore.getState().announcements.map(({ message }) => message)
+
+  it('lot suivi : sa fin se dit une fois, avec les répliques posées ; les arrivées une à une, non', async () => {
+    await open(running())
+    vi.mocked(getSceneLot).mockResolvedValueOnce(running({ results: { 'START|0|-': job().results['START|0|-'] }, current: 1 }))
+    await wait(800)
+    expect(said()).toEqual([])
+    vi.mocked(getSceneLot).mockResolvedValue(job())
+    await wait(800)
+    await wait(5000)
+    expect(said()).toEqual(['Lot terminé : 2 suites sur 2, 2 à valider'])
+  })
+
+  it('une suite en erreur se compte', async () => {
+    await open(running())
+    const { results } = job()
+    vi.mocked(getSceneLot).mockResolvedValue(
+      job({ results: { ...results, 'START|1|-': { key: 'START|1|-', status: 'error', error: 'Refus' } as never } }),
+    )
+    await wait(800)
+    expect(said()).toEqual(['Lot terminé : 1 suite sur 2, 1 en erreur, 1 à valider'])
+  })
+
+  it('interrompu : le nombre écrit et la raison, une seule fois', async () => {
+    await open(running())
+    const cancelled = running({ status: 'cancelled', cancelled: true, current: 0 })
+    vi.mocked(cancelSceneLot).mockResolvedValue(cancelled)
+    vi.mocked(getSceneLot).mockResolvedValue(cancelled)
+    await act(async () => void (await store().cancel()))
+    await wait(5000)
+    expect(said()).toHaveLength(1)
+    expect(said()[0]).toMatch(/^Lot interrompu : 0 suite sur 2, \S/)
+  })
+
+  it('interrompu pendant la pose d’une réplique : une seule fois', async () => {
+    const placed = deferred<LotArrivalOutcome>()
+    stubPose(() => placed.promise)
+    await open(running())
+    vi.mocked(getSceneLot).mockResolvedValueOnce(running({ results: { 'START|0|-': job().results['START|0|-'] }, current: 1 }))
+    await wait(800)
+    const cancelled = running({ status: 'cancelled', cancelled: true, current: 0 })
+    vi.mocked(cancelSceneLot).mockResolvedValue(cancelled)
+    vi.mocked(getSceneLot).mockResolvedValue(cancelled)
+    await act(async () => void (await store().cancel()))
+    await act(async () => placed.resolve('applied'))
+    await wait(5000)
+    expect(said()).toHaveLength(1)
+  })
+
+  it('lot déjà fini à l’ouverture de la scène : rien ; suivi perdu : la raison', async () => {
+    await open(job())
+    await wait(800)
+    expect(said()).toEqual([])
+    await open(running())
+    vi.mocked(getSceneLot).mockRejectedValue(http(404))
+    await wait(800)
+    expect(said()).toEqual(["Lot introuvable : le serveur ne le garde qu'une heure. Relancer le lot."])
   })
 })

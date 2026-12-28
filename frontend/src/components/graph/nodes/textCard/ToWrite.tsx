@@ -13,7 +13,7 @@ export function ToWrite({
   nodeId,
   choiceIndex,
   outcome,
-  label,
+  what,
   readOnly,
   style,
 }: {
@@ -21,7 +21,8 @@ export function ToWrite({
   choiceIndex: number
   /** Issue seule à écrire (ligne d'issue, story 20.8 lot B) ; absente : toutes les issues vides. */
   outcome?: TestOutcomeHandle
-  label: string
+  /** Ce qui reste à écrire : « la suite de la réponse 01 ». */
+  what: string
   readOnly: boolean
   style?: CSSProperties
 }) {
@@ -39,8 +40,8 @@ export function ToWrite({
       data-testid="text-card-to-write"
       tabIndex={-1}
       {...chainStopProps}
-      aria-label={label}
-      title={label}
+      aria-label={`À écrire : ${what}`}
+      title={`Écrire ${what}`}
       onClick={(event) => {
         event.stopPropagation()
         openCardWriteSlot(nodeId, choiceIndex, outcome ?? null)

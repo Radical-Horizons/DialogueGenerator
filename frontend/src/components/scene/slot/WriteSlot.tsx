@@ -58,6 +58,7 @@ import { useScenePhone } from '../../../hooks/useSceneBinderLayout'
 import { SCENE_TOUCH_TARGET_PX } from '../shell/binderStyles'
 import { useOpeningEstimate, useSessionModelLabel, useWriteSlotEstimate } from './useWriteSlotEstimate'
 import { CARD_SLOT_WIDTH_PX, errorReason } from './slotModel'
+import { visuallyHidden } from '../../../theme/visuallyHidden'
 
 export type WriteSlotVariant = 'script' | 'card'
 
@@ -125,22 +126,6 @@ function DraftChoices({ choices }: { choices: string[] }) {
       ))}
     </ol>
   )
-}
-
-const VISUALLY_HIDDEN: CSSProperties = {
-  position: 'absolute',
-  width: 1,
-  height: 1,
-  overflow: 'hidden',
-  clipPath: 'inset(50%)',
-  whiteSpace: 'nowrap',
-}
-
-function spokenStatus(generation: WriteSlotGeneration | null): string {
-  if (!generation) return ''
-  if (ACTIVE_STATUSES.has(generation.status)) return 'EN ÉCRITURE'
-  if (generation.status === 'ready') return 'REÇU'
-  return generation.status === 'error' ? 'ÉCHEC' : 'INTERROMPU'
 }
 
 /** « TRACE ▸ » : absente tant qu'aucune trace n'est arrivée, repliée par défaut. */
@@ -360,11 +345,8 @@ export function WriteSlot({
       onKeyDown={onKeyDown}
       style={sectionStyle}
     >
+      {!card && <h2 style={visuallyHidden}>{label}</h2>}
       {highlight && !phone && <TabBanner {...highlight} />}
-      {/* Seul l'état s'annonce : le texte reçu et les compteurs changent à chaque image. */}
-      <span aria-live="polite" data-testid="write-slot-live" style={VISUALLY_HIDDEN}>
-        {spokenStatus(generation)}
-      </span>
       {card ? (
         <span style={{ ...monoText(10, '0.08em'), color: redesignText.secondary }}>{linkText}</span>
       ) : (
@@ -427,9 +409,10 @@ export function WriteSlot({
               reason={
                 reachedBudget ? null : held ? LOT_READING_MESSAGE : blocked ?? (overBudget ? ESTIMATE_OVER_BUDGET_MESSAGE : null)
               }
+              reasonAnnounced={held || blocked !== null}
             />
           )}
-          {!readOnly && reachedBudget && <BudgetReachedNotice quota={reachedBudget.quota} />}
+          {!readOnly && reachedBudget && <BudgetReachedNotice quota={reachedBudget.quota} announced />}
         </>
       )}
     </section>
@@ -457,6 +440,7 @@ function RestBody({
   autoFocus,
   estimateLine,
   reason,
+  reasonAnnounced,
   onCancelHeld,
   phone = false,
 }: {
@@ -472,6 +456,8 @@ function RestBody({
   autoFocus: boolean
   estimateLine: string | null
   reason: string | null
+  /** Refus ou attente déjà annoncés par `writeSlotStore`. */
+  reasonAnnounced: boolean
   /** Génération retenue le temps de lire le lot : « Annuler » y renonce. */
   onCancelHeld: (() => void) | null
   /** Script au téléphone : cibles de 44 px, estimation dans le bouton. */
@@ -629,7 +615,7 @@ function RestBody({
         </span>
       )}
       {reason && (
-        <p role="status" data-testid="write-slot-blocked" style={{ margin: 0, fontSize: '12.5px', lineHeight: 1.5, color: redesignText.secondary }}>
+        <p role={reasonAnnounced ? undefined : 'status'} data-testid="write-slot-blocked" style={{ margin: 0, fontSize: '12.5px', lineHeight: 1.5, color: redesignText.secondary }}>
           {reason}
         </p>
       )}
@@ -674,7 +660,7 @@ export function GenerationBody({
       <TraceToggle trace={generation.trace} phone={phone} />
       {status === 'error' && generation.error && (
         <div
-          role="alert"
+          data-testid="write-slot-error"
           style={{
             display: 'flex',
             flexDirection: 'column',

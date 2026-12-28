@@ -14,7 +14,6 @@ interface GraphActionsDropdownProps {
   /** Pourquoi le menu ne s'ouvre pas ; `null` : il s'ouvre. */
   blockedReason: string | null
   actionsDropdownRef: React.RefObject<HTMLDivElement>
-  actionsDropdownBtnRef?: React.RefObject<HTMLButtonElement>
   showActionsDropdown: boolean
   setShowActionsDropdown: (next: boolean | ((v: boolean) => boolean)) => void
   renderMenuItems: () => React.ReactNode
@@ -34,7 +33,6 @@ interface GraphActionsDropdownProps {
 export function GraphActionsDropdown({
   blockedReason,
   actionsDropdownRef,
-  actionsDropdownBtnRef,
   showActionsDropdown,
   setShowActionsDropdown,
   renderMenuItems,
@@ -43,9 +41,8 @@ export function GraphActionsDropdown({
   dropdownTitle = 'Actions sur le graphe',
   fixedMenu = false,
 }: GraphActionsDropdownProps) {
-  const ownButtonRef = useRef<HTMLButtonElement>(null)
+  const buttonRef = useRef<HTMLButtonElement>(null)
   const menuRef = useRef<HTMLDivElement>(null)
-  const buttonRef = actionsDropdownBtnRef ?? ownButtonRef
   const [fixedAnchor, setFixedAnchor] = useState<{ top: number; right: number } | null>(null)
   useLayoutEffect(() => {
     if (!fixedMenu || !showActionsDropdown) return

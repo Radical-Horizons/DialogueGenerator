@@ -36,11 +36,11 @@ export function renderMarkdown(text: string): React.ReactNode {
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i].trim()
     
-    // Titres
+    // Titres, un niveau plus bas : le titre principal est celui de l'écran.
     if (line.startsWith('### ')) {
       flushList()
       elements.push(
-        React.createElement('h3', { key: i, style: { margin: '1rem 0 0.5rem 0', fontSize: '1rem', fontWeight: 'bold' } }, 
+        React.createElement('h4', { key: i, style: { margin: '1rem 0 0.5rem 0', fontSize: '1rem', fontWeight: 'bold' } }, 
           renderInlineMarkdown(line.substring(4))
         )
       )
@@ -49,7 +49,7 @@ export function renderMarkdown(text: string): React.ReactNode {
     if (line.startsWith('## ')) {
       flushList()
       elements.push(
-        React.createElement('h2', { key: i, style: { margin: '1.25rem 0 0.75rem 0', fontSize: '1.1rem', fontWeight: 'bold' } }, 
+        React.createElement('h3', { key: i, style: { margin: '1.25rem 0 0.75rem 0', fontSize: '1.1rem', fontWeight: 'bold' } }, 
           renderInlineMarkdown(line.substring(3))
         )
       )
@@ -58,7 +58,7 @@ export function renderMarkdown(text: string): React.ReactNode {
     if (line.startsWith('# ')) {
       flushList()
       elements.push(
-        React.createElement('h1', { key: i, style: { margin: '1.5rem 0 1rem 0', fontSize: '1.25rem', fontWeight: 'bold' } }, 
+        React.createElement('h2', { key: i, style: { margin: '1.5rem 0 1rem 0', fontSize: '1.25rem', lineHeight: 1.1, fontWeight: 'bold' } }, 
           renderInlineMarkdown(line.substring(2))
         )
       )

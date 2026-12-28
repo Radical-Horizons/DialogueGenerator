@@ -76,14 +76,14 @@ describe('Toast — région de la scène (story 20.10)', () => {
       toastManager.show('Erreur réseau', 'error')
     })
     const region = screen.getByTestId('scene-toast-region')
-    expect(within(region).getByRole('status')).toHaveTextContent('Réponse supprimée')
+    expect(within(region).getByTestId('scene-toast')).toHaveTextContent('Réponse supprimée')
     expect(within(region).getByRole('button', { name: /Annuler/ })).toHaveTextContent('AnnulerCTRL+Z')
     expect(within(region).queryByText('Erreur réseau')).toBeNull()
     expect(screen.getAllByText('Réponse supprimée')).toHaveLength(1)
     expect(screen.getByText('Erreur réseau')).toBeInTheDocument()
   })
 
-  it('annonce mono : deux lignes dans un `status`', () => {
+  it('annonce mono : deux lignes dans un même toast', () => {
     render(<SceneToastRegion />)
     act(() => {
       toastManager.show('SCÈNE MODIFIÉE AILLEURS\nLES DEUX VERSIONS SONT RÉUNIES', 'info', undefined, undefined, {
@@ -91,9 +91,9 @@ describe('Toast — région de la scène (story 20.10)', () => {
         mono: true,
       })
     })
-    const status = within(screen.getByTestId('scene-toast-region')).getByRole('status')
-    expect(status).toHaveTextContent('SCÈNE MODIFIÉE AILLEURSLES DEUX VERSIONS SONT RÉUNIES')
-    expect(within(status).getByText('LES DEUX VERSIONS SONT RÉUNIES')).toHaveStyle({ display: 'block' })
+    const toast = within(screen.getByTestId('scene-toast-region')).getByTestId('scene-toast')
+    expect(toast).toHaveTextContent('SCÈNE MODIFIÉE AILLEURSLES DEUX VERSIONS SONT RÉUNIES')
+    expect(within(toast).getByText('LES DEUX VERSIONS SONT RÉUNIES')).toHaveStyle({ display: 'block' })
   })
 
   it('région démontée : ses toasts encore affichés passent au conteneur global', () => {

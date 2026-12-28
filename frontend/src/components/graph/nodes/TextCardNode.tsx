@@ -61,7 +61,7 @@ import type { ZoomTier } from '../../../utils/zoomTiers'
 import { TextCardCanvasHiddenContext, TextCardCanvasReadOnlyContext } from './textCardCanvasContext'
 import { moveFocusFromCard, placeCardFocus } from '../cardTabOrder'
 import { formatVisibilityConditionsSummary } from '../../../utils/visibilityConditions'
-import { CARD_KEYS_HELP_ID, textCardWidth } from '../../../utils/textCardLayout'
+import { CARD_KEYS_HELP_ID, textCardName, textCardWidth } from '../../../utils/textCardLayout'
 import { CardHeader } from './textCard/CardHeader'
 import { hasWrittenFollowUp, type TextCardData } from './textCard/cardModel'
 import { EntryPort } from './textCard/EntryPort'
@@ -150,10 +150,16 @@ export const TextCardNode = memo(function TextCardNode({
     const wrapper = articleRef.current?.closest<HTMLElement>('.react-flow__node')
     if (wrapper) placeCardFocus(wrapper)
   }, [])
-  // Le nœud React Flow porte le focus de la carte, mais il ne laisse pas choisir sa description.
+  // Le nœud React Flow porte le focus de la carte, mais il ne laisse pas choisir sa description ; son
+  // nom se pose ici aussi, pour ne pas recalculer tous les nœuds à chaque frappe.
+  const cardName = textCardName({ id, data })
   useLayoutEffect(() => {
-    articleRef.current?.closest('.react-flow__node')?.setAttribute('aria-describedby', CARD_KEYS_HELP_ID)
-  }, [])
+    const wrapper = articleRef.current?.closest('.react-flow__node')
+    // React Flow pose `button`, dont un lecteur d'écran ne lit pas le contenu : ni la réplique, ni ses champs.
+    wrapper?.setAttribute('role', 'group')
+    wrapper?.setAttribute('aria-describedby', CARD_KEYS_HELP_ID)
+    wrapper?.setAttribute('aria-label', cardName)
+  }, [cardName])
   // Aucun champ pendant une multi-sélection (lasso, MAJ+clic) : le focus revient à la carte, comme à
   // la sortie d'un champ (story 18.9), et le champ se ferme par son `blur`. Abonnement tenu seulement
   // en écriture : un lasso ne re-rend aucune carte.

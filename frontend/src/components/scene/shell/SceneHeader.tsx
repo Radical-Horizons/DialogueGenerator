@@ -308,10 +308,13 @@ export function SceneHeader({
               <span aria-hidden style={{ color: redesignText.label }}>
                 /
               </span>
-              <span
+              <h1
                 data-testid="scene-breadcrumb-title"
                 aria-current="page"
                 style={{
+                  margin: 0,
+                  fontWeight: 400,
+                  lineHeight: 'inherit',
                   fontSize: '13px',
                   color: redesignText.strong,
                   whiteSpace: 'nowrap',
@@ -320,7 +323,7 @@ export function SceneHeader({
                 }}
               >
                 {sceneTitle}
-              </span>
+              </h1>
             </>
           )}
         </nav>

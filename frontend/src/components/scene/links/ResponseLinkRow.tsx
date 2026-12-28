@@ -80,7 +80,7 @@ export function ResponseLinkRow({
         <button
           ref={linkButton}
           type="button"
-          aria-label={`Relier ${subject} à…`}
+          aria-label={`Relier à… : ${subject}`}
           aria-expanded={picking}
           // Le champ se ferme au `mousedown` d'un clic dehors : sans cela, ce clic le rouvrirait.
           onMouseDown={(event) => {

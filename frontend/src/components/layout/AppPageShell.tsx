@@ -6,6 +6,7 @@
 import { useRef, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import type { UiHelpScreen } from '../../api/aiConversations'
+import { useSaveStateAnnouncement } from '../../hooks/useSaveStateAnnouncement'
 import type { PaletteCommand } from '../../store/commandPaletteStore'
 import { redesignAccent, redesignFont, redesignState, redesignSurface, redesignText } from '../../theme/redesignTokens'
 import { SCENE_PATH } from '../../utils/sceneRoute'
@@ -190,8 +191,9 @@ export function AppPageTitle({ compact, children }: { compact: boolean; children
 
 /** « ENREGISTRÉ · 11:24 » et son point, dans la barre d'état. */
 export function AppPageSaveState({ state, testId }: { state: SettingsSaveState; testId: string }) {
+  useSaveStateAnnouncement(state)
   return (
-    <span role="status" data-testid={testId} style={{ display: 'flex', alignItems: 'center', gap: 7 }}>
+    <span data-testid={testId} style={{ display: 'flex', alignItems: 'center', gap: 7 }}>
       <span
         aria-hidden="true"
         style={{

@@ -48,7 +48,6 @@ import {
 } from '../../../utils/mechanicsOccurrences'
 import { CatalogRefusal } from '../../shared/CatalogRefusal'
 import { InactiveAction } from '../../shared/InactiveAction'
-import { focusSceneFallback } from '../focusSceneFallback'
 import { SceneDialog } from '../SceneWindow'
 import { buttonBox, buttonStyle, fieldStyle, monoLabel, rowLabel, rowStyle } from '../sceneStyles'
 
@@ -164,8 +163,6 @@ export function RenameMechanicWindow() {
   const close = useRenameMechanicStore((state) => state.close)
   const triggerRef = useRef<HTMLElement>(trigger)
   const fieldId = useId()
-  // Après le retour du focus sur l'ouvreur (`SceneWindowFocus`) : il n'a lieu que s'il est encore là.
-  useEffect(() => () => queueMicrotask(focusSceneFallback), [])
 
   const documentId = useGraphStore((state) => state.documentId)
   const documentTitle = useGraphStore((state) => {

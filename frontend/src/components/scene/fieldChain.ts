@@ -6,6 +6,7 @@
  * un champ s'ouvre par un événement DOM local que son enveloppe écoute.
  */
 import { createContext, useContext, useEffect, useRef, type KeyboardEvent, type RefObject } from 'react'
+import { isFocusFree } from '../../utils/returnFocus'
 
 export const FIELD_CHAIN_ATTR = 'data-field-chain'
 export const CHAIN_STOP_ATTR = 'data-chain-stop'
@@ -91,10 +92,10 @@ export function enterChainStop(stop: HTMLElement): void {
   stop.dispatchEvent(new CustomEvent(CHAIN_OPEN_EVENT))
 }
 
-/** Le focus n'est pas allé ailleurs : nulle part, sur un ancêtre du champ (la carte) ou dans son hôte. */
-function focusStillFree(field: HTMLElement): boolean {
+/** Le focus n'est pas allé ailleurs : nulle part, resté où il était, sur un ancêtre du champ (la carte) ou dans son hôte. */
+function focusStillFree(field: HTMLElement, origin: Element | null): boolean {
   const active = document.activeElement
-  if (!active || active === document.body || active.contains(field)) return true
+  if (!active || isFocusFree(active) || active === origin || active.contains(field)) return true
   const host = field.closest(`[${FIELD_CHAIN_ATTR}]`)
   return host !== null && host.contains(active)
 }
@@ -104,12 +105,12 @@ function focusStillFree(field: HTMLElement): boolean {
  * React Flow ne l'a pas mesurée : le focus y échoue, il se retente aux images suivantes, tant que
  * l'auteur ne l'a pas porté ailleurs.
  */
-export function focusOpenedField(field: HTMLElement, frames = 10): void {
+export function focusOpenedField(field: HTMLElement, frames = 10, origin = document.activeElement): void {
   field.focus({ preventScroll: true })
   if (document.activeElement === field || frames <= 0 || typeof requestAnimationFrame !== 'function') return
   requestAnimationFrame(() => {
-    if (field.isConnected && document.activeElement !== field && focusStillFree(field)) {
-      focusOpenedField(field, frames - 1)
+    if (field.isConnected && document.activeElement !== field && focusStillFree(field, origin)) {
+      focusOpenedField(field, frames - 1, origin)
     }
   })
 }

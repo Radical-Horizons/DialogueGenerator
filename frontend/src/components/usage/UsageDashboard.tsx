@@ -28,22 +28,24 @@ import './UsageDashboard.css'
 
 export const USAGE_EMPTY_TEXT = 'Aucun appel pour cette période, ce modèle et ce compte.'
 
-export function UsageDashboard() {
+/** @param embedded Dans une autre page, qui a déjà son titre principal. */
+export function UsageDashboard({ embedded = false }: { embedded?: boolean }) {
   const reader = useAuthStore((state) => state.user?.id ?? '')
   return (
     <div className="usage" role="region" aria-label="Usage et coûts">
       <div className="usage__inner">
         {/* `key` : `keepPreviousData` garderait sinon les lignes du compte précédent. */}
-        <UsageContent key={reader} reader={reader} />
+        <UsageContent key={reader} reader={reader} embedded={embedded} />
       </div>
     </div>
   )
 }
 
-function UsageHeading() {
+function UsageHeading({ embedded }: { embedded: boolean }) {
+  const Title = embedded ? 'h2' : 'h1'
   return (
     <div className="usage__heading">
-      <h1>Usage et coûts</h1>
+      <Title>Usage et coûts</Title>
       <span className="usage__secondary">Les appels au modèle de toute l&apos;équipe.</span>
     </div>
   )
@@ -56,7 +58,7 @@ interface UsageView {
 }
 
 /** @param reader Compte connecté, dans les clés de requête : chacun lit ses propres appels. */
-function UsageContent({ reader }: { reader: string }) {
+function UsageContent({ reader, embedded }: { reader: string; embedded: boolean }) {
   const [view, setView] = useState<UsageView>(() => {
     const { start, end } = defaultPeriod()
     return { filters: { startDate: start, endDate: end, model: '', account: '' }, sort: 'date_desc', page: 1 }
@@ -99,7 +101,7 @@ function UsageContent({ reader }: { reader: string }) {
   return (
     <>
       <div className="usage__header">
-        <UsageHeading />
+        <UsageHeading embedded={embedded} />
         <UsageFilterBar
           filters={filters}
           models={stats?.models ?? []}

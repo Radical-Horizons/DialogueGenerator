@@ -70,7 +70,7 @@ export function NextLinkButton({
         className={buttonProps?.className}
         {...chainStopProps}
         tabIndex={buttonProps?.tabIndex}
-        aria-label={`Suite de la réplique : ${targetName ?? 'à écrire'}`}
+        aria-label={`Suite : ${targetName ?? 'à écrire'}`}
         aria-haspopup="dialog"
         aria-expanded={open}
         title="Relier la suite à une réplique, ou la délier"
@@ -93,7 +93,7 @@ export function NextLinkButton({
           title={`Suite — ${title}`}
           footer="ENREGISTRÉ AUSSITÔT"
           footerTestId="next-link-footer"
-          closeLabel="Fermer la suite de la réplique (ÉCHAP)"
+          closeLabel="Fermer la suite de la réplique, ÉCHAP"
           getAnchorElement={() => buttonRef.current}
           isInsideOwner={(element) => buttonRef.current?.contains(element) ?? false}
           getInitialFocus={() => rowsRef.current?.querySelector<HTMLElement>('input') ?? rowsRef.current?.querySelector('button') ?? null}

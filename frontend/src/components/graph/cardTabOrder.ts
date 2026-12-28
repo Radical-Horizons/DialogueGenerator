@@ -12,6 +12,7 @@ import { useGraphViewStore } from '../../store/graphViewStore'
 import { cardFlowOrder } from '../../utils/cardFlowOrder'
 import { cardIdOf, OPENING_CARD_ID } from '../../utils/textCardGraph'
 import { TEXT_CARD_NODE_CLASS, textCardsDirection } from '../../utils/textCardLayout'
+import { isFocusFree } from '../../utils/returnFocus'
 import { bringCardIntoView } from './enterTextCard'
 
 const NODES_LAYER = '.react-flow__nodes'
@@ -73,7 +74,7 @@ function focusCardElement(nodeId: string, frames: number, origin: Element | null
   requestAnimationFrame(() => {
     const active = document.activeElement
     // L'auteur a porté le focus ailleurs entre-temps : on le laisse.
-    if (active && active !== document.body && active !== origin) return
+    if (!isFocusFree(active) && active !== origin) return
     focusCardElement(nodeId, frames - 1, origin)
   })
 }

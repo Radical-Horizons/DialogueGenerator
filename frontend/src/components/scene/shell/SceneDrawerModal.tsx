@@ -102,7 +102,7 @@ export function SceneDrawerModal({
           <button
             type="button"
             onClick={() => onCloseRef.current()}
-            aria-label="Fermer"
+            aria-label="Fermer, ÉCHAP"
             style={{ ...drawerLinkStyle, fontFamily: redesignFont.mono, fontSize: '10px', letterSpacing: '0.06em' }}
           >
             ÉCHAP ×

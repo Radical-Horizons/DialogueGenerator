@@ -197,7 +197,7 @@ function StateChip({
       }}
     >
       <span aria-hidden="true" style={{ width: 5, height: 5, borderRadius: 99, background: dot }} />
-      {label}
+      {label}{' '}
       <span style={{ color: on ? redesignAccent.text : redesignText.label }}>{count}</span>
     </button>
   )

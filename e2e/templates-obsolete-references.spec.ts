@@ -23,6 +23,7 @@ import {
   seedTemplateScene,
 } from './helpers/templates'
 import { E2E_MS, E2E_TEST_TIMEOUT_MS } from './timeouts'
+import { toastText } from './helpers/toast'
 
 const GHOST = 'Personnage Fantôme E2E'
 
@@ -96,7 +97,7 @@ test.describe('Templates — références GDD obsolètes', () => {
 
     await pickTemplate(page, name)
 
-    await expect(page.getByText(`Absent du GDD, repris tel quel : ${GHOST}`)).toBeVisible({
+    await expect(toastText(page, `Absent du GDD, repris tel quel : ${GHOST}`)).toBeVisible({
       timeout: E2E_MS.short,
     })
     await expect(page.getByTestId('scene-sheet')).toContainText(instructions, { timeout: E2E_MS.short })

@@ -27,6 +27,8 @@ import { ExportDownloadBanner } from '../unityDialogues/ExportDownloadBanner'
 import { ExportPreviewModal } from '../unityDialogues/ExportPreviewModal'
 import { BatchGenerateFromNodesModal } from './BatchGenerateFromNodesModal'
 import { BatchValidationReportModal } from './BatchValidationReportModal'
+import { registerFocusFallback } from '../../utils/returnFocus'
+import { focusSelectedCard } from './focusSelectedCard'
 import { GraphActionWindows } from './GraphActionWindows'
 import { GraphCanvas } from './GraphCanvas'
 import { GraphContextBreadcrumb } from './GraphContextBreadcrumb'
@@ -94,6 +96,8 @@ export const GraphEditor = memo(function GraphEditor({
   const isLoading = isGraphLoading || isLoadingDialogue
 
   const canvasHidden = sceneView !== 'graphe'
+  useEffect(() => registerFocusFallback(focusSelectedCard), [])
+
   const toolbar = useGraphToolbar(
     toast,
     activeDialogueFilename,

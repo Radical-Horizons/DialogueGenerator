@@ -78,7 +78,7 @@ const renderCard = () =>
 
 const rows = () => screen.getAllByTestId('text-card-choice')
 const removeButton = (num: string) => screen.getByRole('button', { name: `Supprimer la réponse ${num}` })
-const endButton = () => screen.getByRole('button', { name: 'Terminer la scène sur la réponse 01' })
+const endButton = () => screen.getByRole('button', { name: 'Fin : terminer la scène sur la réponse 01' })
 
 describe('TextCardNode — densité tactile (story 20.18 lot B)', () => {
   beforeEach(() => {

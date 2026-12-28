@@ -72,6 +72,12 @@ export function settingsSaveLabel(state: SettingsSaveState): string {
   }
 }
 
+/** Phrase lue au lecteur d'écran : l'échec et la reprise, jamais chaque sauvegarde. */
+export function settingsSaveAnnouncement(state: SettingsSaveState, afterFailure: boolean): string | null {
+  if (state.status === 'error') return `Échec d'enregistrement : ${state.reason}`
+  return state.status === 'saved' && afterFailure ? `Enregistré à ${clock(state.at)}` : null
+}
+
 /** Quota mensuel en dollars : message à dire sous le champ, ou null s'il est valide. */
 export function validateQuota(quotaValue: number): string | null {
   if (isNaN(quotaValue) || !isFinite(quotaValue)) {

@@ -14,6 +14,13 @@ import { GddNotionSyncRestoreModal } from '../components/generation/GddNotionSyn
 import { TemplateABTestingModal } from '../components/generation/TemplateABTestingModal'
 import { TemplateEditorModal } from '../components/generation/TemplateEditorModal'
 import { TemplateSuggestionsModal } from '../components/generation/TemplateSuggestionsModal'
+import { BatchGenerateFromNodesModal } from '../components/graph/BatchGenerateFromNodesModal'
+import { BatchValidationReportModal } from '../components/graph/BatchValidationReportModal'
+import { DropChoiceModal } from '../components/graph/DropChoiceModal'
+import { GraphExportFormatDialog } from '../components/graph/GraphExportFormatDialog'
+import { GraphFiltersPanel } from '../components/graph/GraphFiltersPanel'
+import { JumpToNodeModal } from '../components/graph/JumpToNodeModal'
+import { OutcomePickerModal } from '../components/graph/OutcomePickerModal'
 import { NarrowOverlayDrawer } from '../components/layout/NarrowOverlayDrawer'
 import { ReplyComparisonWindow } from '../components/scene/compare/ReplyComparisonWindow'
 import { OptionsCompareDialog } from '../components/scene/slot/OptionsCompareDialog'
@@ -191,6 +198,29 @@ const WINDOWS: [string, Win][] = [
   ],
   ['Comparer les options', (onClose) => <OptionsCompareDialog nodeId="START" reply={OPTIONS} onClose={onClose} />],
   ['Nouvelle collection', (onClose) => <CollectionFormDialog mode="create" onSubmit={async () => {}} onClose={onClose} />],
+  ['Aller à un nœud', (onClose) => <JumpToNodeModal isOpen onClose={onClose} />],
+  ['Filtres du graphe', (onClose) => <GraphFiltersPanel isOpen onClose={onClose} />],
+  [
+    'Format d’export d’image',
+    (onClose) => <GraphExportFormatDialog onExportPNG={async () => {}} onExportSVG={async () => {}} onClose={onClose} />,
+  ],
+  ['Issue à relier', (onClose) => <OutcomePickerModal isOpen writtenOutcomes={[]} onPick={noop} onClose={onClose} />],
+  ['Lien relâché dans le vide', (onClose) => <DropChoiceModal isOpen onClose={onClose} onCreateEmpty={noop} onGenerate={noop} />],
+  ['Rapport de validation de la sélection', (onClose) => <BatchValidationReportModal onClose={onClose} />],
+  [
+    'Génération batch',
+    (onClose) => (
+      <BatchGenerateFromNodesModal
+        open
+        isGenerating={false}
+        progress={null}
+        report={{ items: [], ok_count: 0, error_count: 0, total_nodes_generated: 0 } as never}
+        onClose={onClose}
+        onCancel={noop}
+        onRetryFailed={noop}
+      />
+    ),
+  ],
 ]
 
 const WORKING: [string, Win][] = [
@@ -200,13 +230,29 @@ const WORKING: [string, Win][] = [
   ['Validation en cours', validation(true)],
 ]
 
-function Host({ win, onClosed }: { win: Win; onClosed: () => void }) {
+/** Fenêtre qui se ferme pendant le travail : sa première commande l'interromprait. */
+const generatingBatch: Win = (onClose) => (
+  <BatchGenerateFromNodesModal
+    open
+    isGenerating
+    progress={{ current: 1, total: 3 } as never}
+    report={null}
+    onClose={onClose}
+    onCancel={noop}
+    onRetryFailed={noop}
+  />
+)
+
+/** `vanishing` : le bouton disparaît à l'ouverture, comme l'entrée d'un menu. */
+function Host({ win, onClosed, vanishing = false }: { win: Win; onClosed: () => void; vanishing?: boolean }) {
   const [open, setOpen] = useState(false)
   return (
     <QueryClientProvider client={new QueryClient()}>
-      <button type="button" onClick={() => setOpen(true)}>
-        Ouvrir
-      </button>
+      {!(vanishing && open) && (
+        <button type="button" onClick={() => setOpen(true)}>
+          Ouvrir
+        </button>
+      )}
       {open &&
         win(() => {
           setOpen(false)
@@ -226,9 +272,9 @@ const focusable = (root: HTMLElement) =>
     ),
   )
 
-async function openWindow(win: Win) {
+async function openWindow(win: Win, vanishing = false) {
   const onClosed = vi.fn()
-  render(<Host win={win} onClosed={onClosed} />)
+  render(<Host win={win} onClosed={onClosed} vanishing={vanishing} />)
   const opener = screen.getByRole('button', { name: 'Ouvrir' })
   opener.focus()
   await act(async () => {
@@ -280,12 +326,36 @@ describe('clavier des fenêtres', () => {
     expect(items[0]).toHaveFocus()
   })
 
+  it('Génération batch en cours : le focus va à la fenêtre, jamais à « Annuler »', async () => {
+    const { opener } = await openWindow(generatingBatch)
+    expect(modal()).toHaveFocus()
+    press('Escape')
+    expect(opener).toHaveFocus()
+  })
+
+  it.each(WINDOWS)('%s : bouton d’ouverture disparu, le focus va au titre de la page', async (_name, win) => {
+    const title = document.body.appendChild(document.createElement('h1'))
+    const { opener } = await openWindow(win, true)
+    expect(opener.isConnected).toBe(false)
+    press('Escape')
+    await act(async () => {})
+    expect(title).toHaveFocus()
+    title.remove()
+  })
+
   it.each(WORKING)('%s : ÉCHAP ne ferme pas et n’atteint rien dessous', async (_name, win) => {
     const { onClosed } = await openWindow(win)
     press('Escape')
     expect(onClosed).not.toHaveBeenCalled()
     expect(behind).not.toHaveBeenCalled()
     expect(modal()).not.toBeNull()
+  })
+
+  it('validation finie : « Interrompre » disparaît avec le focus, qui reste dans la fenêtre', async () => {
+    const { rerender } = render(validation(true)(noop))
+    act(() => screen.getByRole('button', { name: /Interrompre|Annuler/ }).focus())
+    rerender(validation(false)(noop))
+    await waitFor(() => expect(modal()).toHaveFocus())
   })
 
   it('synchro en cours : le focus va à la fenêtre, pas à « Pause »', async () => {

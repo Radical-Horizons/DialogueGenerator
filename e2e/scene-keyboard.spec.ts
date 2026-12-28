@@ -156,7 +156,7 @@ test.describe('Graphe de la scène — clavier (story 18.9)', () => {
     await page.keyboard.press('Tab')
     await expect(line).toBeFocused()
     await page.keyboard.press('Tab')
-    const first = card(page, 'node-a').getByRole('textbox', { name: 'Réponse 01' })
+    const first = card(page, 'node-a').getByRole('textbox', { name: 'Réponse 1' })
     await expect(first).toBeFocused()
     await page.keyboard.type(' Très belle.')
     // « + » des mécaniques (20.9 lot A), ×, « ■ Fin » (réponse sans suite), puis « + Réponse ».
@@ -165,12 +165,12 @@ test.describe('Graphe de la scène — clavier (story 18.9)', () => {
     await page.keyboard.press('Tab')
     await expect(card(page, 'node-a').getByRole('button', { name: 'Supprimer la réponse 01' })).toBeFocused()
     await page.keyboard.press('Tab')
-    await expect(card(page, 'node-a').getByRole('button', { name: 'Terminer la scène sur la réponse 01' })).toBeFocused()
+    await expect(card(page, 'node-a').getByRole('button', { name: 'Fin : terminer la scène sur la réponse 01' })).toBeFocused()
     await page.keyboard.press('Tab')
     const add = card(page, 'node-a').getByTestId('text-card-add-choice')
     await expect(add).toBeFocused()
     await page.keyboard.press('Enter')
-    const second = card(page, 'node-a').getByRole('textbox', { name: 'Réponse 02' })
+    const second = card(page, 'node-a').getByRole('textbox', { name: 'Réponse 2' })
     await expect(second).toBeFocused()
     await page.keyboard.type('Et la garde ?')
 

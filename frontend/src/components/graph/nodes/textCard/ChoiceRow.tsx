@@ -116,7 +116,7 @@ function IntendedEndButton({
       data-testid="text-card-intended-end"
       {...chainStopProps}
       tabIndex={-1}
-      aria-label={`Terminer la scène sur la réponse ${num}`}
+      aria-label={`Fin : terminer la scène sur la réponse ${num}`}
       title={`Terminer la scène sur la réponse ${num}`}
       onClick={() => setIntendedEnd(nodeId, choiceKey, true)}
       onKeyDown={stopPropagation}
@@ -207,7 +207,7 @@ export function ChoiceRow({
               choiceKey={key}
               readOnly={readOnly}
               variant={technical ? 'cardTech' : 'card'}
-              label={`Réponse ${String(index + 1).padStart(2, '0')}`}
+              label={`Réponse ${index + 1}`}
               describedBy={displayed ? undefined : emptyId}
               canStartEditing={atMostOneCardSelected}
               acceptEditRequest={!canvasHidden}

@@ -104,7 +104,7 @@ export default defineConfig({
         SCENE_BACKUP_GIT_SSH_KEY: '',
         SCENE_BACKUP_HEARTBEAT_URL: '',
         ...(DUMMY_LLM
-          ? { OPENAI_API_KEY: '', MISTRAL_API_KEY: '', DUMMY_LLM_DELAY_SECONDS: '3', DUMMY_TOOL_SCRIPT }
+          ? { OPENAI_API_KEY: '', MISTRAL_API_KEY: '', NOTION_API_KEY: '', DUMMY_LLM_DELAY_SECONDS: '3', DUMMY_TOOL_SCRIPT }
           : {}),
       },
     },

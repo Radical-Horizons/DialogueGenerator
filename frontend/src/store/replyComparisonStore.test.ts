@@ -13,17 +13,15 @@ describe('replyComparisonStore', () => {
   })
 
   it('liste, puis seconde réplique, puis fermeture', () => {
-    const button = document.body.appendChild(document.createElement('button'))
-    button.focus()
     store().openPicker('a')
-    expect(store()).toMatchObject({ firstId: 'a', secondId: null, documentId: 'forge', trigger: button })
+    expect(store()).toMatchObject({ firstId: 'a', secondId: null, documentId: 'forge' })
     expect(isComparingReplies()).toBe(true)
     store().choose('a')
     expect(store().secondId).toBeNull()
     store().choose('b')
     expect(store().secondId).toBe('b')
     store().close()
-    expect(store()).toMatchObject({ firstId: null, secondId: null, documentId: null, trigger: null })
+    expect(store()).toMatchObject({ firstId: null, secondId: null, documentId: null })
     expect(isComparingReplies()).toBe(false)
   })
 

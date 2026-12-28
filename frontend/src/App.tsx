@@ -18,6 +18,8 @@ import { useAuthStore } from './store/authStore'
 import { useGddImageStore } from './store/gddImageStore'
 import { useSceneHomeStore } from './store/sceneHomeStore'
 import { ToastContainer } from './components/shared'
+import { Announcer } from './components/shared/Announcer'
+import { SkipLink } from './components/shared/SkipLink'
 import { AppErrorBoundary } from './components/shared/AppErrorBoundary'
 import { NewVersionBanner } from './components/shared/NewVersionBanner'
 import { NewSceneShortcut } from './components/scene/shell/NewSceneShortcut'
@@ -269,9 +271,11 @@ function App() {
 
   return (
     <QueryClientProvider client={queryClient}>
+      <Announcer />
       <ToastContainer />
       <NewVersionBanner />
       <BrowserRouter>
+        <SkipLink />
         <RoutedErrorBoundary>
           <Suspense fallback={<PageLoading />}>
             <AppRoutes />

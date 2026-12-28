@@ -18,6 +18,7 @@ import { InSituSuggestionList } from './InSituSuggestionList'
 import { useInSituField, useInSituFocus } from './useInSituField'
 import { useLineSuggestions, type SuggestionSearch } from './useLineSuggestions'
 import { useReplayedClick } from './useReplayedClick'
+import { visuallyHidden } from '../../theme/visuallyHidden'
 
 export const IN_SITU_LINE_FIELD_HINT = 'Entrée ou Échap pour sortir'
 
@@ -55,15 +56,6 @@ const boxStyle: CSSProperties = {
   margin: '-1px -4px',
   padding: '1px 4px',
   borderRadius: 4,
-}
-
-const visuallyHidden: CSSProperties = {
-  position: 'absolute',
-  width: 1,
-  height: 1,
-  overflow: 'hidden',
-  clip: 'rect(0 0 0 0)',
-  whiteSpace: 'nowrap',
 }
 
 /**

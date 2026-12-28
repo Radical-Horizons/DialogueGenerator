@@ -114,7 +114,7 @@ describe('PromptViewerModal', () => {
         onClose={mockOnClose}
       />
     )
-    fireEvent.click(screen.getByRole('button', { name: 'Fermer' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Fermer, ÉCHAP' }))
     expect(mockOnClose).toHaveBeenCalledTimes(1)
   })
 

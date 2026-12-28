@@ -339,7 +339,7 @@ test.describe('Vue Jouer (story 20.24)', () => {
     await page.keyboard.press('r')
     await page.keyboard.press('j')
     const dialog = page.getByRole('dialog')
-    await dialog.getByRole('textbox').fill('node-suite')
+    await dialog.getByRole('combobox').fill('node-suite')
     await dialog.getByRole('option').first().click()
     await expect(current).toContainText('Maintenant, tu paies.')
     await expect(page.getByTestId('play-crumb')).toHaveText('START › 02')

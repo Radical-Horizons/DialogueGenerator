@@ -46,3 +46,7 @@ Ne jamais supprimer une entrée à la main, ni réécrire une entrée ouverte po
 - source_plan: `_bmad-output/initiative-dialoguegenerator/tickets/epic-onboarding-et-guidance/tickets/story-partir-d-une-scene-d-exemple-result.md`
   summary: "Établir pourquoi `e2e/scene-help.spec.ts:219` (« Premiers pas », avec l'IA) a échoué une fois : « Garder » encore affiché 5 s après le clic."
   evidence: "Vu une fois le 2026-12-28 dans la suite scène complète (231 verts), jamais en 16 rejeux, dont 8 à dix processus de calcul. Pistes non vérifiées : enregistrement plus lent que les 5 s par défaut de l'assertion, ou clic perdu à la fin de la diffusion. Garder la trace Playwright au prochain échec avant de toucher au délai."
+
+- source_plan: `_bmad-output/initiative-dialoguegenerator/tickets/epic-accessibilite/tickets/story-utiliser-l-application-avec-un-lecteur-d-ecran-result.md`
+  summary: "Trancher le contraste de l'en-tête en mode Focus, au contraste normal."
+  evidence: "Constaté par l'audit de la 14.4 : l'en-tête atténué exprès (opacité 0,4) passe sous le seuil de contraste. Le contraste élevé retire l'atténuation, et c'est dans cet état que `e2e/scene-accessibility.spec.ts` audite le mode Focus."

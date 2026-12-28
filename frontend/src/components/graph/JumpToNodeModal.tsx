@@ -9,6 +9,8 @@ import { useNarrowInlineSize } from '../../hooks/useNarrowInlineSize'
 import { modalTypography } from '../../theme/responsiveChrome'
 import { scrollBehavior } from '../../utils/appearance'
 import { redesignBackdrop, redesignShadow } from '../../theme/redesignTokens'
+import { ModalFocusTrap } from '../shared/ModalFocusTrap'
+import { focusReply } from '../scene/compare/focusReply'
 import { layer } from '../../theme/layers'
 
 const DEBOUNCE_MS = 200
@@ -79,6 +81,8 @@ export function JumpToNodeModal({ isOpen, onClose, onSelectNodeId }: JumpToNodeM
         onSelectNodeId(nodeId)
       } else {
         jumpToNode(nodeId)
+        // Fenêtre fermée, focus rendu à l'ouvreur : il suit la carte choisie, peut-être hors vue.
+        requestAnimationFrame(() => focusReply(nodeId))
       }
       onClose()
     },
@@ -150,122 +154,124 @@ export function JumpToNodeModal({ isOpen, onClose, onSelectNodeId }: JumpToNodeM
   if (!isOpen) return null
 
   return (
-    <div
-      role="dialog"
-      aria-modal="true"
-      aria-label="Jump to node"
-      style={{
-        position: 'fixed',
-        top: 0,
-        left: 0,
-        right: 0,
-        bottom: 0,
-        backgroundColor: redesignBackdrop.a50,
-        display: 'flex',
-        alignItems: 'flex-start',
-        justifyContent: 'center',
-        paddingTop: '15vh',
-        zIndex: layer.dialog,
-      }}
-      onClick={(e) => {
-        if (e.target === e.currentTarget) onClose()
-      }}
-    >
+    <ModalFocusTrap onClose={onClose}>
       <div
+        role="dialog"
+        aria-modal="true"
+        aria-label="Aller à un nœud"
         style={{
-          backgroundColor: theme.background.elevated,
-          borderRadius: '8px',
-          padding: isNarrow ? '0.85rem' : '1rem 1.25rem',
-          minWidth: isNarrow ? 'unset' : '320px',
-          maxWidth: '90vw',
-          boxShadow: `0 4px 20px ${redesignShadow.a30}`,
-          border: `1px solid ${theme.border.primary}`,
+          position: 'fixed',
+          top: 0,
+          left: 0,
+          right: 0,
+          bottom: 0,
+          backgroundColor: redesignBackdrop.a50,
+          display: 'flex',
+          alignItems: 'flex-start',
+          justifyContent: 'center',
+          paddingTop: '15vh',
+          zIndex: layer.dialog,
         }}
-        onClick={(e) => e.stopPropagation()}
-        ref={panelRef}
+        onClick={(e) => {
+          if (e.target === e.currentTarget) onClose()
+        }}
       >
-        <label
-          htmlFor="jump-to-node-input"
+        <div
           style={{
-            display: 'block',
-            marginBottom: 8,
-            color: theme.text.secondary,
-            fontSize: `${typo.subtitleFontRem}rem`,
+            backgroundColor: theme.background.elevated,
+            borderRadius: '8px',
+            padding: isNarrow ? '0.85rem' : '1rem 1.25rem',
+            minWidth: isNarrow ? 'unset' : '320px',
+            maxWidth: '90vw',
+            boxShadow: `0 4px 20px ${redesignShadow.a30}`,
+            border: `1px solid ${theme.border.primary}`,
           }}
+          onClick={(e) => e.stopPropagation()}
+          ref={panelRef}
         >
-          ID ou nom du nœud
-        </label>
-        <input
-          id="jump-to-node-input"
-          ref={inputRef}
-          type="text"
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          onKeyDown={handleKeyDown}
-          aria-label="Jump to node"
-          aria-autocomplete="list"
-          aria-expanded={suggestions.length > 0}
-          aria-controls="jump-to-node-list"
-          aria-activedescendant={suggestions[highlightedIndex] ? `jump-option-${suggestions[highlightedIndex].id}` : undefined}
-          placeholder="Saisir un ID ou un nom..."
-          style={{
-            width: '100%',
-            padding: '8px 12px',
-            fontSize: `${typo.bodyFontRem}rem`,
-            border: `1px solid ${theme.input.border}`,
-            borderRadius: 6,
-            backgroundColor: theme.background.primary,
-            color: theme.text.primary,
-            boxSizing: 'border-box',
-          }}
-        />
-        {notFoundMessage && (
-          <p role="alert" style={{ marginTop: 8, color: theme.state.error.color, fontSize: `${typo.bodyFontRem}rem` }}>
-            {notFoundMessage}
-          </p>
-        )}
-        {suggestions.length > 0 && (
-          <ul
-            id="jump-to-node-list"
-            ref={listRef}
-            role="listbox"
+          <label
+            htmlFor="jump-to-node-input"
             style={{
-              marginTop: 8,
-              maxHeight: 240,
-              overflowY: 'auto',
-              listStyle: 'none',
-              padding: 0,
-              margin: 0,
-              border: `1px solid ${theme.border.primary}`,
-              borderRadius: 6,
+              display: 'block',
+              marginBottom: 8,
+              color: theme.text.secondary,
+              fontSize: `${typo.subtitleFontRem}rem`,
             }}
           >
-            {suggestions.map((item, index) => (
-              <li
-                key={item.id}
-                id={`jump-option-${item.id}`}
-                role="option"
-                aria-selected={index === highlightedIndex}
-                tabIndex={index === highlightedIndex ? 0 : -1}
-                style={{
-                  padding: '8px 12px',
-                  cursor: 'pointer',
-                  backgroundColor: index === highlightedIndex ? theme.state.hover?.background ?? theme.background.tertiary : 'transparent',
-                  color: theme.text.primary,
-                  borderBottom: index < suggestions.length - 1 ? `1px solid ${theme.border.secondary}` : undefined,
-                }}
-                onMouseEnter={() => setHighlightedIndex(index)}
-                onClick={() => handleSelect(item.id)}
-              >
-                <span style={{ fontWeight: 500, color: theme.text.secondary }}>{item.id}</span>
-                {item.label && item.label !== item.id && (
-                  <span style={{ marginLeft: 8 }}> — {item.label}</span>
-                )}
-              </li>
-            ))}
-          </ul>
-        )}
+            ID ou nom du nœud
+          </label>
+          <input
+            id="jump-to-node-input"
+            role="combobox"
+            ref={inputRef}
+            type="text"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            onKeyDown={handleKeyDown}
+            aria-autocomplete="list"
+            aria-expanded={suggestions.length > 0}
+            aria-controls="jump-to-node-list"
+            aria-activedescendant={suggestions[highlightedIndex] ? `jump-option-${suggestions[highlightedIndex].id}` : undefined}
+            placeholder="Saisir un ID ou un nom..."
+            style={{
+              width: '100%',
+              padding: '8px 12px',
+              fontSize: `${typo.bodyFontRem}rem`,
+              border: `1px solid ${theme.input.border}`,
+              borderRadius: 6,
+              backgroundColor: theme.background.primary,
+              color: theme.text.primary,
+              boxSizing: 'border-box',
+            }}
+          />
+          {notFoundMessage && (
+            <p role="alert" style={{ marginTop: 8, color: theme.state.error.color, fontSize: `${typo.bodyFontRem}rem` }}>
+              {notFoundMessage}
+            </p>
+          )}
+          {suggestions.length > 0 && (
+            <ul
+              id="jump-to-node-list"
+              ref={listRef}
+              role="listbox"
+              style={{
+                marginTop: 8,
+                maxHeight: 240,
+                overflowY: 'auto',
+                listStyle: 'none',
+                padding: 0,
+                margin: 0,
+                border: `1px solid ${theme.border.primary}`,
+                borderRadius: 6,
+              }}
+            >
+              {suggestions.map((item, index) => (
+                <li
+                  key={item.id}
+                  id={`jump-option-${item.id}`}
+                  role="option"
+                  aria-selected={index === highlightedIndex}
+                  tabIndex={index === highlightedIndex ? 0 : -1}
+                  style={{
+                    padding: '8px 12px',
+                    cursor: 'pointer',
+                    backgroundColor: index === highlightedIndex ? theme.state.hover?.background ?? theme.background.tertiary : 'transparent',
+                    color: theme.text.primary,
+                    borderBottom: index < suggestions.length - 1 ? `1px solid ${theme.border.secondary}` : undefined,
+                  }}
+                  onMouseEnter={() => setHighlightedIndex(index)}
+                  onClick={() => handleSelect(item.id)}
+                >
+                  <span style={{ fontWeight: 500, color: theme.text.secondary }}>{item.id}</span>
+                  {item.label && item.label !== item.id && (
+                    <span style={{ marginLeft: 8 }}> — {item.label}</span>
+                  )}
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
       </div>
-    </div>
+    </ModalFocusTrap>
   )
 }

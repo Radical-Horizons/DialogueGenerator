@@ -158,6 +158,41 @@ a:focus-visible,
   border-radius: 3px;
 }
 
+/** Signe d'un bouton que son nom lu ne reprend pas (« A− » : « Réduire le texte ») : dessiné, pas écrit. */
+.dg-glyph::before {
+  content: attr(data-glyph);
+}
+
+/** Lien « Aller au contenu » (story 14.4) : hors de la vue tant qu'il n'a pas le focus. */
+.dg-skip-link {
+  position: fixed;
+  top: 10px;
+  left: 10px;
+  padding: 8px 14px;
+  border: 1px solid var(--dg-ui-button-default-border);
+  border-radius: 6px;
+  background: var(--dg-ui-background-primary);
+  color: var(--dg-ui-text-default);
+  font-size: 13px;
+  text-decoration: none;
+}
+
+.dg-skip-link:not(:focus) {
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  border: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/** Contenu et titre focalises par le code (lien ci-dessus, fenetre fermee) : reperes de lecture, pas controles. */
+main[tabindex='-1']:focus,
+h1[tabindex='-1']:focus {
+  outline: none;
+}
+
 /**
  * Scene (story 18.9) : anneau sur la carte focalisee (le noeud React Flow, dont la feuille de
  * `reactflow` retire l'outline), sur les arrets de la chaine de champs (lectures, boutons, puces),

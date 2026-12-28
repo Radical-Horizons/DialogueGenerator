@@ -11,6 +11,7 @@ import {
   type RefObject,
 } from 'react'
 import { createPortal } from 'react-dom'
+import { returnFocus } from '../../utils/returnFocus'
 import { pushModal } from '../../hooks/useModalDrawer'
 import { theme } from '../../theme'
 import {
@@ -97,7 +98,7 @@ export function SceneWindowFocus({
     return () => {
       window.removeEventListener('keydown', onKeyDown, true)
       modal.remove()
-      if (opener?.isConnected) opener.focus()
+      returnFocus(opener)
     }
   }, [trigger])
 

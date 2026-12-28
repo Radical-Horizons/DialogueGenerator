@@ -98,7 +98,7 @@ describe('BudgetSettings', () => {
     fireEvent.blur(input)
     await flush()
     expect(mockUpdateBudget).not.toHaveBeenCalled()
-    expect(screen.getByRole('alert')).toHaveTextContent(/quota/i)
+    expect(input).toHaveAccessibleDescription(/quota/i)
     expect(input).toHaveAttribute('aria-invalid', 'true')
     expect(states.at(-1)?.status).toBe('error')
   })
@@ -128,7 +128,7 @@ describe('BudgetSettings', () => {
     await flush()
     expect(states.at(-1)).toEqual({ status: 'error', reason: 'Serveur indisponible' })
     expect(input).toHaveValue(25)
-    expect(screen.getByRole('alert')).toHaveTextContent('Serveur indisponible')
+    expect(input).toHaveAccessibleDescription('Serveur indisponible')
   })
 
   it('démonté avant les 800 ms : la frappe part quand même et son issue est dite', async () => {
@@ -199,7 +199,7 @@ describe('BudgetSettings', () => {
     await flush()
     fireEvent.change(input, { target: { value: '-3' } })
     await act(async () => resolve())
-    expect(screen.getByRole('alert')).toHaveTextContent(/quota/i)
+    expect(input).toHaveAccessibleDescription(/quota/i)
     expect(states.at(-1)?.status).toBe('error')
   })
 })

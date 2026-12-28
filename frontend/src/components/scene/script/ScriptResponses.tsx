@@ -56,6 +56,7 @@ import {
 } from '../mechanics/mechanicChipsModel'
 import { monoText, nextSpeakerLabel, scriptAddChoiceButtonStyle } from './scriptModel'
 import { useScenePhone } from '../../../hooks/useSceneBinderLayout'
+import { visuallyHidden } from '../../../theme/visuallyHidden'
 
 /** Description du champ d'une réponse vide (l'état visible, lui, est un bouton « Suivre… »). */
 export const SCRIPT_EMPTY_RESPONSE_DESCRIPTION = '▲ RÉPONSE VIDE'
@@ -104,15 +105,6 @@ const scriptChipStyle: CSSProperties = {
 
 /** Téléphone et doigt : puces et « + » de 44 px (README § 11, cibles sous 768 px). */
 const phoneChipStyle: CSSProperties = touchMechanicChipStyle(scriptChipStyle)
-
-const visuallyHidden: CSSProperties = {
-  position: 'absolute',
-  width: 1,
-  height: 1,
-  overflow: 'hidden',
-  clip: 'rect(0 0 0 0)',
-  whiteSpace: 'nowrap',
-}
 
 export function ScriptResponses({
   nodeId,
@@ -273,7 +265,7 @@ export function ScriptResponses({
                     type="button"
                     data-testid="script-intended-end"
                     {...chainStopProps}
-                    aria-label={`Terminer la scène sur la réponse ${num}`}
+                    aria-label={`Fin : terminer la scène sur la réponse ${num}`}
                     title={`Terminer la scène sur la réponse ${num}`}
                     onClick={(event) => {
                       event.stopPropagation()
@@ -342,7 +334,7 @@ export function ScriptResponses({
                         choiceKey={key}
                         readOnly={readOnly}
                         variant="script"
-                        label={`Réponse ${num}`}
+                        label={`Réponse ${index + 1}`}
                         acceptEditRequest
                         describedBy={empty ? emptyId : undefined}
                         onEditingChange={(editing) => onEditingChange(`choice:${key}`, editing)}

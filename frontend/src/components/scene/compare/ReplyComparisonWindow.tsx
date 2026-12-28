@@ -83,29 +83,14 @@ export function ReplyComparisonWindow({ firstId, secondId, onClose, onGoTo }: Re
     wasPicking.current = picking
   }, [picking])
 
-  // Fermée : le focus revient à l'ouvreur, à la réplique s'il a disparu (menu d'une carte), ou va à
-  // la réplique d'« aller à ». Lu au montage, le store est déjà vidé à la fermeture.
-  const [trigger] = useState(() => useReplyComparisonStore.getState().trigger)
-  const firstIdRef = useRef(firstId)
-  firstIdRef.current = firstId
+  // « Aller à » : le focus suit la réplique. Sinon `ModalFocusTrap` le rend à l'ouvreur ou à son repli.
   const goingTo = useRef<string | null>(null)
   useEffect(
     () => () => {
       const target = goingTo.current
-      // Après `ModalFocusTrap`, qui rend le focus à l'élément qui l'avait à l'ouverture.
-      queueMicrotask(() => {
-        if (target !== null) {
-          focusReply(target, { wait: true })
-          return
-        }
-        const active = document.activeElement
-        if (active && active !== document.body) return
-        if (trigger?.isConnected) trigger.focus({ preventScroll: true })
-        if (document.activeElement === trigger) return
-        focusReply(firstIdRef.current, { wait: false })
-      })
+      if (target !== null) queueMicrotask(() => focusReply(target))
     },
-    [trigger],
+    [],
   )
   const goTo = useCallback(
     (nodeId: string) => {

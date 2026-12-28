@@ -57,7 +57,7 @@ describe('SceneHomeFilterBar', () => {
   it('puces : aria-pressed, compte, nom accessible séparé (singulier pour 1)', () => {
     renderBar({ counts: { pending: 2, openSlots: 1 } })
     const chip = screen.getByRole('button', { name: 'À VALIDER, 2 scènes' })
-    expect(chip).toHaveTextContent('À VALIDER2')
+    expect(chip).toHaveTextContent('À VALIDER 2')
     expect(screen.getByRole('button', { name: 'SUITES À ÉCRIRE, 1 scène' })).toBeInTheDocument()
     fireEvent.click(chip)
     expect(chip).toHaveAttribute('aria-pressed', 'true')

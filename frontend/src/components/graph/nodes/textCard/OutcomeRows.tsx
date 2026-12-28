@@ -63,7 +63,7 @@ export function OutcomeRows({
           nodeId={nodeId}
           choiceIndex={index}
           readOnly={readOnly}
-          label={`Écrire les 4 issues de la réponse ${num}`}
+          what={`les 4 issues de la réponse ${num}`}
         />
         <Handle
           type="source"
@@ -106,7 +106,7 @@ export function OutcomeRows({
                 choiceIndex={index}
                 outcome={outcome.handleId}
                 readOnly={readOnly}
-                label={`Écrire l’issue ${outcome.label} de la réponse ${num}`}
+                what={`l’issue ${outcome.label} de la réponse ${num}`}
                 style={{ color: redesignText.muted }}
               />
             )}

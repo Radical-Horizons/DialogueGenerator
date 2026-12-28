@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { updateAccountBudget, type BudgetResponse } from '../../api/costs'
+import { useSaveStateAnnouncement } from '../../hooks/useSaveStateAnnouncement'
 import { formatCost, formatPercent } from '../../utils/formatCurrency'
 import { settingsSaveLabel, type SettingsSaveState } from '../../utils/settingsModel'
 import { QuotaField } from '../settings/QuotaField'
@@ -15,6 +16,7 @@ export function AccountQuota({
   onChanged: (budget: BudgetResponse) => void
 }) {
   const [saveState, setSaveState] = useState<SettingsSaveState>({ status: 'idle' })
+  useSaveStateAnnouncement(saveState)
   const spent = `Dépensé ce mois : ${formatCost(budget.amount, 'USD')} · ${formatPercent(budget.percentage)}`
 
   return (
