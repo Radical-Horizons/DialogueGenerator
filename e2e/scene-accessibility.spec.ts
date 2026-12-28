@@ -7,6 +7,8 @@ import { test, expect, type Locator, type Page } from '@playwright/test'
 
 import { seedDocumentWithRetry, uniqueE2EDocumentId } from './helpers'
 import { auditScreen } from './helpers/axe'
+import { mockAsk } from './helpers/ask'
+import { mockDiscussion } from './helpers/discussion'
 import { createTemplateViaApi, deleteTemplateViaApi, openTemplatesSection, templateRow } from './helpers/templates'
 import { listen } from './helpers/voice'
 import { completeEvent, draftEvent, mockWriteSlotJobs, singleNodeResult } from './helpers/writeSlotJob'
@@ -159,6 +161,14 @@ test.describe('Audit des écrans', () => {
       ['Actions ▾', (p) => p.getByTestId('btn-actions-dropdown').click(), () => page.getByRole('menu')],
       ['mécaniques', (p) => p.getByRole('button', { name: /mécanique/i }).first().click(), () => page.getByRole('dialog')],
     ]
+    opened.push([
+      'tiroir Versions',
+      async (p) => {
+        await p.getByRole('button', { name: /fiche de scène/ }).click()
+        await p.getByRole('menuitem', { name: 'Versions de la scène' }).click()
+      },
+      () => page.getByRole('dialog'),
+    ])
     for (const [name, open, shown] of opened) {
       await openScript(page)
       await open(page)
@@ -166,6 +176,21 @@ test.describe('Audit des écrans', () => {
       await page.waitForTimeout(E2E_MS.viewSettle)
       await auditScreen(page, name)
     }
+    await mockAsk(page, { sources: [], answer: 'Aucune fiche.', cited: [], answerCostUsd: 0.002 })
+    await openScript(page)
+    await page.keyboard.press('Control+k')
+    await page.getByTestId('scene-palette-input').fill('Que sait-on de la lame ?')
+    await expect(page.getByRole('option', { name: /Demander au GDD/ })).toBeVisible()
+    await page.keyboard.press('Enter')
+    await expect(page.getByRole('dialog')).toContainText('Que sait-on de la lame ?')
+    await auditScreen(page, 'tiroir Demander')
+    await page.unrouteAll({ behavior: 'ignoreErrors' })
+    await mockDiscussion(page, { dialogueId: id, generatedNodes: ['START'], outputLine: 'Je répare.', answer: 'Oui.', answerCostUsd: 0.004 })
+    await openScript(page)
+    await page.getByTestId('why-button').first().click()
+    await expect(page.getByTestId('scene-discussion-drawer')).toBeVisible()
+    await auditScreen(page, 'tiroir Pourquoi ?')
+    await page.unrouteAll({ behavior: 'ignoreErrors' })
     await openGraph(page)
     await page.getByTestId('text-card-header').first().click({ button: 'right' })
     await expect(page.getByRole('menu')).toBeVisible()
