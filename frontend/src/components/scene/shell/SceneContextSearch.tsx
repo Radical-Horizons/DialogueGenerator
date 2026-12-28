@@ -207,7 +207,11 @@ export function SceneContextSearch({
           {run ? (
             <Elapsed startedAt={run.startedAt} />
           ) : (
-            search && !failure && `${searchedAtLabel(search.searchedAt)} · ${realCostLabel(search.costEur)}`
+            search &&
+            !failure &&
+            [searchedAtLabel(search.searchedAt), search.costEur === undefined ? null : realCostLabel(search.costEur)]
+              .filter(Boolean)
+              .join(' · ')
           )}
         </span>
       </div>

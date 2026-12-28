@@ -2,7 +2,7 @@
  * Tiroir Discussion (story 20.21, board `Discussion`) : les 8 états du board, CTRL+↵, verrou du
  * champ pendant le tour, ÉCHAP.
  */
-import { fireEvent, render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Node } from 'reactflow'
@@ -11,6 +11,7 @@ import type { AIConversation } from '../../../api/aiConversations'
 import { useDiscussionStore } from '../../../store/discussionStore'
 import { useDrawerStore } from '../../../store/drawerStore'
 import { useGraphStore } from '../../../store/graphStore'
+import { SAMPLE_SCENE_ID } from '../../../utils/sampleScene'
 import { DiscussionDrawer } from './DiscussionDrawer'
 
 vi.mock('../../../api/aiConversations', async (importOriginal) => ({
@@ -120,6 +121,15 @@ describe('DiscussionDrawer (story 20.21)', () => {
     expect(screen.getByTestId('discussion-lock')).toHaveTextContent('LECTURE SEULE · SCÈNE PARTAGÉE')
     expect(screen.queryByRole('link')).toBeNull()
     expect(screen.queryByTestId('discussion-field')).toBeNull()
+  })
+
+  it('exemple : aucun droit à demander à quelqu’un, la copie est la solution', () => {
+    setup({ lock: 'reader' })
+    act(() => useGraphStore.setState({ documentId: SAMPLE_SCENE_ID }))
+    const lock = screen.getByTestId('discussion-lock')
+    expect(lock).toHaveTextContent("LECTURE SEULE · SCÈNE D'EXEMPLE")
+    expect(lock).toHaveTextContent('Copier la scène pour la modifier et générer des répliques.')
+    expect(lock).not.toHaveTextContent('partagé')
   })
 
   it('budget : bandeau, champ verrouillé, bloqué avant l’appel', () => {

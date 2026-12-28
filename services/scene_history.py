@@ -17,11 +17,13 @@ from services.repositories.sqlite.dialogues_index_repository import (
     DialogueIndexEntry,
     DialoguesIndexRepository,
 )
+from services.sample_scene import is_sample_scene
 from services.scene_files import (
     LAYOUT_DIRECTORY,
     DialogueNotFoundError,
     layout_paths,
     read_scene_sheet,
+    scene_exists,
     scene_sheet_path,
     without_scene,
 )
@@ -146,7 +148,7 @@ class SceneHistory:
     ) -> tuple[SceneVersionService, Path]:
         """Service des versions d'un document présent sur le disque."""
         document_path = base_dir / f"{document_id}.json"
-        if self._versions is None or not document_path.exists():
+        if self._versions is None or not scene_exists(base_dir, document_id):
             raise DialogueNotFoundError(document_id)
         return self._versions, document_path
 
@@ -160,6 +162,8 @@ class SceneHistory:
         with self._lock:
             versions, document_path = self._require_versions(base_dir, document_id)
             self._access.require_access(document_id, current_user, document_path)
+            if is_sample_scene(document_id):
+                return None, []
             recorded = recorded_stamp(
                 self._repository.find_by_document_id(document_id), document_path
             )

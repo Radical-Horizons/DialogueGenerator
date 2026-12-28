@@ -16,11 +16,16 @@ from factories.llm_factory import UnknownLLMModelError, create_llm_client_with_c
 from services.configuration_service import ConfigurationService
 from services.cost_governance_service import CostGovernanceService
 from services.document_id_validation import validate_document_id
-from services.dialogue_access import DialogueAccessDeniedError
+from services.dialogue_access import (
+    SAMPLE_SCENE_READ_ONLY,
+    DialogueAccessDeniedError,
+    refuse_sample_scene,
+)
 from services.document_persistence_service import DocumentPersistenceService
 from services.generation_stream import describe_generation_error
 from services.gdd_context_fingerprint import NotedGddContext, note_gdd_context
 from services.llm_usage_service import LLMUsageService
+from services.sample_scene import is_sample_scene
 from services.scene_dramatis import (
     SceneDramatis,
     enrich_context_selections_for_scene,
@@ -40,7 +45,8 @@ async def require_generation_rights(
     """Refuse, avant tout appel facturé, de générer dans le dialogue d'un autre.
 
     Un graphe jamais enregistré n'a pas de propriétaire : sans identifiant, ou sous un nom
-    encore inconnu, la génération reste permise.
+    encore inconnu, la génération reste permise. La scène d'exemple n'est jamais enregistrée non
+    plus, mais personne ne l'écrit.
 
     Raises:
         APIException: 403 ``dialogue_access_denied``.
@@ -50,6 +56,7 @@ async def require_generation_rights(
 
     def _check() -> None:
         document_id = validate_document_id(dialogue_id)
+        refuse_sample_scene(document_id)
         if persistence_service.access.is_registered(document_id):
             persistence_service.access.require_edit(document_id, current_user)
 
@@ -59,7 +66,11 @@ async def require_generation_rights(
         raise APIException(
             status_code=status.HTTP_403_FORBIDDEN,
             code="dialogue_access_denied",
-            message="Génération refusée : ce dialogue ne vous est pas ouvert en écriture.",
+            message=(
+                SAMPLE_SCENE_READ_ONLY
+                if is_sample_scene(dialogue_id)
+                else "Génération refusée : ce dialogue ne vous est pas ouvert en écriture."
+            ),
             request_id=request_id,
         ) from exc
 

@@ -71,7 +71,6 @@ export function createLoading(
           loadSeq,
           canEditDocument: served.capabilities?.can_edit ?? true,
           canDeleteDocument: served.capabilities?.can_delete ?? false,
-          isDocumentOwner: served.capabilities?.is_owner ?? false,
         })
         getState().normalizeEdgeColors({ skipMarkDirty: true })
         if (!applied) return

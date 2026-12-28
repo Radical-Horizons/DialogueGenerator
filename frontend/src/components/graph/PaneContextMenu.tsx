@@ -6,6 +6,8 @@ import { useCallback } from 'react'
 import { theme } from '../../theme'
 import { redesignShadow } from '../../theme/redesignTokens'
 import { layer } from '../../theme/layers'
+import { useReadOnlyReason } from '../../hooks/useSceneReadOnly'
+import { InactiveAction } from '../shared/InactiveAction'
 
 interface PaneContextMenuProps {
   top: number
@@ -24,6 +26,7 @@ export function PaneContextMenu({
   onAutoLayout,
   onClose,
 }: PaneContextMenuProps) {
+  const readOnlyReason = useReadOnlyReason()
   const handleCreateNode = useCallback(() => {
     onCreateNode()
     onClose()
@@ -51,30 +54,34 @@ export function PaneContextMenu({
         minWidth: '160px',
       }}
     >
-      <button
-        type="button"
-        role="menuitem"
-        onClick={(e) => {
-          e.stopPropagation()
-          handleCreateNode()
-        }}
-        className="dg-menu-item"
-        style={MENU_ITEM_SIZE}
-      >
-        <span>Nouveau nœud</span>
-      </button>
-      <button
-        type="button"
-        role="menuitem"
-        onClick={(e) => {
-          e.stopPropagation()
-          handleAutoLayout()
-        }}
-        className="dg-menu-item"
-        style={MENU_ITEM_SIZE}
-      >
-        <span>Auto-layout</span>
-      </button>
+      <InactiveAction reason={readOnlyReason}>
+        <button
+          type="button"
+          role="menuitem"
+          onClick={(e) => {
+            e.stopPropagation()
+            handleCreateNode()
+          }}
+          className="dg-menu-item"
+          style={MENU_ITEM_SIZE}
+        >
+          <span>Nouveau nœud</span>
+        </button>
+      </InactiveAction>
+      <InactiveAction reason={readOnlyReason}>
+        <button
+          type="button"
+          role="menuitem"
+          onClick={(e) => {
+            e.stopPropagation()
+            handleAutoLayout()
+          }}
+          className="dg-menu-item"
+          style={MENU_ITEM_SIZE}
+        >
+          <span>Auto-layout</span>
+        </button>
+      </InactiveAction>
     </div>
   )
 }

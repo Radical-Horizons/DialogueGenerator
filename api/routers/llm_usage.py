@@ -606,7 +606,7 @@ def get_all_dialogues_costs(
         summaries = [
             summary
             for summary in usage_service.get_all_dialogues_costs()
-            if persistence_service.access.capabilities(summary["dialogue_id"], current_user).can_read
+            if persistence_service.access.can_list(summary["dialogue_id"], current_user)
         ]
         return AllDialoguesCostResponse(
             dialogues=[DialogueCostSummaryEntry(**s) for s in summaries],

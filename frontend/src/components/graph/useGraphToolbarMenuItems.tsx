@@ -61,6 +61,10 @@ export interface GraphToolbarMenuItemsParams
   hasActiveDialogue: boolean
   /** Pourquoi le graphe ne s'écrit pas : aucune scène, chargement ; `null` : il s'écrit. */
   sceneBlocked: string | null
+  /** Raison d'une scène en lecture seule ; les commandes de lecture restent actives. */
+  readOnlyReason: string | null
+  /** Scène d'exemple : ce que le serveur refuse sur elle seule (exports, évaluation payante). */
+  sampleReason: string | null
   phone: boolean
   canvasHidden: boolean
   /** Montre la vue Graphe. */
@@ -139,8 +143,8 @@ function addManualNode(reactFlowInstance: GraphToolbarMenuItemsParams['reactFlow
 
 function sceneActions(p: GraphToolbarMenuItemsParams): SceneAction[] {
   const noScene = p.hasActiveDialogue ? null : NO_SCENE_REASON
-  const writeBlocked = p.sceneBlocked ?? (p.phone ? PHONE_WRITE_REASON : null)
-  const nothingToExport = noScene ?? (p.hasNodes ? null : EMPTY_SCENE_REASON)
+  const writeBlocked = p.sceneBlocked ?? p.readOnlyReason ?? (p.phone ? PHONE_WRITE_REASON : null)
+  const nothingToExport = noScene ?? p.sampleReason ?? (p.hasNodes ? null : EMPTY_SCENE_REASON)
   const actions: SceneAction[] = [
     {
       id: 'new-node',
@@ -255,7 +259,7 @@ function qualityTools(p: GraphToolbarMenuItemsParams): GraphMenuItem[] {
       id: 'quality-llm',
       label: 'Qualité LLM',
       testId: 'btn-quality-llm',
-      disabledReason,
+      disabledReason: disabledReason ?? p.sampleReason,
       run: () => p.setShowQualityLlmPanel((v) => !v),
     },
     {
@@ -271,7 +275,7 @@ function qualityTools(p: GraphToolbarMenuItemsParams): GraphMenuItem[] {
       disabledReason,
       run: () => p.setShowContextDroppingPanel((v) => !v),
     },
-    { id: 'schema', label: 'Validation schéma', disabledReason, run: p.handleToggleSchemaValidation },
+    { id: 'schema', label: 'Validation schéma', disabledReason: disabledReason ?? p.sampleReason, run: p.handleToggleSchemaValidation },
     {
       id: 'play',
       label: 'Preview scénario',

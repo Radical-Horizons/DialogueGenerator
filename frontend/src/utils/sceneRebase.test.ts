@@ -47,7 +47,6 @@ function load(document: Record<string, unknown>) {
     scene: null,
     canEditDocument: true,
     canDeleteDocument: false,
-    isDocumentOwner: false,
     loadSeq: state().activeLoadSeq,
   })
 }

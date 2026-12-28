@@ -219,7 +219,6 @@ export interface GraphState {
   /** Droit de suppression annoncé par le serveur ; faux tant qu'il ne l'a pas dit. */
   canDeleteDocument: boolean
   /** Le dialogue ouvert appartient à la session (partage). */
-  isDocumentOwner: boolean
   /** Le titre a été écrit ici : il prime sur celui du serveur à la sauvegarde. */
   titleDirty: boolean
   /** Suppression en cours : l'autosave attend, le fichier ne doit plus être écrit. */
@@ -295,7 +294,6 @@ export interface GraphState {
     scene: SceneSheet | null
     canEditDocument: boolean
     canDeleteDocument: boolean
-    isDocumentOwner: boolean
   }) => boolean
   addNode: (node: Node) => void
   /** Crée un nœud vide (sans LLM). Story 1.6 - FR6. */
@@ -623,7 +621,6 @@ export const initialState = {
   scene: null as SceneSheet | null,
   canEditDocument: true,
   canDeleteDocument: false,
-  isDocumentOwner: false,
   pendingVersionOrigins: {} as Record<string, VersionMark>,
   rejectedNodeIds: {} as Record<string, string[]>,
   dialogueFlagBindings: [] as DialogueFlagBinding[],

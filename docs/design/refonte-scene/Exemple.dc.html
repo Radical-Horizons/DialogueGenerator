@@ -1,0 +1,167 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Scène d'exemple</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&amp;family=Instrument+Sans:ital,wght@0,400;0,500;0,600;1,400&amp;family=Instrument+Serif:ital@0;1&amp;display=swap">
+<style>body{margin:0} .ex{font-family:'Instrument Sans',system-ui,sans-serif} .ex button{font-family:inherit;cursor:pointer} .m{font-family:'IBM Plex Mono',monospace} .lab{font-family:'IBM Plex Mono',monospace;font-size:10px;letter-spacing:.1em;font-weight:400} .se{font-family:'Instrument Serif',Georgia,serif;font-weight:400} .ex a{text-decoration:none} .ex :focus-visible{outline:2px solid #4f7fff;outline-offset:2px}</style>
+</helmet>
+<div class="ex" style="position: relative; width: {{w}}; height: 900px; box-sizing: border-box; overflow: hidden; background: {{t.app}}; color: {{t.body}}; display: flex; flex-direction: column">
+
+  <!-- ═════════ Bureau : barre du haut ═════════ -->
+  <sc-if value="{{bureau}}" hint-placeholder-val="{{true}}">
+  <header style="height: 48px; flex: none; box-sizing: border-box; display: flex; align-items: center; gap: 20px; padding: 0 20px; border-bottom: 1px solid {{t.hair2}}; position: relative">
+    <span class="se" style="font-size: 20px; color: {{t.strong}}">Dialogue<em style="color: {{t.accent}}">Generator</em></span>
+    <span style="display: flex; align-items: center; gap: 9px"><span class="lab" style="color: {{t.sec}}">{{fil}}</span><sc-if value="{{filSuite}}" hint-placeholder-val="{{false}}"><span style="color: {{t.sec}}">/</span><span style="font-size: 13px; color: {{t.strong}}">{{filSuite}}</span></sc-if></span>
+    <span style="position: absolute; left: 530px; width: 380px; height: 32px; box-sizing: border-box; border: 1px solid {{t.ctrl}}; border-radius: 6px; background: {{t.input}}; display: flex; align-items: center; justify-content: space-between; padding: 0 12px; font-size: 13px; color: {{t.sec}}">Rechercher, aller à, demander…<span class="m" style="font-size: 11px">CTRL+K</span></span>
+    <span class="m" style="margin-left: auto; width: 28px; height: 28px; border-radius: 99px; background: {{t.raised}}; display: flex; align-items: center; justify-content: center; font-size: 11px; color: {{t.strong}}">M</span>
+  </header>
+  <div style="flex: 1; min-height: 0; display: flex">
+    <aside style="width: 252px; flex: none; box-sizing: border-box; border-right: 1px solid {{t.hair2}}; display: flex; flex-direction: column">
+      <div style="height: 56px; display: flex; align-items: center; justify-content: space-between; padding: 0 14px 0 20px"><span class="lab" style="color: {{t.sec}}">{{classeurTitre}}</span><sc-if value="{{plus}}" hint-placeholder-val="{{true}}"><span style="width: 26px; height: 26px; border: 1px solid {{t.ctrl}}; border-radius: 6px; display: flex; align-items: center; justify-content: center; color: {{t.strong}}">+</span></sc-if></div>
+      <sc-for list="{{classeur}}" as="s" hint-placeholder-count="2"><div style="padding: 9px 20px 9px 18px; border-bottom: 1px solid {{t.hair}}; border-left: 2px solid {{s.bord}}; background: {{s.fond}}"><div style="font-size: 13.5px; line-height: 1.3; color: {{t.strong}}">{{s.n}}</div><div class="lab" style="margin-top: 4px; letter-spacing: .06em; color: {{t.sec}}">{{s.d}}</div></div></sc-for>
+      <span style="flex: 1"></span>
+      <div style="border-top: 1px solid {{t.hair2}}; padding: 14px 20px; display: flex; flex-direction: column; gap: 14px; font-size: 13px; color: {{t.sec}}"><span>Fiches du GDD</span><span>Profils d'auteur</span><span>Usage et coûts</span><span style="display: flex; justify-content: space-between">Réglages<span class="m" style="font-size: 10px">CTRL+,</span></span></div>
+    </aside>
+
+    <!-- ─────────── Accueil ─────────── -->
+    <sc-if value="{{accueil}}" hint-placeholder-val="{{true}}">
+    <main style="flex: 1; min-width: 0; box-sizing: border-box; padding: 20px 40px; display: flex; flex-direction: column; background: {{lavis}}">
+      <sc-if value="{{neuf}}" hint-placeholder-val="{{true}}">
+        <section data-capture="neuf" style="padding: 80px 0 0; width: 1108px">
+          <h1 class="se" style="margin: 0 0 9px; font-size: 26px; line-height: 1.15; color: {{t.strong}}">Aucune scène pour l'instant.</h1>
+          <p style="margin: 0 0 20px; max-width: 320px; font-size: 13px; line-height: 1.5; color: {{t.sec}}">{{texteNeuf}}</p>
+          <sc-if value="{{compte}}" hint-placeholder-val="{{true}}"><button type="button" style="{{bleu}}">Nouvelle scène <span class="m" style="font-size: 10px; margin-left: 5px">ALT+N</span></button></sc-if>
+          <sc-if value="{{invite}}" hint-placeholder-val="{{false}}"><button type="button" style="{{bleu}}">Connexion</button></sc-if>
+          <div style="height: 34px"></div>
+          <div style="display: flex; align-items: center; gap: 14px; margin-bottom: 14px"><h2 class="lab" style="margin: 0; color: {{t.sec}}">EXEMPLE</h2><span style="flex: 1; height: 1px; background: {{t.hair2}}"></span><sc-if value="{{compte}}" hint-placeholder-val="{{true}}"><button type="button" style="{{lien}}">Masquer</button></sc-if></div>
+          <article style="height: 220px; box-sizing: border-box; border: 1px solid {{t.hair2}}; border-radius: 10px; overflow: hidden; display: flex; background: {{heros}}">
+            <div style="width: 371px; flex: none; position: relative; display: flex; align-items: center; justify-content: center; background: {{couv}}"><span class="m" style="width: 100px; height: 100px; border-radius: 99px; border: 1px dashed {{tint}}; display: flex; align-items: center; justify-content: center; font-size: 21px; color: {{tint}}">OT</span></div>
+            <div style="flex: 1; min-width: 0; padding: 20px 28px 20px 20px; display: flex; flex-direction: column">
+              <span class="lab" style="color: {{tint}}">● GUÉ AUX CORDES</span>
+              <h3 class="se" style="margin: 9px 0 5px; font-size: 28px; line-height: 1.1; color: {{t.strong}}">Le passeur du gué</h3>
+              <p style="margin: 0; max-width: 560px; font-size: 13px; line-height: 1.5; color: {{t.body}}">Scène terminée : fiche de scène, réponses, un test à quatre issues et des fins. {{gestes}}</p>
+              <span style="flex: 1"></span>
+              <div style="display: flex; align-items: center; gap: 9px"><span class="m" style="{{past}}">OT</span><span class="m" style="{{past2}}">EA</span><span class="lab" style="letter-spacing: .06em; color: {{t.sec}}">11 RÉPLIQUES · 17 FINS · LECTURE SEULE</span><span style="flex: 1"></span><sc-if value="{{compte}}" hint-placeholder-val="{{true}}"><button type="button" style="{{btn}}">Copier la scène</button></sc-if><button type="button" style="{{btn}}">Ouvrir</button></div>
+            </div>
+          </article>
+        </section>
+      </sc-if>
+
+      <sc-if value="{{groupe}}" hint-placeholder-val="{{false}}">
+        <div style="display: flex; align-items: center; gap: 18px; height: 40px"><h1 class="se" style="margin: 0; font-size: 34px; color: {{t.strong}}">Scènes</h1><span class="lab" style="color: {{t.sec}}">3 SCÈNES · 65 RÉPLIQUES · 154 SUITES À ÉCRIRE</span><span style="flex: 1"></span><span class="lab" style="{{segOn}}">COUVERTURES</span><span class="lab" style="{{seg}}">LISTE</span><button type="button" style="{{bleu}}">Nouvelle scène <span class="m" style="font-size: 10px; margin-left: 5px">ALT+N</span></button></div>
+        <div style="display: flex; gap: 9px; margin: 16px 0 18px; font-size: 13px; color: {{t.sec}}"><span style="{{filtre}}; width: 230px">Titre, personnage, réplique…</span><span style="{{filtre}}">Collection&nbsp;<b style="color: {{t.strong}}; font-weight: 500">toutes</b>&nbsp;▾</span><span style="{{filtre}}">Personnage&nbsp;<b style="color: {{t.strong}}; font-weight: 500">tous</b>&nbsp;▾</span></div>
+        <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px">
+          <sc-for list="{{cartes}}" as="c" hint-placeholder-count="3"><article style="position: relative; border: 1px solid {{t.hair2}}; border-radius: 10px; overflow: hidden"><div style="height: 150px; background: {{c.img}}; background-size: cover; background-position: center 30%; position: relative; display: flex; align-items: center; justify-content: center"><span class="lab" style="position: absolute; left: 16px; bottom: 10px; color: {{c.tc}}">{{c.lieu}}</span></div><div style="padding: 12px 16px 16px"><div class="se" style="font-size: 21px; line-height: 1.2; color: {{t.strong}}">{{c.n}}</div><p class="se" style="margin: 7px 0 10px; font-style: italic; font-size: 15px; line-height: 1.45; color: {{t.sec}}; height: 43px; overflow: hidden">{{c.x}}</p><span class="lab" style="letter-spacing: .06em; color: {{t.sec}}">{{c.d}}</span></div></article></sc-for>
+        </div>
+        <section data-capture="groupe" style="padding-top: 20px">
+          <div style="display: flex; align-items: center; gap: 14px; margin-bottom: 14px"><h2 class="lab" style="margin: 0; color: {{t.sec}}">EXEMPLE</h2><span style="flex: 1; height: 1px; background: {{t.hair2}}"></span><button type="button" style="{{lien}}">Masquer</button></div>
+          <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px"><article style="border: 1px solid {{t.hair2}}; border-radius: 10px; overflow: hidden"><div style="height: 104px; background: {{couv}}; position: relative; display: flex; align-items: center; justify-content: center"><span class="m" style="width: 64px; height: 64px; border-radius: 99px; border: 1px dashed {{tint}}; display: flex; align-items: center; justify-content: center; font-size: 16px; color: {{tint}}">OT</span><span class="lab" style="position: absolute; left: 16px; bottom: 10px; color: {{tint}}">● GUÉ AUX CORDES</span></div><div style="padding: 12px 16px 16px"><div class="se" style="font-size: 21px; line-height: 1.2; color: {{t.strong}}">Le passeur du gué</div><p class="se" style="margin: 7px 0 10px; font-style: italic; font-size: 15px; line-height: 1.45; color: {{t.sec}}">« Le gué est pris. Personne ne traverse avant demain. »</p><div style="display: flex; align-items: center; gap: 9px"><span class="lab" style="letter-spacing: .06em; color: {{t.sec}}">11 RÉPLIQUES · LECTURE SEULE</span><span style="flex: 1"></span><button type="button" style="{{btn}}">Copier la scène</button></div></div></article></div>
+        </section>
+        <sc-if value="{{menu}}" hint-placeholder-val="{{false}}"><div data-capture="menu" role="menu" aria-label="Actions de la scène" style="position: absolute; left: 540px; top: 262px; width: 222px; box-sizing: border-box; padding: 5px; border-radius: 8px; border: 1px solid {{t.chip}}; background: {{t.card}}; box-shadow: 0 18px 40px rgba(0,0,0,.35)"><sc-for list="{{menuL}}" as="i" hint-placeholder-count="5"><div role="menuitem" style="height: 32px; display: flex; align-items: center; padding: 0 9px; border-radius: 6px; font-size: 13.5px; background: {{i.f}}; color: {{i.c}}">{{i.n}}</div></sc-for></div></sc-if>
+      </sc-if>
+    </main>
+    </sc-if>
+
+    <!-- ─────────── Scène ouverte ─────────── -->
+    <sc-if value="{{ouverte}}" hint-placeholder-val="{{false}}">
+    <main data-capture="ouverte" style="flex: 1; min-width: 0; display: flex; flex-direction: column; background: {{lavis}}">
+      <div style="padding: 18px 40px 12px"><h1 class="se" style="margin: 0 0 9px; font-size: 32px; line-height: 1.1; color: {{t.strong}}">Le passeur du gué</h1><div style="display: flex; align-items: center; gap: 9px; font-size: 13px"><span style="{{puce}}"><span class="m" style="{{past}}">OT</span>Orvan Teil <span class="lab" style="color: {{t.sec}}">PNJ</span></span><span style="{{puce}}"><span class="m" style="{{past2}}">EA</span>Eonundé Alinen-Egan <span class="lab" style="color: {{t.sec}}">PJ</span></span><span style="{{puce}}"><span class="lab" style="color: {{tint}}">LIEU</span>Gué aux Cordes</span><span class="lab" style="margin-left: 9px; color: {{t.sec}}">BRIEF</span><span style="flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: {{t.sec}}">Eonundé doit passer le gué avant la nuit. Orvan Teil refuse : il y a vingt ans, sa sœur Sena est entrée dans la brume…</span></div></div>
+      <div style="height: 40px; flex: none; box-sizing: border-box; display: flex; align-items: center; gap: 9px; padding: 0 40px; border-top: 1px solid {{t.hair2}}; border-bottom: 1px solid {{t.hair2}}"><span class="lab" style="{{segOn}}">SCRIPT</span><span class="lab" style="{{seg}}">GRAPHE</span><span class="lab" style="{{seg}}">JOUER</span><span style="font-size: 13px; margin-left: 14px">Actions ▾</span><span style="flex: 1"></span><span style="font-size: 13px">Focus <span class="m" style="font-size: 10px; color: {{t.sec}}">CTRL+\</span></span></div>
+      <div role="note" style="flex: none; min-height: 34px; box-sizing: border-box; display: flex; align-items: center; gap: 9px; padding: 5px 40px; border-bottom: 1px solid {{t.hair2}}"><span class="lab" style="color: {{t.sec}}">LECTURE SEULE · SCÈNE D'EXEMPLE</span><span style="color: {{t.sec}}">—</span><span style="font-size: 12.5px; color: {{t.sec}}">Pour la modifier :</span><button type="button" style="{{btn}}; height: 24px">Copier la scène</button></div>
+      <div style="width: 640px; margin: 0 auto; padding-top: 34px">
+        <div style="display: flex; align-items: center; gap: 9px; margin-bottom: 9px"><span style="width: 6px; height: 6px; border-radius: 9px; background: {{tint}}"></span><span class="lab" style="font-size: 11px; color: {{t.sec}}">ORVAN TEIL</span></div>
+        <p class="se" style="margin: 0; font-size: 19px; line-height: 1.6; color: {{t.dia}}"><em style="color: {{t.sec}}">Un homme noue une corde à son poignet, sans lever les yeux. Derrière lui, la brume a recouvert la rivière.</em> « Le gué est pris. Personne ne traverse avant demain. »</p>
+        <div class="lab" style="margin: 28px 0 9px; color: {{t.sec}}">EONUNDÉ ALINEN-EGAN — 4 RÉPONSES</div>
+        <sc-for list="{{reponses}}" as="r" hint-placeholder-count="4"><div style="display: grid; grid-template-columns: 34px 1fr auto; padding: 14px 12px; border-top: 1px solid {{t.hair2}}; background: {{r.f}}"><span class="m" style="font-size: 11px; padding-top: 3px; color: {{t.sec}}">{{r.k}}</span><span style="font-size: 15px; line-height: 1.5; color: {{t.strong}}; font-style: {{r.i}}">{{r.x}}<sc-if value="{{r.p}}" hint-placeholder-val="{{true}}"><span style="display: flex; gap: 5px; margin-top: 7px; font-style: normal"><span class="lab" style="border: 1px solid {{t.chip}}; border-radius: 99px; padding: 3px 9px; letter-spacing: .06em; color: {{t.sec}}">{{r.p}}</span></span></sc-if></span><span class="lab" style="padding-top: 4px; letter-spacing: .06em; color: {{t.sec}}">{{r.d}}</span></div></sc-for>
+      </div>
+    </main>
+    </sc-if>
+
+    <!-- ─────────── Réglages ─────────── -->
+    <sc-if value="{{reglage}}" hint-placeholder-val="{{false}}">
+    <main style="flex: 1; min-width: 0; box-sizing: border-box; padding: 24px 40px">
+      <div style="display: flex; align-items: baseline; gap: 20px; padding-bottom: 14px; border-bottom: 1px solid {{t.hair2}}"><h1 class="se" style="margin: 0; font-size: 34px; color: {{t.strong}}">Apparence</h1><span style="font-size: 13px; color: {{t.sec}}">Chaque réglage s'applique aussitôt et s'enregistre seul.</span></div>
+      <div data-capture="reglage" style="width: 1100px"><sc-for list="{{rangs}}" as="g" hint-placeholder-count="4"><div style="display: grid; grid-template-columns: 260px 1fr; align-items: center; padding: 18px 0; border-bottom: 1px solid {{t.hair2}}"><div><div style="font-size: 14px; font-weight: 500; color: {{t.strong}}">{{g.n}}</div><div style="margin-top: 5px; max-width: 240px; font-size: 12.5px; line-height: 1.5; color: {{t.sec}}">{{g.d}}</div></div><div style="display: flex"><sc-for list="{{g.o}}" as="o" hint-placeholder-count="2"><span style="{{o.s}}">{{o.n}}</span></sc-for></div></div></sc-for></div>
+    </main>
+    </sc-if>
+  </div>
+  <footer class="lab" style="height: 28px; flex: none; box-sizing: border-box; border-top: 1px solid {{t.hair2}}; display: flex; align-items: center; gap: 20px; padding: 0 20px; letter-spacing: .06em; color: {{t.sec}}"><span>{{pied}}</span><span style="flex: 1"></span><span>{{note}}</span><span>? RACCOURCIS</span></footer>
+  </sc-if>
+
+  <!-- ═════════ Téléphone, 375 px ═════════ -->
+  <sc-if value="{{telAccueil}}" hint-placeholder-val="{{false}}">
+  <div data-capture="tel" style="width: 375px; height: 812px; display: flex; flex-direction: column">
+    <div style="height: 54px; flex: none; display: flex; align-items: center; justify-content: space-between; padding: 0 14px; border-bottom: 1px solid {{t.hair2}}"><span class="se" style="font-size: 20px; color: {{t.strong}}">Dialogue<em style="color: {{t.accent}}">Generator</em></span><span class="m" style="width: 28px; height: 28px; border-radius: 99px; background: {{t.raised}}; display: flex; align-items: center; justify-content: center; font-size: 11px">M</span></div>
+    <div style="padding: 34px 14px 0"><h1 class="se" style="margin: 0 0 9px; font-size: 26px; color: {{t.strong}}">Aucune scène pour l'instant.</h1><p style="margin: 0 0 20px; max-width: 320px; font-size: 13px; line-height: 1.5; color: {{t.sec}}">{{texteNeuf}}</p><button type="button" style="{{bleu}}; height: 44px">Nouvelle scène</button>
+      <div style="display: flex; align-items: center; gap: 14px; margin: 20px 0 5px"><h2 class="lab" style="margin: 0; color: {{t.sec}}">EXEMPLE</h2><span style="flex: 1; height: 1px; background: {{t.hair2}}"></span><button type="button" style="{{lien}}; min-height: 44px">Masquer</button></div>
+      <article style="border: 1px solid {{t.hair2}}; border-radius: 10px; overflow: hidden; background: {{heros}}"><div style="height: 110px; background: {{couv}}; position: relative; display: flex; align-items: center; justify-content: center"><span class="m" style="width: 64px; height: 64px; border-radius: 99px; border: 1px dashed {{tint}}; display: flex; align-items: center; justify-content: center; font-size: 16px; color: {{tint}}">OT</span><span class="lab" style="position: absolute; left: 14px; bottom: 9px; color: {{tint}}">● GUÉ AUX CORDES</span></div><div style="padding: 14px"><h3 class="se" style="margin: 0 0 5px; font-size: 23px; color: {{t.strong}}">Le passeur du gué</h3><p style="margin: 0 0 9px; font-size: 13px; line-height: 1.5">Scène terminée : fiche de scène, réponses, un test à quatre issues et des fins. À ouvrir, à jouer et à copier.</p><span class="lab" style="letter-spacing: .06em; color: {{t.sec}}">11 RÉPLIQUES · 17 FINS · LECTURE SEULE</span><div style="display: flex; gap: 9px; margin-top: 14px"><button type="button" style="{{btn}}; height: 44px; flex: 1">Copier la scène</button><button type="button" style="{{btn}}; height: 44px; flex: 1">Ouvrir</button></div></div></article>
+    </div>
+  </div>
+  </sc-if>
+  <sc-if value="{{telScene}}" hint-placeholder-val="{{false}}">
+  <div data-capture="tel" style="width: 375px; height: 812px; display: flex; flex-direction: column; background: {{lavis}}">
+    <div style="height: 54px; flex: none; display: flex; align-items: center; gap: 20px; padding: 0 14px; border-bottom: 1px solid {{t.hair2}}"><span style="font-size: 20px">‹</span><span class="se" style="font-size: 20px; color: {{t.strong}}">Le passeur du gué</span><span style="margin-left: auto">⋯</span></div>
+    <div style="height: 44px; flex: none; display: flex; align-items: center; gap: 9px; padding: 0 14px; font-size: 13px; color: {{t.sec}}"><span class="m" style="{{past}}">OT</span><span style="color: {{t.strong}}">Orvan Teil</span>· Eonundé · Gué…<span style="margin-left: auto">fiche de scène ▾</span></div>
+    <div style="flex: none; display: flex; padding: 9px 14px; border-top: 1px solid {{t.hair2}}"><span class="lab" style="{{segOn}}; height: 44px; flex: 1; justify-content: center">SCRIPT</span><span class="lab" style="{{seg}}; height: 44px; flex: 1; justify-content: center">GRAPHE</span><span class="lab" style="{{seg}}; height: 44px; flex: 1; justify-content: center">JOUER</span></div>
+    <div role="note" style="flex: none; display: flex; align-items: center; gap: 9px; padding: 5px 14px; border-top: 1px solid {{t.hair2}}; border-bottom: 1px solid {{t.hair2}}"><span class="lab" style="flex: 1; line-height: 1.5; color: {{t.sec}}">LECTURE SEULE<br>SCÈNE D'EXEMPLE</span><button type="button" style="{{btn}}; height: 44px">Copier la scène</button></div>
+    <div style="padding: 20px 14px"><span class="lab" style="color: {{t.sec}}">● ORVAN TEIL</span><p class="se" style="margin: 9px 0 20px; font-size: 19px; line-height: 1.55; color: {{t.dia}}"><em style="color: {{t.sec}}">Un homme noue une corde à son poignet, sans lever les yeux. Derrière lui, la brume a recouvert la rivière.</em> « Le gué est pris. Personne ne traverse avant demain. »</p><span class="lab" style="color: {{t.sec}}">EONUNDÉ — 4 RÉPONSES</span><div style="height: 9px"></div><sc-for list="{{reponses}}" as="r" hint-placeholder-count="4"><div style="padding: 11px 0; border-top: 1px solid {{t.hair2}}; display: grid; grid-template-columns: 34px 1fr"><span class="m" style="font-size: 11px; padding-top: 3px; color: {{t.sec}}">{{r.k}}</span><span style="font-size: 15px; line-height: 1.45; color: {{t.strong}}; font-style: {{r.i}}">{{r.x}}</span></div></sc-for></div>
+  </div>
+  </sc-if>
+  <sc-if value="{{tel}}" hint-placeholder-val="{{false}}"><p class="lab" style="margin: 14px; color: {{t.sec}}">{{note}}</p></sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"etat":{"editor":"enum","options":["neuf","invite","groupe","dupliquer","ouverte","reglage","telephone","telephone-scene"],"default":"neuf"},"theme":{"editor":"enum","options":["nuit","papier"],"default":"nuit"},"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const T = {
+      nuit: { app: '#17171b', card: '#1f1f26', input: '#1c1c22', raised: '#2a2a33', hair: 'rgba(255,255,255,0.06)', hair2: 'rgba(255,255,255,0.09)', chip: '#4a4a54', strong: '#f2f2f5', body: '#dcdce4', dia: '#f0efe9', sec: '#9a9aa4', accent: '#4f7fff', accText: '#8fb0ff', ctrl: '#2e2e36', err: '#ff6b6b', fill: '#3d6ae8' },
+      papier: { app: '#f5f2ea', card: '#fbfaf6', input: '#fbfaf6', raised: '#ebe6da', hair: 'rgba(28,25,20,0.08)', hair2: 'rgba(28,25,20,0.13)', chip: '#b9b2a2', strong: '#1b1916', body: '#2c2924', dia: '#1f1c18', sec: '#5c574d', accent: '#2f5bd3', accText: '#2a52c0', ctrl: '#d6d0c3', err: '#b3261e', fill: '#2f5bd3' }
+    };
+    const nuit = this.props.theme !== 'papier';
+    const t = nuit ? T.nuit : T.papier;
+    const e = this.props.etat || 'neuf';
+    const wash = nuit ? '77,166,187' : '43,109,124', tint = nuit ? '#88cada' : '#2b6d7c';
+    const tel = e.indexOf('telephone') === 0, invite = e === 'invite';
+    const groupe = e === 'groupe' || e === 'dupliquer', ouverte = e === 'ouverte', reglage = e === 'reglage', neuf = e === 'neuf' || invite;
+    const pill = (c, b) => 'width: 22px; height: 22px; flex: none; border-radius: 99px; display: inline-flex; align-items: center; justify-content: center; font-size: 9px; background: ' + b + '; color: ' + c;
+    const seg = 'height: 26px; box-sizing: border-box; display: flex; align-items: center; padding: 0 11px; border: 1px solid ' + t.ctrl + '; border-radius: 6px; ';
+    const opt = (n, on) => ({ n: n, s: 'height: 32px; box-sizing: border-box; display: flex; align-items: center; padding: 0 14px; border: 1px solid ' + t.ctrl + '; font-size: 13px; ' + (on ? 'background: ' + t.raised + '; color: ' + t.strong : 'color: ' + t.sec) });
+    const menu = ['Ouvrir la scène', 'Valider le schéma Unity', 'Télécharger', 'Dupliquer la scène', 'Supprimer la scène'];
+    const scenes = [['Rencontre avec le forgeron itinérant', '19 RÉPLIQUES'], ['Rencontre dans les plis d’ossements', '11 RÉPLIQUES'], ['Rencontre initiale avec Korga l’Effritée', '35 RÉPLIQUES']];
+    const uni = (a) => 'radial-gradient(80% 90% at 50% 40%, rgba(' + a + ',0.22), rgba(' + a + ',0.05)), ' + t.input;
+    return {
+      t: t, tint: tint, w: tel ? '375px' : '1440px', bureau: !tel, tel: tel, telAccueil: e === 'telephone', telScene: e === 'telephone-scene',
+      accueil: neuf || groupe, neuf: neuf, groupe: groupe, menu: e === 'dupliquer', ouverte: ouverte, reglage: reglage, invite: invite, compte: !invite, plus: !invite && !reglage,
+      fil: reglage ? 'RÉGLAGES' : 'TOUTES LES SCÈNES', filSuite: reglage ? 'Apparence' : ouverte ? 'Le passeur du gué' : '',
+      classeurTitre: reglage ? 'RÉGLAGES' : groupe ? 'CLASSEUR — 3 SCÈNES' : ouverte ? 'CLASSEUR — 0 SCÈNE' : 'CLASSEUR — 0 SCÈNE',
+      classeur: reglage ? ['Apparence', 'Modèles et budget', 'Notion et GDD', 'Sauvegardes', 'Raccourcis', 'Compte'].map((n, i) => ({ n: n, d: '', bord: i ? 'transparent' : t.accent, fond: i ? 'transparent' : 'rgba(79,127,255,0.08)' })) : groupe ? scenes.map((s) => ({ n: s[0], d: s[1], bord: 'transparent', fond: 'transparent' })) : [],
+      texteNeuf: invite ? 'L’équipe n’a ouvert aucune scène aux invités.' : 'Une scène réunit un PNJ, un PJ et ce qui doit se passer\u00a0; le dialogue s’écrit ensuite, à la main ou avec le modèle.',
+      gestes: invite ? 'À ouvrir et à jouer.' : 'À ouvrir, à jouer et à copier.',
+      lavis: ouverte || e === 'telephone-scene' ? 'radial-gradient(90% 70% at 20% 0%, rgba(' + wash + ',0.09) 0%, rgba(' + wash + ',0.03) 55%, rgba(' + wash + ',0) 85%), ' + t.app : t.app,
+      heros: 'linear-gradient(90deg, rgba(' + wash + ',0.05), rgba(' + wash + ',0.14))', couv: uni(wash),
+      past: pill(nuit ? '#101013' : '#fff', tint), past2: pill(t.strong, t.raised),
+      bleu: 'height: 34px; padding: 0 14px; border: none; border-radius: 6px; background: ' + t.fill + '; color: #fff; font-size: 13px; font-weight: 500',
+      btn: 'height: 30px; padding: 0 12px; border-radius: 6px; border: 1px solid ' + t.chip + '; background: transparent; font-size: 12.5px; color: ' + t.body,
+      lien: 'border: none; background: transparent; padding: 0; min-height: 24px; font-size: 12.5px; color: ' + t.sec,
+      seg: seg + 'color: ' + t.sec, segOn: seg + 'background: ' + t.raised + '; color: ' + t.strong,
+      filtre: 'height: 34px; box-sizing: border-box; display: flex; align-items: center; padding: 0 12px; border: 1px solid ' + t.ctrl + '; border-radius: 6px; background: ' + t.input,
+      puce: 'display: flex; align-items: center; gap: 7px; height: 28px; box-sizing: border-box; padding: 0 11px 0 4px; border: 1px solid ' + t.chip + '; border-radius: 99px; color: ' + t.strong,
+      cartes: [{ n: scenes[0][0], x: '« Ah. Une présence qui marche sur le monde sans y laisser d’empreinte. »', d: '19 RÉPLIQUES · 1 À VALIDER', lieu: '● CARAVANE-ATELIER', tc: '#f0ad7f', img: uni('213,128,66') }, { n: scenes[1][0], x: '« Vous êtes arrivée par la marche des Sourdines. »', d: '11 RÉPLIQUES', lieu: '● PLIS D’OSSEMENTS', tc: '#c5bcb0', img: uni('162,150,136') }, { n: scenes[2][0], x: '« Seigneuresse. Pardonnez l’outrage de mes mains. »', d: '35 RÉPLIQUES', lieu: 'LIEU ET PORTRAIT À RENSEIGNER', tc: t.sec, img: t.input }],
+      menuL: menu.map((n) => ({ n: n, f: n === 'Dupliquer la scène' ? t.raised : 'transparent', c: n.indexOf('Supprimer') === 0 ? t.err : t.body })),
+      reponses: [['01', '« La brume s’ouvre par l’est. Je passe ce soir. »', 'TEST ORIENTATION · DD 8', '4 ISSUES · 4 ÉCRITES'], ['02', '« Vends-moi ta corde. Garde ton conseil. »', '', ''], ['03', '« Qui as-tu perdu là-bas ? »', '', ''], ['04', '[Vous détachez sa barque sans rien demander.]', 'RESPECT −1', '']].map((r, i) => ({ k: r[0], x: r[1], p: r[2], d: r[3], i: i === 3 ? 'italic' : 'normal', f: i ? 'transparent' : 'rgba(79,127,255,0.08)' })),
+      rangs: [{ n: 'Densité', d: 'Espace autour des réponses et des listes.', o: [opt('Confortable', 1), opt('Compacte')] }, { n: 'Mouvement réduit', d: 'Animations de l’interface.', o: [opt('Suivre le système', 1), opt('Toujours réduire')] }, { n: 'Scène d’exemple', d: '« Le passeur du gué », à l’Accueil, sous les scènes.', o: [opt('Affichée'), opt('Masquée', 1)] }],
+      pied: reglage ? 'ENREGISTRÉ · 11:24' : ouverte ? 'LECTURE SEULE' : groupe ? '3 SCÈNES · 65 RÉPLIQUES' : '0 SCÈNE',
+      note: 'EXEMPLE (SCÈNES ET CHIFFRES INVENTÉS)'
+    };
+  }
+}
+</script>
+</body>
+</html>

@@ -140,6 +140,13 @@ class PutLayoutResponse(BaseModel):
     revision: int = Field(..., ge=1, description="Numéro de révision après persistance")
 
 
+class CopySceneResponse(BaseModel):
+    """Réponse POST /documents/{id}/copy : la scène née de la copie."""
+
+    documentId: str = Field(..., description="Identifiant de la copie")
+    title: str = Field(..., description="Titre de la copie : « Titre (copie) », « (copie 2) »…")
+
+
 # --- Versions de la scène (Story 10.5) ---
 
 

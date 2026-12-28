@@ -3,6 +3,7 @@
  * chaque morceau seulement quand ce qu'il affiche change. On compte des rendus, jamais une durée.
  */
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { SAMPLE_LISTING } from '../../../testFixtures/sampleListing'
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
@@ -170,7 +171,7 @@ function serveScenes(patch: Partial<UnityDialogueMetadata> = {}): void {
         ...patch,
       },
     ],
-    total: 1,
+    total: 1, sample: SAMPLE_LISTING,
   })
 }
 

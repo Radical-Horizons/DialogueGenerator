@@ -7,6 +7,7 @@
 import { describe, it, expect } from 'vitest'
 import { fireEvent, render, screen, within } from '@testing-library/react'
 import { useAuthStore } from '../../store/authStore'
+import { useGraphStore } from '../../store/graphStore'
 import { ShortcutsSheet } from './ShortcutsSheet'
 import {
   GENERAL_SHORTCUTS,
@@ -107,6 +108,19 @@ describe('Feuille des raccourcis — recherche et groupes', () => {
       expect(text).not.toMatch(/Nouvelle scène|réglages|Générer|Supprimer|Annuler/)
     } finally {
       useAuthStore.setState({ user })
+    }
+  })
+
+  it('scène en lecture seule : ni écriture ni génération ; ouvrir les réglages ou une scène neuve reste', () => {
+    useGraphStore.setState({ canEditDocument: false })
+    try {
+      renderHelp()
+      const text = screen.getAllByTestId('shortcuts-group').map((g) => g.textContent).join('\n')
+      expect(text).toMatch(/Nouvelle scène/)
+      expect(text).toMatch(/Ouvrir les réglages/)
+      expect(text).not.toMatch(/Générer|générer|Supprimer|Annuler|Rétablir|déplacer la carte|Garder la réplique/)
+    } finally {
+      useGraphStore.setState({ canEditDocument: true })
     }
   })
 

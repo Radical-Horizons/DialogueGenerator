@@ -28,6 +28,7 @@ from api.utils.route_table import declared_paths
 from services.configuration_service import ConfigurationService
 from services.dialogue_access import is_guest
 from services.dialogue_listing_service import DialogueListingService
+from services.sample_scene_summary import sample_scene_entry_ids
 from services.unity_persisted_document_io import resolve_unity_dir
 
 SAFE_METHODS: Final = frozenset({"GET", "HEAD", "OPTIONS"})
@@ -42,7 +43,8 @@ GUEST_ALLOWED_READS: Final[frozenset[str]] = frozenset(
         "/api/v1/unity-dialogues/search",
         "/api/v1/documents/{document_id}",
         "/api/v1/documents/{document_id}/layout",
-        # Portraits, couvertures et caractère du PJ : ceux des scènes ouvertes (`GuestShownEntries`).
+        # Portraits, couvertures et caractère du PJ : ceux des scènes ouvertes et de l'exemple
+        # (`GuestShownEntries`).
         "/api/v1/gdd-images",
         "/api/v1/gdd-images/{entry_id}/{variant}",
         "/api/v1/gdd-fiches/trait-axes/{entry_id}",
@@ -111,12 +113,13 @@ def guest_shown_entries(
     listing_service: Annotated[DialogueListingService, Depends(get_dialogue_listing_service)],
     request_id: Annotated[str, Depends(get_request_id)],
 ) -> frozenset[str] | None:
-    """Fiches du GDD que les scènes ouvertes montrent à un invité ; ``None`` pour un compte, sans limite."""
+    """Fiches du GDD que montrent à un invité les scènes ouvertes et l'exemple ; ``None`` pour un compte."""
     if not is_guest(current_user):
         return None
-    return listing_service.shown_entry_ids(
+    opened = listing_service.shown_entry_ids(
         resolve_unity_dir(config_service, request_id), current_user
     )
+    return opened | sample_scene_entry_ids()
 
 
 GuestShownEntries = Annotated[frozenset[str] | None, Depends(guest_shown_entries)]

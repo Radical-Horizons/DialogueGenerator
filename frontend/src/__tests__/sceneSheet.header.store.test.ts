@@ -74,21 +74,21 @@ describe('droits du dialogue ouvert', () => {
   it('suppression et propriété suivent ce que le serveur annonce', async () => {
     await open({ can_edit: true, can_delete: true, is_owner: true })
 
-    expect(state()).toMatchObject({ canDeleteDocument: true, isDocumentOwner: true })
+    expect(state()).toMatchObject({ canDeleteDocument: true })
 
     await open({ can_edit: true, can_delete: false, is_owner: false })
 
-    expect(state()).toMatchObject({ canDeleteDocument: false, isDocumentOwner: false })
+    expect(state()).toMatchObject({ canDeleteDocument: false })
   })
 
   it('refusées tant que le serveur ne dit rien, et après fermeture', async () => {
     await open()
-    expect(state()).toMatchObject({ canDeleteDocument: false, isDocumentOwner: false })
+    expect(state()).toMatchObject({ canDeleteDocument: false })
 
     await open({ can_edit: true, can_delete: true, is_owner: true })
     state().resetGraph()
 
-    expect(state()).toMatchObject({ canDeleteDocument: false, isDocumentOwner: false })
+    expect(state()).toMatchObject({ canDeleteDocument: false })
   })
 })
 

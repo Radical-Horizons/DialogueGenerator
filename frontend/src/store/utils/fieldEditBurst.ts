@@ -1,5 +1,6 @@
 import type { GraphSnapshot, GraphState } from '../types/graphState'
 import { runGraphTransaction } from './runGraphTransaction'
+import { isSceneReadOnly } from './sceneAccess'
 
 /**
  * Une pause de saisie au moins aussi longue clôt l'étape d'undo en cours (story 18.4) :
@@ -22,6 +23,8 @@ type GraphSet = (partial: Partial<GraphState>) => void
 
 /** Écrit une saisie ; `continuesBurst` : la rafale en cours sur cette clé a déjà ouvert son étape d'undo. */
 export function writeInFieldBurst(get: GraphGet, editKey: string, write: (continuesBurst: boolean) => void): void {
+  // Rien ne s'écrit : ouvrir une rafale priverait la scène suivante de sa première étape d'undo.
+  if (isSceneReadOnly(get())) return
   const now = Date.now()
   const continuesBurst =
     lastFieldEdit !== null &&

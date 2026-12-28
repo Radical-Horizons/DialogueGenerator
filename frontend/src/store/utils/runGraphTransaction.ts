@@ -13,6 +13,7 @@
 import type { Node, Edge } from 'reactflow'
 import type { GraphState } from '../types/graphState'
 import { syncDocAndLayout } from '../../utils/syncDocLayout'
+import { isSceneReadOnly } from './sceneAccess'
 
 interface TransactionResult {
   nodes?: Node[]
@@ -35,6 +36,8 @@ export function runGraphTransaction(
   mutate: (state: GraphState) => TransactionResult,
   options?: TransactionOptions,
 ): void {
+  // Second filet : l'écran rend déjà ces gestes inactifs ; ici, rien ne changerait qu'en mémoire.
+  if (isSceneReadOnly(get())) return
   if (!options?.skipUndo) {
     get()._pushUndoSnapshot()
   }

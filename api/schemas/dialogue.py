@@ -294,6 +294,19 @@ class UnityDialogueMetadata(BaseModel):
     )
 
 
+class SampleSceneListing(BaseModel):
+    """Scène d'exemple livrée avec l'app : ce que sa carte montre à l'Accueil."""
+
+    document_id: str = Field(..., description="Identifiant réservé de l'exemple")
+    title: str = Field(..., description="Titre de la scène")
+    reply_count: int = Field(..., ge=0, description="Nombre de répliques écrites")
+    ending_count: int = Field(..., ge=0, description="Nombre de réponses qui terminent la scène")
+    excerpt: str = Field(..., description="Première parole de la scène")
+    cast: List[SceneCastMember] = Field(..., description="Distribution : PNJ puis PJ")
+    place_name: Optional[str] = Field(default=None, description="Lieu de la fiche de scène")
+    place_tint: Optional[str] = Field(default=None, description="Teinte choisie pour le lieu")
+
+
 class UnityDialogueListResponse(BaseModel):
     """Réponse pour la liste des dialogues Unity.
     
@@ -303,6 +316,7 @@ class UnityDialogueListResponse(BaseModel):
         page: Numéro de page courante (1-indexé) si la pagination est active.
         page_size: Taille de page appliquée si la pagination est active.
         total_pages: Nombre total de pages si la pagination est active.
+        sample: Scène d'exemple, hors de ``dialogues`` et de ``total``.
     """
     dialogues: List[UnityDialogueMetadata] = Field(..., description="Liste des métadonnées")
     total: int = Field(..., description="Nombre total de dialogues visibles")
@@ -314,6 +328,9 @@ class UnityDialogueListResponse(BaseModel):
     )
     total_pages: Optional[int] = Field(
         None, description="Nombre total de pages, None si non paginé"
+    )
+    sample: SampleSceneListing = Field(
+        ..., description="Scène d'exemple, en lecture seule : ni dans `dialogues`, ni dans `total`."
     )
 
 

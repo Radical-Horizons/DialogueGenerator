@@ -1,7 +1,7 @@
 /**
  * Menu d'opérations batch sur la sélection multiple (Story 2.11 FR32).
  * Affiche "Supprimer sélection", "Tagger sélection", "Valider sélection" quand selectedNodeIds.length > 1.
- * Deux répliques exactement : « Comparer » (story 12.2), seul bouton ouvert au lecteur.
+ * Deux répliques exactement : « Comparer » (story 12.2). Le lecteur garde « Comparer » et « Valider sélection ».
  */
 import { useState, useRef, useEffect } from 'react'
 import { theme } from '../../theme'
@@ -22,6 +22,8 @@ export interface BatchOperationsMenuProps {
   selectedNodeIds: string[]
   /** Pourquoi le graphe ne s'écrit pas ; `null` : il s'écrit. */
   blockedReason: string | null
+  /** Pourquoi la sélection ne se valide pas : une lecture, ouverte en lecture seule. */
+  validateBlockedReason: string | null
   onBatchDeleteClick: () => void
   onBatchTagApply: (tag: string) => void
   onBatchValidateClick: () => void
@@ -32,6 +34,7 @@ export interface BatchOperationsMenuProps {
 export function BatchOperationsMenu({
   selectedNodeIds,
   blockedReason,
+  validateBlockedReason,
   onBatchDeleteClick,
   onBatchTagApply,
   onBatchValidateClick,
@@ -162,7 +165,7 @@ export function BatchOperationsMenu({
             </div>
           )}
         </div>
-        <InactiveAction reason={blockedReason}>
+        <InactiveAction reason={validateBlockedReason}>
           <button
             type="button"
             onClick={() => void onBatchValidateClick()}

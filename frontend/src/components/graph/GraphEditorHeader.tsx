@@ -18,6 +18,7 @@ import { GraphToolbarUndoRedoButtons } from './GraphToolbarUndoRedoButtons'
 import { GraphActionsDropdown } from './GraphActionsDropdown'
 import { SceneLensToggle } from './SceneLensToggle'
 import { useScenePhone } from '../../hooks/useSceneBinderLayout'
+import { useReadOnlyReason, useSampleSceneReason } from '../../hooks/useSceneReadOnly'
 import { NO_SCENE_REASON, PHONE_GRAPH_REASON, SCENE_LOADING_REASON } from '../../utils/inactiveReasons'
 import { useGraphToolbarMenuItems } from './useGraphToolbarMenuItems'
 import { useRenameMechanicStore } from '../../store/renameMechanicStore'
@@ -60,8 +61,11 @@ export function GraphEditorHeader({
   // Au téléphone, le graphe se lit (story 20.18 lot A, README § 12). Créer, générer, disposer
   // et les gestes de sélection multiple s'y coupent, depuis toute vue : ils mèneraient au graphe en
   // lecture. Le Script écrit par ses propres gestes (emplacements, « + Réponse »).
-  const graphWritable = canEditGraph && !phone
+  const readOnlyReason = useReadOnlyReason()
+  const sampleReason = useSampleSceneReason()
+  const graphWritable = canEditGraph && !phone && !readOnlyReason
   const sceneBlocked = canEditGraph ? null : hasActiveDialogue ? SCENE_LOADING_REASON : NO_SCENE_REASON
+  const phoneBlocked = phone ? PHONE_GRAPH_REASON : null
   const { hasNodes, selectedNodeId, selectedNodeIds, setHighlightedNodes, canUndoNow, canRedoNow } = useGraphStore(
     useShallow((s) => ({
       hasNodes: s.nodes.length > 0,
@@ -107,6 +111,8 @@ export function GraphEditorHeader({
     ...toolbar,
     hasActiveDialogue,
     sceneBlocked,
+    readOnlyReason,
+    sampleReason,
     phone,
     canvasHidden,
     revealCanvas,
@@ -136,7 +142,8 @@ export function GraphEditorHeader({
       {!isGuest && (
         <BatchOperationsMenu
           selectedNodeIds={selectedNodeIds}
-          blockedReason={sceneBlocked ?? (phone ? PHONE_GRAPH_REASON : null)}
+          blockedReason={sceneBlocked ?? readOnlyReason ?? phoneBlocked}
+          validateBlockedReason={sceneBlocked ?? phoneBlocked}
           onBatchDeleteClick={handleBatchDeleteSelection}
           onBatchTagApply={onBatchTagApply}
           onBatchValidateClick={handleBatchValidateSelection}
@@ -146,6 +153,7 @@ export function GraphEditorHeader({
       )}
       <GraphToolbarToolsRow
         sceneBlocked={sceneBlocked}
+        readOnlyReason={readOnlyReason}
         phone={phone}
         hasActiveDialogue={hasActiveDialogue}
         showSearchBar={showSearchBar}
@@ -177,7 +185,7 @@ export function GraphEditorHeader({
       {viewBarSlot &&
         createPortal(
           <>
-            {canEditGraph && (
+            {canEditGraph && !readOnlyReason && (
               <GraphToolbarUndoRedoButtons
                 canUndoNow={canUndoNow}
                 canRedoNow={canRedoNow}

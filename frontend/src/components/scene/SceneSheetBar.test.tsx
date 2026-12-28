@@ -2,6 +2,7 @@
  * Fiche de scène en tête du graphe (story 20.4 lot A).
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { AppProviders } from '../../testFixtures/AppProviders'
 import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import { SceneSheetBar } from './SceneSheetBar'
 import { useGraphStore } from '../../store/graphStore'
@@ -79,7 +80,7 @@ beforeEach(() => {
 
 describe('SceneSheetBar', () => {
   it('repliée en bandeau, déduite sans rien écrire', () => {
-    render(<SceneSheetBar />)
+    render(<SceneSheetBar />, { wrapper: AppProviders })
 
     const summary = screen.getByTestId('scene-sheet-summary')
     // Board `Main` : titre serif de 30 px sur sa ligne, avec états et dépliage.
@@ -100,7 +101,7 @@ describe('SceneSheetBar', () => {
   it('téléphone (board `Mobile`) : repliée, un seul bouton de 44 px qui dit la distribution, le lieu et ce qui attend', () => {
     const viewport = mockViewportWidth(375)
     try {
-      render(<SceneSheetBar />)
+      render(<SceneSheetBar />, { wrapper: AppProviders })
       const sheet = screen.getByTestId('scene-sheet')
       const band = within(sheet).getByRole('button')
       expect(band).toHaveStyle({ height: '44px', width: '100%' })
@@ -126,7 +127,7 @@ describe('SceneSheetBar', () => {
     const viewport = mockViewportWidth(375)
     try {
       useGraphStore.setState({ nodes: [node('START', "Grish T'vok")] })
-      render(<SceneSheetBar />)
+      render(<SceneSheetBar />, { wrapper: AppProviders })
       expect(screen.getByRole('button')).toHaveTextContent('déduite, à vérifier ▾')
       act(() => useGraphStore.getState().updateScene((sheet) => ({ ...sheet, brief: 'Une fissure.' })))
       expect(screen.getByRole('button')).toHaveTextContent('fiche de scène ▾')
@@ -150,7 +151,7 @@ describe('SceneSheetBar', () => {
         authorProfileId: null,
       } as never,
     })
-    render(<SceneSheetBar />)
+    render(<SceneSheetBar />, { wrapper: AppProviders })
 
     const summary = screen.getByTestId('scene-sheet-summary')
     const distribution = within(summary).getByRole('group', { name: 'Distribution' })
@@ -182,7 +183,7 @@ describe('SceneSheetBar', () => {
         linkedEntries: [],
       } as never,
     })
-    render(<SceneSheetBar />)
+    render(<SceneSheetBar />, { wrapper: AppProviders })
 
     const summary = screen.getByTestId('scene-sheet-summary')
     const distribution = within(summary).getByRole('group', { name: 'Distribution' })
@@ -203,7 +204,7 @@ describe('SceneSheetBar', () => {
     useGraphStore.setState({
       scene: { npcs: [], pc: null, place: null, brief: '', linkedEntries: [] } as never,
     })
-    render(<SceneSheetBar />)
+    render(<SceneSheetBar />, { wrapper: AppProviders })
     const summary = screen.getByTestId('scene-sheet-summary')
     expect(within(summary).queryAllByTestId('scene-sheet-chip')).toHaveLength(0)
     expect(within(summary).getByRole('group', { name: 'Distribution' })).toHaveTextContent(
@@ -222,7 +223,7 @@ describe('SceneSheetBar', () => {
         linkedEntries: [],
       } as never,
     })
-    render(<SceneSheetBar />)
+    render(<SceneSheetBar />, { wrapper: AppProviders })
 
     const chips = screen.getAllByTestId('scene-sheet-chip')
     expect(chips[0]).toHaveStyle({ height: '30px' })
@@ -244,7 +245,7 @@ describe('SceneSheetBar', () => {
     useGraphStore.setState({
       scene: { npcs: [], pc: null, place: { name: 'La Forge', entryId: null }, brief: '', linkedEntries: [] } as never,
     })
-    render(<SceneSheetBar />)
+    render(<SceneSheetBar />, { wrapper: AppProviders })
     const tint = defaultPlaceTint('La Forge')!
     expect(screen.getByTestId('scene-sheet-place-chip')).toHaveAttribute('data-tint', tint)
     expect(screen.getByTestId('scene-sheet').style.background).toContain(`var(--dg-ambiance-${tint}-wash)`)
@@ -255,7 +256,7 @@ describe('SceneSheetBar', () => {
     useGraphStore.setState({
       scene: { npcs: [], pc: null, place: null, brief: '', linkedEntries: [] } as never,
     })
-    const view = render(<SceneSheetBar />)
+    const view = render(<SceneSheetBar />, { wrapper: AppProviders })
     const chip = screen.getByTestId('scene-sheet-place-chip')
     expect(chip).toHaveTextContent(/^LIEUà préciser$/)
     expect(chip).not.toHaveAttribute('data-tint')
@@ -266,7 +267,7 @@ describe('SceneSheetBar', () => {
     view.unmount()
 
     setAmbiance('aucune')
-    render(<SceneSheetBar />)
+    render(<SceneSheetBar />, { wrapper: AppProviders })
     expect(screen.queryByTestId('scene-sheet-place-chip')).toBeNull()
     expect(screen.getByTestId('scene-sheet-summary')).toHaveTextContent('lieu à préciser')
   })
@@ -282,14 +283,14 @@ describe('SceneSheetBar', () => {
         linkedEntries: [],
       } as never,
     })
-    const view = render(<SceneSheetBar />)
+    const view = render(<SceneSheetBar />, { wrapper: AppProviders })
     const section = screen.getByTestId('scene-sheet')
     expect(section.style.getPropertyValue('--dg-text-label')).toBe('var(--dg-text-secondary)')
     expect(section.style.getPropertyValue('--dg-text-muted')).toBe('var(--dg-text-secondary)')
     view.unmount()
 
     setAmbiance('aucune')
-    render(<SceneSheetBar />)
+    render(<SceneSheetBar />, { wrapper: AppProviders })
     expect(screen.getByTestId('scene-sheet').style.getPropertyValue('--dg-text-label')).toBe('')
   })
 
@@ -298,7 +299,7 @@ describe('SceneSheetBar', () => {
       nodes: [],
       scene: { npcs: [], pc: null, place: null, brief: '', linkedEntries: [] } as never,
     })
-    render(<SceneSheetBar />)
+    render(<SceneSheetBar />, { wrapper: AppProviders })
     expect(screen.getByText('Nouvelle scène · chaque champ s’écrit sur place')).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: /replier la fiche/ }))
     expect(screen.getByRole('heading', { level: 1 })).toBeInTheDocument()
@@ -316,7 +317,7 @@ describe('SceneSheetBar', () => {
         linkedEntries: [],
       } as never,
     })
-    render(<SceneSheetBar />)
+    render(<SceneSheetBar />, { wrapper: AppProviders })
     expand()
 
     const group = screen.getByRole('radiogroup', { name: 'Teinte' })
@@ -359,14 +360,14 @@ describe('SceneSheetBar', () => {
     useGraphStore.setState({
       scene: { npcs: [], pc: null, place: { name: 'La Forge', entryId: null }, brief: '', linkedEntries: [] } as never,
     })
-    const view = render(<SceneSheetBar />)
+    const view = render(<SceneSheetBar />, { wrapper: AppProviders })
     expand()
     expect(screen.queryByRole('radiogroup', { name: 'Teinte' })).toBeNull()
     view.unmount()
 
     setAmbiance('pleine')
     useGraphStore.setState({ canEditDocument: false })
-    render(<SceneSheetBar />)
+    render(<SceneSheetBar />, { wrapper: AppProviders })
     expand()
     expect(screen.queryByRole('radiogroup', { name: 'Teinte' })).toBeNull()
   })
@@ -374,13 +375,13 @@ describe('SceneSheetBar', () => {
   it('absente sans dialogue ouvert', () => {
     useGraphStore.setState({ documentId: null })
 
-    render(<SceneSheetBar />)
+    render(<SceneSheetBar />, { wrapper: AppProviders })
 
     expect(screen.queryByTestId('scene-sheet')).not.toBeInTheDocument()
   })
 
   it('le brief, le lieu et le PJ s’écrivent sur place et marquent le dialogue à enregistrer', () => {
-    render(<SceneSheetBar />)
+    render(<SceneSheetBar />, { wrapper: AppProviders })
     expand()
 
     fireEvent.change(screen.getByRole('textbox', { name: 'Brief de la scène' }), {
@@ -402,7 +403,7 @@ describe('SceneSheetBar', () => {
   })
 
   it('PJ parmi les seuls jouables ; L’Éthérée n’est pas proposée comme PNJ', () => {
-    render(<SceneSheetBar />)
+    render(<SceneSheetBar />, { wrapper: AppProviders })
     expand()
     const options = within(screen.getByRole('combobox', { name: 'PJ' })).getAllByRole('option')
     expect(options.map((option) => option.textContent)).toEqual([
@@ -427,7 +428,7 @@ describe('SceneSheetBar', () => {
   })
 
   it('propose la graphie et ne réécrit qu’au clic', () => {
-    render(<SceneSheetBar />)
+    render(<SceneSheetBar />, { wrapper: AppProviders })
     expand()
     const speakers = () => useGraphStore.getState().nodes.map((n) => n.data.speaker)
     expect(speakers()).toContain('Grish T’vok')
@@ -439,7 +440,7 @@ describe('SceneSheetBar', () => {
 
   it('« Attribuer à » réécrit les répliques sans locuteur', () => {
     useGraphStore.setState((state) => ({ nodes: [...state.nodes, node('vide', '')] }))
-    render(<SceneSheetBar />)
+    render(<SceneSheetBar />, { wrapper: AppProviders })
     expand()
 
     fireEvent.click(screen.getByRole('button', { name: "Attribuer à Grish T'vok" }))
@@ -450,7 +451,7 @@ describe('SceneSheetBar', () => {
   })
 
   it('retirer un PNJ le sort de la fiche', () => {
-    render(<SceneSheetBar />)
+    render(<SceneSheetBar />, { wrapper: AppProviders })
     expand()
 
     fireEvent.click(screen.getByRole('button', { name: "Retirer le PNJ Grish T'vok" }))
@@ -460,7 +461,7 @@ describe('SceneSheetBar', () => {
   })
 
   it('un lieu du GDD tapé autrement prend son nom ; une espace laisse écrire plus long', () => {
-    render(<SceneSheetBar />)
+    render(<SceneSheetBar />, { wrapper: AppProviders })
     expand()
     const type = (value: string) =>
       fireEvent.change(screen.getByTestId('scene-sheet-place'), { target: { value } })
@@ -485,7 +486,7 @@ describe('SceneSheetBar', () => {
       ...sheet,
       linkedEntries: [{ category: 'chapters', name: 'Le seuil', entryId: null }],
     }))
-    render(<SceneSheetBar />)
+    render(<SceneSheetBar />, { wrapper: AppProviders })
     expand()
 
     fireEvent.click(screen.getByRole('button', { name: 'Retirer la fiche Le seuil' }))
@@ -498,7 +499,7 @@ describe('SceneSheetBar', () => {
     const { load } = useSceneCatalogStore.getState()
     const loadCatalog = vi.fn()
     useSceneCatalogStore.setState({ load: loadCatalog })
-    render(<SceneSheetBar />)
+    render(<SceneSheetBar />, { wrapper: AppProviders })
     useSceneCatalogStore.setState({ load })
     const sheet = screen.getByTestId('scene-sheet')
     expect(sheet).toHaveTextContent("Grish T'vok")
@@ -509,7 +510,7 @@ describe('SceneSheetBar', () => {
 
   it('lecture seule : sans droit d’écriture', () => {
     useGraphStore.setState({ canEditDocument: false })
-    render(<SceneSheetBar />)
+    render(<SceneSheetBar />, { wrapper: AppProviders })
     expand()
 
     expect(screen.getByText('Lecture seule')).toBeInTheDocument()
@@ -556,7 +557,7 @@ describe('SceneSheetBar — images des fiches (story 20.20 lot B)', () => {
       if (this.dataset.testid === 'scene-sheet-title-controls') return { width: 230 } as DOMRect
       return rect.call(this)
     })
-    render(<SceneSheetBar />)
+    render(<SceneSheetBar />, { wrapper: AppProviders })
 
     const portrait = await screen.findByTestId('scene-sheet-portrait')
     expect(portrait).toHaveStyle({ width: '28px', height: '28px', objectFit: 'cover' })
@@ -578,7 +579,7 @@ describe('SceneSheetBar — images des fiches (story 20.20 lot B)', () => {
 
   it.each(['reduite', 'aucune'] as const)('%s : ni portrait, ni filigrane, ni requête', (level) => {
     setAmbiance(level)
-    render(<SceneSheetBar />)
+    render(<SceneSheetBar />, { wrapper: AppProviders })
     expect(screen.queryByTestId('scene-sheet-portrait')).toBeNull()
     expect(screen.queryByTestId('scene-sheet-filigrane')).toBeNull()
     expect(gddImageApi.getGddImageIndex).not.toHaveBeenCalled()
@@ -587,7 +588,7 @@ describe('SceneSheetBar — images des fiches (story 20.20 lot B)', () => {
 
   it('« Image… » dépose le fichier choisi pour la fiche et dit « IMAGE ENREGISTRÉE »', async () => {
     setAmbiance('pleine')
-    render(<SceneSheetBar />)
+    render(<SceneSheetBar />, { wrapper: AppProviders })
     expand()
 
     expect(screen.getByRole('button', { name: "Image de Grish T'vok…" })).toBeInTheDocument()
@@ -604,7 +605,7 @@ describe('SceneSheetBar — images des fiches (story 20.20 lot B)', () => {
   it('refus du serveur : son message, rien d’enregistré', async () => {
     setAmbiance('pleine')
     gddImageApi.uploadGddImage.mockRejectedValue(apiRefusal('Image illisible.'))
-    render(<SceneSheetBar />)
+    render(<SceneSheetBar />, { wrapper: AppProviders })
     expand()
 
     fireEvent.change(screen.getByLabelText('Fichier image de Uresaïr'), {
@@ -618,7 +619,7 @@ describe('SceneSheetBar — images des fiches (story 20.20 lot B)', () => {
     '%s : « Image… » reste à l’écrivain ; le dépôt est enregistré sans aucune lecture d’image',
     async (level) => {
       setAmbiance(level)
-      render(<SceneSheetBar />)
+      render(<SceneSheetBar />, { wrapper: AppProviders })
       expand()
 
       fireEvent.change(screen.getByLabelText("Fichier image de Grish T'vok"), {
@@ -635,7 +636,7 @@ describe('SceneSheetBar — images des fiches (story 20.20 lot B)', () => {
   it('lecteur : aucun « Image… »', () => {
     setAmbiance('pleine')
     useGraphStore.setState({ canEditDocument: false })
-    render(<SceneSheetBar />)
+    render(<SceneSheetBar />, { wrapper: AppProviders })
     expand()
     expect(screen.queryByRole('button', { name: /^Image de / })).toBeNull()
   })
@@ -652,7 +653,7 @@ describe('SceneSheetBar — images des fiches (story 20.20 lot B)', () => {
         castDeduced: true,
       },
     })
-    render(<SceneSheetBar />)
+    render(<SceneSheetBar />, { wrapper: AppProviders })
     expect(screen.getByTestId('scene-sheet-place-chip')).toHaveTextContent('DÉDUIT')
     expect(screen.getAllByTestId('scene-sheet-chip')[0]).toHaveTextContent("Grish T'vok")
     expect(screen.getByText('Déduite — vérifier')).toBeInTheDocument()

@@ -5,6 +5,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { MemoryRouter } from 'react-router-dom'
 import { SceneSheetBar } from './SceneSheetBar'
 import { useDialogueLoader } from '../../hooks/useDialogueLoader'
 import { useGraphStore } from '../../store/graphStore'
@@ -19,6 +20,7 @@ import * as documentsAPI from '../../api/documents'
 import * as graphAPI from '../../api/graph'
 import * as templatesAPI from '../../api/templates'
 import * as contextAPI from '../../api/context'
+import { SAMPLE_SCENE_ID } from '../../utils/sampleScene'
 
 const toast = vi.hoisted(() => vi.fn())
 
@@ -34,6 +36,7 @@ vi.mock('../../api/documents', () => ({
   putDocumentKeepalive: vi.fn(),
   putLayoutKeepalive: vi.fn(),
   deleteDocument: vi.fn(),
+  copyDocument: vi.fn(),
 }))
 vi.mock('../../api/graph', () => ({
   validateGraph: vi.fn(),
@@ -136,7 +139,9 @@ function Harness() {
   useDialogueLoader(toast, null)
   return (
     <QueryClientProvider client={queryClient}>
-      <SceneSheetBar />
+      <MemoryRouter>
+        <SceneSheetBar />
+      </MemoryRouter>
     </QueryClientProvider>
   )
 }
@@ -233,6 +238,7 @@ describe('entrées et droits', () => {
     'Flags du dialogue',
     'Enregistrer comme template',
     'Appliquer un template…',
+    'Dupliquer la scène',
     'Métadonnées',
     'Partager',
     'Permissions',
@@ -265,6 +271,31 @@ describe('entrées et droits', () => {
     await open({ ...capabilities })
 
     expect(entryLabels()).toEqual(expected)
+  })
+
+  it('scène d’exemple : ni partage, ni permissions, ni métadonnées, ni suppression, même pour un administrateur', async () => {
+    signIn('admin')
+    render(<Harness />)
+    await open({ can_edit: false, can_delete: false, is_owner: false }, { documentId: SAMPLE_SCENE_ID })
+    expect(entryLabels()).toEqual(['Flags du dialogue', 'Enregistrer comme template'])
+  })
+
+  it('« Dupliquer la scène » : la saisie en attente part d’abord, puis la copie', async () => {
+    render(<Harness />)
+    await open()
+    act(() => useGraphStore.getState().updateNode('START', { data: { line: '« Dehors. »' } }))
+    const order: string[] = []
+    vi.mocked(documentsAPI.putDocument).mockImplementation(async (_id, body) => {
+      order.push(JSON.stringify(body).includes('Dehors') ? 'saisie' : 'autre')
+      return { revision: 4 } as never
+    })
+    vi.mocked(documentsAPI.copyDocument).mockImplementation(async () => {
+      order.push('copie')
+      return { documentId: 'forge-copie', title: 'Rencontre (copie)' }
+    })
+    choose('Dupliquer la scène')
+    await waitFor(() => expect(order).toEqual(['saisie', 'copie']))
+    expect(documentsAPI.copyDocument).toHaveBeenCalledWith('forge')
   })
 
   it('invité : aucun menu', async () => {
@@ -495,7 +526,7 @@ describe('suppression', () => {
     choose('Supprimer')
 
     expect(confirm).toHaveBeenCalledWith(
-      'Supprimer le dialogue « Rencontre » ? Récupérable dans Réglages › Sauvegardes si une sauvegarde la contient (chaque nuit à 4 h). Ce qui a été écrit depuis sera perdu.',
+      'Supprimer la scène « Rencontre » ? Récupérable dans Réglages › Sauvegardes si une sauvegarde la contient (chaque nuit à 4 h). Ce qui a été écrit depuis sera perdu.',
     )
     expect(documentsAPI.deleteDocument).not.toHaveBeenCalled()
     expect(useGraphStore.getState().documentId).toBe('forge')

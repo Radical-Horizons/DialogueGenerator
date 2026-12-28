@@ -13,6 +13,7 @@ export const USER_SETTING_STORAGE_KEYS = {
   slopDetection: 'dialogueGenerator.aiSlopDetection.v1',
   sceneGeneration: 'dialogueGenerator.sceneGeneration.v1',
   appearance: 'dialogueGenerator.appearance.v1',
+  sampleScene: 'dialogueGenerator.sampleScene.v1',
 } as const
 
 export interface UserSettingEntry {
@@ -104,6 +105,7 @@ export const USER_SETTINGS_REGISTRY = [
   jsonSetting('generation', 'slop_detection', USER_SETTING_STORAGE_KEYS.slopDetection),
   jsonSetting('generation', 'scene_generation', USER_SETTING_STORAGE_KEYS.sceneGeneration),
   jsonSetting('interface', 'appearance', USER_SETTING_STORAGE_KEYS.appearance),
+  jsonSetting('interface', 'sample_scene', USER_SETTING_STORAGE_KEYS.sampleScene),
 ] as const satisfies readonly UserSettingEntry[]
 
 export type UserSettingKey = (typeof USER_SETTINGS_REGISTRY)[number]['key']

@@ -14,6 +14,7 @@ describe('BatchOperationsMenu generate CTA', () => {
       <BatchOperationsMenu
         selectedNodeIds={['a', 'b']}
         blockedReason={null}
+        validateBlockedReason={null}
         onBatchDeleteClick={vi.fn()}
         onBatchTagApply={vi.fn()}
         onBatchValidateClick={vi.fn()}
@@ -32,6 +33,7 @@ describe('BatchOperationsMenu generate CTA', () => {
       <BatchOperationsMenu
         selectedNodeIds={['a', 'b']}
         blockedReason={null}
+        validateBlockedReason={null}
         onBatchDeleteClick={vi.fn()}
         onBatchTagApply={vi.fn()}
         onBatchValidateClick={vi.fn()}
@@ -63,6 +65,7 @@ describe('BatchOperationsMenu : « Comparer » (story 12.2)', () => {
     <BatchOperationsMenu
       selectedNodeIds={selectedNodeIds}
       blockedReason="La scène se charge."
+      validateBlockedReason="La scène se charge."
       onBatchDeleteClick={vi.fn()}
       onBatchTagApply={vi.fn()}
       onBatchValidateClick={vi.fn()}

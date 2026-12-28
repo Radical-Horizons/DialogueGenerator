@@ -38,6 +38,7 @@ Guide : [Jouer une scène](jouer.md).
 - **REPRENDRE** : dernière scène ouverte.
 - Scènes : titre, extrait, personnages, répliques à valider, suites à écrire.
 - Cases à cocher (valider, exporter, ranger dans une collection).
+- **EXEMPLE**, sous les scènes : scène terminée, en lecture seule.
 
 Guide : [L'Accueil des scènes](accueil.md).
 

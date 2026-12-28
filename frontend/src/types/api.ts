@@ -468,6 +468,19 @@ export interface SceneCastMember {
   entry_id?: string | null
 }
 
+/** Scène d'exemple livrée avec l'app : hors de `dialogues` et de `total`. */
+export interface SampleSceneListing {
+  document_id: string
+  title: string
+  reply_count: number
+  ending_count: number
+  /** Première parole de la scène. */
+  excerpt: string
+  cast: SceneCastMember[]
+  place_name?: string | null
+  place_tint?: string | null
+}
+
 export interface UnityDialogueListResponse {
   dialogues: UnityDialogueMetadata[]
   total: number
@@ -477,6 +490,8 @@ export interface UnityDialogueListResponse {
   page_size?: number | null
   /** Nombre total de pages si la pagination serveur est active. */
   total_pages?: number | null
+  /** Scène d'exemple, à part. */
+  sample: SampleSceneListing
 }
 
 // FR42 — types juge qualité (canoniques dans graph.ts).

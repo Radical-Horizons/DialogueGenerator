@@ -100,10 +100,12 @@ export const GraphCanvas = memo(function GraphCanvas({ hidden = false }: GraphCa
   const sceneReadOnly = useSceneReadOnly()
   const versionsAllowed = useDrawerStore((s) => s.allowed.versions)
   const comparisonAllowed = useReplyComparisonStore((s) => s.allowed)
-  // En lecture, sans glisser, menu ni suppression : pour l'invité, et au téléphone (story 20.18 lot A,
-  // README § 12), où le graphe redevient éditable sans rechargement à 768 px ou plus.
+  // Sans menu ni lasso : l'invité, et le téléphone (story 20.18 lot A, README § 12), où le graphe
+  // redevient éditable sans rechargement à 768 px ou plus. Un compte en lecture seule garde le menu
+  // d'une carte (Versions, Comparer, Voir le prompt) et la sélection.
   const phone = useScenePhone()
   const canvasReadOnly = isGuest || phone
+  const canWrite = !sceneReadOnly && !phone
   const zoomTierHandlers = useZoomTierMoveHandlers()
   const zoomTier = useGraphViewStore((s) => s.zoomTier)
   // Nœuds du document, pas ceux du canvas : répliques comptées sur la carte, jamais atteintes.
@@ -126,7 +128,6 @@ export const GraphCanvas = memo(function GraphCanvas({ hidden = false }: GraphCa
     () => applyEdgeFilters(cardGraph.edges, visibleStoreNodeIds),
     [cardGraph.edges, visibleStoreNodeIds]
   )
-  const canWrite = !sceneReadOnly && !canvasReadOnly
   const nodes = useCanvasCards(cardGraph, visibleStoreNodes, visibleStoreEdges, documentNodes)
   const { edges, onEdgeClick, deselectEdge } = useCanvasEdges(
     visibleStoreNodes,
@@ -282,8 +283,8 @@ export const GraphCanvas = memo(function GraphCanvas({ hidden = false }: GraphCa
         onNodeDragStop={onNodeDragStop}
         // À 0, React Flow lance le « drag » au mousedown : un simple clic poussait un snapshot.
         nodeDragThreshold={NODE_DRAG_THRESHOLD_PX}
-        nodesDraggable={!canvasReadOnly}
-        nodesConnectable={!canvasReadOnly}
+        nodesDraggable={canWrite}
+        nodesConnectable={canWrite}
         elementsSelectable
         // TAB ne va que de carte en carte (story 18.9, lot B) ; un lien reste cliquable.
         edgesFocusable={false}
@@ -292,9 +293,9 @@ export const GraphCanvas = memo(function GraphCanvas({ hidden = false }: GraphCa
         disableKeyboardA11y
         multiSelectionKeyCode="Shift"
         // Masqué, le RETOUR ARRIÈRE de React Flow supprimerait la sélection sans qu'on la voie.
-        deleteKeyCode={hidden || canvasReadOnly ? null : undefined}
+        deleteKeyCode={hidden || !canWrite ? null : undefined}
         selectionOnDrag={!canvasReadOnly}
-        autoPanOnNodeDrag={!canvasReadOnly}
+        autoPanOnNodeDrag={canWrite}
         nodeTypes={NODE_TYPES}
         edgeTypes={EDGE_TYPES}
         snapToGrid

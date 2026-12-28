@@ -4,6 +4,7 @@
  * réglages de génération des scènes.
  */
 import { expectInactive } from '../../testFixtures/inactiveAction'
+import { SAMPLE_LISTING } from '../../testFixtures/sampleListing'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
@@ -141,7 +142,7 @@ beforeEach(() => {
   vi.mocked(getGddFullSyncCheckpoint).mockResolvedValue(CHECKPOINT)
   vi.mocked(listUnityDialogues).mockResolvedValue({
     dialogues: [{ filename: 'forgeron.json', file_path: '', size_bytes: 0, modified_time: '2026-12-02T09:00:00', title: 'Le forgeron' }],
-    total: 1,
+    total: 1, sample: SAMPLE_LISTING,
   })
   contextActions.loadDefaultConfig.mockResolvedValue(undefined)
   contextActions.detectFields.mockResolvedValue(undefined)

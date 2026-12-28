@@ -1,0 +1,311 @@
+{
+  "document": {
+    "schemaVersion": "1.2.0",
+    "title": "Le passeur du gué",
+    "nodes": [
+      {
+        "id": "START",
+        "title": "Le passeur compte ses cordes",
+        "speaker": "Orvan Teil",
+        "line": "*Un homme noue une corde à son poignet, sans lever les yeux. Derrière lui, la brume a recouvert la rivière.* « Le gué est pris. Personne ne traverse avant demain. »",
+        "choices": [
+          {
+            "choiceId": "choice_START_0",
+            "text": "« La brume s’ouvre par l’est. Je passe ce soir. »",
+            "test": "Perception+Orientation:8",
+            "testCriticalFailureNode": "node-02763d13fbb096f66b8b8f5896cc7ae5",
+            "testFailureNode": "node-ce05e9ca24badc556ef12358a6b30bba",
+            "testSuccessNode": "node-2d6ec747091c33ee06c40709ae26ef26",
+            "testCriticalSuccessNode": "node-1505f0ba606908e3dc5b9d17f104b304"
+          },
+          {
+            "choiceId": "choice_START_1",
+            "text": "« Vends-moi ta corde. Garde ton conseil. »",
+            "targetNode": "node-2342f15db3ef88fc8cdab32f48d515fc"
+          },
+          {
+            "choiceId": "choice_START_2",
+            "text": "« Qui as-tu perdu là-bas ? »",
+            "targetNode": "node-77c04286819ec67b8bfcb73af2d4d435"
+          },
+          {
+            "choiceId": "choice_START_3",
+            "text": "*[Vous détachez sa barque sans rien demander.]*",
+            "targetNode": "node-d70c18aee368d65419663b998bbc7d4d",
+            "respectDelta": -1
+          }
+        ]
+      },
+      {
+        "id": "node-02763d13fbb096f66b8b8f5896cc7ae5",
+        "title": "La brume se referme",
+        "speaker": "Orvan Teil",
+        "line": "*Il montre trois cordes coupées, pendues au même pieu.* « L’est ? Les trois derniers aussi ont dit l’est. »",
+        "choices": [
+          {
+            "choiceId": "choice_node-02763d13fbb096f66b8b8f5896cc7ae5_0",
+            "text": "« Montre-moi où ils sont tombés. »",
+            "targetNode": "END",
+            "intendedEnd": true
+          },
+          {
+            "choiceId": "choice_node-02763d13fbb096f66b8b8f5896cc7ae5_1",
+            "text": "« Trois cordes. Et toi, toujours sec. »",
+            "targetNode": "END",
+            "intendedEnd": true
+          }
+        ]
+      },
+      {
+        "id": "node-ce05e9ca24badc556ef12358a6b30bba",
+        "title": "Tu lis ce qui t’arrange",
+        "speaker": "Orvan Teil",
+        "line": "« Tu lis ce qui t’arrange. L’est, c’est là que le fond s’en va. »",
+        "choices": [
+          {
+            "choiceId": "choice_node-ce05e9ca24badc556ef12358a6b30bba_0",
+            "text": "« Alors j’attends l’aube. Et tu attends avec moi. »",
+            "targetNode": "END",
+            "intendedEnd": true,
+            "influenceDelta": -1
+          },
+          {
+            "choiceId": "choice_node-ce05e9ca24badc556ef12358a6b30bba_1",
+            "text": "*[Vous vous asseyez face à l’eau, une épée en travers des genoux.]*",
+            "targetNode": "END",
+            "intendedEnd": true
+          }
+        ]
+      },
+      {
+        "id": "node-2d6ec747091c33ee06c40709ae26ef26",
+        "title": "Il défait le nœud",
+        "speaker": "Orvan Teil",
+        "line": "*Il défait le nœud de son poignet et vous tend le bout de la corde.* « Par l’est, soit. Tu marches devant. Si je tire deux fois, tu reviens. »",
+        "choices": [
+          {
+            "choiceId": "choice_node-2d6ec747091c33ee06c40709ae26ef26_0",
+            "text": "« Si tu tires deux fois, je coupe. »",
+            "targetNode": "END",
+            "intendedEnd": true
+          },
+          {
+            "choiceId": "choice_node-2d6ec747091c33ee06c40709ae26ef26_1",
+            "text": "« Et si c’est moi qui tire ? »",
+            "targetNode": "END",
+            "intendedEnd": true
+          }
+        ]
+      },
+      {
+        "id": "node-1505f0ba606908e3dc5b9d17f104b304",
+        "title": "Le cadran arrêté",
+        "speaker": "Orvan Teil",
+        "line": "*Il regarde vers l’est, longtemps. Puis il sort de son manteau un petit cadran de cuivre, arrêté.* « Vingt ans que j’attends quelqu’un qui voie ce passage. Prends-le. Il ne marche que de l’autre côté. »",
+        "consequences": {
+          "flag": "CADRAN_EMPORTE"
+        },
+        "choices": [
+          {
+            "choiceId": "choice_node-1505f0ba606908e3dc5b9d17f104b304_0",
+            "text": "« À qui était-il ? »",
+            "targetNode": "node-6fc74eaf9ffdeb8237bb3459e3854e49"
+          },
+          {
+            "choiceId": "choice_node-1505f0ba606908e3dc5b9d17f104b304_1",
+            "text": "« Je te le rapporterai à l’heure. »",
+            "targetNode": "END",
+            "intendedEnd": true
+          }
+        ]
+      },
+      {
+        "id": "node-6fc74eaf9ffdeb8237bb3459e3854e49",
+        "title": "La première à passer",
+        "speaker": "Orvan Teil",
+        "line": "« À ma sœur. Elle est passée la première, par l’est. Elle m’a crié que le fond tenait. » *Il resserre son manteau vide.* « Je n’ai pas suivi. »",
+        "choices": [
+          {
+            "choiceId": "choice_node-6fc74eaf9ffdeb8237bb3459e3854e49_0",
+            "text": "« Alors suis-moi, cette fois. »",
+            "targetNode": "END",
+            "intendedEnd": true
+          },
+          {
+            "choiceId": "choice_node-6fc74eaf9ffdeb8237bb3459e3854e49_1",
+            "text": "*[Vous mettez la corde dans sa main et vous entrez dans l’eau.]*",
+            "targetNode": "END",
+            "intendedEnd": true,
+            "respectDelta": 1
+          }
+        ]
+      },
+      {
+        "id": "node-2342f15db3ef88fc8cdab32f48d515fc",
+        "title": "La corde a déjà servi",
+        "speaker": "Orvan Teil",
+        "line": "« Trois pièces. Elle a déjà servi. » *Le bout est tranché net, au couteau.*",
+        "choices": [
+          {
+            "choiceId": "choice_node-2342f15db3ef88fc8cdab32f48d515fc_0",
+            "text": "« Deux. Et tu me dis qui l’a coupée. »",
+            "targetNode": "node-d06c2b8ba5f7a6b62f7799b06efb30bc"
+          },
+          {
+            "choiceId": "choice_node-2342f15db3ef88fc8cdab32f48d515fc_1",
+            "text": "*[Vous posez trois pièces sur le pieu et vous prenez la corde.]*",
+            "targetNode": "END",
+            "intendedEnd": true
+          }
+        ]
+      },
+      {
+        "id": "node-d06c2b8ba5f7a6b62f7799b06efb30bc",
+        "title": "Celui qui a coupé",
+        "speaker": "Orvan Teil",
+        "line": "*Il compte les deux pièces, puis les recompte.* « Moi. Ça tirait trop fort, au bout. La rivière, ou ma sœur. Je n’ai pas cherché à savoir. »",
+        "choices": [
+          {
+            "choiceId": "choice_node-d06c2b8ba5f7a6b62f7799b06efb30bc_0",
+            "text": "« Tu le savais. »",
+            "targetNode": "END",
+            "intendedEnd": true
+          },
+          {
+            "choiceId": "choice_node-d06c2b8ba5f7a6b62f7799b06efb30bc_1",
+            "text": "« Garde l’argent. Tiens l’autre bout. »",
+            "targetNode": "END",
+            "intendedEnd": true
+          }
+        ]
+      },
+      {
+        "id": "node-77c04286819ec67b8bfcb73af2d4d435",
+        "title": "Le nom qu’il tait",
+        "speaker": "Orvan Teil",
+        "line": "*Ses doigts s’arrêtent sur le nœud.* « Ma sœur. Et ce n’est pas une question qu’on pose au bord de l’eau. »",
+        "choices": [
+          {
+            "choiceId": "choice_node-77c04286819ec67b8bfcb73af2d4d435_0",
+            "text": "« Son nom. Si je la trouve, je l’appelle comment ? »",
+            "targetNode": "node-8ef827f77554133c0dd8eb1e83aa1a11"
+          },
+          {
+            "choiceId": "choice_node-77c04286819ec67b8bfcb73af2d4d435_1",
+            "text": "« Je la poserai de l’autre côté. »",
+            "targetNode": "END",
+            "intendedEnd": true
+          }
+        ]
+      },
+      {
+        "id": "node-8ef827f77554133c0dd8eb1e83aa1a11",
+        "title": "Un nom dit à la rivière",
+        "speaker": "Orvan Teil",
+        "line": "« Sena. » *Il l’a dit à la rivière, pas à vous.* « Si elle te tourne le dos, ne l’appelle pas. »",
+        "choices": [
+          {
+            "choiceId": "choice_node-8ef827f77554133c0dd8eb1e83aa1a11_0",
+            "text": "« Et si c’est elle qui m’appelle ? »",
+            "targetNode": "END",
+            "intendedEnd": true
+          },
+          {
+            "choiceId": "choice_node-8ef827f77554133c0dd8eb1e83aa1a11_1",
+            "text": "« J’ai son nom. Ouvre-moi le gué. »",
+            "targetNode": "END",
+            "intendedEnd": true
+          }
+        ]
+      },
+      {
+        "id": "node-d70c18aee368d65419663b998bbc7d4d",
+        "title": "La barque percée",
+        "speaker": "Orvan Teil",
+        "line": "*La barque est pleine d’eau jusqu’aux bancs. Il n’a pas bougé.* « Prends-la. C’est moi qui l’ai percée. »",
+        "choices": [
+          {
+            "choiceId": "choice_node-d70c18aee368d65419663b998bbc7d4d_0",
+            "text": "« Tu ne gardes pas le gué. Tu te caches derrière. »",
+            "targetNode": "END",
+            "intendedEnd": true
+          },
+          {
+            "choiceId": "choice_node-d70c18aee368d65419663b998bbc7d4d_1",
+            "text": "« Alors je passe à pied. »",
+            "targetNode": "END",
+            "intendedEnd": true
+          }
+        ]
+      }
+    ]
+  },
+  "scene": {
+    "npcs": [
+      {
+        "entryId": null,
+        "name": "Orvan Teil"
+      }
+    ],
+    "pc": {
+      "entryId": "1996e4d2-1b45-80fa-97db-fe99255e6c0c",
+      "name": "Eonundé Alinen-Egan"
+    },
+    "place": {
+      "entryId": null,
+      "name": "Gué aux Cordes",
+      "tint": "ardoise"
+    },
+    "brief": "Eonundé doit passer le gué avant la nuit. Orvan Teil refuse : il y a vingt ans, sa sœur Sena est entrée dans la brume au bout d’une corde, et il a coupé la corde. Il ne le dit que si on l’y pousse. Ton sec, phrases courtes ; aucune fin ne montre l’autre rive."
+  },
+  "layout": {
+    "nodes": {},
+    "nodesLR": {
+      "START": {
+        "x": 0,
+        "y": 1048
+      },
+      "node-02763d13fbb096f66b8b8f5896cc7ae5": {
+        "x": 660,
+        "y": 0
+      },
+      "node-ce05e9ca24badc556ef12358a6b30bba": {
+        "x": 660,
+        "y": 379
+      },
+      "node-2d6ec747091c33ee06c40709ae26ef26": {
+        "x": 660,
+        "y": 753
+      },
+      "node-1505f0ba606908e3dc5b9d17f104b304": {
+        "x": 660,
+        "y": 1132
+      },
+      "node-6fc74eaf9ffdeb8237bb3459e3854e49": {
+        "x": 1180,
+        "y": 1145
+      },
+      "node-2342f15db3ef88fc8cdab32f48d515fc": {
+        "x": 660,
+        "y": 1556
+      },
+      "node-d06c2b8ba5f7a6b62f7799b06efb30bc": {
+        "x": 1180,
+        "y": 1544
+      },
+      "node-77c04286819ec67b8bfcb73af2d4d435": {
+        "x": 660,
+        "y": 1924
+      },
+      "node-8ef827f77554133c0dd8eb1e83aa1a11": {
+        "x": 1180,
+        "y": 1923
+      },
+      "node-d70c18aee368d65419663b998bbc7d4d": {
+        "x": 660,
+        "y": 2300
+      }
+    },
+    "nodesLRDirection": "LR"
+  }
+}

@@ -1,4 +1,5 @@
 import { randomBytes } from 'node:crypto'
+import { readFile } from 'node:fs/promises'
 
 import { test, expect, type APIRequestContext, type Page } from '@playwright/test'
 
@@ -6,6 +7,8 @@ import { E2E_MS, E2E_TEST_TIMEOUT_MS } from './timeouts'
 
 const API_BASE = process.env.API_BASE ?? 'http://127.0.0.1:4243'
 const documentUrl = (id: string) => `${API_BASE}/api/v1/documents/${encodeURIComponent(id)}`
+
+const SAMPLE_ID = 'exemple-passeur-du-gue-7c1f4e2a'
 
 /** Un pixel suffit : le serveur en tire un portrait de 192 px. */
 const PORTRAIT_PNG = Buffer.from(
@@ -39,6 +42,20 @@ async function openToGuests(request: APIRequestContext, headers: Headers, id: st
   expect((await request.put(url, { data: { visible: true }, headers })).ok()).toBe(true)
 }
 
+const WRITER = { username: 'e2e-auteur-exemple', password: 'e2e-exemple-123', email: 'e2e-auteur-exemple@example.com' }
+
+/** Compte auteur sans scène ni réglage. Un compte ne se supprime pas : le même sert à chaque passage, désactivé entre deux. */
+async function openWriterAccount(request: APIRequestContext, headers: Headers): Promise<{ id: string }> {
+  const url = `${API_BASE}/api/v1/users`
+  const created = await request.post(url, { headers, data: WRITER })
+  if (created.ok()) return await created.json()
+  expect(created.status()).toBe(409)
+  const accounts = (await (await request.get(url, { headers })).json()) as { id: string; username: string }[]
+  const account = accounts.find((user) => user.username === WRITER.username)!
+  expect((await request.patch(`${url}/${account.id}`, { headers, data: { is_active: true } })).ok()).toBe(true)
+  return account
+}
+
 /** Appels de la page que le serveur refuse faute de droit : un écran d'invité n'en envoie aucun. */
 function refusedCalls(page: Page): string[] {
   const refused: string[] = []
@@ -48,9 +65,9 @@ function refusedCalls(page: Page): string[] {
   return refused
 }
 
-async function signIn(page: Page) {
-  await page.getByLabel(/nom d'utilisateur/i).fill('admin')
-  await page.getByLabel(/mot de passe/i).fill('admin123')
+async function signIn(page: Page, username = 'admin', password = 'admin123') {
+  await page.getByLabel(/nom d'utilisateur/i).fill(username)
+  await page.getByLabel(/mot de passe/i).fill(password)
   await page.getByRole('button', { name: /se connecter/i }).click()
 }
 
@@ -322,5 +339,85 @@ test.describe('Authentification, jetons exigés comme en production', () => {
     } finally {
       await request.delete(documentUrl(id), { headers })
     }
+  })
+
+  test('compte neuf : il ouvre l’exemple, le joue, le copie, modifie et exporte la copie ; l’exemple ne bouge pas', async ({ page, request }) => {
+    test.setTimeout(E2E_TEST_TIMEOUT_MS.graphHeavy)
+    const headers = await adminHeaders(request)
+    const account = await openWriterAccount(request, headers)
+    const sampleText = async () => await (await request.get(documentUrl(SAMPLE_ID), { headers })).text()
+    const before = await sampleText()
+    const refused = refusedCalls(page)
+    let copyId = ''
+    try {
+      await page.goto('/login')
+      await signIn(page, WRITER.username, WRITER.password)
+      const sample = page.getByTestId('scene-home-sample')
+      await expect(sample).toContainText('À ouvrir, à jouer et à copier.', { timeout: E2E_MS.sceneList })
+      await sample.getByRole('button', { name: 'Ouvrir' }).click()
+      await expect(page.getByTestId('scene-read-only-note')).toContainText("SCÈNE D'EXEMPLE", { timeout: E2E_MS.graphLoad })
+
+      await page.keyboard.press('Alt+3')
+      await page.getByTestId('play-choice').nth(1).getByRole('button').click({ timeout: E2E_MS.graphLoad })
+      await page.getByTestId('play-choice').nth(1).getByRole('button').click()
+      await expect(page.getByTestId('play-end')).toBeVisible()
+
+      await page.keyboard.press('Alt+2')
+      await page.getByTestId('scene-read-only-copy').click()
+      await expect(page.getByText('Scène copiée : « Le passeur du gué (copie) ».')).toBeVisible({ timeout: E2E_MS.graphLoad })
+      await expect(page).not.toHaveURL(new RegExp(SAMPLE_ID))
+      copyId = new URL(page.url()).searchParams.get('scene') as string
+      await expect(page).toHaveURL(/vue=graphe/)
+      await expect(page.getByTestId('scene-read-only-note')).toHaveCount(0)
+      await expect(page.locator('.react-flow__node')).toHaveCount(11, { timeout: E2E_MS.graphLoad })
+
+      await page.getByTestId('scene-sheet').getByRole('button', { name: /déplier la fiche/ }).click()
+      await page.getByRole('textbox', { name: 'Titre de la scène' }).fill('Le gué, à ma façon')
+      const copyTitle = async () => (await (await request.get(documentUrl(copyId), { headers })).json()).document.title
+      await expect.poll(copyTitle, { timeout: E2E_MS.graphLoad }).toBe('Le gué, à ma façon')
+
+      await page.getByTestId('btn-actions-dropdown').click()
+      await page.getByTestId('btn-export-unity').click()
+      const banner = page.getByTestId('export-download-banner')
+      await expect(banner).toBeVisible({ timeout: E2E_MS.graphField })
+      const download = page.waitForEvent('download', { timeout: E2E_MS.graphField })
+      await banner.getByTestId('export-download-button').click()
+      const exported = JSON.parse(await readFile(await (await download).path(), 'utf-8')) as { nodes: unknown[] }
+      expect(exported.nodes).toHaveLength(11)
+
+      await page.goto('/')
+      await expect(page.getByTestId('scene-home-item').filter({ hasText: 'Le gué, à ma façon' })).toHaveCount(1, { timeout: E2E_MS.sceneList })
+      await expect(page.getByTestId('scene-home-sample')).toContainText('Le passeur du gué')
+      expect(await sampleText()).toBe(before)
+      expect(refused).toEqual([])
+    } finally {
+      if (copyId) await request.delete(documentUrl(copyId), { headers })
+      await request.patch(`${API_BASE}/api/v1/users/${account.id}`, { headers, data: { is_active: false } })
+    }
+  })
+
+  test('invité : il ouvre et joue l’exemple, sans pouvoir le copier ni l’écrire', async ({ page, request }) => {
+    test.setTimeout(E2E_TEST_TIMEOUT_MS.graphHeavy)
+    const refused = refusedCalls(page)
+    await page.goto('/')
+    const sample = page.getByTestId('scene-home-sample')
+    await expect(sample).toBeVisible({ timeout: E2E_MS.sceneList })
+    await expect(sample.getByRole('button', { name: /Copier la scène|Masquer/ })).toHaveCount(0)
+    await sample.getByTestId('scene-home-sample-open').click()
+    const note = page.getByTestId('scene-read-only-note')
+    await expect(note).toContainText("LECTURE SEULE · SCÈNE D'EXEMPLE", { timeout: E2E_MS.graphLoad })
+    await expect(note.getByRole('link', { name: 'Se connecter pour écrire' })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Copier la scène' })).toHaveCount(0)
+    await page.keyboard.press('Alt+3')
+    await page.getByTestId('play-choice').nth(1).getByRole('button').click({ timeout: E2E_MS.graphLoad })
+    await page.getByTestId('play-choice').nth(1).getByRole('button').click()
+    await expect(page.getByTestId('play-end')).toBeVisible()
+    expect(refused).toEqual([])
+
+    const token = await page.evaluate(() => localStorage.getItem('access_token'))
+    const headers = { Authorization: `Bearer ${token}` }
+    expect((await request.post(`${documentUrl(SAMPLE_ID)}/copy`, { headers })).status()).toBe(403)
+    const body = { document: { schemaVersion: '1.2.0', nodes: [] }, revision: 1 }
+    expect((await request.put(documentUrl(SAMPLE_ID), { headers, data: body })).status()).toBe(403)
   })
 })

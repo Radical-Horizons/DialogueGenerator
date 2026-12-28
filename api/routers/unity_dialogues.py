@@ -5,6 +5,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, status
 
 from api.routers.auth import get_current_user
 from api.schemas.dialogue import (
+    SampleSceneListing,
     UnityDialogueListResponse,
     UnityDialogueMetadata,
     UnitySchemaReferenceResponse,
@@ -15,6 +16,7 @@ from services.configuration_service import ConfigurationService
 from services.document_persistence_service import DocumentPersistenceService
 from services.dialogue_index_service import DialogueIndexService
 from services.dialogue_listing_service import DialogueListingService
+from services.sample_scene_summary import sample_scene_summary
 from services.unity_persisted_document_io import resolve_unity_dir
 from api.utils.pagination import PaginationParams, paginate_list
 from services.unity_schema_validator import SCHEMA_SOURCE, load_unity_schema
@@ -79,6 +81,7 @@ def list_unity_dialogues(
             page=pagination.page,
             page_size=pagination.page_size if pagination.is_enabled else None,
             total_pages=pagination.page_count(len(dialogues)),
+            sample=SampleSceneListing.model_validate(sample_scene_summary(), from_attributes=True),
         )
     except Exception as e:
         logger.exception("Erreur lors du listing des dialogues Unity (request_id: %s)", request_id)

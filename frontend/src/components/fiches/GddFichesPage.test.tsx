@@ -2,6 +2,7 @@
  * Écran « Fiches du GDD » (story 20.25, lot B) : groupes, filtre, synchro, fiche inconnue, liens.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { SAMPLE_LISTING } from '../../testFixtures/sampleListing'
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
@@ -122,7 +123,7 @@ beforeEach(() => {
     dialogues: [
       { filename: 'forgeron.json', file_path: '', size_bytes: 0, modified_time: '2026-12-02T09:00:00', title: 'Rencontre avec le forgeron itinérant', reply_count: 19 },
     ],
-    total: 1,
+    total: 1, sample: SAMPLE_LISTING,
   })
   vi.mocked(searchGddFiches).mockResolvedValue({
     query: 'forge', total: 1,

@@ -13,6 +13,7 @@ import { layer } from '../../theme/layers'
 import { VERSIONS_LABELS } from '../scene/versions/versionsLabels'
 import { COMPARISON_LABELS } from '../scene/compare/comparisonLabels'
 import { InactiveAction } from '../shared/InactiveAction'
+import { useReadOnlyReason } from '../../hooks/useSceneReadOnly'
 
 const MENU_ITEM_SIZE = { padding: '8px 12px', fontSize: '0.9rem' } as const
 
@@ -42,6 +43,7 @@ export function NodeContextMenu({
   onCompareWith,
 }: NodeContextMenuProps) {
   const { getNode } = useReactFlow()
+  const readOnlyReason = useReadOnlyReason()
 
   const handleDuplicate = useCallback(() => {
     useGraphStore.getState().duplicateNode(id)
@@ -102,33 +104,37 @@ export function NodeContextMenu({
         Nœud: {id.substring(0, 15)}{id.length > 15 ? '...' : ''}
       </div>
 
-      <button
-        type="button"
-        role="menuitem"
-        onClick={(e) => {
-          e.stopPropagation()
-          handleEdit()
-        }}
-        className="dg-menu-item"
-        style={MENU_ITEM_SIZE}
-      >
-        <span>Éditer</span>
-      </button>
+      <InactiveAction reason={readOnlyReason}>
+        <button
+          type="button"
+          role="menuitem"
+          onClick={(e) => {
+            e.stopPropagation()
+            handleEdit()
+          }}
+          className="dg-menu-item"
+          style={MENU_ITEM_SIZE}
+        >
+          <span>Éditer</span>
+        </button>
+      </InactiveAction>
 
       {isDialogueNode && (
         <>
-          <button
-            type="button"
-            role="menuitem"
-            onClick={(e) => {
-              e.stopPropagation()
-              handleGenerate()
-            }}
-            className="dg-menu-item"
-            style={MENU_ITEM_SIZE}
-          >
-            <span>Générer</span>
-          </button>
+          <InactiveAction reason={readOnlyReason}>
+            <button
+              type="button"
+              role="menuitem"
+              onClick={(e) => {
+                e.stopPropagation()
+                handleGenerate()
+              }}
+              className="dg-menu-item"
+              style={MENU_ITEM_SIZE}
+            >
+              <span>Générer</span>
+            </button>
+          </InactiveAction>
           {onRegenerate && (
             <button
               type="button"
@@ -195,7 +201,7 @@ export function NodeContextMenu({
         </>
       )}
 
-      <InactiveAction reason={isDialogueNode ? null : 'Disponible uniquement pour les nœuds de dialogue'}>
+      <InactiveAction reason={readOnlyReason ?? (isDialogueNode ? null : 'Disponible uniquement pour les nœuds de dialogue')}>
         <button
           type="button"
           role="menuitem"
@@ -210,19 +216,21 @@ export function NodeContextMenu({
         </button>
       </InactiveAction>
 
-      <button
-        type="button"
-        role="menuitem"
-        onClick={(e) => {
-          e.stopPropagation()
-          handleDelete()
-        }}
-        className="dg-menu-item"
-        data-tone="danger"
-        style={MENU_ITEM_SIZE}
-      >
-        <span>Supprimer</span>
-      </button>
+      <InactiveAction reason={readOnlyReason}>
+        <button
+          type="button"
+          role="menuitem"
+          onClick={(e) => {
+            e.stopPropagation()
+            handleDelete()
+          }}
+          className="dg-menu-item"
+          data-tone="danger"
+          style={MENU_ITEM_SIZE}
+        >
+          <span>Supprimer</span>
+        </button>
+      </InactiveAction>
     </div>
   )
 }

@@ -53,7 +53,7 @@ from services.dialogue_tree_expansion_service import (
     TreeExpansionResult,
     estimate_tree_llm_calls,
 )
-from services.dialogue_access import DialogueAccessDeniedError
+from services.dialogue_access import DialogueAccessDeniedError, refuse_sample_scene
 from services.document_persistence_service import DocumentPersistenceService
 from services.scene_files import DialogueRevisionConflictError
 from services.llm_call_provenance import collect_node_provenance
@@ -234,6 +234,13 @@ async def expand_tree(
             )
 
         document_id = request_data.document_id or _sanitize_document_id(request_data.title)
+        try:
+            refuse_sample_scene(document_id)
+        except DialogueAccessDeniedError as exc:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail={"code": "dialogue_access_denied", "message": str(exc)},
+            ) from exc
         llm_model = request_data.llm_model_identifier
         estimated_calls = estimate_tree_llm_calls(request_data.max_depth, request_data.max_choices)
         if estimated_calls > MAX_TREE_LLM_CALLS:

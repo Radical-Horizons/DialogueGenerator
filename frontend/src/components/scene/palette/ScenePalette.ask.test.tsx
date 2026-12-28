@@ -4,6 +4,7 @@
  * (aucun appel au modèle), jamais avec `>`, pour un invité, au téléphone ni sans écran connu.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { SAMPLE_LISTING } from '../../../testFixtures/sampleListing'
 import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
@@ -50,7 +51,7 @@ const groupLabels = () => screen.queryAllByRole('group').map((g) => g.getAttribu
 
 describe('Palette — DEMANDER (story 20.22)', () => {
   beforeEach(() => {
-    vi.mocked(unityDialoguesAPI.listUnityDialogues).mockResolvedValue({ dialogues: [], total: 0 })
+    vi.mocked(unityDialoguesAPI.listUnityDialogues).mockResolvedValue({ dialogues: [], total: 0, sample: SAMPLE_LISTING })
     vi.mocked(gddFichesAPI.searchGddFiches).mockResolvedValue({ query: '', total: 0, results: [] })
     vi.mocked(aiConversationsAPI.previewAIConversation).mockReturnValue(new Promise(() => {}))
     useGraphStore.getState().resetGraph()

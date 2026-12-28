@@ -10,6 +10,8 @@ import type { GraphLayoutSpacingMode, TextCardLayoutDirection } from '../../util
 export interface GraphToolbarToolsRowProps {
   /** Pourquoi le graphe ne s'écrit pas : aucune scène, chargement ; `null` : il s'écrit. */
   sceneBlocked: string | null
+  /** Raison d'une scène en lecture seule ; les gestes de lecture restent actifs. */
+  readOnlyReason: string | null
   phone: boolean
   hasActiveDialogue: boolean
   showSearchBar: boolean

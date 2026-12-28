@@ -59,7 +59,6 @@ function openDialogue(documentId: string, ids: string[]): void {
     scene: null,
     canEditDocument: true,
     canDeleteDocument: false,
-    isDocumentOwner: false,
     loadSeq,
   })
 }
@@ -150,6 +149,45 @@ describe('useBatchGenerateFromNodes, dialogue changé pendant le lot', () => {
     expect(result.current.report?.ok_count).toBe(0)
     expect(result.current.report?.items.map((i) => i.status)).toEqual(['error', 'cancelled'])
     expect(messages()).toContain('dialogue-a')
+  })
+
+  it('session passée en invité pendant l’appel : le texte payé est gardé sans place, pas compté', async () => {
+    let release!: (value: Awaited<ReturnType<typeof graphAPI.generateNode>>) => void
+    vi.mocked(graphAPI.generateNode).mockReturnValue(
+      new Promise<Awaited<ReturnType<typeof graphAPI.generateNode>>>((resolve) => {
+        release = resolve
+      })
+    )
+    const { result } = renderHook(() => useBatchGenerateFromNodes(toast))
+    let run!: Promise<void>
+    act(() => {
+      run = result.current.startBatchGenerate(['n0', 'n1'])
+    })
+    await waitFor(() => expect(graphAPI.generateNode).toHaveBeenCalledTimes(1))
+    const before = useAuthStore.getState()
+    try {
+      await act(async () => {
+        useAuthStore.setState({ user: { id: 'g', username: 'invité', role: 'guest', is_active: true } })
+        release({
+          node: { id: 'enfant-de-a', speaker: 'PNJ', line: 'Écrit pour A' },
+          suggested_connections: [
+            { from: 'n0', to: 'enfant-de-a', via_choice_index: 0, connection_type: 'choice' },
+          ],
+          parent_node_id: 'n0',
+        })
+        await run
+      })
+      expect(graphAPI.generateNode).toHaveBeenCalledTimes(1)
+      expect(nodeIds()).toEqual(IDS)
+      expect(result.current.report?.items.map((i) => i.status)).toEqual(['error', 'cancelled'])
+      expect(useReceivedTextsStore.getState().texts.map((text) => [text.dialogueId, text.line])).toEqual([
+        ['dialogue-a', 'Écrit pour A'],
+      ])
+    } finally {
+      useAuthStore.setState(before)
+      useReceivedTextsStore.setState({ texts: [] })
+      localStorage.clear()
+    }
   })
 
   it('job serveur : le rapport attend le retour sur son dialogue', async () => {

@@ -19,6 +19,7 @@ export const SCENE_VERSIONS_LABELS = {
   empty: 'Aucune version précédente',
   emptyHint:
     'La première se garde toute seule à la prochaine modification de la scène, puis une toutes les 10 minutes d’écriture au plus, et avant chaque suppression, lot, renommage ou conflit.',
+  sampleHint: "Scène d'exemple (lecture seule) : jamais modifiée, donc sans version.",
   loading: 'CHARGEMENT DES VERSIONS…',
   loadingVersion: 'LECTURE DE LA VERSION…',
   unavailable: 'Versions indisponibles',

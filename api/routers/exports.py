@@ -53,9 +53,9 @@ def get_export_logs(
             start_date=resolved_start,
             end_date=resolved_end,
             status=status_filter,
-            is_shown=lambda dialogue_id: persistence_service.access.capabilities(
+            is_shown=lambda dialogue_id: persistence_service.access.can_list(
                 dialogue_id, current_user
-            ).can_read,
+            ),
         )
         return ExportLogsResponse(
             entries=[ExportLogEntryResponse(**e) for e in result.entries],

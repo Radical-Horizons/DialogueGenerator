@@ -11,6 +11,8 @@ import { checkUnityExport } from './checkUnityExport'
 import { footButton, healthMono } from './healthStyles'
 import { ReviewError, ReviewRun } from './ReviewRun'
 import { useHeldFailure } from '../../../../hooks/useHeldFailure'
+import { useSampleSceneReason } from '../../../../hooks/useSceneReadOnly'
+import { InactiveAction } from '../../../shared/InactiveAction'
 
 const MAX_EXPORT_ERRORS = 5
 
@@ -40,6 +42,8 @@ export function HealthFooter({
     exportCheck.status === 'running',
   )
 
+  const sampleReason = useSampleSceneReason()
+
   const openCheck = (kind: SceneCheckKind | 'flags') => {
     onClose()
     if (kind === 'flags') onOpenFlags()
@@ -58,15 +62,17 @@ export function HealthFooter({
     >
       <div style={{ display: 'flex', gap: 9, flexWrap: 'wrap' }}>
         {canReview && <ReviewRun />}
-        <button
-          type="button"
-          data-testid="scene-health-export-check"
-          style={footButton}
-          disabled={exportCheck.status === 'running'}
-          onClick={() => void checkUnityExport()}
-        >
-          Vérifier l'export Unity
-        </button>
+        <InactiveAction reason={sampleReason}>
+          <button
+            type="button"
+            data-testid="scene-health-export-check"
+            style={footButton}
+            disabled={exportCheck.status === 'running'}
+            onClick={() => void checkUnityExport()}
+          >
+            Vérifier l'export Unity
+          </button>
+        </InactiveAction>
       </div>
       {canReview && <ReviewError />}
       <span

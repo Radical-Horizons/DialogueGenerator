@@ -7,7 +7,7 @@ const RECOVERY =
 
 export function confirmDialogueDeletion(title: string, losesUnsavedChanges: boolean): boolean {
   const warning = losesUnsavedChanges ? ' Les modifications non sauvegardées seront perdues.' : ''
-  return window.confirm(`Supprimer le dialogue « ${title} » ?${warning} ${RECOVERY}`)
+  return window.confirm(`Supprimer la scène « ${title} » ?${warning} ${RECOVERY}`)
 }
 
 /** Les listes et le graphe se mettent à jour sur la notification. */

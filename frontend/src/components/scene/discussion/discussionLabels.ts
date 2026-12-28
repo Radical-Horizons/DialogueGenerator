@@ -21,6 +21,9 @@ export const DISCUSSION_LABELS = {
   readerText:
     'Vous pouvez lire cette scène, pas la modifier. Ouvrir une discussion rejoue le prompt de la génération (consignes et contexte de l’auteur) : il faut le droit de modifier la scène.',
   readerHint: 'Demandez ce droit à la personne qui vous a partagé la scène.',
+  sampleLock: "LECTURE SEULE · SCÈNE D'EXEMPLE",
+  sampleText: "Réplique écrite pour l'exemple : aucune génération à expliquer.",
+  sampleHint: 'Copier la scène pour la modifier et générer des répliques.',
   lockedFoot: 'Le texte de la réplique et ses versions restent lisibles dans la scène ; seul l’échange avec le modèle est fermé.',
   intention: 'INTENTION DÉCLARÉE À LA GÉNÉRATION',
   generated: 'CE QUI A ÉTÉ GÉNÉRÉ',

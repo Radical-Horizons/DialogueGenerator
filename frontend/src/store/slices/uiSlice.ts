@@ -13,6 +13,7 @@ import { visibleCycleHighlightNodeIds } from '../../utils/graphValidationSummary
 import { isTestBarId } from '../../utils/syncDocLayout'
 import { cardIdOf } from '../../utils/textCardGraph'
 import { toastManager } from '../toastStore'
+import { isSceneReadOnly } from '../utils/sceneAccess'
 import { openSceneContext } from './sceneSlice'
 
 const STORAGE_FULL = 'le stockage du navigateur est plein. Vider les données du site, puis réessayer.'
@@ -316,6 +317,7 @@ export const createUISlice: StateCreator<GraphState, [], [], UISlice> = (set, ge
   },
 
   markDirty: () => {
+    if (isSceneReadOnly(get())) return
     set((state) => ({
       hasUnsavedChanges: true,
       clientSeq: state.clientSeq + 1,

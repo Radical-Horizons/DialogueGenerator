@@ -1032,7 +1032,7 @@ describe('SceneHome — fonctions de la liste (20.26 lot C)', () => {
     fireEvent.keyDown(window, { key: 'Escape' })
     expect(screen.queryByRole('menu')).toBeNull()
     fireEvent.contextMenu(rows[0])
-    fireEvent.click(screen.getByRole('menuitem', { name: 'Ouvrir le dialogue' }))
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Ouvrir la scène' }))
     expect(onOpenScene).toHaveBeenCalledWith(SCENES[1])
   })
 
@@ -1181,9 +1181,11 @@ describe('SceneHome — fonctions de la liste (20.26 lot C)', () => {
       )
     }
     render(
-      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
-        <Harness />
-      </QueryClientProvider>,
+      <MemoryRouter>
+        <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+          <Harness />
+        </QueryClientProvider>
+      </MemoryRouter>,
     )
     fireEvent.click(screen.getByRole('button', { name: 'Actions sur « Rencontre avec le forgeron itinérant »' }))
     fireEvent.click(screen.getByTestId('dialogue-list-context-delete'))

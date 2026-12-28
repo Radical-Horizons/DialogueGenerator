@@ -7,6 +7,8 @@ import { reportFailedCheck } from '../../store/utils/reportFailedCheck'
 import { useGraphStore } from '../../store/graphStore'
 import { selectGraphStructure } from '../../utils/graphStructure'
 import { removeNodesWithUndoToast } from '../../hooks/useNodeRemovalToast'
+import { useReadOnlyReason } from '../../hooks/useSceneReadOnly'
+import { InactiveAction } from '../shared/InactiveAction'
 import { theme } from '../../theme'
 import type { ValidationErrorDetail } from '../../types/graph'
 import { useLoreWarningPanelState } from '../../hooks/useLoreWarningPanelState'
@@ -142,6 +144,8 @@ export function GraphValidationPanel({
     [selectedNodeIds, orphanIdsInPanel]
   )
 
+  const readOnlyReason = useReadOnlyReason()
+
   const handleDeleteSelectedOrphans = useCallback(async () => {
     if (selectedOrphanIdsToDelete.length === 0) return
     removeNodesWithUndoToast(selectedOrphanIdsToDelete)
@@ -238,25 +242,27 @@ export function GraphValidationPanel({
 
       {selectedNodeIds.length > 0 ? (
         <div style={{ marginBottom: '0.65rem' }}>
-          <button
-            type="button"
-            data-testid="validation-delete-selected-orphans"
-            disabled={selectedOrphanIdsToDelete.length === 0}
-            onClick={() => void handleDeleteSelectedOrphans()}
-            style={{
-              fontSize: '0.72rem',
-              padding: '0.35rem 0.55rem',
-              borderRadius: 6,
-              border: `1px solid ${panelBorder}`,
-              backgroundColor: redesignSurface.sunkenStrong,
-              color: headerColor,
-              cursor: selectedOrphanIdsToDelete.length > 0 ? 'pointer' : 'not-allowed',
-              opacity: selectedOrphanIdsToDelete.length > 0 ? 1 : 0.55,
-            }}
-          >
-            Supprimer la sélection (orphelins uniquement — {selectedOrphanIdsToDelete.length} nœud
-            {selectedOrphanIdsToDelete.length > 1 ? 's' : ''})
-          </button>
+          <InactiveAction reason={readOnlyReason}>
+            <button
+              type="button"
+              data-testid="validation-delete-selected-orphans"
+              disabled={!readOnlyReason && selectedOrphanIdsToDelete.length === 0}
+              onClick={() => void handleDeleteSelectedOrphans()}
+              style={{
+                fontSize: '0.72rem',
+                padding: '0.35rem 0.55rem',
+                borderRadius: 6,
+                border: `1px solid ${panelBorder}`,
+                backgroundColor: redesignSurface.sunkenStrong,
+                color: headerColor,
+                cursor: selectedOrphanIdsToDelete.length > 0 ? 'pointer' : 'not-allowed',
+                opacity: selectedOrphanIdsToDelete.length > 0 ? 1 : 0.55,
+              }}
+            >
+              Supprimer la sélection (orphelins uniquement — {selectedOrphanIdsToDelete.length} nœud
+              {selectedOrphanIdsToDelete.length > 1 ? 's' : ''})
+            </button>
+          </InactiveAction>
         </div>
       ) : null}
 

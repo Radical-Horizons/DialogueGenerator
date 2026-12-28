@@ -59,3 +59,8 @@ export interface PutLayoutRequest {
 export interface PutLayoutResponse {
   revision: number
 }
+
+export interface CopySceneResponse {
+  documentId: string
+  title: string
+}

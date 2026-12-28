@@ -37,7 +37,7 @@ from api.utils.dialogue_read_access import require_dialogue_read
 from core.errors import AuthorFacingError
 from services.batch_export_service import batch_export_documents
 from services.configuration_service import ConfigurationService
-from services.dialogue_access import DialogueAccessDeniedError
+from services.dialogue_access import DialogueAccessDeniedError, refuse_sample_scene
 from services.document_id_validation import validate_document_id
 from services.document_persistence_service import DocumentPersistenceService
 from services.export_log_service import ExportLogService
@@ -66,8 +66,9 @@ def _require_dialogue_access(
     current_user: dict[str, object],
     config_service: ConfigurationService,
 ) -> None:
-    """Refuse toute lecture/export hors propriétaire ou administrateur."""
+    """Refuse toute lecture/export hors propriétaire ou administrateur, et l'exemple à tous."""
     try:
+        refuse_sample_scene(document_id)
         require_dialogue_read(document_id, persistence_service, current_user, config_service)
     except (DialogueAccessDeniedError, ValueError) as exc:
         raise HTTPException(
