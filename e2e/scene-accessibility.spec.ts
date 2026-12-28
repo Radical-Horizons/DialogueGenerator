@@ -318,7 +318,8 @@ test.describe('Fenêtres modales : clavier et audit', () => {
 
     await page.route('**/api/v1/gdd-notion-sync/config', async (route) => {
       const response = await route.fetch()
-      await route.fulfill({ response, json: { ...(await response.json()), token_configured: true } })
+      const body = await response.json()
+      await route.fulfill({ response, json: { ...body, config: { ...body.config, token_configured: true } } })
     })
     await page.route('**/api/v1/gdd-notion-sync/preview-database-row', (route) =>
       route.fulfill({
@@ -339,7 +340,7 @@ test.describe('Fenêtres modales : clavier et audit', () => {
       }),
     )
     await openPage(page, '/reglages?section=notion', (p) => p.getByRole('button', { name: 'Tester 1 ligne' }))
-    await page.getByRole('button', { name: 'Tester 1 ligne' }).first().click()
+    await page.getByRole('button', { name: 'Tester 1 ligne' }).first().click({ timeout: E2E_MS.ui })
     await expect(modal(page)).toContainText('Personnage A')
     await checkWindow(page, 'aperçu Notion', modal(page), /^Tester 1 ligne$/)
   })

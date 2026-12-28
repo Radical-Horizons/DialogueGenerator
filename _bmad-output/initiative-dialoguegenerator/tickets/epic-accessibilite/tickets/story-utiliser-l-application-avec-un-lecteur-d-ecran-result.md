@@ -47,6 +47,10 @@ Chemins relatifs à `frontend/src/`, sauf `e2e/`. Tout a été joué le 2026-12-
 
 Commandes finales : `lint:python`, `typecheck:python`, pytest `not slow` (5207 réussis, 1 ignoré), ESLint, `tsc`, Vitest (5471 réussis, 1 ignoré), `test:e2e:auth` (14), `test:e2e:pwa` (3), `check:bundle` (339,8 Ko pour 360). Specs scène jouées par groupes : une seule en échec au dernier passage, corrigée et rejouée (8 réussis). `scene-backup`, `scene-conflict`, `scene-context-drawer` et `scene-health` ont réussi avant les correctifs de relecture et ne sont pas rejouées en local : la CI les joue.
 
+`scene-accessibility` prend environ 2 min 40 à elle seule en CI.
+
+Correctif après le premier passage de la CI : le test « … confirmation, aperçu Notion » dépendait de la `NOTION_API_KEY` du poste, parce que la simulation posait `token_configured` à la racine et non dans `config`. Rejoué avec la clé vidée : échec sans le correctif, puis 18 réussis (`scene-accessibility` et `scene-announcements` entières). `playwright.config.ts` vide désormais cette clé avec le modèle factice, comme en CI.
+
 ## Parcours NVDA à faire par l'auteur
 
 L'écoute reste à faire. Prévoir une dizaine de minutes, dans Chrome, sur une scène de travail dupliquée. NVDA ajoute ses propres mots (« bouton », « titre niveau 2 ») autour des textes ci-dessous.
