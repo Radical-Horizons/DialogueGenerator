@@ -5,7 +5,7 @@ paths:
   - "frontend/src/store/slices/**"
   - "frontend/src/store/types/graphState.ts"
   - "frontend/src/store/persistence/**"
-  - "frontend/src/store/utils/{runGraphTransaction,fieldEditBurst,nodeTextField,dialogueOrigin,batchPlacement,saveGraphBeforeLeaving,renameMechanic}.ts"
+  - "frontend/src/store/utils/{runGraphTransaction,fieldEditBurst,nodeTextField,dialogueOrigin,batchPlacement,saveGraphBeforeLeaving,renameMechanic,sceneAccess}.ts"
   - "frontend/src/store/writeSlot/documentWrites.ts"
   - "frontend/src/hooks/{useDialogueLoader,useReactFlowHandlers}.ts"
   - "frontend/src/utils/graph{Choice,Connection,EdgeBuilders,Links,MechanicPatches,Node,Normalizers,Payload,SavePayload,TextPatches}*.ts"
@@ -49,6 +49,8 @@ paths:
   - Chargement / sauvegarde s'effectuent uniquement via `graphStore` → `api/documents.ts` (`PUT /documents/{id}`, révision optimiste). `/api/v1/unity-dialogues/graph/*` sert le reste (`validate`, `generate-node`) ; seul `expand-tree` y crée un document.
   - **Ne jamais créer** d'endpoints dédiés `/connections`, `/position`, `/batch-*` : toute persistance passe par le document entier (ADR-008).
   - La conversion Unity JSON ↔ React Flow reste confinée aux services backend (`GraphConversionService`) et aux schémas `api/schemas/graph.py`.
+
+- **Lecture seule** : toute écriture du store passe par `isSceneReadOnly` (`store/utils/sceneAccess.ts`), déjà lu par `runGraphTransaction`, `writeInFieldBurst`, `updateNodePosition`, undo et la pose d'une génération. Un geste nouveau hors de ces voies l'appelle, et l'écran le rend inactif avec sa raison.
 
 - **Undo/redo et auto-layout** :
   - L'historique undo/redo est géré via `undoSlice` (`undoStack` / `redoStack`, `_pushUndoSnapshot`, `undo`, `redo`) avec limite stricte à 50 snapshots.

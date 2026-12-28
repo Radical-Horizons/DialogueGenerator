@@ -69,7 +69,10 @@ par message, et une boîte à boutons resterait affichée dans ta session, sans 
 **2. Valider.** Après `bmad-agent-dev`, sans relancer ce qu'il vient de jouer au vert sur le même
 code :
 
-- `npm run test:premerge` vert (corrige et relance sinon) ;
+- T2 vert (corrige et relance sinon), en deux appels successifs qui tiennent chacun dans le délai de 10 min, au
+  lieu de `npm run test:premerge` d'un bloc :
+  `npm run lint:python && npm run typecheck:python && node scripts/pytest-tier.cjs fast --parts 8`,
+  puis `npm --prefix frontend run lint && npm --prefix frontend test` (lancés ensemble, Vitest passe de 6 à 12 min) ;
 - si `frontend/` a bougé : `npm --prefix frontend run typecheck` ;
 - si le changement se voit : preuve dans le navigateur intégré avec la configuration
   `dialogue-generator-dev-sans-llm`, avec captures, puis `npm run dev:stop`.
@@ -82,11 +85,12 @@ la story `in-progress` au lieu de `done` et note chaque lot restant, avec son co
 `_bmad-output/initiative-dialoguegenerator/deferred-work.md`. Commit,
 push, puis `gh pr create --base main`. **Ne fusionne pas**, la session parente vérifie et fusionne. N'attends pas la CI.
 
-La session parente surveille la CI et t'enverra les échecs à corriger. Après
-`gh pr create`, tu peux activer l'Auto-fix (`mcp__ccd_pr__get_status`, puis
-`mcp__ccd_pr__set_monitor` si `monitor.auto_fix` est faux) ; s'il est refusé, n'insiste pas
-et ne le signale pas comme un problème. Réveillée par un échec : corrige, pousse, et rends
-compte de nouveau avec la même première ligne.
+La session parente surveille la CI et t'enverra les échecs à corriger. Réveillée par un échec :
+corrige, pousse, et rends compte de nouveau avec la même première ligne.
+
+**Règles du dépôt.** Ne modifie ni `CLAUDE.md` ni `.claude/rules/`. Si la story rend une règle
+fausse ou incomplète, termine ton rapport par `RÈGLES :` avec, pour chacune, le fichier et le texte
+exact avant → après. Une phrase devenue fausse passe avant tout ajout.
 
 **4. Rendre compte.** La première ligne de ton dernier message est exactement l'une de
 (sans icône devant, même si le skill en demande une) :

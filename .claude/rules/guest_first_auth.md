@@ -35,14 +35,14 @@ cette méthode, jamais par `get_user_by_username` seul, et tout jeton de compte 
 incrémente la version ; `changePassword` (`frontend/src/api/auth.ts`) range le nouvel access token
 rendu par la réponse. Détail : `docs/guides/SECURITY.md`.
 
-## Invité : les scènes qu'on lui a ouvertes, rien d'autre (règle produit, 2026-12-26)
+## Invité : les scènes qu'on lui a ouvertes et la scène d'exemple, rien d'autre (règle produit, 2026-12-26)
 
 « L'invité doit surtout pouvoir voir quelques dialogues, c'est tout. » Le site ouvre une session
 invitée à **tout visiteur** : ce qu'un invité lit est public.
 
 **Une scène est fermée par défaut.** Son propriétaire ou l'administrateur l'ouvre (fenêtre de partage,
 `PUT /dialogues/{id}/guest-visibility`, inscrit à l'audit) : `dialogues_index.guest_visible`. Recréée
-ou revenue d'une sauvegarde, elle repart fermée. Aucune scène ouverte ⇒ accueil vide, sans repli.
+ou revenue d'une sauvegarde, elle repart fermée. Aucune scène ouverte ⇒ l'exemple seul.
 
 **Une seule autorité** : `DialogueAccess.capabilities` (`services/dialogue_access.py`). Tout ce qui
 rend à un invité une scène, une ligne, un titre ou un décompte passe par elle. `require_access` lève
@@ -51,7 +51,7 @@ pour lui `DialogueNotFoundError` : une scène fermée répond **mot pour mot** c
 **Deux listes blanches** (`api/authz.py`) : `deny_guest_by_default`, dépendance de toute
 l'application, répond 403 à un jeton invité hors de `GUEST_ALLOWED_READS` et `GUEST_ALLOWED_WRITES`.
 Une route ajoutée est fermée d'office. En ouvrir une = l'ajouter avec la raison, et vérifier qu'elle ne
-rend que ce que montrent les scènes ouvertes ; jamais retirer la garde.
+rend que ce que montrent les scènes ouvertes et l'exemple ; jamais retirer la garde.
 
 **Ce que porte une scène ouverte** : les trois vues, pas l'atelier.
 

@@ -184,11 +184,13 @@ demander (compte comme une correction). Cause hors de sa portée : le dire et s'
 - **Veille de CI** : dès qu'une PR passe `a-fusionner`, lancer `$B ci <n°> --attendre` avec
   Bash `run_in_background: true`, puis terminer le tour sans rien sonder. Sa fin te réveille,
   CI verte comme rouge : traiter alors les PR en attente, la plus ancienne d'abord. Jamais de
-  `gh pr checks --watch` ni d'attente au premier plan. Ne pas compter sur l'Auto-fix de la
-  session fille : son activation y est souvent refusée, car la demande ne vient pas de
-  l'utilisateur lui-même (vécu le 2026-12-03, PR #138).
-- **Échec de CI** : la veille te réveille ; si la session fille l'a déjà corrigé (Auto-fix),
-  reprendre à `verify` et relancer la veille ; sinon, correction.
+  `gh pr checks --watch` ni d'attente au premier plan. Pas d'Auto-fix dans la session fille : le
+  mode auto le refuse (PR #138, #285, #286).
+- **Échec de CI** : la veille te réveille ; correction.
+- **Règles à jour avant la story suivante** : montrer à l'utilisateur les lignes `RÈGLES` du rapport
+  avec la livraison, demander son accord avec la question de lancement, et les appliquer avant de
+  lancer. Vécu en 11.3 → 11.4 : la règle de Jouer, restée fausse, disait respect et influence « par
+  locuteur » ; la session a lu cette règle et son correctif en attente, puis écrit ces effets de travers.
 - **Une seule PR en attente sous la story en cours.** À la deuxième, s'arrêter.
 - Fusion refusée par les permissions : le dire tout de suite, sans chercher d'autre voie.
 
