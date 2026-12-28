@@ -167,8 +167,10 @@ export function SceneHomeSelectionBar({
         </button>
       </InactiveAction>
       <span style={{ position: 'relative', display: 'inline-flex', flex: 'none' }}>
+        {/* `aria-disabled` : habillage d'une action inactive, qu'un contrôle de contraste doit reconnaître. */}
         <span
           aria-hidden="true"
+          aria-disabled={addDisabled || undefined}
           style={{
             ...outlineButton(compact, addDisabled),
             ...(selectFocus ? { outline: `2px solid ${redesignFocus.ring}`, outlineOffset: 2 } : {}),

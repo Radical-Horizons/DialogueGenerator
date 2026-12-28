@@ -75,7 +75,7 @@ function ReadingTools({ focusActive, onToggleFocus }: { focusActive: boolean; on
           onClick={() => !atMin && step(-1)}
           style={{ ...readingButtonStyle(size), fontSize: '12px', opacity: atMin ? 0.4 : 1, cursor: atMin ? 'default' : 'pointer' }}
         >
-          A−
+          <span className="dg-glyph" data-glyph="A−" />
         </button>
         <button
           type="button"
@@ -84,7 +84,7 @@ function ReadingTools({ focusActive, onToggleFocus }: { focusActive: boolean; on
           onClick={() => !atMax && step(1)}
           style={{ ...readingButtonStyle(size), fontSize: '14px', opacity: atMax ? 0.4 : 1, cursor: atMax ? 'default' : 'pointer' }}
         >
-          A+
+          <span className="dg-glyph" data-glyph="A+" />
         </button>
       </div>
       <button

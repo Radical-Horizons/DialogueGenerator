@@ -88,7 +88,7 @@ const openResponse = (index: number) => {
   return view
 }
 const summaries = () => screen.getAllByTestId('response-link-summary').map((element) => element.textContent)
-const linkButton = (subject: string) => screen.getByRole('button', { name: `Relier ${subject} à…` })
+const linkButton = (subject: string) => screen.getByRole('button', { name: `Relier à… : ${subject}` })
 const unlinkButton = (subject: string) => screen.queryByRole('button', { name: `Délier ${subject}` })
 const search = () => screen.getByRole('combobox')
 const optionTexts = () => screen.getAllByRole('option').map((option) => option.textContent)
@@ -265,7 +265,7 @@ describe('suite d’une réplique sans réponse', () => {
     expect(docNode('node-a').nextNode).toBe('node-b')
     expect(state().undoStack).toHaveLength(1)
     expect(next()).toHaveTextContent('SUITE → La dispute')
-    expect(next()).toHaveAccessibleName('Suite de la réplique : La dispute')
+    expect(next()).toHaveAccessibleName('Suite : La dispute')
 
     fireEvent.click(unlinkButton('la suite')!)
     expect(docNode('node-a')).not.toHaveProperty('nextNode')
@@ -285,7 +285,7 @@ describe('suite d’une réplique sans réponse', () => {
     expect(linkButton('la suite')).toHaveFocus()
     // « Relier à… » est le dernier contrôle : TAB boucle sur le premier.
     await user.tab()
-    expect(screen.getByRole('button', { name: 'Fermer la suite de la réplique (ÉCHAP)' })).toHaveFocus()
+    expect(screen.getByRole('button', { name: 'Fermer la suite de la réplique, ÉCHAP' })).toHaveFocus()
 
     await user.click(linkButton('la suite'))
     await user.tab({ shift: true })

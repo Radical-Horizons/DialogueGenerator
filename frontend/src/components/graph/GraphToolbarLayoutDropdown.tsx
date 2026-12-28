@@ -47,7 +47,7 @@ export function GraphToolbarLayoutDropdown({
           onClick={() => setShowAutoLayoutDropdown((v) => !v)}
           style={graphToolbarTextEntryStyle({ disabled: reason !== null, active: showAutoLayoutDropdown })}
           title="Auto-layout (Dagre) — choisir la direction"
-          aria-label="Auto-layout (Dagre) — choisir la direction"
+          aria-label="Disposer : choisir la direction"
         >
           <span>Disposer</span>
           <span style={graphToolbarChevronStyle}>▾</span>

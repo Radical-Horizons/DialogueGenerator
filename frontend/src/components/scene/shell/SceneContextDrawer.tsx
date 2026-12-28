@@ -175,7 +175,7 @@ export function SceneContextDrawer({ onClose, returnFocusRef, inertRootRef }: Sc
             <button
               type="button"
               onClick={onClose}
-              aria-label="Fermer le tiroir"
+              aria-label="Fermer le tiroir, ÉCHAP"
               style={{
                 display: 'flex',
                 alignItems: 'center',

@@ -265,7 +265,7 @@ export function ScriptResponses({
                     type="button"
                     data-testid="script-intended-end"
                     {...chainStopProps}
-                    aria-label={`Terminer la scène sur la réponse ${num}`}
+                    aria-label={`Fin : terminer la scène sur la réponse ${num}`}
                     title={`Terminer la scène sur la réponse ${num}`}
                     onClick={(event) => {
                       event.stopPropagation()

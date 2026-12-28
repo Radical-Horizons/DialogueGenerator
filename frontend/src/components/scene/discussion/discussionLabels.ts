@@ -8,7 +8,7 @@ export const DISCUSSION_DRAWER_ID = 'discussion'
 export const DISCUSSION_LABELS = {
   kind: 'DISCUSSION · RÉPLIQUE',
   title: 'Pourquoi cette réplique ?',
-  close: 'Fermer le tiroir',
+  close: 'Fermer le tiroir, ÉCHAP',
   newDiscussion: 'Nouvelle discussion',
   why: 'Pourquoi ?',
   whyUnavailableTitle: 'POURQUOI ? INDISPONIBLE · AUCUNE GÉNÉRATION RATTACHÉE',

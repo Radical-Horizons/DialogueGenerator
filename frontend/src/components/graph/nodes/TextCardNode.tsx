@@ -155,6 +155,8 @@ export const TextCardNode = memo(function TextCardNode({
   const cardName = textCardName({ id, data })
   useLayoutEffect(() => {
     const wrapper = articleRef.current?.closest('.react-flow__node')
+    // React Flow pose `button`, dont un lecteur d'écran ne lit pas le contenu : ni la réplique, ni ses champs.
+    wrapper?.setAttribute('role', 'group')
     wrapper?.setAttribute('aria-describedby', CARD_KEYS_HELP_ID)
     wrapper?.setAttribute('aria-label', cardName)
   }, [cardName])

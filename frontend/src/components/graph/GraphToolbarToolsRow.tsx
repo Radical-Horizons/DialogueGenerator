@@ -51,7 +51,6 @@ export function GraphToolbarToolsRow(props: GraphToolbarToolsRowProps) {
           muted: true,
         })}
         title={SEARCH_BUTTON_TITLE}
-        aria-label="Rechercher"
       >
         Rech.
       </button>

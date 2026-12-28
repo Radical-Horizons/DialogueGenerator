@@ -90,7 +90,7 @@ test.describe('Graph — petit dialogue + export Unity', () => {
 
     const card = page.locator(`.react-flow__node[data-id="${NODE_A}"]`)
     await card.getByTestId('dialogue-choice-read').first().click()
-    await expect(card.getByRole('textbox', { name: 'Réponse 01' })).toBeFocused()
+    await expect(card.getByRole('textbox', { name: 'Réponse 1' })).toBeFocused()
     await page.keyboard.press('End')
     await page.keyboard.type(', tout de suite')
     await page.keyboard.press('Escape')

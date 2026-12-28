@@ -158,6 +158,11 @@ a:focus-visible,
   border-radius: 3px;
 }
 
+/** Signe d'un bouton que son nom lu ne reprend pas (« A− » : « Réduire le texte ») : dessiné, pas écrit. */
+.dg-glyph::before {
+  content: attr(data-glyph);
+}
+
 /** Lien « Aller au contenu » (story 14.4) : hors de la vue tant qu'il n'a pas le focus. */
 .dg-skip-link {
   position: fixed;

@@ -197,7 +197,7 @@ test.describe('Vue Script (story 20.6)', () => {
     await expect(page.getByRole('article', { name: 'Réplique La lame de Forgeron' })).toBeVisible({ timeout: E2E_MS.graphLoad })
 
     await opening.getByText('Au revoir.').click()
-    const field = opening.getByRole('textbox', { name: 'Réponse 02' })
+    const field = opening.getByRole('textbox', { name: 'Réponse 2' })
     await expect(field).toBeFocused()
     await expect(opening.getByText('EN ÉCRITURE')).toBeVisible()
     // Le clic dans le texte ne suit pas la réponse : la lame reste le bloc suivant.
@@ -391,7 +391,7 @@ test.describe('Vue Script (story 20.6)', () => {
     await expect(page.getByRole('article', { name: 'Réplique La lame de Forgeron' })).toBeVisible({ timeout: E2E_MS.graphLoad })
 
     await opening.getByRole('button', { name: '+ Réponse' }).click()
-    await expect(opening.getByRole('textbox', { name: 'Réponse 03' })).toBeFocused()
+    await expect(opening.getByRole('textbox', { name: 'Réponse 3' })).toBeFocused()
     await page.keyboard.type('Je reviendrai.')
     await page.keyboard.press('Escape')
     await expect(opening).toContainText('Je reviendrai.')

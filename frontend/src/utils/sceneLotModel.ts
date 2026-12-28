@@ -24,7 +24,7 @@ export const LOT_LABELS = {
   entry: 'Générer en lot',
   shortcut: 'CTRL+MAJ+↵',
   drawerAria: 'Génération en lot',
-  closeAria: 'Fermer le tiroir',
+  closeAria: 'Fermer le tiroir, ÉCHAP',
   escape: 'ÉCHAP',
 
   setupHeader: 'GÉNÉRATION EN LOT',

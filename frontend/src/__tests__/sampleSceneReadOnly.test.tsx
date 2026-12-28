@@ -156,7 +156,7 @@ describe('scène d’exemple, administrateur', () => {
     })
     for (const name of ['Nouveau nœud', 'Générer nœud', 'Export Unity', 'Prévisualiser export', 'Qualité LLM', 'Validation schéma'])
       expectInactive(screen.getByRole('menuitem', { name }), SAMPLE_READ_ONLY_REASON)
-    expectInactive(screen.getByRole('button', { name: /Auto-layout/ }), SAMPLE_READ_ONLY_REASON)
+    expectInactive(screen.getByRole('button', { name: /^Disposer/ }), SAMPLE_READ_ONLY_REASON)
     for (const name of ['Filtres', 'Simulation flow', 'Anti-slop IA', 'Preview scénario'])
       expect(screen.getByRole('menuitem', { name })).not.toHaveAttribute('aria-disabled', 'true')
     expect(screen.queryByRole('button', { name: /Annuler|Refaire|Rétablir/ })).toBeNull()

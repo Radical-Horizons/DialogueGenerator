@@ -210,7 +210,7 @@ describe('MechanicChips — puces et popover de la réponse (story 20.9 lot A)',
     )
     const add = row('c0').getByRole('button', { name: 'Ajouter une mécanique' })
     fireEvent.click(add)
-    fireEvent.click(within(popover()!).getByRole('button', { name: 'Fermer les mécaniques (ÉCHAP)' }))
+    fireEvent.click(within(popover()!).getByRole('button', { name: 'Fermer les mécaniques, ÉCHAP' }))
     expect(popover()).toBeNull()
     expect(add).toHaveFocus()
     fireEvent.click(add)
@@ -461,7 +461,7 @@ describe('MechanicChips — puces et popover de la réponse (story 20.9 lot A)',
     render(<Row choiceKey="c1" num="02" />)
     fireEvent.click(row('c1').getByRole('button', { name: 'Ajouter une mécanique' }))
     const dialog = popover()!
-    const first = within(dialog).getByRole('button', { name: 'Fermer les mécaniques (ÉCHAP)' })
+    const first = within(dialog).getByRole('button', { name: 'Fermer les mécaniques, ÉCHAP' })
     const last = within(dialog).getByRole('button', { name: 'Ajouter : Effets' })
     last.focus()
     expect(fireEvent.keyDown(last, { key: 'Tab' })).toBe(false)

@@ -5,7 +5,7 @@
  * `ModalFocusTrap` (`components/shared/`), qui s'appuie sur lui.
  */
 import { useEffect, useLayoutEffect, useRef, type RefObject } from 'react'
-import { returnFocus } from '../utils/returnFocus'
+import { isFocusFree, returnFocus } from '../utils/returnFocus'
 
 const FOCUSABLE =
   'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
@@ -110,9 +110,28 @@ export function useModalDrawer({
         first.focus()
       }
     }
+    // Le contrôle qui a le focus peut disparaître fenêtre ouverte (« Interrompre » à la fin du travail) :
+    // le focus reste dans la fenêtre au lieu de tomber sur la page.
+    let last: HTMLElement | null = null
+    const onFocusIn = (event: FocusEvent) => {
+      last = event.target instanceof HTMLElement && panelRef.current?.contains(event.target) ? event.target : null
+    }
+    if (document.activeElement instanceof HTMLElement && panelRef.current?.contains(document.activeElement)) last = document.activeElement
+    const observer = new MutationObserver(() => {
+      if (!last || last.isConnected) return
+      last = null
+      const panel = panelRef.current
+      if (!panel || !activeRef.current || !modal.isTop() || !isFocusFree()) return
+      panel.focus({ preventScroll: true })
+      if (isFocusFree()) focusableIn(panel)[0]?.focus({ preventScroll: true })
+    })
+    if (panelRef.current) observer.observe(panelRef.current, { childList: true, subtree: true })
+    document.addEventListener('focusin', onFocusIn)
     // Capture : ÉCHAP ne doit pas atteindre le graphe sous le tiroir.
     document.addEventListener('keydown', onKeyDown, true)
     return () => {
+      observer.disconnect()
+      document.removeEventListener('focusin', onFocusIn)
       document.removeEventListener('keydown', onKeyDown, true)
       modal.remove()
     }

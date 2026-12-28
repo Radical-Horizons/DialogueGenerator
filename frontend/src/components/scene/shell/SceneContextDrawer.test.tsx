@@ -476,7 +476,7 @@ describe('SceneContextDrawer (story 20.25, lot A)', () => {
   it('« ÉCHAP × » ferme aussi', async () => {
     render(<Harness />)
     const drawer = await openDrawer()
-    fireEvent.click(within(drawer).getByRole('button', { name: 'Fermer le tiroir' }))
+    fireEvent.click(within(drawer).getByRole('button', { name: 'Fermer le tiroir, ÉCHAP' }))
     expect(screen.queryByTestId('scene-context-drawer')).not.toBeInTheDocument()
     expect(screen.getByTestId('scene-context-count')).toHaveFocus()
   })
@@ -484,7 +484,7 @@ describe('SceneContextDrawer (story 20.25, lot A)', () => {
   it('TAB reste dans le tiroir', async () => {
     render(<Harness />)
     const drawer = await openDrawer()
-    const close = within(drawer).getByRole('button', { name: 'Fermer le tiroir' })
+    const close = within(drawer).getByRole('button', { name: 'Fermer le tiroir, ÉCHAP' })
     close.focus()
     fireEvent.keyDown(close, { key: 'Tab', shiftKey: true })
     expect(drawer.contains(document.activeElement)).toBe(true)
@@ -525,7 +525,7 @@ describe('SceneContextDrawer (story 20.25, lot A)', () => {
     opener.focus()
     fireEvent.click(opener)
     const modal = screen.getByTestId('context-rules-modal')
-    const close = within(modal).getByRole('button', { name: 'Fermer' })
+    const close = within(modal).getByRole('button', { name: 'Fermer, ÉCHAP' })
     close.focus()
     fireEvent.keyDown(close, { key: 'Tab', shiftKey: true })
     expect(modal.contains(document.activeElement)).toBe(true)

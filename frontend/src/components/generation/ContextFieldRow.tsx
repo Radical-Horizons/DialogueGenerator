@@ -135,6 +135,7 @@ export function ContextFieldRow({
           <InactiveAction reason={isLocked ? 'Champ essentiel (toujours sélectionné)' : null}>
             <input
               type="checkbox"
+              aria-label={node.label}
               checked={isSelected}
               onChange={(e) => {
                 e.stopPropagation()

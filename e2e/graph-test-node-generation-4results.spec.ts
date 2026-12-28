@@ -122,7 +122,7 @@ test.describe('Génération des issues d’un test - 4 résultats connectés (UI
     const edgesBeforeGen = await flowEdges.count()
 
     const start = page.locator('[data-testid="graph-editor"] .react-flow__node[data-id="START"]')
-    await start.getByRole('button', { name: 'Écrire les 4 issues de la réponse 01' }).click()
+    await start.getByRole('button', { name: 'À écrire : les 4 issues de la réponse 01' }).click()
 
     const slot = start.getByTestId('card-write-slot')
     await expect(slot).toContainText('4 ISSUES · RÉP. 01', { timeout: E2E_MS.ui })
@@ -191,7 +191,7 @@ test.describe('Génération des issues d’un test - 4 résultats connectés (UI
 
     await gotoSceneGraphAndWaitForDocument(page, fixtureId)
     const start = page.locator('[data-testid="graph-editor"] .react-flow__node[data-id="START"]')
-    await start.getByRole('button', { name: 'Écrire les 4 issues de la réponse 01' }).click()
+    await start.getByRole('button', { name: 'À écrire : les 4 issues de la réponse 01' }).click()
     const slot = start.getByTestId('card-write-slot')
     await expect(slot).toContainText('4 ISSUES · RÉP. 01', { timeout: E2E_MS.ui })
     await slot.getByTestId('write-slot-instructions').press('Control+Enter')
@@ -239,7 +239,7 @@ test.describe('Génération des issues d’un test - 4 résultats connectés (UI
     const start = page.locator('[data-testid="graph-editor"] .react-flow__node[data-id="START"]')
     await expect(start.getByTestId('text-card-to-write')).toHaveCount(3, { timeout: E2E_MS.graphField })
 
-    await start.getByRole('button', { name: 'Écrire l’issue Échec de la réponse 01' }).click()
+    await start.getByRole('button', { name: 'À écrire : l’issue Échec de la réponse 01' }).click()
     const slot = start.getByTestId('card-write-slot')
     await expect(slot).toContainText('ÉCHEC · RÉP. 01', { timeout: E2E_MS.ui })
     await slot.getByTestId('write-slot-instructions').fill('Il échoue de peu.')

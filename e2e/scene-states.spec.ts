@@ -68,7 +68,7 @@ test.describe('États transverses de la scène (story 20.10)', () => {
     await expect(field).toBeFocused()
     await page.keyboard.type('def')
 
-    const announce = page.getByTestId('scene-toast-region').getByRole('status')
+    const announce = page.getByTestId('scene-toast-region').getByTestId('scene-toast')
     await expect(announce).toContainText('SCÈNE MODIFIÉE AILLEURS', { timeout: E2E_MS.graphLoad })
     await expect(announce).toContainText('LES DEUX VERSIONS SONT RÉUNIES')
     await expect(page.getByTestId('scene-status-bar')).toContainText(/(^|[^ ])ENREGISTRÉ/, { timeout: E2E_MS.graphLoad })

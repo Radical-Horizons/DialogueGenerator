@@ -401,12 +401,12 @@ export function textCardLabel(node: Pick<Node, 'id' | 'data'>): string {
 
 /** Nom d'une carte lu par un lecteur d'écran quand elle prend le focus : son texte n'y est pas, il se lit dans les champs. */
 export function textCardName({ id, data }: Pick<Node, 'id' | 'data'>): string {
-  const { title, displayName, speaker, line, choices } = (data ?? {}) as Record<string, unknown>
+  const { title, speaker, line, choices } = (data ?? {}) as Record<string, unknown>
   const written = (value: unknown) => (typeof value === 'string' ? value.trim() : '')
   const count = Array.isArray(choices) ? choices.length : 0
   return [
     written(title) || (id === 'START' ? 'Ouverture' : 'Sans titre'),
-    written(displayName) || written(speaker) || 'Locuteur à préciser',
+    written(speaker) || 'Locuteur à préciser',
     ...(written(line) ? [] : ['réplique vide']),
     count === 0 ? 'aucune réponse' : `${count} ${count > 1 ? 'réponses' : 'réponse'}`,
   ].join(', ')

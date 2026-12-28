@@ -331,6 +331,13 @@ describe('clavier des fenêtres', () => {
     expect(modal()).not.toBeNull()
   })
 
+  it('validation finie : « Interrompre » disparaît avec le focus, qui reste dans la fenêtre', async () => {
+    const { rerender } = render(validation(true)(noop))
+    act(() => screen.getByRole('button', { name: /Interrompre|Annuler/ }).focus())
+    rerender(validation(false)(noop))
+    await waitFor(() => expect(modal()).toHaveFocus())
+  })
+
   it('synchro en cours : le focus va à la fenêtre, pas à « Pause »', async () => {
     await openWindow(progress)
     expect(modal()).toHaveFocus()

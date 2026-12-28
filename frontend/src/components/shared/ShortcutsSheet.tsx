@@ -53,7 +53,8 @@ export function ShortcutsSheet({ autoFocus = false }: Props) {
           width: '100%',
         }}
       />
-      <div style={{ maxHeight: '60vh', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 14 }}>
+      {/* Défile au clavier : la liste ne contient aucun contrôle. */}
+      <div role="group" aria-label="Liste des raccourcis" tabIndex={0} style={{ maxHeight: '60vh', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 14 }}>
         {groups.length === 0 ? (
           <p data-testid="shortcuts-empty" style={{ margin: 0, fontSize: '12px', color: redesignText.secondary }}>
             Aucun raccourci ne correspond à « {query.trim()} ».

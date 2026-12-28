@@ -377,7 +377,7 @@ describe('GraphEditor', () => {
     expect(within(modal).getByTestId('context-rules-editor')).toBeInTheDocument()
     // Le volet du graphe est masqué hors de la vue Graphe d'une scène.
     expect(screen.getByTestId('graph-editor')).not.toContainElement(modal)
-    fireEvent.click(within(modal).getByRole('button', { name: 'Fermer' }))
+    fireEvent.click(within(modal).getByRole('button', { name: 'Fermer, ÉCHAP' }))
     expect(setShowContextRulesModal).toHaveBeenCalledWith(false)
   })
 

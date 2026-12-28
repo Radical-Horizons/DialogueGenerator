@@ -1085,7 +1085,7 @@ describe('ScriptView — ajouter et supprimer une réponse dans le bloc (story 1
   it('« AUCUNE RÉPONSE » : « SUITE → » relie la suite, qui se lit aussitôt ; délier rend l’emplacement', async () => {
     await loadDoc({ ...DOC, nodes: [{ id: 'START', speaker: 'Grish', line: 'Seul.' }, DOC.nodes[3]] })
     renderScript()
-    const next = within(opening()).getByRole('button', { name: 'Suite de la réplique : à écrire' })
+    const next = within(opening()).getByRole('button', { name: 'Suite : à écrire' })
     expect(next).toHaveTextContent('SUITE → À ÉCRIRE')
     fireEvent.click(next)
     fireEvent.change(screen.getByRole('combobox'), { target: { value: 'node-b' } })
@@ -1095,7 +1095,7 @@ describe('ScriptView — ajouter et supprimer une réponse dans le bloc (story 1
     fireEvent.click(screen.getByRole('button', { name: 'Délier la suite' }))
     expect(docNodes().find((n) => n.id === 'START')!).not.toHaveProperty('nextNode')
     expect(blockIds()).toEqual(['START'])
-    expect(within(opening()).getByRole('button', { name: 'Suite de la réplique : à écrire' })).toBeInTheDocument()
+    expect(within(opening()).getByRole('button', { name: 'Suite : à écrire' })).toBeInTheDocument()
   })
 
   it('lecture seule : « AUCUNE RÉPONSE » sans bouton de suite', async () => {
@@ -1209,8 +1209,8 @@ describe('ScriptView — fin voulue (story 20.8 lot B)', () => {
   it('« ■ Fin » pose la fin : puce « ■ FIN » au lieu de « SUITE À ÉCRIRE », un CTRL+Z la retire', async () => {
     await loadDoc()
     renderScript()
-    expect(within(reached()).queryByRole('button', { name: 'Terminer la scène sur la réponse 02' })).toBeNull()
-    fireEvent.click(within(reached()).getByRole('button', { name: 'Terminer la scène sur la réponse 01' }))
+    expect(within(reached()).queryByRole('button', { name: 'Fin : terminer la scène sur la réponse 02' })).toBeNull()
+    fireEvent.click(within(reached()).getByRole('button', { name: 'Fin : terminer la scène sur la réponse 01' }))
     expect(docChoice('node-a', 0)).toMatchObject({ intendedEnd: true, targetNode: 'END' })
     expect(within(reached()).getByTestId('intended-end-chip')).toHaveTextContent('■ FIN')
     expect(within(reached()).queryByRole('button', { name: /Suivre la réponse 01 · / })).toBeNull()
@@ -1222,7 +1222,7 @@ describe('ScriptView — fin voulue (story 20.8 lot B)', () => {
   it('un clic sur « ■ FIN » retire la fin', async () => {
     await loadDoc()
     renderScript()
-    fireEvent.click(within(reached()).getByRole('button', { name: 'Terminer la scène sur la réponse 01' }))
+    fireEvent.click(within(reached()).getByRole('button', { name: 'Fin : terminer la scène sur la réponse 01' }))
     fireEvent.click(within(reached()).getByRole('button', { name: 'Retirer la fin de la réponse 01' }))
     expect(docChoice('node-a', 0).intendedEnd).toBeUndefined()
     expect(docChoice('node-a', 0).targetNode).toBe('END')
@@ -1236,7 +1236,7 @@ describe('ScriptView — fin voulue (story 20.8 lot B)', () => {
     await loadDoc(doc)
     renderScript()
     expect(within(reached()).getByTestId('intended-end-chip').tagName).toBe('SPAN')
-    expect(screen.queryByRole('button', { name: /Terminer la scène|Retirer la fin/ })).toBeNull()
+    expect(screen.queryByRole('button', { name: /terminer la scène|Retirer la fin/ })).toBeNull()
   })
 })
 
@@ -1275,7 +1275,7 @@ describe('ScriptView — chaîne de champs du bloc (story 18.9)', () => {
       'Ajouter une mécanique',
       'Supprimer la réponse 02',
       'Réponse 3',
-      'Terminer la scène sur la réponse 03',
+      'Fin : terminer la scène sur la réponse 03',
       'Supprimer la réponse 03',
     ])
     tab()

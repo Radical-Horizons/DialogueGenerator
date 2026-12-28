@@ -14,6 +14,7 @@ import { AccountMenu } from './AccountMenu'
 import { theme } from '../../theme'
 import { redesignAccent, redesignFont, redesignText } from '../../theme/redesignTokens'
 import { TOUCH_TARGET_MIN_PX } from '../../constants'
+import { visuallyHidden } from '../../theme/visuallyHidden'
 import { formatShortcut } from '../../utils/platformShortcut'
 
 /**
@@ -137,7 +138,6 @@ export function Header() {
           <button
             type="button"
             onClick={openPalette}
-            aria-label="Rechercher une action, un personnage, un lieu"
             className="dg-label-btn"
             style={{
               display: 'flex',
@@ -156,7 +156,11 @@ export function Header() {
             }}
           >
             <span aria-hidden>{formatShortcut('ctrl+k')}</span>
-            <span>Rechercher</span>
+            <span>
+              Rechercher
+              {/* Fait partie du nom lu : un `aria-label` ne contiendrait pas le libellé affiché, raccourci compris. */}
+              <span style={visuallyHidden}> une action, un personnage, un lieu</span>
+            </span>
           </button>
         </div>
       )}

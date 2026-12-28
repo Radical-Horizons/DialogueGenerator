@@ -311,7 +311,7 @@ describe('TextCardNode (stories 20.2, 20.7)', () => {
       const onClick = vi.fn()
       useGraphStore.setState({ documentId: 'forge' })
       renderCard(false, { ...baseData, choices: [{ text: 'Avant', targetNode: 'n2' }, ...tested().choices] }, { onClick })
-      const button = screen.getByRole('button', { name: 'Écrire les 4 issues de la réponse 02' })
+      const button = screen.getByRole('button', { name: 'À écrire : les 4 issues de la réponse 02' })
       expect(button.tagName).toBe('BUTTON')
       fireEvent.click(button)
       expect(useWriteSlotStore.getState().graphSlot).toMatchObject({
@@ -353,13 +353,13 @@ describe('TextCardNode (stories 20.2, 20.7)', () => {
       renderCard(false, data)
       expect(borders()).toEqual(['dashed', 'solid'])
       expect(screen.getAllByTestId('text-card-to-write')).toHaveLength(1)
-      expect(screen.getByRole('button', { name: 'Écrire la suite de la réponse 01' })).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: 'À écrire : la suite de la réponse 01' })).toBeInTheDocument()
     })
 
     it('palier lire, test sans issue écrite : le bouton annonce les 4 issues', () => {
       useGraphViewStore.setState({ zoomTier: 'read' })
       renderCard(false, tested())
-      expect(screen.getByRole('button', { name: 'Écrire les 4 issues de la réponse 01' })).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: 'À écrire : les 4 issues de la réponse 01' })).toBeInTheDocument()
     })
 
     describe.each(['write', 'read', 'situate'] as const)('ports au palier %s', (zoomTier) => {
@@ -1109,7 +1109,7 @@ describe('TextCardNode (stories 20.2, 20.7)', () => {
         ],
       })
       const { unmount } = renderStoreCard()
-      const next = screen.getByRole('button', { name: 'Suite de la réplique : à écrire' })
+      const next = screen.getByRole('button', { name: 'Suite : à écrire' })
       expect(next).toHaveTextContent('SUITE →')
       expect(next).toHaveAttribute('data-chain-stop')
       expect(next.tabIndex).toBe(-1)
@@ -1264,7 +1264,7 @@ describe('TextCardNode (stories 20.2, 20.7)', () => {
         undoStack: [],
         redoStack: [],
       })
-    const endButton = (num: string) => screen.queryByRole('button', { name: `Terminer la scène sur la réponse ${num}` })
+    const endButton = (num: string) => screen.queryByRole('button', { name: `Fin : terminer la scène sur la réponse ${num}` })
 
     beforeEach(() => useWriteSlotStore.getState().reset())
 
@@ -1324,7 +1324,7 @@ describe('TextCardNode (stories 20.2, 20.7)', () => {
       useGraphStore.setState({ documentId: 'forge' })
       setChoices([{ choiceId: 'c0', text: 'Forcer', test: 'Force:12', testSuccessNode: 'n3' }])
       renderStoreCard()
-      fireEvent.click(screen.getByRole('button', { name: 'Écrire l’issue Échec de la réponse 01' }))
+      fireEvent.click(screen.getByRole('button', { name: 'À écrire : l’issue Échec de la réponse 01' }))
       expect(useWriteSlotStore.getState().graphSlot).toEqual({
         dialogueId: 'forge',
         target: { parentNodeId: 'START', choiceIndex: 0, outcome: 'failure', speaker: baseData.speaker },
@@ -1337,7 +1337,7 @@ describe('TextCardNode (stories 20.2, 20.7)', () => {
       useGraphStore.setState({ documentId: 'forge' })
       setChoices([{ choiceId: 'c0', text: 'Forcer', test: 'Force:12' }])
       renderStoreCard()
-      fireEvent.click(screen.getByRole('button', { name: 'Écrire les 4 issues de la réponse 01' }))
+      fireEvent.click(screen.getByRole('button', { name: 'À écrire : les 4 issues de la réponse 01' }))
       expect(useWriteSlotStore.getState().graphSlot?.target).toMatchObject({ choiceIndex: 0, outcome: null })
       expect(screen.getByTestId('card-write-slot')).toHaveTextContent('4 ISSUES · RÉP. 01')
       act(() => useWriteSlotStore.getState().reset())
@@ -1431,7 +1431,7 @@ describe('TextCardNode (stories 20.2, 20.7)', () => {
       tab()
       expect(focused()).toHaveAccessibleName('Supprimer la réponse 01')
       tab()
-      expect(focused()).toHaveAccessibleName('Terminer la scène sur la réponse 01')
+      expect(focused()).toHaveAccessibleName('Fin : terminer la scène sur la réponse 01')
       tab()
       expect(focused()).toHaveAccessibleName('Réponse 2')
       expect(openedValue()).toBe('Deux')
@@ -1634,7 +1634,7 @@ describe('TextCardNode (stories 20.2, 20.7)', () => {
       expect(popover()).toBeNull()
       expect(add).toHaveFocus()
       expect(storeChoice(0).test).toBe('Raison+Artisanat:12')
-      expect(screen.getByRole('button', { name: 'Écrire les 4 issues de la réponse 01' })).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: 'À écrire : les 4 issues de la réponse 01' })).toBeInTheDocument()
       expect(useGraphStore.getState().selectedNodeIds).toEqual(['START'])
     })
 

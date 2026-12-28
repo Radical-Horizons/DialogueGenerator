@@ -173,7 +173,7 @@ async function focusCardAtFullZoom(page: Page, nodeId: string): Promise<Locator>
  * chevauchent ; rangées, chacune se vise sans toucher sa voisine.
  */
 async function layOutCards(page: Page): Promise<void> {
-  await page.getByRole('button', { name: 'Auto-layout (Dagre) — choisir la direction' }).click()
+  await page.getByRole('button', { name: 'Disposer : choisir la direction' }).click()
   await page.getByRole('listbox', { name: 'Direction du layout' }).getByRole('option', { name: 'De gauche à droite' }).click()
   await page.waitForTimeout(E2E_MS.viewSettle)
 }

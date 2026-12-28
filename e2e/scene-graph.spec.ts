@@ -236,7 +236,7 @@ test.describe('Graphe de la scène — cartes de texte (story 20.7)', () => {
     const response = () => card.getByTestId('dialogue-choice-read').nth(1)
 
     await response().click()
-    const field = card.getByRole('textbox', { name: 'Réponse 02' })
+    const field = card.getByRole('textbox', { name: 'Réponse 2' })
     await expect(field).toBeFocused()
     await expect(card.getByTestId('text-card-writing')).toHaveText('EN ÉCRITURE')
 
@@ -288,7 +288,7 @@ test.describe('Graphe de la scène — cartes de texte (story 20.7)', () => {
     }
 
     await card.getByRole('button', { name: '+ Réponse' }).click()
-    const field = card.getByRole('textbox', { name: 'Réponse 03' })
+    const field = card.getByRole('textbox', { name: 'Réponse 3' })
     await expect(field).toBeFocused()
     await page.keyboard.type('Je reviendrai.')
     await page.keyboard.press('Escape')
@@ -364,7 +364,7 @@ test.describe('Graphe de la scène — cartes de texte (story 20.7)', () => {
     await expect(cardOf('node-a')).toHaveClass(/selected/)
     await focusAtFullZoom(page, 'node-b')
     await cardOf('node-b').getByRole('button', { name: '+ Réponse' }).click()
-    await expect(cardOf('node-b').getByRole('textbox', { name: 'Réponse 02' })).toBeFocused()
+    await expect(cardOf('node-b').getByRole('textbox', { name: 'Réponse 2' })).toBeFocused()
     await page.keyboard.type('Je le prends.')
     await page.keyboard.press('Escape')
     await expect(cardOf('node-b').getByTestId('dialogue-choice-read').nth(1)).toHaveText('Je le prends.')
@@ -426,7 +426,7 @@ test.describe('Graphe de la scène — cartes de texte (story 20.7)', () => {
     await page.keyboard.press('Escape')
     await expect(popover).toHaveCount(0)
     await expect(add).toBeFocused()
-    await expect(card.getByRole('button', { name: 'Écrire les 4 issues de la réponse 01' })).toBeVisible()
+    await expect(card.getByRole('button', { name: 'À écrire : les 4 issues de la réponse 01' })).toBeVisible()
     // Dans le store, une réponse testée n'a pas de `targetNode`.
     const storeChoice = await page.evaluate(() => {
       const api = (window as unknown as {
@@ -855,7 +855,7 @@ test.describe('Graphe de la scène — cartes de texte (story 20.7)', () => {
       .poll(async () => Boolean((await serverLayout(request, id)).nodesLR?.START), { timeout: E2E_MS.graphLoad })
       .toBe(true)
 
-    await page.getByRole('button', { name: 'Auto-layout (Dagre) — choisir la direction' }).click()
+    await page.getByRole('button', { name: 'Disposer : choisir la direction' }).click()
     const listbox = page.getByRole('listbox', { name: 'Direction du layout' })
     await expect(listbox.getByRole('option', { name: 'De gauche à droite' })).toBeVisible()
     await expect(listbox.getByRole('option', { name: /^(TB|BT|RL) / })).toHaveCount(0)
@@ -879,7 +879,7 @@ test.describe('Graphe de la scène — cartes de texte (story 20.7)', () => {
     await expect(page.locator('.react-flow__node[data-id="START"] [data-card="text"]')).toBeVisible({
       timeout: E2E_MS.graphLoad,
     })
-    await page.getByRole('button', { name: 'Auto-layout (Dagre) — choisir la direction' }).click()
+    await page.getByRole('button', { name: 'Disposer : choisir la direction' }).click()
     await expect(
       page
         .getByRole('listbox', { name: 'Direction du layout' })

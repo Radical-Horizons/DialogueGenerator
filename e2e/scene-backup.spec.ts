@@ -144,7 +144,7 @@ test.describe('Sauvegardes des scènes', () => {
 
     const lines = async () => (await read(request)).document.nodes.map(({ line }) => line)
     await expect.poll(lines, { timeout: E2E_MS.documentLoad }).toEqual(['Vous voilà.', 'Écrit après la sauvegarde.'])
-    await expect(page.getByTestId('scene-toast-region').getByRole('status')).toContainText('RÉCUPÉRÉE D’UNE SAUVEGARDE')
+    await expect(page.getByTestId('scene-toast-region').getByTestId('scene-toast')).toContainText('RÉCUPÉRÉE D’UNE SAUVEGARDE')
     if (CAPTURES_DIR) await page.screenshot({ path: `${CAPTURES_DIR}/onglet.png` })
     expect((await versions(request)).map(({ origin }) => origin)).toContain('recovery')
   })

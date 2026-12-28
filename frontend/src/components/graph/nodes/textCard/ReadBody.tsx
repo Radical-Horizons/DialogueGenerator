@@ -113,7 +113,7 @@ export function ReadBody({ nodeId, data, readOnly }: { nodeId: string; data: Tex
                     nodeId={nodeId}
                     choiceIndex={index}
                     readOnly={readOnly}
-                    label={`Écrire ${toWriteName} de la réponse ${String(index + 1).padStart(2, '0')}`}
+                    what={`${toWriteName} de la réponse ${String(index + 1).padStart(2, '0')}`}
                   />
                 </span>
               )}

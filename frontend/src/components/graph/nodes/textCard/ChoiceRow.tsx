@@ -116,7 +116,7 @@ function IntendedEndButton({
       data-testid="text-card-intended-end"
       {...chainStopProps}
       tabIndex={-1}
-      aria-label={`Terminer la scène sur la réponse ${num}`}
+      aria-label={`Fin : terminer la scène sur la réponse ${num}`}
       title={`Terminer la scène sur la réponse ${num}`}
       onClick={() => setIntendedEnd(nodeId, choiceKey, true)}
       onKeyDown={stopPropagation}

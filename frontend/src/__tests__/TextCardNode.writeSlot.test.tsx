@@ -106,7 +106,7 @@ describe('TextCardNode — emplacement à écrire (story 20.11 lot B)', () => {
 
   it('« À ÉCRIRE » d’une réponse sans test : emplacement à droite, carte sélectionnée et écrite, pas de panneau', () => {
     renderCard()
-    fireEvent.click(screen.getByRole('button', { name: 'Écrire la suite de la réponse 01' }))
+    fireEvent.click(screen.getByRole('button', { name: 'À écrire : la suite de la réponse 01' }))
     expect(useGraphStore.getState().selectedNodeIds).toEqual(['START'])
     expect(screen.getByTestId('graph-node-content')).toHaveAttribute('data-tier', 'write')
     const slot = screen.getByTestId('card-write-slot')
@@ -117,7 +117,7 @@ describe('TextCardNode — emplacement à écrire (story 20.11 lot B)', () => {
 
   it('« 4 ISSUES · À ÉCRIRE » : emplacement de groupe, consigne commune, aucune frappe directe (lot D)', async () => {
     renderCard()
-    fireEvent.click(screen.getByRole('button', { name: 'Écrire les 4 issues de la réponse 02' }))
+    fireEvent.click(screen.getByRole('button', { name: 'À écrire : les 4 issues de la réponse 02' }))
     expect(useWriteSlotStore.getState().graphSlot).toMatchObject({
       dialogueId: SCENE,
       target: { parentNodeId: 'START', choiceIndex: 1, outcome: null },
@@ -132,7 +132,7 @@ describe('TextCardNode — emplacement à écrire (story 20.11 lot B)', () => {
 
   it('ÉCHAP au repos : l’emplacement se ferme, le focus revient à la carte', () => {
     renderCard()
-    fireEvent.click(screen.getByRole('button', { name: 'Écrire la suite de la réponse 01' }))
+    fireEvent.click(screen.getByRole('button', { name: 'À écrire : la suite de la réponse 01' }))
     fireEvent.keyDown(screen.getByTestId('write-slot-instructions'), { key: 'Escape' })
     expect(screen.queryByTestId('card-write-slot')).toBeNull()
     expect(useWriteSlotStore.getState().graphSlot).toBeNull()
@@ -141,7 +141,7 @@ describe('TextCardNode — emplacement à écrire (story 20.11 lot B)', () => {
 
   it('taper : réplique vide créée et reliée à la réponse, emplacement refermé, aucun appel', () => {
     renderCard()
-    fireEvent.click(screen.getByRole('button', { name: 'Écrire la suite de la réponse 01' }))
+    fireEvent.click(screen.getByRole('button', { name: 'À écrire : la suite de la réponse 01' }))
     fireEvent.click(screen.getByTestId('write-slot-type'))
     const choice = (useGraphStore.getState().nodes.find((n) => n.id === 'START')?.data?.choices as Array<{ targetNode?: string }>)[0]
     const created = useGraphStore.getState().nodes.find((n) => n.id === choice.targetNode)
@@ -219,8 +219,8 @@ describe('TextCardNode — emplacement à écrire (story 20.11 lot B)', () => {
   it('invité : « À ÉCRIRE » se lit, aucun emplacement', () => {
     useAuthStore.setState({ user: { id: 'g', username: 'guest', role: 'guest' } as never })
     renderCard()
-    expect(screen.queryByRole('button', { name: 'Écrire la suite de la réponse 01' })).toBeNull()
-    expect(screen.queryByRole('button', { name: 'Écrire les 4 issues de la réponse 02' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'À écrire : la suite de la réponse 01' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'À écrire : les 4 issues de la réponse 02' })).toBeNull()
     expect(screen.getAllByTestId('text-card-to-write').map((el) => el.tagName)).not.toContain('BUTTON')
     expect(screen.queryByTestId('card-write-slot')).toBeNull()
   })
@@ -248,7 +248,7 @@ describe('TextCardNode — emplacement à écrire (story 20.11 lot B)', () => {
 
   it('touches : la carte ne voit ni ENTRÉE ni flèches ni suppression, les raccourcis globaux passent', () => {
     renderCard()
-    fireEvent.click(screen.getByRole('button', { name: 'Écrire la suite de la réponse 01' }))
+    fireEvent.click(screen.getByRole('button', { name: 'À écrire : la suite de la réponse 01' }))
     const seen: string[] = []
     const listener = (event: KeyboardEvent) => seen.push(event.key)
     window.addEventListener('keydown', listener)
@@ -269,7 +269,7 @@ describe('TextCardNode — emplacement à écrire (story 20.11 lot B)', () => {
       nodes: [{ id: 'START', type: 'dialogueNode', position: { x: 100, y: 40 }, data }],
     })
     renderCard()
-    fireEvent.click(screen.getByRole('button', { name: 'Écrire la suite de la réponse 01' }))
+    fireEvent.click(screen.getByRole('button', { name: 'À écrire : la suite de la réponse 01' }))
     const child = slotChildPosition(useGraphStore.getState(), { parentNodeId: 'START', choiceIndex: 0 })
     expect(child).toBeDefined()
     const block = screen.getByTestId('card-write-slots')
