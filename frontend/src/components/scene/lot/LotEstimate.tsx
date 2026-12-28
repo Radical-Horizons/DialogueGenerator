@@ -100,7 +100,7 @@ export function LotEstimate() {
       </p>
       {launchError &&
         (launchError.budgetQuota !== undefined ? (
-          <BudgetReachedNotice quota={launchError.budgetQuota} />
+          <BudgetReachedNotice quota={launchError.budgetQuota} announced />
         ) : (
           <p role="alert" data-testid="lot-launch-error" style={{ margin: 0, fontSize: '12px', lineHeight: 1.5, color: redesignState.error }}>
             {launchError.message}

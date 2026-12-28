@@ -7,6 +7,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react
 import { createPortal } from 'react-dom'
 import { theme } from '../../theme'
 import { redesignShadow } from '../../theme/redesignTokens'
+import { returnFocus } from '../../utils/returnFocus'
 import { layer } from '../../theme/layers'
 
 const POS_PREFIX = 'graph-tool-float-pos:'
@@ -136,6 +137,8 @@ export function GraphToolFloatingShell({
     window.addEventListener('resize', onResize)
     return () => window.removeEventListener('resize', onResize)
   }, [clampNow])
+
+  useEffect(() => () => returnFocus(null), [])
 
   const dragState = useRef<{
     startX: number

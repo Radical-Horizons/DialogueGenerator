@@ -5,6 +5,7 @@
  * `ModalFocusTrap` (`components/shared/`), qui s'appuie sur lui.
  */
 import { useEffect, useLayoutEffect, useRef, type RefObject } from 'react'
+import { returnFocus } from '../utils/returnFocus'
 
 const FOCUSABLE =
   'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
@@ -74,7 +75,7 @@ export function useModalDrawer({
       if (inertRoot && !wasInert) inertRoot.removeAttribute('inert')
       const current = document.activeElement
       if (!current || current === document.body || !current.isConnected || panel?.contains(current)) {
-        returnTo?.focus()
+        returnFocus(returnTo)
       }
     }
   }, [panelRef, returnFocusRef, inertRootRef, initialFocus])

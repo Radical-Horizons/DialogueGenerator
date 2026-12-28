@@ -88,7 +88,7 @@ export function SettingsModelsSection({
         <PromptsTab />
       </SettingsBlock>
       <SettingsBlock id="usage" title={HELP_TERMS.settingsUsage.name} hint={HELP_TERMS.settingsUsage.definition}>
-        <UsageDashboard />
+        <UsageDashboard embedded />
       </SettingsBlock>
       <SettingsBlock id="logs" title={HELP_TERMS.settingsLogs.name} hint={HELP_TERMS.settingsLogs.definition}>
         <GenerationLogs />

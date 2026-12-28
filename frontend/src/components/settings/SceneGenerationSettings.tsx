@@ -377,7 +377,7 @@ export function SceneGenerationSettings({
           />
         </div>
         {errors.maxChoices ? (
-          <div id="scene-max-choices-error" role="alert" style={errorStyle}>
+          <div id="scene-max-choices-error" style={errorStyle}>
             {errors.maxChoices}
           </div>
         ) : (
@@ -404,7 +404,7 @@ export function SceneGenerationSettings({
           style={numberStyle(errors.maxCompletionTokens !== undefined)}
         />
         {errors.maxCompletionTokens ? (
-          <div id="scene-max-tokens-error" role="alert" style={errorStyle}>
+          <div id="scene-max-tokens-error" style={errorStyle}>
             {errors.maxCompletionTokens}
           </div>
         ) : (

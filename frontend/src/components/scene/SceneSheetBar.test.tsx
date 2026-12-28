@@ -84,7 +84,7 @@ describe('SceneSheetBar', () => {
 
     const summary = screen.getByTestId('scene-sheet-summary')
     // Board `Main` : titre serif de 30 px sur sa ligne, avec états et dépliage.
-    expect(screen.getByRole('heading', { level: 1, name: 'Rencontre avec le forgeron' })).toHaveStyle({ fontSize: '30px' })
+    expect(screen.getByRole('heading', { level: 2, name: 'Rencontre avec le forgeron' })).toHaveStyle({ fontSize: '30px' })
     // Story 20.10 : la distribution en puces (initiales, nom, rôle), plus de « face à ».
     const chips = within(summary).getAllByTestId('scene-sheet-chip')
     expect(chips.map((chip) => chip.textContent)).toEqual(["GTGrish T'vokPNJ", 'URUresaïrPJ'])
@@ -117,7 +117,7 @@ describe('SceneSheetBar', () => {
       expect(within(sheet).getByRole('button')).toHaveTextContent('1 à vérifier ▾')
 
       act(() => viewport.setWidth(820))
-      expect(within(sheet).getByRole('heading', { level: 1 })).toHaveTextContent('Rencontre avec le forgeron')
+      expect(within(sheet).getByRole('heading', { level: 2 })).toHaveTextContent('Rencontre avec le forgeron')
     } finally {
       viewport.restore()
     }
@@ -237,7 +237,7 @@ describe('SceneSheetBar', () => {
     expect(section.style.background).toContain('linear-gradient(90deg')
     expect(section.style.background).toContain('var(--dg-ambiance-braise-wash)')
     // Aucun texte teinté : titre, noms et brief gardent leurs couleurs.
-    expect(screen.getByRole('heading', { level: 1 }).style.color).toBe('var(--dg-text-strong)')
+    expect(screen.getByRole('heading', { level: 2 }).style.color).toBe('var(--dg-text-strong)')
   })
 
   it('Ambiance Réduite (lot A) : comme Pleine ; teinte tirée du nom du lieu sans choix', () => {
@@ -302,7 +302,7 @@ describe('SceneSheetBar', () => {
     render(<SceneSheetBar />, { wrapper: AppProviders })
     expect(screen.getByText('Nouvelle scène · chaque champ s’écrit sur place')).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: /replier la fiche/ }))
-    expect(screen.getByRole('heading', { level: 1 })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 2 })).toBeInTheDocument()
     expect(screen.getByText('Nouvelle scène · chaque champ s’écrit sur place')).toBeInTheDocument()
   })
 

@@ -94,7 +94,6 @@ export function OptionsNav({ nodeId, reply, variant }: { nodeId: string; reply: 
       </button>
       <span
         data-testid="reply-options-counter"
-        aria-live="polite"
         style={{
           ...monoText(card ? 10.5 : 10, card ? '0.04em' : '0.08em'),
           minWidth: card ? 34 : 108,

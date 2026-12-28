@@ -29,6 +29,8 @@ export function createLotRuntime() {
     handled: new Set<string>(),
     /** Lots dont l'état d'avant la première pose est déjà gardé (10.5) : un lot repris ne le refait pas. */
     versionKept: new Map<string, boolean>(),
+    /** Lot en cours dont la fin n'est pas encore annoncée. */
+    runningJobId: null as string | null,
     /** Les poses se suivent, jamais deux à la fois. */
     applyChain: Promise.resolve(),
     /** À appeler une fois le lot dans le store, jamais avant : les générations retenues partent aussitôt. */
@@ -46,6 +48,7 @@ export function createLotRuntime() {
       this.previewSeq += 1
       this.followSeq += 1
       this.launchSeq += 1
+      this.runningJobId = null
     },
     reset(): void {
       this.leaveScene()

@@ -1,4 +1,6 @@
 /** Toasts affichés et gestes pour en montrer ; rendus par `components/shared/Toast.tsx` et `SceneToastRegion`. */
+import { announce } from './announcerStore'
+
 export type ToastType = 'success' | 'error' | 'info' | 'warning'
 
 export interface ToastAction {
@@ -27,6 +29,8 @@ export interface ToastOptions {
   mono?: boolean
   /** Barre de décompte de 2 px sur la durée du toast (board `Gestes` n° 02). */
   countdown?: boolean
+  /** L'événement a déjà son annonce (échec d'enregistrement) : le toast se voit, il n'est pas lu en plus. */
+  silent?: boolean
 }
 
 export interface Toast {
@@ -48,6 +52,8 @@ export function toastDurationMs(toast: Pick<Toast, 'type' | 'duration'>): number
 }
 
 let toastIdCounter = 0
+
+const SPOKEN_PREFIX: Partial<Record<ToastType, string>> = { error: 'Erreur : ', warning: 'Avertissement : ' }
 
 class ToastManager {
   private listeners: Set<(toasts: Toast[]) => void> = new Set()
@@ -98,6 +104,7 @@ class ToastManager {
     actions?: ToastAction[],
     options?: ToastOptions,
   ) {
+    if (!options?.silent) announce(`${SPOKEN_PREFIX[type] ?? ''}${message}`, 'toast', { urgent: type === 'error' })
     const placement = options?.placement && this.sceneRegions > 0 ? options.placement : undefined
     if (!actions || actions.length === 0) {
       const existingToast = this.toasts.find(

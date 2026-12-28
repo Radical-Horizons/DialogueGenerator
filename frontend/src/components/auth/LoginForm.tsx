@@ -71,7 +71,7 @@ export function LoginForm() {
 
   return (
     <form onSubmit={handleSubmit} style={{ maxWidth: '400px', margin: '0 auto' }}>
-      <h2 style={{ color: theme.text.primary }}>Connexion</h2>
+      <h1 style={{ margin: '0.83em 0', fontSize: '1.5em', lineHeight: 'inherit', color: theme.text.primary }}>Connexion</h1>
       {(error || bootError) && (
         <div style={{ color: theme.state.error.color, marginBottom: '1rem' }}>
           {error || bootError}

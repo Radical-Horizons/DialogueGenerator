@@ -237,8 +237,8 @@ export const GraphCanvas = memo(function GraphCanvas({ hidden = false }: GraphCa
     >
       <CanvasViewFraming hidden={hidden} />
       <p id={CARD_KEYS_HELP_ID} hidden>
-        {canWrite ? 'ENTRÉE : écrire la réplique' : 'ENTRÉE : sélectionner la carte'}. TAB : carte suivante. Flèches : déplacer
-        la vue.
+        {canWrite ? 'ENTRÉE : écrire la réplique' : 'ENTRÉE : sélectionner la carte'}. TAB : carte suivante. MAJ+TAB : carte
+        précédente. ÉCHAP : désélectionner. Flèches : déplacer la vue.
       </p>
       <TextCardCanvasEffects gestureRef={zoomTierHandlers.gestureRef} />
       <TextCardCanvasHiddenContext.Provider value={hidden}>

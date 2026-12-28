@@ -7,15 +7,12 @@ import { useNodePrompt } from '../../hooks/useNodePrompt'
 import { useGraphStore } from '../../store/graphStore'
 import { useGraphViewStore } from '../../store/graphViewStore'
 import { openDialogueId } from '../../store/utils/dialogueOrigin'
-import { focusSceneFallback } from '../scene/focusSceneFallback'
 import { PromptViewerModal } from './PromptViewerModal'
 
 const close = () => useGraphViewStore.getState().closePromptViewer()
 
 function OpenPromptViewer({ nodeId }: { nodeId: string }) {
   const prompt = useNodePrompt(nodeId)
-  // Ouverte depuis le menu d'une carte, elle n'a plus d'ouvreur : le menu s'est refermé.
-  useEffect(() => () => queueMicrotask(focusSceneFallback), [])
   return <PromptViewerModal {...prompt} onClose={close} />
 }
 

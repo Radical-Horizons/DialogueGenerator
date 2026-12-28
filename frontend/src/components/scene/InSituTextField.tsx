@@ -193,7 +193,12 @@ export function InSituTextField({
   }
 
   const view = rewriteView(rewrite, value)
-  const hasVisibleText = visibleDialogueBlocks(parseDialogueLine(view.text)).length > 0
+  const visibleText = visibleDialogueBlocks(parseDialogueLine(view.text))
+    .map(({ text }) => text)
+    .join(' ')
+    .replace(/\s+/g, ' ')
+  /** Le nom d'un bouton remplace son contenu : sans le texte, un lecteur d'écran ne lirait que « Entrée pour écrire ». */
+  const readName = `${label} : ${visibleText || readPlaceholder}, Entrée pour écrire`
   const boxStyle = variantStyle[variant]
   const readClamp = READ_LINE_CLAMP[variant]
   const readClassName = [IN_SITU_READ_CLASS, readOnly ? null : 'nodrag nopan', readScrollable ? 'nowheel' : null]
@@ -250,7 +255,7 @@ export function InSituTextField({
           {...field.readProps}
           data-testid={`${testIdPrefix}-read`}
           className={readClassName}
-          aria-label={readOnly ? undefined : `${label}, Entrée pour écrire`}
+          aria-label={readOnly ? undefined : readName}
           aria-describedby={describedBy}
           onClick={(event) => {
             // Même sans ouvrir (MAJ+clic qui sélectionne) : tant que le pied est là, ÉCHAP et CTRL+Z sont à lui.
@@ -267,7 +272,7 @@ export function InSituTextField({
             ...(readClamp !== undefined ? clampStyle(readClamp) : null),
           }}
         >
-          {hasVisibleText ? (
+          {visibleText ? (
             <DialogueLineText
               text={view.text}
               narrationStyle={variant === 'script' ? scriptNarrationStyle : undefined}

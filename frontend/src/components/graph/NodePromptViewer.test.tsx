@@ -3,6 +3,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { ReactFlowProvider } from 'reactflow'
 import { GraphCanvas } from './GraphCanvas'
+import { registerFocusFallback } from '../../utils/returnFocus'
+import { focusSelectedCard } from './focusSelectedCard'
 import { NodePromptViewer } from './NodePromptViewer'
 import { getNodePrompt } from '../../api/graph'
 import { useGraphStore } from '../../store/graphStore'
@@ -32,12 +34,15 @@ describe('NodePromptViewer', () => {
   it('rien tant qu’on ne le demande pas ; puis le prompt ; ÉCHAP ferme et rend le focus à la carte', async () => {
     render(
       <>
-        <div className="react-flow__node" data-id="START" tabIndex={0} />
+        <div data-testid="scene-graph-pane">
+          <div className="react-flow__node" data-id="START" tabIndex={0} />
+        </div>
         <NodePromptViewer />
       </>,
     )
     expect(screen.queryByRole('dialog')).toBeNull()
     expect(getNodePrompt).not.toHaveBeenCalled()
+    const unregister = registerFocusFallback(focusSelectedCard)
     act(() => useGraphViewStore.getState().openPromptViewer('START'))
     expect(await screen.findByText('Prompt entier')).toBeInTheDocument()
     expect(screen.getAllByRole('dialog')).toHaveLength(1)
@@ -45,6 +50,7 @@ describe('NodePromptViewer', () => {
     expect(screen.queryByRole('dialog')).toBeNull()
     expect(opened()).toBeNull()
     await waitFor(() => expect(document.querySelector('.react-flow__node')).toHaveFocus())
+    unregister()
   })
 
   it('par-dessus le graphe : ni SUPPR, ni RETOUR ARRIÈRE, ni raccourci n’atteignent la carte sélectionnée', async () => {

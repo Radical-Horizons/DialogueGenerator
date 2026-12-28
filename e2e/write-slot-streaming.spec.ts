@@ -173,7 +173,6 @@ test.describe('Génération — streaming dans l’emplacement à écrire', () =
     // Le brouillon arrive progressivement (un événement par réponse), avant `complete`.
     await expect(slot.getByTestId('write-slot-draft')).toContainText(SECOND_DRAFT, { timeout: E2E_MS.graphField })
     await expect(slot.getByTestId('write-slot-caret')).toBeVisible()
-    await expect(slot.getByTestId('write-slot-live')).toHaveText('EN ÉCRITURE')
     await expect(slot.getByTestId('write-slot-received')).toContainText('20')
     await expect(slot.getByTestId('write-slot-interrupt')).toBeVisible()
 

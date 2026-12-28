@@ -1,6 +1,6 @@
 /**
  * Story 18.4 : CTRL+Z / CTRL+Y dans un champ du graphe passent par l'undo du store, jamais par
- * l'undo natif du DOM ; l'opération est annoncée dans la région `status`.
+ * l'undo natif du DOM ; l'opération est annoncée par la zone d'annonce unique (`Announcer`).
  * Store réel ; les raccourcis sont enregistrés comme dans `useGraphToolbar`.
  */
 import { describe, it, expect, beforeEach } from 'vitest'
@@ -11,9 +11,11 @@ import { DialogueChoiceField } from '../components/scene/DialogueChoiceField'
 import { DialogueLineField } from '../components/scene/DialogueLineField'
 import { DialogueSpeakerField } from '../components/scene/DialogueSpeakerField'
 import { DialogueTitleField } from '../components/scene/DialogueTitleField'
+import { Announcer } from '../components/shared/Announcer'
 import { GraphHistoryAnnouncer } from '../components/graph/GraphHistoryAnnouncer'
 import { useGraphStore } from '../store/graphStore'
 import { openScene } from '../testFixtures/openScene'
+import { useAnnouncerStore } from '../store/announcerStore'
 import { useAuthStore } from '../store/authStore'
 import { useKeyboardShortcuts } from '../hooks/useKeyboardShortcuts'
 import { graphUndoRedoShortcuts } from '../hooks/useGraphToolbar'
@@ -25,6 +27,7 @@ function UndoShortcuts({ children, loading = false }: { children: ReactNode; loa
     <>
       {children}
       <GraphHistoryAnnouncer />
+      <Announcer />
     </>
   )
 }
@@ -38,12 +41,13 @@ function dialogueNode(id: string, line: string): Node {
   }
 }
 
-const announcement = () => screen.getByRole('status').textContent
+const announcement = () => screen.getByTestId('announcer').lastElementChild?.textContent
 /** `fireEvent` rend `false` quand l'action par défaut (l'undo natif) a été empêchée. */
 const ctrl = (el: HTMLElement, key: string, shiftKey = false) =>
   fireEvent.keyDown(el, { key, ctrlKey: true, shiftKey })
 
 beforeEach(() => {
+  useAnnouncerStore.setState({ announcements: [] })
   useGraphStore.getState().resetGraph()
   openScene({
     nodes: [dialogueNode('START', 'Bonjour')],

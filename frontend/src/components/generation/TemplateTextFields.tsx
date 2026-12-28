@@ -32,7 +32,6 @@ export function TemplateTextFields({ draft, editor }: { draft: TemplateDraft; ed
           <div
             id="template-edit-name-error"
             data-testid="template-edit-name-error"
-            role="alert"
             style={{ marginTop: '0.35rem', fontSize: `${chrome.labelFontRem}rem`, color: theme.state.error.color }}
           >
             {TEMPLATE_NAME_REQUIRED}

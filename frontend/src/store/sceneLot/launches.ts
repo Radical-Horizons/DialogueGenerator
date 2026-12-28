@@ -10,6 +10,7 @@ import {
 import { failureMessage, getErrorMessage, readApiError } from '../../types/errors'
 import { isBudgetReached, isQuotaExceededError } from '../../utils/budgetReached'
 import { lotPhase } from '../../utils/sceneLotModel'
+import { announceLotEnd, announceLotFailure } from './announcements'
 import type { Following } from './following'
 import { generationBody } from './request'
 import type { LotClaim, LotRuntime } from './runtime'
@@ -40,7 +41,9 @@ export function createLaunches(
   const reportLaunchError = async (error: unknown, dialogueId: string): Promise<void> => {
     const isHere = () => getState().dialogueId === dialogueId
     const show = (launchError: LotLaunchError) => {
-      if (isHere()) setState({ launchError })
+      if (!isHere()) return
+      setState({ launchError })
+      announceLotFailure(launchError.message)
     }
     if (!isHere()) return
     const refusal = readApiError(error)
@@ -66,6 +69,13 @@ export function createLaunches(
     }
     show({ message })
     if (refusal.status === 422) void getState().refreshPreview()
+  }
+
+  const reportFailure = (what: string, error: unknown, dialogueId: string | null): void => {
+    if (getState().dialogueId !== dialogueId) return
+    const pollError = failureMessage(what, error)
+    setState({ pollError })
+    announceLotFailure(pollError)
   }
 
   /** `awaited` : suites que ce départ va écrire ; `slots` : toutes celles du lot. */
@@ -112,9 +122,11 @@ export function createLaunches(
       if (!job || lotPhase(job) !== 'running') return
       try {
         const cancelled = await cancelSceneLot(job.job_id)
-        if (getState().dialogueId === dialogueId) setState({ job: cancelled })
+        if (getState().dialogueId !== dialogueId) return
+        setState({ job: cancelled })
+        announceLotEnd(runtime, cancelled)
       } catch (error) {
-        if (getState().dialogueId === dialogueId) setState({ pollError: failureMessage('Lot non interrompu', error) })
+        reportFailure('Lot non interrompu', error, dialogueId)
       }
     },
 
@@ -129,7 +141,7 @@ export function createLaunches(
         setState({ job: null, pollError: null, launchError: null, ...emptyReview() })
         void getState().refreshPreview()
       } catch (error) {
-        if (getState().dialogueId === dialogueId) setState({ pollError: failureMessage('Lot non abandonné', error) })
+        reportFailure('Lot non abandonné', error, dialogueId)
       }
     },
   }

@@ -2,6 +2,7 @@
  * Région de toasts de la scène (story 20.10) : centrée en bas de la surface d'écriture, au-dessus
  * de la barre d'état (boards `Etats` 04 et `Gestes` 02). Elle reçoit les toasts demandés avec
  * `placement: 'scene'` tant qu'elle est montée ; sans elle, ils vont au conteneur global.
+ * Leur lecture par un lecteur d'écran part de `toastManager.show` (`announcerStore`).
  */
 import { useCallback, useEffect, useState, type CSSProperties } from 'react'
 import { layer } from '../../../theme/layers'
@@ -36,7 +37,7 @@ const toastStyle: CSSProperties = {
 function MonoAnnouncement({ toast }: { toast: Toast }) {
   const [first, ...rest] = toast.message.split('\n')
   return (
-    <div role="status" data-testid="scene-toast" style={{ ...toastStyle, gap: 11, padding: '9px 14px' }}>
+    <div data-testid="scene-toast" style={{ ...toastStyle, gap: 11, padding: '9px 14px' }}>
       <span
         aria-hidden="true"
         style={{ flex: 'none', width: 6, height: 6, borderRadius: 99, background: redesignAccent.base }}
@@ -70,7 +71,6 @@ function MessageToast({ toast, onRemove }: { toast: Toast; onRemove: (id: string
   const phone = useScenePhone()
   return (
     <div
-      role="status"
       data-testid="scene-toast"
       style={{
         ...toastStyle,

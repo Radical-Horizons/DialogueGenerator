@@ -296,17 +296,17 @@ describe('GraphEditor Jump to Node (Story 2.8)', () => {
       )
     }
     render(React.createElement(MockEditor))
-    expect(screen.queryByRole('dialog', { name: /Jump to node/i })).not.toBeInTheDocument()
+    expect(screen.queryByRole('dialog', { name: 'Aller à un nœud' })).not.toBeInTheDocument()
     act(() => {
       window.dispatchEvent(new KeyboardEvent('keydown', { key: 'j', ctrlKey: true, bubbles: true }))
     })
     await waitFor(() => {
-      expect(screen.getByRole('dialog', { name: /Jump to node/i })).toBeInTheDocument()
+      expect(screen.getByRole('dialog', { name: 'Aller à un nœud' })).toBeInTheDocument()
     })
-    const input = screen.getByRole('textbox', { name: /Jump to node/i })
+    const input = screen.getByRole('combobox', { name: 'ID ou nom du nœud' })
     fireEvent.keyDown(input, { key: 'Escape' })
     await waitFor(() => {
-      expect(screen.queryByRole('dialog', { name: /Jump to node/i })).not.toBeInTheDocument()
+      expect(screen.queryByRole('dialog', { name: 'Aller à un nœud' })).not.toBeInTheDocument()
     })
   })
 })

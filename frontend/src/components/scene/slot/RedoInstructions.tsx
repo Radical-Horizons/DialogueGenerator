@@ -48,7 +48,6 @@ export function RedoRefusal({ state }: { state: RedoInstructionsState }) {
   if (!state.refusal) return null
   return (
     <p
-      role="status"
       data-testid="redo-refusal"
       style={{ margin: 0, fontSize: '12.5px', lineHeight: 1.5, color: redesignText.secondary }}
     >

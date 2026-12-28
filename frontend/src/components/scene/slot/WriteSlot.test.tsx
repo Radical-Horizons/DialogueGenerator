@@ -115,6 +115,9 @@ function stubAction<K extends keyof typeof ACTIONS>(name: K, fn: ReturnType<type
 const consigne = () => screen.getByTestId('write-slot-instructions')
 const generateButton = () => screen.getByTestId('write-slot-generate')
 
+/** Début, fin et échec s'annoncent par `announcerStore` : une zone ici les lirait deux fois. */
+const expectSilent = () => expect(document.querySelector('[aria-live], [role="status"], [role="alert"]')).toBeNull()
+
 describe('WriteSlot (story 20.11 lot B)', () => {
   beforeEach(() => {
     useWriteSlotStore.getState().reset()
@@ -230,11 +233,7 @@ describe('WriteSlot (story 20.11 lot B)', () => {
   it('EN ÉCRITURE : réplique reçue et curseur, reçus et coût engagé, pas de TRACE avant la trace', () => {
     setGeneration({ draft: { title: '', line: 'Ah — vous avez *Il sourit.* passé', choices: [] } })
     renderSlot()
-    // Seul l'état s'annonce : le texte reçu et les compteurs ne sont pas dans une région vivante.
-    expect(screen.getByTestId('write-slot-live')).toHaveAttribute('aria-live', 'polite')
-    expect(screen.getByTestId('write-slot-live')).toHaveTextContent(/^EN ÉCRITURE$/)
-    expect(screen.getByTestId('write-slot-draft').closest('[aria-live]')).toBeNull()
-    expect(screen.getByTestId('write-slot-received').closest('[aria-live]')).toBeNull()
+    expectSilent()
     expect(screen.getByTestId('write-slot-draft')).toHaveTextContent('Ah — vous avez')
     expect(screen.getByTestId('write-slot-caret')).toBeInTheDocument()
     expect(screen.getByTestId('write-slot-received').textContent).toMatch(/1\s180 \/ ≈ 4\s000 TOKENS REÇUS · 0,01\s\$ ENGAGÉS/)
@@ -261,7 +260,7 @@ describe('WriteSlot (story 20.11 lot B)', () => {
     const discard = stubAction('discard', vi.fn())
     setGeneration({ status: 'interrupted', draft: { title: '', line: 'Je pars', choices: [] } })
     renderSlot()
-    expect(screen.getByTestId('write-slot-live')).toHaveTextContent(/^INTERROMPU$/)
+    expectSilent()
     expect(screen.queryByTestId('write-slot-caret')).toBeNull()
     expect(screen.getByTestId('write-slot-received')).toHaveTextContent('ENGAGÉS')
     fireEvent.click(screen.getByTestId('write-slot-keep'))
@@ -278,8 +277,9 @@ describe('WriteSlot (story 20.11 lot B)', () => {
       error: { code: 'timeout', message: "Le modèle n'a pas répondu à temps.", elapsedMs: 60_000 },
     })
     renderSlot()
-    expect(screen.getByRole('alert')).toHaveTextContent('ÉCHEC · DÉLAI DÉPASSÉ APRÈS 60 S')
-    expect(screen.getByRole('alert')).toHaveTextContent('Le texte reçu est gardé.')
+    const slot = screen.getByTestId('script-slot')
+    expect(slot).toHaveTextContent('ÉCHEC · DÉLAI DÉPASSÉ APRÈS 60 S')
+    expect(slot).toHaveTextContent('Le texte reçu est gardé.')
     expect(screen.getByTestId('write-slot-retry')).toHaveTextContent('RéessayerCTRL+↵')
     fireEvent.keyDown(screen.getByTestId('write-slot-retry'), { key: 'Enter', ctrlKey: true })
     expect(retry).toHaveBeenCalledWith(KEY)
@@ -307,7 +307,7 @@ describe('WriteSlot (story 20.11 lot B)', () => {
       error: { code: 'api_error', message: 'Refus du fournisseur.', elapsedMs: 3000 },
     })
     renderSlot()
-    expect(screen.getByTestId('write-slot-live')).toHaveTextContent(/^ÉCHEC$/)
+    expectSilent()
     expect(screen.getByTestId('write-slot-trace-toggle')).toHaveTextContent('TRACE ▸')
   })
 

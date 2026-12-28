@@ -6,6 +6,7 @@ import {
   pollErrorMessage,
   TRANSIENT_POLL_DELAY_MS,
 } from '../batchJobPolling'
+import { announceLotEnd, announceLotFailure } from './announcements'
 import { applyResults } from './arrivals'
 import type { LotRuntime } from './runtime'
 import { emptyScene, isLive, type LotStore, type SceneLotActions } from './state'
@@ -44,6 +45,8 @@ export function createFollowing({ getState, setState }: LotStore, runtime: LotRu
         if (seq !== runtime.followSeq) return
         setState({ job, pollError: null })
         await show(job)
+        if (seq !== runtime.followSeq) return
+        announceLotEnd(runtime, job)
         if (!isLive(job)) return
       } catch (error) {
         if (isTransientPollError(error) && failures < MAX_TRANSIENT_POLL_FAILURES) {
@@ -51,7 +54,11 @@ export function createFollowing({ getState, setState }: LotStore, runtime: LotRu
           await sleep(TRANSIENT_POLL_DELAY_MS)
           continue
         }
-        if (seq === runtime.followSeq) setState({ pollError: pollErrorMessage(error, 'Suivi du lot interrompu') })
+        if (seq === runtime.followSeq) {
+          const pollError = pollErrorMessage(error, 'Suivi du lot interrompu')
+          setState({ pollError })
+          announceLotFailure(pollError)
+        }
         return
       }
     }
@@ -62,6 +69,7 @@ export function createFollowing({ getState, setState }: LotStore, runtime: LotRu
     if (getState().dialogueId !== dialogueId) return
     setState({ job, launchError: null, pollError: null })
     await show(job)
+    if (getState().dialogueId === dialogueId) announceLotEnd(runtime, job)
     if (isLive(job) && getState().dialogueId === dialogueId) void follow(job.job_id)
   }
 

@@ -7,6 +7,7 @@
 import { postOptionKept } from '../../api/llmUsage'
 import { MAX_REPLY_OPTIONS } from '../../utils/editJournalModel'
 import { GRAPH_DEFAULT_REPLY_INSTRUCTION } from '../../utils/sceneSheet'
+import { announce } from '../announcerStore'
 import { useDetachWarningStore } from '../detachWarningStore'
 import { useEditJournalStore } from '../editJournalStore'
 import { useGraphStore } from '../graphStore'
@@ -162,6 +163,7 @@ export function createOptionGestures(store: SlotStore, received: ReplyOptionsMod
       const opened = openReply(nodeId)
       if (!opened || index === opened.reply.shown || index < 0 || index >= opened.options.length) return
       showIndex(opened, index)
+      announce(`Option ${index + 1} sur ${opened.options.length}`, 'generation')
     },
 
     variant: async (nodeId, options = {}) => {

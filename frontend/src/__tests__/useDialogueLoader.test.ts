@@ -133,6 +133,9 @@ describe('useDialogueLoader', () => {
       expect(toastMock).toHaveBeenCalledWith(
         'Scène non enregistrée : impossible de se connecter au serveur de scènes.',
         'error',
+        undefined,
+        undefined,
+        { silent: true },
       ),
     )
   })

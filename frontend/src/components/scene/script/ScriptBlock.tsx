@@ -13,7 +13,7 @@
  * « PROPOSITION » et « ‹ OPTION n SUR N › », légende de la teinte, actions sous les réponses.
  * Hors champ, ↵ garde l'option affichée et ÉCHAP replie les options (ou interrompt la variante).
  */
-import { useCallback, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode, type Ref } from 'react'
+import { useCallback, useId, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode, type Ref } from 'react'
 import { DialogueLineField } from '../DialogueLineField'
 import { GeneratedTintContext } from '../../shared/generatedTint'
 import { useGeneratedProvenance, useReplyOptions, useWriteSlotStore } from '../../../store/writeSlotStore'
@@ -61,6 +61,7 @@ import { useScenePhone } from '../../../hooks/useSceneBinderLayout'
 import { ScriptMarginPastille } from './ScriptMargin'
 import { SCRIPT_MARGIN_COLUMNS, SCRIPT_MARGIN_GAP, type ScriptMargin } from './scriptMarginModel'
 import { SCENE_TOUCH_TARGET_PX } from '../shell/binderStyles'
+import { visuallyHidden } from '../../../theme/visuallyHidden'
 
 export function ScriptLinkLine({ text }: { text: string }) {
   return (
@@ -193,6 +194,7 @@ export function ScriptBlock({
     },
     [articleRef],
   )
+  const headingId = useId()
   const speaker = typeof node.speaker === 'string' ? node.speaker.trim() : ''
   const titleFallback = scriptTitleFallback(node)
   /** Les champs écrivent dans le graphe : une réplique qui n'y est pas garde un en-tête en lecture. */
@@ -386,7 +388,7 @@ export function ScriptBlock({
     <article
       ref={setArticle}
       data-block={node.id}
-      aria-label={`Réplique ${title} de ${speaker || 'locuteur à préciser'}`}
+      aria-labelledby={headingId}
       onClickCapture={(event) => {
         if (!onOpenInGraph || !(event.ctrlKey || event.metaKey)) return
         if ((event.target as Element).closest('button')) return
@@ -415,6 +417,7 @@ export function ScriptBlock({
         ...(margin && { display: 'grid', gridTemplateColumns: SCRIPT_MARGIN_COLUMNS, columnGap: SCRIPT_MARGIN_GAP }),
       }}
     >
+      <h2 id={headingId} style={visuallyHidden}>{`Réplique ${title} de ${speaker || 'locuteur à préciser'}`}</h2>
       {reviewMargin && <ScriptReviewNotes nodeId={node.id} articleRef={ownArticleRef} readOnly={readOnly} />}
       {margin ? (
         <>

@@ -18,8 +18,11 @@ const mono = { fontFamily: redesignFont.mono, fontSize: '11px' } as const
 export function BudgetReachedNotice({
   quota,
   now = new Date(),
+  announced = false,
 }: {
   quota: number
+  /** Le refus qui l'affiche est déjà annoncé (génération, lot) : la note n'est pas lue en plus. */
+  announced?: boolean
   now?: Date
 }) {
   // Au téléphone, le lien se touche : 44 px de haut (story 20.18 lot A).
@@ -27,7 +30,7 @@ export function BudgetReachedNotice({
   const canChange = useAuthStore(selectIsActiveAdmin)
   return (
     <div data-testid="budget-reached" style={{ display: 'flex', flexDirection: 'column', gap: 9 }}>
-      <div role="status" style={{ display: 'flex', flexDirection: 'column', gap: 7 }}>
+      <div role={announced ? undefined : 'status'} style={{ display: 'flex', flexDirection: 'column', gap: 7 }}>
         <span
           style={{
             fontFamily: redesignFont.mono,

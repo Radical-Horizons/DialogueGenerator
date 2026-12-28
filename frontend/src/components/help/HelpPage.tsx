@@ -39,6 +39,7 @@ import { HelpNoResult, HelpResults, HelpSearchBar } from './HelpSearchView'
 import { buildHelpIndex, searchHelp, summarySections } from './helpSearch'
 import { useReadingSection } from './useReadingSection'
 import { useHeldFailure } from '../../hooks/useHeldFailure'
+import { visuallyHidden } from '../../theme/visuallyHidden'
 
 /** Sommaire à droite de l'article ; en dessous, il se déplie au-dessus. */
 const HELP_SUMMARY_RAIL_QUERY = '(min-width: 1280px)'
@@ -285,6 +286,7 @@ export function HelpPage() {
         data-testid="help-scroll"
         style={stacked ? undefined : { flex: 1, minHeight: 0, overflowY: 'auto' }}
       >
+        {!shownGuide && <h1 style={visuallyHidden}>{searching ? "Recherche dans l'aide" : 'Aide'}</h1>}
         {content}
       </div>
     </AppPageShell>

@@ -14,6 +14,7 @@ import { theme } from '../../theme'
 import { layer } from '../../theme/layers'
 import { redesignAccent, redesignBackdrop, redesignFont, redesignRadius, redesignState, redesignText } from '../../theme/redesignTokens'
 import type { Template } from '../../types/template'
+import { useSaveStateAnnouncement } from '../../hooks/useSaveStateAnnouncement'
 import { settingsSaveLabel } from '../../utils/settingsModel'
 import { ModalFocusTrap } from '../shared/ModalFocusTrap'
 import { TemplateContextPreview } from './TemplateContextPreview'
@@ -45,6 +46,7 @@ export function TemplateEditorModal({ isOpen, template, onClose, onSaved }: Temp
   const { isNarrow, chrome, type } = useTemplateEditorChrome()
   const editor = useTemplateEditor({ isOpen, template, onClose, onSaved })
   const { draft, saveState, close } = editor
+  useSaveStateAnnouncement(saveState)
 
   if (!isOpen || !template || !draft) {
     return null
@@ -106,7 +108,7 @@ export function TemplateEditorModal({ isOpen, template, onClose, onSaved }: Temp
               justifyContent: 'space-between',
             }}
           >
-            <span role="status" data-testid="template-editor-save-state" style={saveStateStyle}>
+            <span data-testid="template-editor-save-state" style={saveStateStyle}>
               <span
                 aria-hidden="true"
                 style={{

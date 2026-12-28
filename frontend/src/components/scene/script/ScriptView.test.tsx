@@ -901,7 +901,7 @@ describe('ScriptView — écrire une réponse dans le bloc (story 18.6)', () => 
     fireEvent.click(responseReads()[1])
     expect(blockIds()).toEqual(['START', 'node-a'])
 
-    const field = within(opening()).getByRole('textbox', { name: 'Réponse 02' }) as HTMLTextAreaElement
+    const field = within(opening()).getByRole('textbox', { name: 'Réponse 2' }) as HTMLTextAreaElement
     expect(field).toHaveFocus()
     expect(field.value).toBe('Vers B.')
     expect(field.style.fontSize).toBe('15px')
@@ -929,7 +929,7 @@ describe('ScriptView — écrire une réponse dans le bloc (story 18.6)', () => 
         .sort()
     const before = barEdges()
     fireEvent.click(responseReads()[0])
-    const field = within(opening()).getByRole('textbox', { name: 'Réponse 01' })
+    const field = within(opening()).getByRole('textbox', { name: 'Réponse 1' })
     for (const value of ['R', 'Ré', 'Réparez-le.']) {
       fireEvent.change(field, { target: { value } })
       expect(barEdges()).toEqual(before)
@@ -947,7 +947,7 @@ describe('ScriptView — écrire une réponse dans le bloc (story 18.6)', () => 
     expect(description.tagName).not.toBe('BUTTON')
     expect(description.textContent).toBe('▲ RÉPONSE VIDE')
     fireEvent.click(read)
-    const field = within(opening()).getByRole('textbox', { name: 'Réponse 03' })
+    const field = within(opening()).getByRole('textbox', { name: 'Réponse 3' })
     expect(field.getAttribute('aria-describedby')?.split(' ')).toContain(describedBy)
   })
 
@@ -1004,7 +1004,7 @@ describe('ScriptView — ajouter et supprimer une réponse dans le bloc (story 1
     fireEvent.click(within(opening()).getByRole('button', { name: '+ Réponse' }))
     expect(docChoices()).toHaveLength(4)
     expect(docChoices()![3]).toEqual({ choiceId: expect.stringMatching(/^choice_START_[0-9a-f]{8}$/), text: '', targetNode: 'END' })
-    const field = within(opening()).getByRole('textbox', { name: 'Réponse 04' })
+    const field = within(opening()).getByRole('textbox', { name: 'Réponse 4' })
     expect(field).toHaveFocus()
     expect(blockIds()).toEqual(['START', 'node-a'])
   })
@@ -1266,15 +1266,15 @@ describe('ScriptView — chaîne de champs du bloc (story 18.9)', () => {
     expect(names).toEqual([
       'Titre',
       'Réplique de Grish',
-      'Réponse 01',
+      'Réponse 1',
       'TEST ARTISANAT · DD 12',
       'RESPECT −1',
       'Ajouter une mécanique',
       'Supprimer la réponse 01',
-      'Réponse 02',
+      'Réponse 2',
       'Ajouter une mécanique',
       'Supprimer la réponse 02',
-      'Réponse 03',
+      'Réponse 3',
       'Terminer la scène sur la réponse 03',
       'Supprimer la réponse 03',
     ])
@@ -1284,7 +1284,7 @@ describe('ScriptView — chaîne de champs du bloc (story 18.9)', () => {
     tab(true)
     tab(true)
     tab(true)
-    expect(focused()).toHaveAccessibleName('Réponse 03')
+    expect(focused()).toHaveAccessibleName('Réponse 3')
     expect(opening().querySelectorAll('input, textarea')).toHaveLength(1)
   })
 

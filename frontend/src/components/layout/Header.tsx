@@ -92,9 +92,9 @@ export function Header() {
           minWidth: 0,
         }}
       >
-        <h1
+        <div
           style={{
-            margin: 0,
+            lineHeight: 1.1,
             fontFamily: redesignFont.serif,
             fontSize: '19px',
             fontWeight: 400,
@@ -115,7 +115,7 @@ export function Header() {
             Dialogue
             <span style={{ color: redesignAccent.base, fontStyle: 'italic' }}>Generator</span>
           </Link>
-        </h1>
+        </div>
         {/* Horodatage de build : en info-bulle seulement, il n'a pas sa place dans le chrome. */}
         <span
           title={`Date de compilation : ${new Date(__BUILD_DATE__).toLocaleString('fr-FR')}`}

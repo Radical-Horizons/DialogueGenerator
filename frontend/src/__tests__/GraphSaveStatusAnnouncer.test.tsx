@@ -7,6 +7,8 @@ import {
   GraphSaveStatusAnnouncer,
   SAVE_STATUS_ANNOUNCE_DELAY_MS,
 } from '../components/graph/GraphSaveStatusAnnouncer'
+import { Announcer } from '../components/shared/Announcer'
+import { forgetAnnouncementsOf } from '../store/announcerStore'
 import { useGraphStore } from '../store/graphStore'
 
 const savedAt = new Date(2026, 11, 3, 11, 24).getTime()
@@ -23,12 +25,21 @@ function advance(ms: number) {
   })
 }
 
-const polite = () => screen.getByTestId('graph-save-status-announcer')
-const alertRegion = () => screen.getByTestId('graph-save-status-alert')
+const polite = () => screen.getByTestId('announcer')
+const alertRegion = () => screen.getByTestId('announcer-urgent')
+
+const mount = () =>
+  render(
+    <>
+      <Announcer />
+      <GraphSaveStatusAnnouncer />
+    </>,
+  )
 
 describe('GraphSaveStatusAnnouncer', () => {
   beforeEach(() => {
     vi.useFakeTimers()
+    forgetAnnouncementsOf('save')
     useGraphStore.getState().resetGraph()
     useGraphStore.setState({ documentId: 'doc-1', lastSavedAt: savedAt })
   })
@@ -38,15 +49,8 @@ describe('GraphSaveStatusAnnouncer', () => {
     Object.defineProperty(navigator, 'onLine', { configurable: true, value: true })
   })
 
-  it('régions : status polite et alert', () => {
-    render(<GraphSaveStatusAnnouncer />)
-    expect(polite()).toHaveAttribute('role', 'status')
-    expect(polite()).toHaveAttribute('aria-live', 'polite')
-    expect(alertRegion()).toHaveAttribute('role', 'alert')
-  })
-
   it('une rafale de frappes enregistrées n’annonce rien', () => {
-    render(<GraphSaveStatusAnnouncer />)
+    mount()
     for (let i = 0; i < 5; i += 1) {
       setStore({ hasUnsavedChanges: true })
       advance(50)
@@ -61,7 +65,7 @@ describe('GraphSaveStatusAnnouncer', () => {
   })
 
   it('hors ligne : annoncé après 1,5 s de stabilité, pas avant, et une seule fois', () => {
-    render(<GraphSaveStatusAnnouncer />)
+    mount()
     setStore({ syncStatus: 'offline', lastSaveError: 'Network Error' })
     advance(SAVE_STATUS_ANNOUNCE_DELAY_MS - 100)
     expect(polite()).toHaveTextContent('')
@@ -78,7 +82,7 @@ describe('GraphSaveStatusAnnouncer', () => {
   })
 
   it('retour du réseau : « Enregistré à hh:mm » après une annonce hors ligne', () => {
-    render(<GraphSaveStatusAnnouncer />)
+    mount()
     setStore({ syncStatus: 'offline' })
     advance(SAVE_STATUS_ANNOUNCE_DELAY_MS)
     setStore({ syncStatus: 'synced', isSaving: false, lastSavedAt: savedAt })
@@ -87,7 +91,7 @@ describe('GraphSaveStatusAnnouncer', () => {
   })
 
   it('navigator.onLine faux + événement offline : annoncé sans autre rendu', () => {
-    render(<GraphSaveStatusAnnouncer />)
+    mount()
     Object.defineProperty(navigator, 'onLine', { configurable: true, value: false })
     act(() => {
       window.dispatchEvent(new Event('offline'))
@@ -97,7 +101,7 @@ describe('GraphSaveStatusAnnouncer', () => {
   })
 
   it('erreur : alerte immédiate avec le message, sans doublon', () => {
-    render(<GraphSaveStatusAnnouncer />)
+    mount()
     setStore({ syncStatus: 'error', lastSaveError: 'Accès refusé' })
     expect(alertRegion()).toHaveTextContent("Échec d'enregistrement : Accès refusé")
     const node = alertRegion().firstChild
@@ -110,7 +114,7 @@ describe('GraphSaveStatusAnnouncer', () => {
   })
 
   it('changement de dialogue : la mémoire des annonces repart de zéro', () => {
-    render(<GraphSaveStatusAnnouncer />)
+    mount()
     setStore({ syncStatus: 'error', lastSaveError: 'Accès refusé' })
     const first = alertRegion().firstChild
     setStore({ documentId: 'doc-2', syncStatus: 'synced', lastSaveError: null })
@@ -121,7 +125,7 @@ describe('GraphSaveStatusAnnouncer', () => {
 
   it('sans dialogue ouvert : rien', () => {
     useGraphStore.getState().resetGraph()
-    render(<GraphSaveStatusAnnouncer />)
+    mount()
     setStore({ syncStatus: 'error', lastSaveError: 'x' })
     expect(alertRegion()).toHaveTextContent('')
   })

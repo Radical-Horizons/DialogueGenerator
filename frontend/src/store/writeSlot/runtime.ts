@@ -11,6 +11,8 @@ import type { SlotIdentity } from './model'
 export interface SlotGroup {
   kept: boolean
   saving: Promise<void> | null
+  /** « Génération en cours » est dit pour le groupe entier. */
+  announced?: boolean
 }
 
 /** Groupe dont le premier job se crée encore : ses issues vont partir. */

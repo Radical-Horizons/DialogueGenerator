@@ -276,12 +276,10 @@ describe('RenameMechanicWindow (story 20.19 lot B)', () => {
     expect(useRenameMechanicStore.getState().open).toBe(false)
   })
 
-  it('ouvreur disparu à la fermeture : le focus va à « Actions ▾ », pas à la page', async () => {
+  it('ouvreur disparu à la fermeture : le focus va au titre de la page', async () => {
     render(
       <>
-        <button type="button" data-testid="btn-actions-dropdown">
-          Actions
-        </button>
+        <h1>Scène</h1>
         <RenameMechanicHost allowed />
       </>,
     )
@@ -291,7 +289,7 @@ describe('RenameMechanicWindow (story 20.19 lot B)', () => {
     act(() => useRenameMechanicStore.getState().openRename(null))
     opener.remove()
     fireEvent.keyDown(screen.getByTestId('rename-mechanic-to'), { key: 'Escape' })
-    await waitFor(() => expect(screen.getByTestId('btn-actions-dropdown')).toHaveFocus())
+    await waitFor(() => expect(screen.getByRole('heading', { level: 1 })).toHaveFocus())
   })
 
   it('cible de flag refusée : message du renommage, sans les flags du dialogue', () => {

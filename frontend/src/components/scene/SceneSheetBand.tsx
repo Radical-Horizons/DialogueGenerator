@@ -114,7 +114,7 @@ export function SceneSheetBand({
           minWidth: 0,
         }}
       >
-        <h1
+        <h2
           data-testid="scene-sheet-title"
           style={{
             ...ellipsis,
@@ -128,7 +128,7 @@ export function SceneSheetBand({
           }}
         >
           {title}
-        </h1>
+        </h2>
         <div
           ref={setTitleControls}
           data-testid="scene-sheet-title-controls"

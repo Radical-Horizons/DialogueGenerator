@@ -4,6 +4,7 @@ import { act, cleanup, render, screen } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { useAuthStore } from '../../../store/authStore'
 import { useGraphStore } from '../../../store/graphStore'
+import { useAnnouncerStore } from '../../../store/announcerStore'
 import { openScene } from '../../../testFixtures/openScene'
 import type { SceneView } from '../../../utils/sceneRoute'
 import { OpenScene } from './OpenScene'
@@ -43,14 +44,16 @@ describe('OpenScene : messages communs aux trois vues', () => {
   beforeEach(() => {
     useAuthStore.setState({ user: { id: 'ana', username: 'ana', role: 'writer', is_active: true }, isAuthenticated: true })
     useGraphStore.getState().resetGraph()
+    useAnnouncerStore.setState({ announcements: [] })
   })
   afterEach(() => {
     cleanup()
     useAuthStore.setState({ user: null, isAuthenticated: false })
   })
 
-  it.each(['script', 'graphe', 'jouer'] as const)('saisie retrouvée et annonce d’annulation : lisibles en vue %s', (view) => {
+  it.each(['script', 'graphe', 'jouer'] as const)('saisie retrouvée et annulation : lisible et annoncée une fois en vue %s', (view) => {
     openIn(view)
+    const said = () => useAnnouncerStore.getState().announcements.filter(({ source }) => source === 'history')
     act(() =>
       useGraphStore.setState({
         documentId: 'forgeron',
@@ -76,8 +79,7 @@ describe('OpenScene : messages communs aux trois vues', () => {
     )
     // `getByRole` ignore ce que masque un parent.
     expect(screen.getByRole('region', { name: 'Modifications retrouvées' })).toBeVisible()
-    expect(screen.getByText('Annulé : réplique modifiée').closest('[role="status"]')).toBeVisible()
-    expect(screen.getByTestId('graph-save-status-alert')).toBeVisible()
+    expect(said().map(({ message }) => message)).toEqual(['Annulé : réplique modifiée'])
   })
 
   it('une annulation s’annonce par ce qu’elle remet', () => {
@@ -93,14 +95,15 @@ describe('OpenScene : messages communs aux trois vues', () => {
       edges: [],
     })
     openIn('script')
-    const region = screen.getByTestId('graph-history-announcer')
-    expect(region).toHaveTextContent('')
+    expect(useAnnouncerStore.getState().announcements).toEqual([])
 
     act(() => {
       useGraphStore.getState().updateNode('START', { data: { line: 'Bonjour toi' } })
       useGraphStore.getState().undo()
     })
 
-    expect(region).toHaveTextContent('Annulé : réplique de Grish — « Bonjour »')
+    expect(useAnnouncerStore.getState().announcements.map(({ message }) => message)).toEqual([
+      'Annulé : réplique de Grish — « Bonjour »',
+    ])
   })
 })
