@@ -348,6 +348,7 @@ async def _generate_continuation(
         max_context_tokens=request_data.max_context_tokens,
         target_outcome=request_data.target_outcome,
         game_rules=request_data.game_rules,
+        prompt_settings=request_data.prompt_settings(),
     )
 
 
@@ -537,6 +538,7 @@ async def start_batch_generate_from_nodes_job(
                     reasoning_effort=request_data.reasoning_effort,
                     system_prompt_override=request_data.system_prompt_override,
                     game_rules=request_data.game_rules,
+                    **request_data.prompt_settings().model_dump(),
                     max_completion_tokens=request_data.max_completion_tokens,
                     # Ce lot n'écrit jamais d'intention, même ouverte par défaut au serveur.
                     intent_notes=False,
@@ -576,6 +578,7 @@ async def start_batch_generate_from_nodes_job(
     max_context_tokens = request_data.max_context_tokens
     reasoning_effort = request_data.reasoning_effort
     game_rules = request_data.game_rules
+    prompt_settings = request_data.prompt_settings()
     max_completion_tokens = request_data.max_completion_tokens
 
     async def _runner() -> None:
@@ -646,6 +649,7 @@ async def start_batch_generate_from_nodes_job(
                     author_profile=author_profile,
                     max_context_tokens=max_context_tokens,
                     game_rules=game_rules,
+                    prompt_settings=prompt_settings,
                 )
             fresh = {item.parent_node_id: item for item in run.items}
             merged = [

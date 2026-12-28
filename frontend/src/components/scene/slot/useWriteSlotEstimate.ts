@@ -14,6 +14,7 @@ import type { EstimateCostRequest } from '../../../types/graph'
 import type { GenerateUnityDialogueRequest } from '../../../types/api'
 import { serializeDialogueNodesForApi } from '../../../utils/dialoguePathContext'
 import { currentGraphGenerationSettings, GRAPH_AUTO_CONTEXT_TOKENS } from '../../../utils/graphGenerationSettings'
+import { usePromptSettings } from '../../../utils/promptSettings'
 import { composeSceneInstructions, GRAPH_DEFAULT_REPLY_INSTRUCTION } from '../../../utils/sceneSheet'
 import { OPENING_NODE_ID } from '../../../utils/scriptPath'
 import { OPENING_DEFAULT_INSTRUCTION, type WriteSlotTarget } from '../../../store/writeSlot/model'
@@ -34,6 +35,7 @@ export function useWriteSlotEstimate(
   const { result, budgetExceeded, schedule, cancel } = useEstimationRunner()
   const sceneGeneration = useSceneGeneration(target.parentNodeId)
   const sceneSettings = useSceneGenerationSettingsStore((state) => state.settings)
+  const promptSettings = usePromptSettings()
   const model = useLLMStore((state) => state.model)
   const reasoningEffort = useLLMStore((state) => state.reasoningEffort)
   const { parentNodeId, choiceIndex, outcome } = target
@@ -79,8 +81,8 @@ export function useWriteSlotEstimate(
       content = next
       estimate()
     })
-    // `reasoningEffort` et `sceneSettings` ne servent qu'à relire les Réglages quand ils changent.
-  }, [enabled, parentNodeId, choiceIndex, outcome, instructions, sceneGeneration, model, reasoningEffort, sceneSettings, reopenNodeId, schedule, cancel])
+    // `reasoningEffort`, `sceneSettings` et `promptSettings` ne servent qu'à relire les Réglages quand ils changent.
+  }, [enabled, parentNodeId, choiceIndex, outcome, instructions, sceneGeneration, model, reasoningEffort, sceneSettings, promptSettings, reopenNodeId, schedule, cancel])
 
   return { result, budgetExceeded }
 }
@@ -92,6 +94,7 @@ export function useWriteSlotEstimate(
 export function useOpeningEstimate(instructions: string, enabled: boolean) {
   const sceneGeneration = useSceneGeneration(OPENING_NODE_ID)
   const sceneSettings = useSceneGenerationSettingsStore((state) => state.settings)
+  const promptSettings = usePromptSettings()
   const model = useLLMStore((state) => state.model)
   const reasoningEffort = useLLMStore((state) => state.reasoningEffort)
 
@@ -111,7 +114,7 @@ export function useOpeningEstimate(instructions: string, enabled: boolean) {
       llm_model_identifier: model,
     } as GenerateUnityDialogueRequest
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [enabled, instructions, sceneGeneration, model, reasoningEffort, sceneSettings])
+  }, [enabled, instructions, sceneGeneration, model, reasoningEffort, sceneSettings, promptSettings])
 
   const json = request ? JSON.stringify(request) : null
   const stableRequest = useMemo<GenerateUnityDialogueRequest | null>(() => (json ? (JSON.parse(json) as GenerateUnityDialogueRequest) : null), [json])

@@ -96,14 +96,25 @@ test.describe('Comprendre sur place', () => {
       await expect(popover).toHaveCount(0)
     })
 
-    test('« Flag posé » : flag du catalogue refusé par Unity ici, le geste dit, puis la définition', async ({ page, request }, testInfo) => {
+    test('« Flag posé » : un compteur refusé, le geste dit, un flag du GDD posé, puis la définition', async ({ page, request }, testInfo) => {
       id = uniqueE2EDocumentId('e2e-understand', testInfo)
       await seedDocumentWithRetry(request, API_BASE, id, SCENE)
       await page.route('**/api/v1/mechanics/flags*', (route) =>
         route.fulfill({
           json: {
-            total: 1,
+            total: 2,
             flags: [
+              {
+                id: 'Flag_dette',
+                label: 'Dette',
+                type: 'int',
+                semanticType: 'compteur',
+                category: 'Event',
+                description: '',
+                defaultValue: '0',
+                tags: [],
+                isFavorite: false,
+              },
               {
                 id: 'Flag_barque_louee',
                 label: 'Barque louée',
@@ -124,8 +135,14 @@ test.describe('Comprendre sur place', () => {
       const card = await showCardAtFullZoom(page, 'START')
       await card.getByRole('button', { name: /^POSE : / }).click()
       const popover = page.getByRole('dialog', { name: 'Mécaniques de la réplique' })
-      await popover.getByRole('combobox', { name: 'Flag posé' }).fill('flag_barque_louee')
-      await expect(popover.getByRole('alert')).toContainText('Le poser par un effet de réponse')
+      const flag = popover.getByRole('combobox', { name: 'Flag posé' })
+      await flag.fill('Flag_dette')
+      await expect(popover.getByRole('alert')).toContainText('est un compteur, il faut ici un flag vrai ou faux')
+      await capture(page, 'flag-pose-refus', popover)
+      await flag.fill('flag_barque_louee')
+      await flag.press('Enter')
+      await expect(flag).toHaveValue('Flag_barque_louee')
+      await expect(popover.getByTestId('line-mechanics-footer')).toHaveText('ENREGISTRÉ AU FIL DE LA SAISIE')
       await popover.getByRole('button', { name: 'Aide : Flag posé' }).click()
       await expect(popover.getByTestId('field-help')).toBeVisible()
       await capture(page, 'flag-pose-aide', popover)

@@ -14,6 +14,7 @@ from services.context_token_budget import ContextSelectionTokenMetrics
 @pytest.fixture
 def mock_context_builder_opt():
     mock_builder = MagicMock(spec=ContextBuilder)
+    mock_builder.context_config = {}
     mock_builder.build_context_json = MagicMock(return_value=MagicMock())
     mock_builder.serialize_context_to_text = MagicMock(return_value="ctx")
     mock_builder.count_tokens = MagicMock(return_value=10)

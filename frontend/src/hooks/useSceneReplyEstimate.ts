@@ -9,7 +9,7 @@ import { estimateCost } from '../api/graph'
 import { useGraphStore } from '../store/graphStore'
 import { useLLMStore } from '../store/llmStore'
 import type { ContextSelection } from '../types/api'
-import type { EstimateCostRequest } from '../types/graph'
+import type { EstimateCostRequest, PromptSettings } from '../types/graph'
 import { serializeDialogueNodesForApi } from '../utils/dialoguePathContext'
 import { selectGraphStructure } from '../utils/graphStructure'
 import { openingNode } from '../utils/scriptPath'
@@ -18,6 +18,7 @@ import { chosenInSelection, pageKey } from '../utils/sceneSearch'
 import { useSceneFicheStatus } from './useSceneFicheStatus'
 import { useSceneGeneration } from './useSceneSheet'
 import { graphGenerationSettings } from '../utils/graphGenerationSettings'
+import { usePromptSettings } from '../utils/promptSettings'
 import { useSceneGenerationSettingsStore } from '../store/sceneGenerationSettingsStore'
 import type { SceneGenerationSettings } from '../utils/sceneGenerationSettings'
 
@@ -68,6 +69,8 @@ export interface SceneRequestSpec {
   profile?: string
   /** Réglages › Génération des scènes : leur changement relance estimation et aperçu. */
   scene?: SceneGenerationSettings
+  /** Champs des fiches, organisation, vocabulaire et guides : même effet. */
+  prompt?: PromptSettings
 }
 
 /** Requête d'estimation (et d'aperçu) d'une suite de `spec.parentId` ; `null` si le nœud a disparu. */
@@ -92,6 +95,7 @@ export function buildSceneEstimateRequest(spec: SceneRequestSpec): EstimateCostR
       model: spec.model,
       reasoningEffort: spec.effort,
       scene: spec.scene,
+      prompt: spec.prompt,
     }),
   }
 }
@@ -106,6 +110,7 @@ export function useSceneRequestKey(enabled: boolean, parentId: string | null): s
   const effort = useLLMStore((s) => s.reasoningEffort)
   const documentId = useGraphStore((s) => s.documentId)
   const scene = useSceneGenerationSettingsStore((s) => s.settings)
+  const prompt = usePromptSettings()
   return useMemo(() => {
     if (!enabled || !parentId) return null
     const spec: SceneRequestSpec = {
@@ -121,9 +126,10 @@ export function useSceneRequestKey(enabled: boolean, parentId: string | null): s
       tags: generation.narrativeTags,
       profile: generation.authorProfile,
       scene,
+      prompt,
     }
     return JSON.stringify(spec)
-  }, [enabled, parentId, documentId, model, effort, generation, scene])
+  }, [enabled, parentId, documentId, model, effort, generation, scene, prompt])
 }
 
 export interface SceneReplyEstimate {

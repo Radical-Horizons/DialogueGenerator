@@ -14,7 +14,8 @@ paths:
   - "frontend/src/store/utils/renameMechanic.ts"
   - "tests/fixtures/mechanics_occurrences.json"
   - "e2e/scene-rename-mechanic.spec.ts"
-  - "services/dialogue_flag_reference_validation*.py"
+  - "services/{dialogue_flag_reference_validation*,unity_export_normalizer}.py"
+  - "tests/test_flag_id_format.py"
   - "frontend/src/utils/{dialogueFlagBindings,graphMechanicPatches}.ts"
   - "frontend/src/store/slices/{nodeMechanicsSlice,dialogueFlagsSlice}.ts"
   - "frontend/src/types/{dialogueFlags,combobox}.ts"
@@ -26,4 +27,4 @@ paths:
 - **Formats lus** : un test est le champ `test`, une réputation la clé `axisId::factionId`. Le schéma Unity décrit aussi `skillCheck` et `*_fr94`, que rien n'écrit ni ne lit : `.claude/rules/game_systems_integration.md`.
 - **Flags déclarés** : `services/dialogue_flag_reference_validation.py` signale un flag de condition ou d'effet absent de `dialogueFlags` (erreur) et un flag déclaré que rien n'emploie (avertissement). Un flag posé par `consequences` ou lu par une `condition` d'ancien format compte comme employé, sans devoir être déclaré : le catalogue suffit.
 - **Catalogue des flags = GDD + Unity** : `FlagCatalogService.load_definitions()` réunit les fiches Notion « Flags » (`services/gdd_flag_definitions.py`, lues par `GddSystemPagesReader`, donc à jour après une synchro) et `FlagCatalog.csv` ; le GDD gagne sur un même id. Une fiche archivée, sans type, sans états pour un enum, ou dont le nom n'est pas un identifiant est écartée ; un nom porté par deux fiches garde la fiche « Défini » au plus grand numéro (journalisé). `inUnity` faux = le jeu ne connaît pas encore ce flag : la validation avertit (`dialogue_flag_not_in_unity`), sans bloquer. `FlagCatalog.csv` ne s'écrit qu'à la demande : `python -m scripts.generate_unity_catalogs_from_gdd --flags`. Construire le service par `get_flag_catalog_service` ; `FlagCatalogService(csv)` seul ne lit que le CSV (tests).
-- **Mille flags dans l'interface** : jamais de `<select>` ni de liste entière ; `shared/flags/FlagIdField` (conditions et effets, filtré par nature : bool, compteur, enum) et `useFlagChoices`, sur le catalogue partagé `useFlagCatalog`. Un flag posé (`consequences.flag`) et une cible de renommage restent en MAJUSCULES : le schéma Unity l'exige là, pas pour les `flagId` des conditions et effets.
+- **Mille flags dans l'interface** : jamais de `<select>` ni de liste entière ; `shared/flags/FlagIdField` (conditions et effets, filtré par nature : bool, compteur, enum) et `useFlagChoices`, sur le catalogue partagé `useFlagCatalog`. Un flag posé (`consequences.flag`) suit le format du catalogue du jeu (`FlagCatalog.IdFormat` : `CADRAN_EMPORTE` ou `Flag_lieu_…`), répété dans `UNITY_FLAG_PATTERN`, `UNITY_FLAG_ID` (`services/unity_export_normalizer.py`) et `dialogue-format.schema.json`, et comparé par `tests/test_flag_id_format.py`. Sa casse ne se change jamais : le jeu la distingue. « Flag posé » ne propose que les flags vrai ou faux : `SetFlag` ignore un compteur ou un flag à états (une trentaine de flags sur mille s'y posent, les autres passent par un effet de réponse).

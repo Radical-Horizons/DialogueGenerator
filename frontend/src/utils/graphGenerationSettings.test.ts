@@ -7,6 +7,7 @@ import {
   graphGenerationSettings,
   withCallMaxChoices,
 } from './graphGenerationSettings'
+import { currentPromptSettings } from './promptSettings'
 import {
   defaultSceneGenerationSettings,
   parseSceneGenerationSettings,
@@ -25,11 +26,12 @@ describe('graphGenerationSettings — réglages des scènes', () => {
     useSceneGenerationSettingsStore.setState({ settings: defaultSceneGenerationSettings() })
   })
 
-  it('par défaut : les quatre règles, nombre libre, notes d’intention coupées, rien d’autre', () => {
+  it('par défaut : les quatre règles, nombre libre, notes d’intention coupées, contenu du prompt, rien d’autre', () => {
     expect(graphGenerationSettings(base)).toEqual({
       game_rules: defaultGameRules,
       choices_mode: 'free',
       intent_notes: false,
+      ...currentPromptSettings(),
     })
   })
 

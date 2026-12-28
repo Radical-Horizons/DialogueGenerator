@@ -13,6 +13,17 @@ export function natureOf(flag: FlagDefinition): FlagNature | null {
   return nature === 'bool' || nature === 'compteur' || nature === 'enum' ? nature : null
 }
 
+const NATURE_LABELS: Record<FlagNature, string> = {
+  bool: 'flag vrai ou faux',
+  compteur: 'compteur',
+  enum: 'flag à états',
+}
+
+export const flagNatureLabel = (nature: FlagNature): string => NATURE_LABELS[nature]
+
+export const wrongNatureMessage = (flagId: string, actual: FlagNature, expected: FlagNature): string =>
+  `« ${flagId} » est un ${NATURE_LABELS[actual]}, il faut ici un ${NATURE_LABELS[expected]}.`
+
 export interface FlagChoices {
   mode: CatalogFieldMode
   catalogById: Record<string, FlagDefinition>

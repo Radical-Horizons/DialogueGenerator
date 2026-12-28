@@ -1,11 +1,9 @@
 /** Corps de `POST /context/optimize` pour la scène : le contexte et les réglages d'une génération. */
 import { useContextConfigStore } from '../../../store/contextConfigStore'
-import { useNarrativeGuidesStore } from '../../../store/narrativeGuidesStore'
 import { useSceneGenerationSettingsStore } from '../../../store/sceneGenerationSettingsStore'
-import { useVocabularyStore } from '../../../store/vocabularyStore'
 import type { OptimizeContextRequest } from '../../../types/api'
-import { sentFieldConfigs } from '../../../utils/contextFields'
 import { GRAPH_AUTO_CONTEXT_TOKENS } from '../../../utils/graphGenerationSettings'
+import { currentPromptSettings } from '../../../utils/promptSettings'
 import {
   composeSceneInstructions,
   GRAPH_DEFAULT_REPLY_INSTRUCTION,
@@ -21,7 +19,6 @@ export function sceneContextCap(generation: SceneGeneration): number {
 
 export function buildSceneOptimizeRequest(generation: SceneGenerationWithVoice): OptimizeContextRequest {
   const config = useContextConfigStore.getState()
-  const { vocabularyConfig } = useVocabularyStore.getState()
   const { systemPrompt } = useSceneGenerationSettingsStore.getState().settings
 
   return {
@@ -34,12 +31,7 @@ export function buildSceneOptimizeRequest(generation: SceneGenerationWithVoice):
     max_choices: null,
     choices_mode: 'free',
     narrative_tags: generation.narrativeTags,
-    vocabulary_config: vocabularyConfig
-      ? (vocabularyConfig as unknown as Record<string, string>)
-      : undefined,
-    include_narrative_guides: useNarrativeGuidesStore.getState().includeNarrativeGuides,
-    field_configs: sentFieldConfigs(config.fieldConfigs, config.essentialFields),
-    organization_mode: config.organization,
+    ...currentPromptSettings(),
     optimization_rules: {
       pinned_entity_keys: config.contextOptimizationPinnedKeys,
       strategy: config.contextOptimizationStrategy,

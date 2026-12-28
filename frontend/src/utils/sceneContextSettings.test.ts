@@ -20,6 +20,7 @@ import {
   type SceneSheet,
 } from './sceneSheet'
 import { useSceneGenerationSettingsStore } from '../store/sceneGenerationSettingsStore'
+import { currentPromptSettings } from './promptSettings'
 import { defaultSceneGenerationSettings, sceneGenerationRequestFields } from './sceneGenerationSettings'
 
 const SHEET: SceneSheet = {
@@ -57,7 +58,7 @@ describe('budget de contexte de la fiche', () => {
 
 describe('réglages envoyés par les générations du graphe', () => {
   // Réglages › Génération des scènes (20.27 lot C) : toujours envoyés, testés à part.
-  const sceneFields = sceneGenerationRequestFields(defaultSceneGenerationSettings())
+  const sceneFields = { ...sceneGenerationRequestFields(defaultSceneGenerationSettings()), ...currentPromptSettings() }
 
   beforeEach(() => {
     useLLMStore.setState({ model: 'gpt-6.2-sol', reasoningEffort: 'default' })

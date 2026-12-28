@@ -18,6 +18,7 @@ from services.graph_choice_slots import (
     split_test_node_id,
 )
 from services.graph_node_orchestrator import GenerationResult, GraphNodeOrchestrator
+from services.prompt_settings import PromptSettings
 from services.scene_dramatis import (
     enrich_context_selections_for_scene,
     place_scene_selections,
@@ -271,8 +272,7 @@ class DialogueTreeExpansionService:
         progress_callback: Optional[ProgressCallback] = None,
         max_concurrency: int = 5,
         scene_type: Optional[str] = None,
-        include_narrative_guides: bool = True,
-        organization_mode: str = "narrative",
+        prompt_settings: Optional[PromptSettings] = None,
         max_context_tokens: Optional[int] = None,
         choices_mode: Optional[ChoicesMode] = None,
         allow_partial: bool = False,
@@ -297,6 +297,7 @@ class DialogueTreeExpansionService:
                 cours ; si True, statut partial.
             system_prompt_override: Prompt système des Réglages (vide = celui du serveur).
             game_rules: Règles du jeu des Réglages, pour le START comme pour les suites.
+            prompt_settings: Champs, organisation, vocabulaire et guides, pour tout l'arbre.
             max_llm_calls: Appels au modèle au plus ; un parent qui le ferait dépasser n'est pas
                 développé et le statut devient ``partial`` (``None`` : sans plafond).
 
@@ -308,6 +309,7 @@ class DialogueTreeExpansionService:
         """
         from constants import Defaults
 
+        settings = prompt_settings or PromptSettings()
         effective_choices_mode = infer_choices_mode(choices_mode, max_choices)
 
         context_builder = self._context_builder
@@ -341,13 +343,12 @@ class DialogueTreeExpansionService:
             player_character_id=dramatis.player_character_id,
             llm_model_identifier=llm_model_identifier,
             scene_type=scene_type,
-            include_narrative_guides=include_narrative_guides,
-            organization_mode=organization_mode,
             max_context_tokens=effective_max_context,
             system_prompt_override=(
                 system_prompt_override if system_prompt_override and system_prompt_override.strip() else None
             ),
             game_rules=game_rules,
+            **settings.model_dump(),
         )
         start = await self._graph_orchestrator.generate_opening(start_request, llm_client)
         start_node = start.nodes[0]
@@ -371,6 +372,7 @@ class DialogueTreeExpansionService:
                 choices_mode=effective_choices_mode,
                 system_prompt_override=system_prompt_override,
                 game_rules=game_rules,
+                prompt_settings=settings,
                 max_context_tokens=effective_max_context,
                 allow_partial=allow_partial,
             ),

@@ -9,6 +9,7 @@ Le lieu d'une fiche de scène est rangé en région + sous-lieu (``split_scene_p
 from __future__ import annotations
 
 import json
+import re
 from pathlib import Path
 from typing import Any, Dict, List
 from unittest.mock import AsyncMock, MagicMock, patch
@@ -32,7 +33,10 @@ from services.dialogue_tree_expansion_service import (
     TreeExpansionResult,
 )
 from services.graph_node_orchestrator import GenerationResult, GraphNodeOrchestrator
+from services.opening_request import GenerateUnityDialogueRequest
+from services.prompt_settings import PromptSettings
 from services.scene_dramatis import split_scene_place
+from services.vocabulary_service import VocabularyService
 
 # Fixtures partagées avec le test d'inventaire de 20.4 (vraie fabrique, LLM factice).
 from tests.api.test_graph_scene_tone_profile import (  # noqa: F401
@@ -389,16 +393,19 @@ async def test_expand_tree_service_passes_settings_to_start_and_children() -> No
         llm_model_identifier="gpt-5.6-luna",
         system_prompt_override=SYSTEM,
         game_rules=RULES,
+        prompt_settings=PromptSettings(**PROMPT_SETTINGS),
     )
 
     start, start_client = graph.generate_opening.await_args.args
     assert start_client is llm_client
     assert start.game_rules == RULES
+    assert start.prompt_settings() == PromptSettings(**PROMPT_SETTINGS)
     assert start.system_prompt_override == SYSTEM
     assert children
     for kwargs in children:
         assert kwargs["llm_client"] is llm_client
         assert kwargs["game_rules"] == RULES
+        assert kwargs["prompt_settings"] == PromptSettings(**PROMPT_SETTINGS)
         assert kwargs["system_prompt_override"] == SYSTEM
 
 
@@ -472,3 +479,99 @@ def test_fallback_client_applies_reasoning_summary_to_every_client() -> None:
     assert first.reasoning_summary == "auto"
     assert second.reasoning_summary == "auto"
 
+
+
+PROMPT_SETTINGS: Dict[str, Any] = {
+    "field_configs": {"character": ["Nom"]},
+    "organization_mode": "minimal",
+    "vocabulary_config": {"Localement": "auto"},
+    "include_narrative_guides": False,
+}
+
+
+@pytest.fixture
+def references(factory: Any) -> None:
+    """Vocabulaire et guides factices : un terme cité par la fiche, un autre par rien."""
+    builder = factory._prompt_engine._prompt_builder
+    builder._vocab_service = VocabularyService()
+    builder._vocab_service.load_vocabulary = lambda: [
+        {"term": NPC, "definition": "Terme cité.", "popularité": "Localement"},
+        {"term": "Zorblax", "definition": "Terme absent.", "popularité": "Localement"},
+    ]
+    builder._guides_service = MagicMock()
+    builder._guides_service.load_for_prompt.return_value = {"dialogue_guide": "Guide maison."}
+
+
+def _assert_prompt_settings_in(prompt: str) -> None:
+    assert "Archiviste." not in prompt, "champ décoché envoyé"
+    assert "Terme cité." in prompt
+    assert "Terme absent." not in prompt, "terme que les fiches ne citent pas"
+    assert "<narrative_guides>" not in prompt
+
+
+@pytest.mark.usefixtures("references")
+@pytest.mark.parametrize("mode", list(GENERATE_BODIES))
+def test_generate_node_applies_prompt_settings(
+    mode: str, client: TestClient, llm_client: MagicMock
+) -> None:
+    """Champs, vocabulaire et guides des Réglages : sans effet sur les générations jusqu'au 2026-12-28."""
+    body = {
+        "user_instructions": "Continue.",
+        "context_selections": SELECTIONS,
+        "player_character_id": PLAYER,
+        "npc_speaker_id": NPC,
+        **GENERATE_BODIES[mode],
+    }
+    response = client.post(f"{BASE}/generate-node", json={**body, **PROMPT_SETTINGS})
+    assert response.status_code == 200, response.text
+    prompts = _sent(llm_client)
+    assert prompts
+    for prompt in prompts:
+        _assert_prompt_settings_in(prompt)
+
+    assert client.post(f"{BASE}/generate-node", json=body).status_code == 200
+    for prompt in _sent(llm_client)[len(prompts) :]:
+        assert "Archiviste." in prompt
+        assert "<narrative_guides>" in prompt
+        assert "Terme cité." not in prompt
+
+
+@pytest.mark.usefixtures("references")
+def test_batch_job_applies_prompt_settings(
+    client: TestClient, orchestrator: GraphNodeOrchestrator, llm_client: MagicMock
+) -> None:
+    seen = _run_batch_job(client, orchestrator, PROMPT_SETTINGS)
+
+    assert seen["prompt_settings"] == PromptSettings(**PROMPT_SETTINGS)
+    prompts = _sent(llm_client)
+    assert len(prompts) >= 10
+    for prompt in prompts:
+        _assert_prompt_settings_in(prompt)
+
+
+@pytest.mark.usefixtures("references")
+def test_opening_applies_prompt_settings(factory: Any) -> None:
+    built = factory.build_opening(
+        GenerateUnityDialogueRequest(
+            user_instructions="Elle entre.",
+            context_selections=ContextSelection.model_validate(SELECTIONS),
+            npc_speaker_id=NPC,
+            player_character_id=PLAYER,
+            **PROMPT_SETTINGS,
+        )
+    )
+    _assert_prompt_settings_in(built.raw_prompt)
+
+
+SRC = Path(__file__).resolve().parents[2]
+
+
+def test_every_route_with_graph_settings_forwards_the_prompt_settings() -> None:
+    """Une route qui transmet ``game_rules`` sans ``prompt_settings()`` ignorerait ces réglages en silence."""
+    forgotten = [
+        path.name
+        for path in [*(SRC / "api/routers").glob("*.py"), SRC / "api/utils/graph_estimation.py"]
+        if re.search(r"\.game_rules\b", source := path.read_text(encoding="utf-8"))
+        and len(re.findall(r"\.prompt_settings\(\)", source)) < len(re.findall(r"\.game_rules\b", source))
+    ]
+    assert forgotten == []

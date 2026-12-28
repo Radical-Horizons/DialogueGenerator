@@ -1,7 +1,7 @@
 /**
  * Inventaire (story 20.27 lot C) : toute requête de génération du graphe (suite, test, lot,
  * estimation) prend ses réglages — règles du jeu, prompt système, nombre de
- * réponses, longueur maximale — dans `graphGenerationSettings`, qui lit Réglages › Modèles et
+ * réponses, longueur maximale, contenu du prompt — dans `graphGenerationSettings`, qui lit Réglages › Modèles et
  * budget. Aucun fichier du graphe ne fige un mode de réponses.
  */
 import { describe, expect, it } from 'vitest'
@@ -84,5 +84,6 @@ describe('inventaire des réglages de génération du graphe', () => {
     const shared = read('utils/graphGenerationSettings.ts')
     expect(shared).toMatch(/useSceneGenerationSettingsStore/)
     expect(shared).toMatch(/sceneGenerationRequestFields/)
+    expect(shared).toMatch(/currentPromptSettings/)
   })
 })

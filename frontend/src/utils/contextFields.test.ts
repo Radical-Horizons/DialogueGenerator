@@ -32,10 +32,19 @@ describe('champs envoyés', () => {
     expect(withEssentials(undefined, ['Voix'])).toEqual(['Voix'])
   })
 
-  it('par type réglé : un type essentiel que rien ne règle n’est pas ajouté', () => {
-    expect(sentFieldConfigs({ character: ['Voix'], item: [] }, { character: ['Nom'], species: ['Nom'] })).toEqual({
-      character: ['Nom', 'Voix'],
-      item: [],
-    })
+  it('les seuls types que l’auteur a réduits, essentiels compris', () => {
+    expect(
+      sentFieldConfigs({
+        fieldConfigs: { character: ['Voix'], item: ['Usage'] },
+        essentialFields: { character: ['Nom'], species: ['Nom'] },
+        narrowedFields: { character: true, item: false },
+      }),
+    ).toEqual({ character: ['Nom', 'Voix'] })
+  })
+
+  it('rien de réduit : aucun champ envoyé, les fiches partent entières', () => {
+    expect(
+      sentFieldConfigs({ fieldConfigs: { character: ['Voix'] }, essentialFields: {}, narrowedFields: {} }),
+    ).toBeUndefined()
   })
 })

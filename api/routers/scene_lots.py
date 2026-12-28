@@ -184,6 +184,7 @@ def _settings_fields(request_data: SceneLotGeneration) -> Dict[str, Any]:
         "reasoning_effort": request_data.reasoning_effort,
         "system_prompt_override": request_data.system_prompt_override,
         "game_rules": request_data.game_rules,
+        **request_data.prompt_settings().model_dump(),
         "max_completion_tokens": request_data.max_completion_tokens,
         "intent_notes": request_data.intent_notes,
     }

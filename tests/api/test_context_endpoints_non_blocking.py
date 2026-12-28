@@ -61,6 +61,7 @@ def _make_blocking_context_builder(started_event: threading.Event) -> MagicMock:
         Mock respectant l'API publique de ``ContextBuilder`` utilisée par les routers.
     """
     builder = MagicMock(spec=ContextBuilder)
+    builder.context_config = {}
     # -1 : hors chemin de cache de compute_context_selection_token_metrics (évite
     # tout état partagé entre exécutions de test via le cache process-level).
     builder.gdd_revision = -1

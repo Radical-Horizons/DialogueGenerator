@@ -518,6 +518,7 @@ test.describe('Graphe de la scène — cartes de texte (story 20.7)', () => {
     await expect(popover.getByRole('combobox', { name: 'Flag posé' })).toBeFocused()
     // Un flag du catalogue (`FlagCatalog.csv`) : un flag inconnu serait refusé (story 20.19).
     await page.keyboard.type('cadran_emporte')
+    await page.keyboard.press('Enter')
     await expect(popover.getByRole('combobox', { name: 'Flag posé' })).toHaveValue('CADRAN_EMPORTE')
     await expect(popover.getByTestId('line-mechanics-footer')).toHaveText('ENREGISTRÉ AU FIL DE LA SAISIE')
     await page.keyboard.press('Escape')

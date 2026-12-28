@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react'
+import { act, render, screen, waitFor } from '@testing-library/react'
 import { networkFailure } from '../../testFixtures/apiErrors'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -20,7 +20,7 @@ describe('VocabularyGuidesTab', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     vi.spyOn(console, 'error').mockImplementation(() => {})
-    useVocabularyStore.setState({ termsByPopularity: null, totalTerms: 0, error: null })
+    useVocabularyStore.setState(useVocabularyStore.getInitialState(), true)
     useSyncStore.setState({ lastSyncTime: null, isSyncing: false, error: null })
     vi.mocked(vocabularyAPI.getVocabularyStats).mockResolvedValue({
       total: 7,
@@ -44,6 +44,8 @@ describe('VocabularyGuidesTab', () => {
 
     expect(await screen.findByText('Total : 7 termes')).toBeInTheDocument()
     expect(screen.getByText('Mondialement : 4 terme(s)')).toBeInTheDocument()
+    expect(screen.queryByText('4 terme(s) du niveau Mondialement seront inclus')).not.toBeInTheDocument()
+    act(() => useVocabularyStore.getState().setLevelMode('Mondialement', 'all'))
     expect(screen.getByText('4 terme(s) du niveau Mondialement seront inclus')).toBeInTheDocument()
     expect(vocabularyAPI.getVocabularyStats).toHaveBeenCalledTimes(1)
   })

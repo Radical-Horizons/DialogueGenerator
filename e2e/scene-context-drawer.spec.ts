@@ -94,4 +94,54 @@ test.describe('Tiroir Contexte (story 20.25)', () => {
       )
       .toBe(20000)
   })
+
+  test('Réglages › Notion et GDD : guides retirés et vocabulaire choisi partent avec la scène', async ({
+    page,
+    request,
+  }, testInfo) => {
+    const id = uniqueE2EDocumentId('e2e-context-drawer', testInfo)
+    await seedDocumentWithRetry(request, API_BASE, id, SCENE_DOC)
+    await page.setViewportSize({ width: 1440, height: 900 })
+
+    // Guides et vocabulaire viennent d'une synchronisation, hors dépôt : le prompt ne se compare que s'ils sont là.
+    const synced = Boolean(process.env.E2E_NOTION_CACHE)
+    /** Prompt que le tiroir montre, et la demande qui l'a produit. */
+    const openPrompt = async () => {
+      await page.goto(`/scene?scene=${encodeURIComponent(id)}&vue=graphe`)
+      const context = page.getByTestId('scene-context-count')
+      await expect(context).toBeVisible({ timeout: E2E_MS.graphLoad })
+      const answered = page.waitForResponse(
+        (response) => response.url().includes('/graph/prompt-preview') && response.ok(),
+        { timeout: E2E_MS.graphLoad },
+      )
+      await context.click()
+      const response = await answered
+      const { raw_prompt: prompt } = (await response.json()) as { raw_prompt: string }
+      return { prompt, asked: response.request().postDataJSON() as Record<string, unknown> }
+    }
+
+    const before = await openPrompt()
+    expect(before.asked).toMatchObject({ include_narrative_guides: true, vocabulary_config: { Occulte: 'none' } })
+    if (synced) {
+      expect(before.prompt).toContain('<narrative_guides>')
+      expect(before.prompt).not.toContain('<vocabulary>')
+    }
+
+    await page.goto('/reglages?section=notion')
+    const guides = page.getByRole('checkbox', { name: 'Inclure les guides narratifs dans le prompt système' })
+    await expect(guides).toBeChecked({ timeout: E2E_MS.graphLoad })
+    await guides.uncheck()
+    await page.locator('input[name="vocab-mode-Occulte"][value="all"]').check()
+    if (process.env.E2E_CAPTURE_DIR) {
+      await page.getByText('Guides narratifs', { exact: true }).scrollIntoViewIfNeeded()
+      await page.screenshot({ path: `${process.env.E2E_CAPTURE_DIR}/reglages-vocabulaire-guides.png` })
+    }
+
+    const after = await openPrompt()
+    expect(after.asked).toMatchObject({ include_narrative_guides: false, vocabulary_config: { Occulte: 'all' } })
+    if (synced) {
+      expect(after.prompt).not.toContain('<narrative_guides>')
+      expect(after.prompt).toContain('<vocabulary>')
+    }
+  })
 })

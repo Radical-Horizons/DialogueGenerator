@@ -28,14 +28,6 @@ Ne jamais supprimer une entrée à la main, ni réécrire une entrée ouverte po
   evidence: hors du lot B par décision de spec (« Never ») ; l'influence du PJ possédé existe désormais dans le rejeu (`replayPlaythrough`, `relation`, une seule paire de jauges depuis la 11.3), il reste à dire quand le seuil ouvre la réponse et comment le rail le montre. Décision de l'auteur (2026-12-26) : pas maintenant, la règle du jeu est à fixer d'abord.
 
 - source_plan: `_bmad-output/initiative-dialoguegenerator/tickets/epic-onboarding-et-guidance/tickets/story-comprendre-sur-place-un-reglage-un-refus-ou-une-erreur-plan.md`
-  summary: "Rebrancher sur les générations de scène les quatre réglages qui n'agissent que sur « Prévisualiser le contexte » et Optimiser : champs des fiches, organisation du prompt, vocabulaire, guides narratifs."
-  evidence: "Constaté le 2026-12-27. Le front ne les envoie qu'à Optimiser (`sceneOptimizeRequest.ts:37-42`), et champs et organisation à la prévisualisation (`contextConfigStore.ts:203-204`). Le serveur sait lire vocabulaire, guides et organisation pour une ouverture (`services/opening_request.py:32-41`, `services/graph_prompt_context.py:249,277-278`) ; `POST …/expand-tree` lit guides et organisation, pas le vocabulaire (`api/schemas/graph.py:550-557`, `api/routers/graph_expansion.py:317-318`), et aucun écran ne l'appelle. Pour une suite, l'organisation est en dur (`graph_prompt_context.py:184`). Aucune route de génération ne reçoit les champs choisis. En attendant, les Réglages et les guides disent que ces réglages sont sans effet sur les générations."
-
-- source_plan: `_bmad-output/initiative-dialoguegenerator/tickets/epic-onboarding-et-guidance/tickets/story-comprendre-sur-place-un-reglage-un-refus-ou-une-erreur-plan.md`
-  summary: "« Flag posé » refuse 976 des 984 flags du catalogue : le schéma Unity n'accepte dans `consequences.flag` que des majuscules, des chiffres et _."
-  evidence: "Schéma : `consequences.flag` borné à `^[A-Z][A-Z0-9_]*$`, `flagId` libre dans conditions et effets. Depuis la 11.3 le refus s'affiche avec le geste (effet de réponse, flag ajouté dans « Flags du dialogue »). Reste à trancher avec le jeu : élargir le schéma, ou écrire le flag autrement. Le format Unity était hors du périmètre."
-
-- source_plan: `_bmad-output/initiative-dialoguegenerator/tickets/epic-onboarding-et-guidance/tickets/story-comprendre-sur-place-un-reglage-un-refus-ou-une-erreur-plan.md`
   summary: "Optimiser compte les fiches des PNJ et du lieu, alors que « Accepter » n'applique que les fiches liées : le budget visé peut ne pas être atteint."
   evidence: "Calcul : `sceneOptimizeRequest.ts` envoie toutes les fiches de la scène ; l'application n'écrit que `scene.linkedEntries`. La définition d'Optimiser et le guide disent « fiches liées » sans promettre le budget."
 

@@ -3,7 +3,7 @@ import { useCatalogField } from '../../../hooks/useCatalogField'
 import { redesignState } from '../../../theme/redesignTokens'
 import { resolveFlag } from '../../../utils/mechanicsCatalog'
 import { CatalogRefusal } from '../CatalogRefusal'
-import { natureOf, type FlagChoices, type FlagNature } from './useFlagChoices'
+import { flagNatureLabel, natureOf, wrongNatureMessage, type FlagChoices, type FlagNature } from './useFlagChoices'
 
 export interface FlagIdFieldProps {
   value: string
@@ -16,12 +16,6 @@ export interface FlagIdFieldProps {
   pendingKey?: string
   onPending?: (key: string, pending: boolean) => void
   onRefused?: (key: string, refused: boolean) => void
-}
-
-const NATURE_LABELS: Record<FlagNature, string> = {
-  bool: 'flag vrai ou faux',
-  compteur: 'compteur',
-  enum: 'flag à états',
 }
 
 /** Champ flag autocomplété : seul un flag connu, de la bonne nature, s'écrit au formulaire. */
@@ -57,12 +51,11 @@ export function FlagIdField({
   const noticed = (field.refused ? field.shown : value).trim()
   const known = flagChoices.catalogById[noticed]
   const actual = known ? natureOf(known) : null
-  const wrongNature =
-    actual && `« ${noticed} » est un ${NATURE_LABELS[actual]}, il faut ici un ${NATURE_LABELS[nature]}.`
+  const wrongNature = actual && wrongNatureMessage(noticed, actual, nature)
   return (
     <div style={{ width: '100%' }}>
       <input
-        placeholder={NATURE_LABELS[nature]}
+        placeholder={flagNatureLabel(nature)}
         aria-label={label}
         aria-invalid={refusedNow}
         autoComplete="off"

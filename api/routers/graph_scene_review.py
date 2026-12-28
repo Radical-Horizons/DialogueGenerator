@@ -123,6 +123,7 @@ def _build_review_prompt(
         narrative_tags=body.narrative_tags,
         author_profile=body.author_profile,
         game_rules=body.game_rules,
+        prompt_settings=body.prompt_settings(),
         llm_model_identifier=model_id,
         max_context_tokens=body.context_budget(),
     )

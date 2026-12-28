@@ -547,14 +547,6 @@ class ExpandTreeRequest(GraphGenerationSettings):
         "first_meeting",
         description="Type de scène (aligné templates UI) — défaut première rencontre in-game",
     )
-    include_narrative_guides: bool = Field(
-        True,
-        description="Inclure les guides narratifs (défaut UI)",
-    )
-    organization_mode: str = Field(
-        "narrative",
-        description="Mode d'organisation du contexte GDD (défaut UI)",
-    )
     max_context_tokens: int = Field(
         default=Defaults.CONTEXT_TOKENS,
         ge=Defaults.MIN_CONTEXT_TOKENS,

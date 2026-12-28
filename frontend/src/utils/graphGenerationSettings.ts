@@ -1,7 +1,8 @@
 /**
  * Réglages envoyés par toutes les générations du graphe : budget de contexte de la fiche de
  * scène et raisonnement de session (story 20.25), puis règles du jeu, prompt système, nombre de
- * réponses et longueur maximale de Réglages › Modèles et budget (story 20.27 lot C).
+ * réponses et longueur maximale de Réglages › Modèles et budget (story 20.27 lot C), enfin contenu
+ * du prompt (`promptSettings.ts`).
  * generate-node, régénération, lot et estimation passent par ici : ce que montrent le tiroir
  * Contexte et les Réglages est ce que la génération envoie.
  */
@@ -11,9 +12,10 @@ import {
   reasoningEffortOptionsFor,
 } from '../constants'
 import type { ReasoningEffort } from '../types/api'
-import type { GraphGenerationSettings } from '../types/graph'
+import type { GraphGenerationSettings, PromptSettings } from '../types/graph'
 import { DEFAULT_REASONING_EFFORT, useLLMStore } from '../store/llmStore'
 import { useSceneGenerationSettingsStore } from '../store/sceneGenerationSettingsStore'
+import { currentPromptSettings } from './promptSettings'
 import {
   sceneGenerationRequestFields,
   type SceneGenerationSettings,
@@ -31,18 +33,20 @@ export function reasoningEffortFor(model: string, effort: string | undefined): R
 }
 
 /**
- * Champs de réglage d'une requête du graphe. Sans `scene`, les réglages de génération des
- * scènes sont lus dans leur store.
+ * Champs de réglage d'une requête du graphe. Sans `scene` ni `prompt`, les réglages sont lus dans
+ * leurs stores.
  */
 export function graphGenerationSettings(options: {
   maxContextTokens: number | undefined
   model: string
   reasoningEffort: string | undefined
   scene?: SceneGenerationSettings
+  prompt?: PromptSettings
 }): GraphGenerationSettings {
   const effort = reasoningEffortFor(options.model, options.reasoningEffort)
   const scene = options.scene ?? useSceneGenerationSettingsStore.getState().settings
   return {
+    ...(options.prompt ?? currentPromptSettings()),
     ...sceneGenerationRequestFields(scene),
     ...(options.maxContextTokens ? { max_context_tokens: options.maxContextTokens } : {}),
     ...(effort ? { reasoning_effort: effort } : {}),

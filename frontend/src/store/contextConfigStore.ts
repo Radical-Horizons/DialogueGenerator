@@ -56,12 +56,23 @@ interface ContextConfigState extends KeptContextSettings {
 }
 
 type FieldSelection = Pick<KeptContextSettings, 'fieldConfigs' | 'fieldDefaultsInitialized'>
+type ChosenFields = FieldSelection & Pick<KeptContextSettings, 'narrowedFields'>
 
 /** Sélection d'un type ; choisie une fois, plus aucun défaut ne la remplace. */
 const withSelection = (state: FieldSelection, elementType: string, paths: string[]): FieldSelection => ({
   fieldConfigs: { ...state.fieldConfigs, [elementType]: paths },
   fieldDefaultsInitialized: { ...state.fieldDefaultsInitialized, [elementType]: true },
 })
+
+/** Sélection faite par l'auteur : tout coché, la fiche part entière, champs ajoutés plus tard compris. */
+const chooseFields = (state: ContextConfigState, elementType: string, paths: string[]): ChosenFields => {
+  const known = Object.keys(state.availableFields[elementType] ?? {})
+  const narrowed = known.length === 0 || known.some((path) => !paths.includes(path))
+  return {
+    ...withSelection(state, elementType, paths),
+    narrowedFields: { ...state.narrowedFields, [elementType]: narrowed },
+  }
+}
 
 const omit = (errors: Record<string, string>, elementType: string) =>
   Object.fromEntries(Object.entries(errors).filter(([key]) => key !== elementType))
@@ -92,7 +103,7 @@ export const useContextConfigStore = create<ContextConfigState>()(
           const field = state.availableFields[elementType]?.[fieldPath]
           if (isEnabledFlag(field?.is_essential) && !isEnabledFlag(field?.is_metadata)) return state
           const selected = state.fieldConfigs[elementType] ?? []
-          return withSelection(
+          return chooseFields(
             state,
             elementType,
             selected.includes(fieldPath)
@@ -104,19 +115,22 @@ export const useContextConfigStore = create<ContextConfigState>()(
       selectAllFields: (elementType) =>
         set((state) => {
           const paths = Object.keys(state.availableFields[elementType] ?? {})
-          return withSelection(state, elementType, withEssentials(state.essentialFields[elementType], paths))
+          return {
+            ...withSelection(state, elementType, withEssentials(state.essentialFields[elementType], paths)),
+            narrowedFields: { ...state.narrowedFields, [elementType]: false },
+          }
         }),
 
       selectEssentialFields: (elementType) =>
         set((state) => {
           const detected = essentialPathsOf(state.availableFields[elementType] ?? {}, false)
           const essential = detected.length > 0 ? detected : (state.essentialFields[elementType] ?? [])
-          return withSelection(state, elementType, [...essential])
+          return chooseFields(state, elementType, [...essential])
         }),
 
       selectEssentialMetadataFields: (elementType) =>
         set((state) =>
-          withSelection(state, elementType, essentialPathsOf(state.availableFields[elementType] ?? {}, true)),
+          chooseFields(state, elementType, essentialPathsOf(state.availableFields[elementType] ?? {}, true)),
         ),
 
       detectFields: async (elementType) => {
@@ -206,10 +220,10 @@ export const useContextConfigStore = create<ContextConfigState>()(
       },
 
       getPreview: async (selectedElements, sceneInstruction, maxTokens = 70000) => {
-        const { fieldConfigs, essentialFields, organization } = get()
+        const { organization } = get()
         return configAPI.previewContext({
           selected_elements: selectedElements,
-          field_configs: sentFieldConfigs(fieldConfigs, essentialFields),
+          field_configs: sentFieldConfigs(get()),
           organization_mode: organization,
           scene_instruction: sceneInstruction,
           max_tokens: maxTokens,
@@ -228,9 +242,10 @@ export const useContextConfigStore = create<ContextConfigState>()(
 registerContextSettingsAdapter({
   hydrate: (value) => {
     if (typeof value !== 'object' || value === null || Array.isArray(value)) return
-    useContextConfigStore.setState(
-      Object.fromEntries(Object.entries(value).filter(([, setting]) => setting !== null && setting !== undefined)),
+    const kept = Object.fromEntries(
+      Object.entries(value).filter(([, setting]) => setting !== null && setting !== undefined),
     )
+    useContextConfigStore.setState((state) => mergeContextSettings(kept, state))
   },
 })
 

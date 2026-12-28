@@ -1,7 +1,7 @@
 """Service pour gérer le vocabulaire Alteir avec filtrage par popularité."""
 import logging
 import re
-from typing import List, Dict, Any, Optional
+from typing import Any, Dict, List, Mapping, Optional
 
 from services.notion_cache import get_notion_cache
 
@@ -10,13 +10,14 @@ logger = logging.getLogger(__name__)
 _VOCABULARY_CACHE_MISS_LOGGED = False
 
 # Ordre de popularité (du plus au moins populaire)
-# Valeurs réelles depuis Notion : Mondialement, Régionalement, Localement, Communautaire, Occulte
+# Valeurs de la propriété « Scope » du vocabulaire dans Notion
 POPULARITY_ORDER = {
     "Mondialement": 1,
     "Régionalement": 2,
     "Localement": 3,
     "Communautaire": 4,
-    "Occulte": 5
+    "Intra-spécifique": 5,
+    "Occulte": 6,
 }
 
 
@@ -139,7 +140,7 @@ class VocabularyService:
     def filter_by_config(
         self,
         terms: List[Dict[str, Any]],
-        config: Dict[str, str],
+        config: Mapping[str, str],
         context_text: Optional[str] = None
     ) -> List[Dict[str, Any]]:
         """Filtre les termes selon une configuration par niveau.
@@ -147,7 +148,7 @@ class VocabularyService:
         Args:
             terms: Liste complète des termes du vocabulaire.
             config: Dictionnaire mappant chaque niveau à un mode ("all", "auto", "none").
-                    Clés: "Mondialement", "Régionalement", "Localement", "Communautaire", "Occulte".
+                    Clés : celles de ``POPULARITY_ORDER``.
             context_text: Texte du contexte (requis si un niveau est en mode "auto").
         
         Returns:
@@ -156,10 +157,9 @@ class VocabularyService:
         if not terms:
             return []
         
-        all_levels = ["Mondialement", "Régionalement", "Localement", "Communautaire", "Occulte"]
         filtered_terms = []
         
-        for level in all_levels:
+        for level in POPULARITY_ORDER:
             mode = config.get(level, "none")
             
             if mode == "none":

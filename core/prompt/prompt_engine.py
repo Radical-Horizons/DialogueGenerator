@@ -1,5 +1,5 @@
 import logging
-from typing import Optional, Dict, Any, List, Literal
+from typing import Any, Dict, List, Literal, Mapping, Optional
 import hashlib
 from dataclasses import dataclass
 import xml.etree.ElementTree as ET
@@ -52,7 +52,7 @@ class PromptInput:
     skills_list: Optional[List[str]] = None
     attributes_list: Optional[List[str]] = None
     traits_list: Optional[List[str]] = None
-    vocabulary_config: Optional[Dict[str, str]] = None
+    vocabulary_config: Optional[Mapping[str, str]] = None
     include_narrative_guides: bool = True
     in_game_flags: Optional[List[Dict[str, Any]]] = None
     max_context_tokens: Optional[int] = None

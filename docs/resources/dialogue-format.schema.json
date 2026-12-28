@@ -346,7 +346,7 @@
                 "testCriticalFailureNode": { "type": "string", "examples": ["CHOICE_CRITICAL_FAILURE", "FALLBACK"] },
                 "condition": {
                   "type": "string",
-                  "pattern": "^(NOT )?[A-Z][A-Z0-9_]*$",
+                  "pattern": "^(NOT )?([A-Z][A-Z0-9_]*|Flag_[a-z0-9_]+)$",
                   "examples": ["FLAG_COMPLETED", "NOT FLAG_LOCKED"],
                   "description": "Legacy chaîne (Unity). Les nouvelles conditions utilisent visibilityConditions."
                 },
@@ -389,7 +389,7 @@
           "consequences": {
             "type": "object",
             "properties": {
-              "flag": { "type": "string", "pattern": "^[A-Z][A-Z0-9_]*$", "examples": ["CADRAN_EMPORTE", "QUEST_COMPLETED"] },
+              "flag": { "type": "string", "pattern": "^([A-Z][A-Z0-9_]*|Flag_[a-z0-9_]+)$", "examples": ["CADRAN_EMPORTE", "Flag_lieu_porte_ouverte"] },
               "description": { "type": "string" }
             },
             "required": ["flag"]

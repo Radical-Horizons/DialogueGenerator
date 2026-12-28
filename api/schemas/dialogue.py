@@ -13,9 +13,6 @@ from services.opening_request import BasePromptRequest
 class OptimizeContextRequest(BasePromptRequest):
     """Sélection de la scène et règles d'optimisation. Le plafond cible = max_context_tokens."""
 
-    field_configs: Optional[Dict[str, List[str]]] = Field(
-        None, description="Configuration des champs de contexte par type d'élément"
-    )
     optimization_rules: ContextOptimizationRules = Field(default_factory=ContextOptimizationRules)
 
 

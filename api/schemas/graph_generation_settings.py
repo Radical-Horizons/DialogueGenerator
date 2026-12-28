@@ -11,15 +11,16 @@ from __future__ import annotations
 
 from typing import Literal, Optional
 
-from pydantic import BaseModel, Field
+from pydantic import Field
 
 from constants import Defaults
+from services.prompt_settings import PromptSettings
 
 GraphReasoningEffort = Literal["none", "minimal", "low", "medium", "high", "xhigh", "max"]
 
 
-class GraphGenerationSettings(BaseModel):
-    """Réglages communs à toutes les générations du graphe."""
+class GraphGenerationSettings(PromptSettings):
+    """Réglages communs à toutes les générations du graphe, contenu du prompt compris."""
 
     max_context_tokens: Optional[int] = Field(
         None,

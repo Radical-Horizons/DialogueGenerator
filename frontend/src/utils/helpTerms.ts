@@ -169,7 +169,7 @@ export const HELP_TERMS = {
   settingsOrganization: {
     name: 'ORGANISATION DU PROMPT',
     definition:
-      "Ordre des champs dans « Prévisualiser le contexte » et dans le calcul d'Optimiser. Les générations de scène utilisent toujours Narratif.",
+      "Ordre des champs d'une fiche dans le prompt des générations.",
     ...MODELS,
   },
   promptOrganizationMode: {
@@ -196,19 +196,19 @@ export const HELP_TERMS = {
   settingsContext: {
     name: 'CONTEXTE',
     definition:
-      'Champs des fiches lus par « Prévisualiser le contexte » et Optimiser. Sans effet sur les générations de scène.',
+      "Champs envoyés d'une fiche entière. Champs essentiels toujours envoyés. Sans effet sur un extrait ou sur des passages choisis par la recherche.",
     ...NOTION,
   },
   settingsMetadata: {
     name: 'MÉTADONNÉES',
     definition:
-      'Métadonnées des fiches lues par « Prévisualiser le contexte » et Optimiser. Sans effet sur les générations de scène.',
+      "Métadonnées envoyées d'une fiche entière. Sans effet sur un extrait ou sur des passages choisis par la recherche.",
     ...NOTION,
   },
   settingsVocabulary: {
     name: 'VOCABULAIRE & GUIDES',
     definition:
-      "Lus par le calcul d'Optimiser. Générations de scène : guides toujours envoyés, vocabulaire jamais.",
+      "Termes et guides ajoutés au prompt des générations. Automatique : seulement les termes cités dans les fiches envoyées.",
     ...NOTION,
   },
 } satisfies Record<string, HelpTerm>

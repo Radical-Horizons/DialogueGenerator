@@ -11,5 +11,3 @@ export const LINE_MECHANICS_ANCHOR = {
 } as const
 
 export type LineMechanicsAnchor = (typeof LINE_MECHANICS_ANCHOR)[keyof typeof LINE_MECHANICS_ANCHOR]
-
-export const FLAG_PLACEHOLDER = 'FLAG_EN_MAJUSCULES'

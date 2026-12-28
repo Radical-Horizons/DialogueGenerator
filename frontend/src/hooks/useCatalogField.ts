@@ -22,8 +22,6 @@ export interface UseCatalogFieldOptions {
   mode: CatalogFieldMode
   resolve: (raw: string) => CatalogResolution
   onCommit: (value: string) => void
-  /** Transformation de la frappe avant tout (flag : majuscules). */
-  transform?: (raw: string) => string
 }
 
 export interface CatalogFieldState {
@@ -44,7 +42,7 @@ export interface CatalogFieldState {
   accept: (value: string) => void
 }
 
-export function useCatalogField({ stored, mode, resolve, onCommit, transform }: UseCatalogFieldOptions): CatalogFieldState {
+export function useCatalogField({ stored, mode, resolve, onCommit }: UseCatalogFieldOptions): CatalogFieldState {
   const [draft, setDraft] = useState<string | null>(null)
   const [settled, setSettled] = useState(false)
   const ownWrite = useRef<string | null>(null)
@@ -103,10 +101,9 @@ export function useCatalogField({ stored, mode, resolve, onCommit, transform }: 
     refused,
     storedUnknown,
     change: (raw) => {
-      const next = transform ? transform(raw) : raw
-      setDraft(next)
+      setDraft(raw)
       setSettled(false)
-      const value = target(next)
+      const value = target(raw)
       if (value !== null) write(value)
     },
     settle: () => {

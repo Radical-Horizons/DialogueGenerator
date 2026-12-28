@@ -1,5 +1,5 @@
 // Généré par `npm run api:contract` ; ne pas éditer.
-// Schéma : 34e17621c70be1c8
+// Schéma : fa1ff5f3591cca2d
 
 export type paths = Record<string, never>;
 export type webhooks = Record<string, never>;
@@ -283,6 +283,19 @@ export interface components {
             success: boolean;
         };
         BatchGenerateFromNodesJobRequest: {
+            field_configs?: {
+                [key: string]: string[];
+            } | null;
+            /**
+             * @default narrative
+             * @enum {string}
+             */
+            organization_mode?: "default" | "narrative" | "minimal";
+            vocabulary_config?: {
+                [key: string]: "all" | "auto" | "none";
+            } | null;
+            /** @default true */
+            include_narrative_guides?: boolean;
             max_context_tokens?: number | null;
             reasoning_effort?: ("none" | "minimal" | "low" | "medium" | "high" | "xhigh" | "max") | null;
             system_prompt_override?: string | null;
@@ -893,6 +906,19 @@ export interface components {
             estimated_cost_eur: number;
         };
         EstimateCostRequest: {
+            field_configs?: {
+                [key: string]: string[];
+            } | null;
+            /**
+             * @default narrative
+             * @enum {string}
+             */
+            organization_mode?: "default" | "narrative" | "minimal";
+            vocabulary_config?: {
+                [key: string]: "all" | "auto" | "none";
+            } | null;
+            /** @default true */
+            include_narrative_guides?: boolean;
             max_context_tokens?: number | null;
             reasoning_effort?: ("none" | "minimal" | "low" | "medium" | "high" | "xhigh" | "max") | null;
             system_prompt_override?: string | null;
@@ -954,6 +980,19 @@ export interface components {
             error_code: string;
         };
         ExpandTreeRequest: {
+            field_configs?: {
+                [key: string]: string[];
+            } | null;
+            /**
+             * @default narrative
+             * @enum {string}
+             */
+            organization_mode?: "default" | "narrative" | "minimal";
+            vocabulary_config?: {
+                [key: string]: "all" | "auto" | "none";
+            } | null;
+            /** @default true */
+            include_narrative_guides?: boolean;
             /** @default 40000 */
             max_context_tokens?: number;
             reasoning_effort?: ("none" | "minimal" | "low" | "medium" | "high" | "xhigh" | "max") | null;
@@ -980,10 +1019,6 @@ export interface components {
             dry_run?: boolean;
             /** @default first_meeting */
             scene_type?: string | null;
-            /** @default true */
-            include_narrative_guides?: boolean;
-            /** @default narrative */
-            organization_mode?: string;
             choices_mode?: ("free" | "capped") | null;
             /** @default false */
             allow_partial?: boolean;
@@ -1488,6 +1523,19 @@ export interface components {
             cost_engaged_usd: number;
         };
         GenerateNodeRequest: {
+            field_configs?: {
+                [key: string]: string[];
+            } | null;
+            /**
+             * @default narrative
+             * @enum {string}
+             */
+            organization_mode?: "default" | "narrative" | "minimal";
+            vocabulary_config?: {
+                [key: string]: "all" | "auto" | "none";
+            } | null;
+            /** @default true */
+            include_narrative_guides?: boolean;
             max_context_tokens?: number | null;
             reasoning_effort?: ("none" | "minimal" | "low" | "medium" | "high" | "xhigh" | "max") | null;
             system_prompt_override?: string | null;
@@ -1533,6 +1581,19 @@ export interface components {
             } | null;
         };
         GenerateUnityDialogueRequest: {
+            field_configs?: {
+                [key: string]: string[];
+            } | null;
+            /**
+             * @default narrative
+             * @enum {string}
+             */
+            organization_mode?: "default" | "narrative" | "minimal";
+            vocabulary_config?: {
+                [key: string]: "all" | "auto" | "none";
+            } | null;
+            /** @default true */
+            include_narrative_guides?: boolean;
             user_instructions: string;
             context_selections: components["schemas"]["ContextSelection-Input"];
             npc_speaker_id?: string | null;
@@ -1549,14 +1610,7 @@ export interface components {
              */
             choices_mode?: "free" | "capped";
             narrative_tags?: string[] | null;
-            vocabulary_config?: {
-                [key: string]: string;
-            } | null;
-            /** @default true */
-            include_narrative_guides?: boolean;
             scene_type?: string | null;
-            /** @default narrative */
-            organization_mode?: string | null;
             previous_dialogue_preview?: string | null;
             in_game_flags?: any[] | null;
             /** @default gpt-6-luna */
@@ -1919,6 +1973,19 @@ export interface components {
             };
         };
         OptimizeContextRequest: {
+            field_configs?: {
+                [key: string]: string[];
+            } | null;
+            /**
+             * @default narrative
+             * @enum {string}
+             */
+            organization_mode?: "default" | "narrative" | "minimal";
+            vocabulary_config?: {
+                [key: string]: "all" | "auto" | "none";
+            } | null;
+            /** @default true */
+            include_narrative_guides?: boolean;
             user_instructions: string;
             context_selections: components["schemas"]["ContextSelection-Input"];
             npc_speaker_id?: string | null;
@@ -1935,23 +2002,13 @@ export interface components {
              */
             choices_mode?: "free" | "capped";
             narrative_tags?: string[] | null;
-            vocabulary_config?: {
-                [key: string]: string;
-            } | null;
-            /** @default true */
-            include_narrative_guides?: boolean;
             scene_type?: string | null;
-            /** @default narrative */
-            organization_mode?: string | null;
             previous_dialogue_preview?: string | null;
             in_game_flags?: any[] | null;
             /** @default gpt-6-luna */
             llm_model_identifier?: string;
             max_completion_tokens?: number | null;
             reasoning_effort?: ("none" | "minimal" | "low" | "medium" | "high" | "xhigh" | "max") | null;
-            field_configs?: {
-                [key: string]: string[];
-            } | null;
             optimization_rules?: components["schemas"]["ContextOptimizationRules"];
         };
         OptimizeContextResponse: {
@@ -2105,6 +2162,19 @@ export interface components {
             model_id: string;
         };
         RewriteSpanRequest: {
+            field_configs?: {
+                [key: string]: string[];
+            } | null;
+            /**
+             * @default narrative
+             * @enum {string}
+             */
+            organization_mode?: "default" | "narrative" | "minimal";
+            vocabulary_config?: {
+                [key: string]: "all" | "auto" | "none";
+            } | null;
+            /** @default true */
+            include_narrative_guides?: boolean;
             max_context_tokens?: number | null;
             reasoning_effort?: ("none" | "minimal" | "low" | "medium" | "high" | "xhigh" | "max") | null;
             system_prompt_override?: string | null;
@@ -2199,6 +2269,19 @@ export interface components {
             keys: string[];
         };
         SceneLotCreateRequest: {
+            field_configs?: {
+                [key: string]: string[];
+            } | null;
+            /**
+             * @default narrative
+             * @enum {string}
+             */
+            organization_mode?: "default" | "narrative" | "minimal";
+            vocabulary_config?: {
+                [key: string]: "all" | "auto" | "none";
+            } | null;
+            /** @default true */
+            include_narrative_guides?: boolean;
             max_context_tokens?: number | null;
             reasoning_effort?: ("none" | "minimal" | "low" | "medium" | "high" | "xhigh" | "max") | null;
             system_prompt_override?: string | null;
@@ -2277,6 +2360,19 @@ export interface components {
             completion_tokens_per_slot: number;
         };
         SceneLotPreviewRequest: {
+            field_configs?: {
+                [key: string]: string[];
+            } | null;
+            /**
+             * @default narrative
+             * @enum {string}
+             */
+            organization_mode?: "default" | "narrative" | "minimal";
+            vocabulary_config?: {
+                [key: string]: "all" | "auto" | "none";
+            } | null;
+            /** @default true */
+            include_narrative_guides?: boolean;
             max_context_tokens?: number | null;
             reasoning_effort?: ("none" | "minimal" | "low" | "medium" | "high" | "xhigh" | "max") | null;
             system_prompt_override?: string | null;
@@ -2384,6 +2480,19 @@ export interface components {
             excerpt: string;
         };
         SceneReviewRequest: {
+            field_configs?: {
+                [key: string]: string[];
+            } | null;
+            /**
+             * @default narrative
+             * @enum {string}
+             */
+            organization_mode?: "default" | "narrative" | "minimal";
+            vocabulary_config?: {
+                [key: string]: "all" | "auto" | "none";
+            } | null;
+            /** @default true */
+            include_narrative_guides?: boolean;
             max_context_tokens?: number | null;
             reasoning_effort?: ("none" | "minimal" | "low" | "medium" | "high" | "xhigh" | "max") | null;
             system_prompt_override?: string | null;

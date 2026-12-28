@@ -44,8 +44,8 @@ async def optimize_context(
             context_builder,
             initial_selection=request_data.context_selections,
             user_instructions=request_data.user_instructions,
-            field_configs=request_data.field_configs,
-            organization_mode=request_data.organization_mode or "narrative",
+            field_configs=request_data.chosen_fields(context_builder.context_config),
+            organization_mode=request_data.organization_mode,
             budget_tokens=request_data.max_context_tokens,
             rules=request_data.optimization_rules,
         )
