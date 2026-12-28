@@ -38,6 +38,7 @@ import { HelpGuideList, HelpGuidesColumn, HelpReturnLink } from './HelpGuidesCol
 import { HelpNoResult, HelpResults, HelpSearchBar } from './HelpSearchView'
 import { buildHelpIndex, searchHelp, summarySections } from './helpSearch'
 import { useReadingSection } from './useReadingSection'
+import { useHeldFailure } from '../../hooks/useHeldFailure'
 
 /** Sommaire à droite de l'article ; en dessous, il se déplie au-dessus. */
 const HELP_SUMMARY_RAIL_QUERY = '(min-width: 1280px)'
@@ -75,6 +76,8 @@ export function HelpPage() {
       alive = false
     }
   }, [attempt])
+
+  const failure = useHeldFailure(state.status === 'error' ? state.message : null, state.status === 'loading')
 
   const guides = state.status === 'ready' ? state.guides : NO_GUIDES
   const guide = guides.find((candidate) => candidate.id === guideId) ?? null
@@ -181,17 +184,18 @@ export function HelpPage() {
     )
 
   let content: ReactNode
-  if (state.status === 'loading') {
-    content = <p style={{ ...settingsMonoLabel, margin: 0, padding: stacked ? '20px 16px' : '26px 40px' }}>LECTURE DES GUIDES…</p>
-  } else if (state.status === 'error') {
+  if (failure) {
     content = (
       <RetryNotice
         testId="help-error"
-        message={state.message}
+        message={failure}
         onRetry={() => setAttempt((n) => n + 1)}
+        busy={state.status === 'loading'}
         style={{ padding: stacked ? '20px 16px' : '26px 40px' }}
       />
     )
+  } else if (state.status !== 'ready') {
+    content = <p style={{ ...settingsMonoLabel, margin: 0, padding: stacked ? '20px 16px' : '26px 40px' }}>LECTURE DES GUIDES…</p>
   } else if (results) {
     content = results.length ? (
       <HelpResults results={results} linkState={linkState} stacked={stacked} />

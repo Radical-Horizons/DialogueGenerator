@@ -105,9 +105,6 @@ export function BatchValidationReportModal({ onClose }: { onClose: () => void })
                           marginBottom: '0.25rem',
                         }}
                       >
-                        {e.node_id != null && (
-                          <span style={{ color: theme.text.secondary }}>[{e.node_id}] </span>
-                        )}
                         {e.message}
                       </li>
                     ))}
@@ -136,9 +133,6 @@ export function BatchValidationReportModal({ onClose }: { onClose: () => void })
                           marginBottom: '0.25rem',
                         }}
                       >
-                        {w.node_id != null && (
-                          <span style={{ color: theme.text.secondary }}>[{w.node_id}] </span>
-                        )}
                         {w.message}
                       </li>
                     ))}

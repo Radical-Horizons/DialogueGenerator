@@ -39,6 +39,7 @@ import { SettingsBlock } from './SettingsBlock'
 import { SceneGenerationSettings } from './SceneGenerationSettings'
 import { settingsOutlineButton } from './settingsStyles'
 import type { SettingsSaveState } from '../../utils/settingsModel'
+import { useQueryFailure } from '../../hooks/useHeldFailure'
 
 const fieldStyle: React.CSSProperties = {
   width: '100%',
@@ -107,19 +108,9 @@ function openSceneElements(): Record<string, string[]> {
   return elements
 }
 
-const MODES_HELP = {
-  name: "mode d'organisation",
-  content: (
-    <span>
-      Par défaut : ordre de la configuration. Narratif : identité, caractérisation, voix, histoire, mécaniques.
-      Minimal : champs essentiels seulement.
-    </span>
-  ),
-}
-
 /** Mode d'organisation (persisté par `contextConfigStore`) et prévisualisation du contexte. */
 function PromptOrganization() {
-  const modes = useFieldHelp(MODES_HELP)
+  const modes = useFieldHelp('promptOrganizationMode')
   const organization = useContextConfigStore((s) => s.organization)
   const setOrganization = useContextConfigStore((s) => s.setOrganization)
   const getPreview = useContextConfigStore((s) => s.getPreview)
@@ -221,11 +212,13 @@ function PromptOrganization() {
 /** Logs de génération (US 1-15) : un dialogue choisi, puis liste + détail, export JSON/CSV. */
 function GenerationLogs() {
   const [selectedDialogueId, setSelectedDialogueId] = useState<string>('')
-  const { data, isLoading, error, refetch, isFetching } = useQuery({
+  const query = useQuery({
     queryKey: ['unity-dialogues-list'],
     queryFn: () => unityDialoguesAPI.listUnityDialogues(),
     staleTime: 30_000,
   })
+  const { data, isLoading, refetch, isFetching } = query
+  const failure = useQueryFailure('Scènes illisibles', query)
   const dialogues = data?.dialogues ?? []
 
   return (
@@ -257,9 +250,9 @@ function GenerationLogs() {
           ))}
         </StyledSelect>
       </div>
-      {error && (
+      {failure && (
         <RetryNotice
-          message={failureMessage('Scènes illisibles', error)}
+          message={failure}
           onRetry={() => void refetch()}
           busy={isFetching}
         />

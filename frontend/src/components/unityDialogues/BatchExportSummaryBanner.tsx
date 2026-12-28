@@ -4,7 +4,7 @@
 import type { CSSProperties } from 'react'
 import { theme } from '../../theme'
 import { remSize } from '../../theme/uiTypography'
-import { formatBatchExportSummary } from '../../utils/batchExportLabels'
+import { formatBatchExportSummary, readyBeforeStopLabel } from '../../utils/batchExportLabels'
 import { schemaIssues } from '../../utils/graphApiErrors'
 import { SchemaValidationIssueList } from '../graph/SchemaValidationIssueList'
 import { RetryNotice } from '../shared/RetryNotice'
@@ -55,12 +55,17 @@ export function BatchExportSummaryBanner({
       }}
     >
       {summary.failure ? (
-        <RetryNotice
-          testId="batch-export-failure"
-          message={summary.failure}
-          onRetry={onRetryFailed}
-          style={{ marginBottom: '0.35rem' }}
-        />
+        <>
+          <RetryNotice
+            testId="batch-export-failure"
+            message={summary.failure}
+            onRetry={onRetryFailed}
+            style={{ marginBottom: '0.35rem' }}
+          />
+          {summary.exportedCount > 0 && (
+            <div style={{ marginBottom: '0.35rem' }}>{readyBeforeStopLabel(summary.exportedCount)}</div>
+          )}
+        </>
       ) : (
         <div style={{ fontWeight: 600, marginBottom: '0.35rem' }}>{headline}</div>
       )}

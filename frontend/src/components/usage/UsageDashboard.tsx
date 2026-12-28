@@ -23,6 +23,7 @@ import { UsageEvolution } from './UsageEvolution'
 import { UsageHistoryTable } from './UsageHistoryTable'
 import { UsageBudgetRow, UsageFigures } from './UsageSummary'
 import { defaultPeriod, USAGE_PAGE_SIZE } from './usageModel'
+import { useHeldFailure } from '../../hooks/useHeldFailure'
 import './UsageDashboard.css'
 
 export const USAGE_EMPTY_TEXT = 'Aucun appel pour cette période, ce modèle et ce compte.'
@@ -89,6 +90,8 @@ function UsageContent({ reader }: { reader: string }) {
   })
 
   const failed = [budget, statistics, history].filter((query) => query.isError)
+  const reading = [budget, statistics, history].some((query) => query.isFetching)
+  const failure = useHeldFailure(failed.length > 0 ? failureMessage('Usage illisible', failed[0].error) : null, reading)
   const stats = statistics.isError ? undefined : statistics.data
   const calls = history.isError ? undefined : history.data
   const refreshing = statistics.isPlaceholderData || history.isPlaceholderData
@@ -122,12 +125,12 @@ function UsageContent({ reader }: { reader: string }) {
         </div>
       )}
       {budget.data && <UsageBudgetRow budget={budget.data} />}
-      {failed.length > 0 && (
+      {failure && (
         <div className="usage__section">
           <RetryNotice
-            message={failureMessage('Usage illisible', failed[0].error)}
+            message={failure}
             onRetry={() => failed.forEach((query) => void query.refetch())}
-            busy={failed.some((query) => query.isFetching)}
+            busy={reading}
           />
         </div>
       )}

@@ -52,8 +52,10 @@ export interface SceneHomeSelectionBarProps {
   count: number
   /** Toutes les scènes affichées sont cochées : « Tout sélectionner » est enfoncé. */
   allSelected: boolean
-  /** `null` : collections illisibles. */
+  /** `null` : pas encore lues, ou illisibles. */
   collections: readonly DialogueCollection[] | null
+  /** Lecture des collections finie, réussie ou non. */
+  collectionsSettled: boolean
   /** Validation ou export en cours : les gestes de lot attendent. */
   busy: boolean
   addingToCollection: boolean
@@ -66,8 +68,8 @@ export interface SceneHomeSelectionBarProps {
   onClear: () => void
 }
 
-function noCollectionReason(collections: readonly DialogueCollection[] | null): string | null {
-  if (!collections) return 'Collections illisibles : recharger la page.'
+function noCollectionReason(collections: readonly DialogueCollection[] | null, settled: boolean): string | null {
+  if (!collections) return settled ? 'Collections illisibles : recharger la page.' : 'Lecture des collections en cours.'
   return collections.length === 0 ? 'Aucune collection : en créer une depuis le filtre Collection.' : null
 }
 
@@ -75,6 +77,7 @@ export function SceneHomeSelectionBar({
   count,
   allSelected,
   collections,
+  collectionsSettled,
   busy,
   addingToCollection,
   compact = false,
@@ -88,7 +91,7 @@ export function SceneHomeSelectionBar({
   const [selectFocus, setSelectFocus] = useState(false)
   const gutter = homeGutter(compact)
   const busyReason = busy ? 'Une validation ou un export est en cours.' : null
-  const addReason = addingToCollection ? null : noCollectionReason(collections)
+  const addReason = addingToCollection ? null : noCollectionReason(collections, collectionsSettled)
   const addDisabled = addingToCollection || addReason !== null
   return (
     <div

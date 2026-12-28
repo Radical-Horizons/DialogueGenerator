@@ -77,7 +77,7 @@ describe('ContextFieldSelector', () => {
       toggleField: mockToggleField,
       detectFields: mockDetectFields,
       isLoading: false,
-      error: null,
+      fieldErrors: {},
     } as ReturnType<typeof useContextConfigStore>)
   })
 
@@ -90,7 +90,7 @@ describe('ContextFieldSelector', () => {
       toggleField: mockToggleField,
       detectFields: mockDetectFields,
       isLoading: false,
-      error: null,
+      fieldErrors: {},
     }
     mockUseContextConfigStore.mockReturnValue({
       ...defaultReturn,
@@ -112,11 +112,11 @@ describe('ContextFieldSelector', () => {
       toggleField: mockToggleField,
       detectFields: mockDetectFields,
       isLoading: false,
-      error: null,
+      fieldErrors: {},
     }
     mockUseContextConfigStore.mockReturnValue({
       ...defaultReturn,
-      error: 'Champs non détectés : serveur injoignable.',
+      fieldErrors: { character: 'Champs non détectés : serveur injoignable.' },
     } as ReturnType<typeof useContextConfigStore>)
 
     render(<ContextFieldSelector elementType="character" />)
@@ -138,7 +138,7 @@ describe('ContextFieldSelector', () => {
       toggleField: mockToggleField,
       detectFields: mockDetectFields,
       isLoading: false,
-      error: null,
+      fieldErrors: {},
     }
     mockUseContextConfigStore.mockReturnValue({
       ...defaultReturn,
@@ -205,7 +205,7 @@ describe('ContextFieldSelector', () => {
       toggleField: mockToggleField,
       detectFields: mockDetectFields,
       isLoading: false,
-      error: null,
+      fieldErrors: {},
     } as ReturnType<typeof useContextConfigStore>)
 
     render(<ContextFieldSelector elementType="location" showOnlyEssential={false} />)
@@ -255,7 +255,7 @@ describe('ContextFieldSelector', () => {
       toggleField: mockToggleField,
       detectFields: mockDetectFields,
       isLoading: false,
-      error: null,
+      fieldErrors: {},
     } as ReturnType<typeof useContextConfigStore>)
 
     const { rerender } = render(<ContextFieldSelector elementType="character" showOnlyEssential={false} />)

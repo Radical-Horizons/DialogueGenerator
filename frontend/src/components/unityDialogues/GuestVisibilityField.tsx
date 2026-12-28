@@ -7,6 +7,7 @@ import { RetryNotice } from '../shared/RetryNotice'
 import { theme } from '../../theme'
 import { failureMessage, getErrorMessage } from '../../types/errors'
 import { SCENE_BINDER_QUERY_KEY } from '../../utils/sceneBinderQuery'
+import { useHeldFailure } from '../../hooks/useHeldFailure'
 
 export function GuestVisibilityField({ documentId }: { documentId: string }) {
   const queryClient = useQueryClient()
@@ -15,6 +16,8 @@ export function GuestVisibilityField({ documentId }: { documentId: string }) {
   const [loadFailure, setLoadFailure] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [attempt, setAttempt] = useState(0)
+  const reading = visible === null && loadFailure === null
+  const shownFailure = useHeldFailure(loadFailure, reading, documentId)
   const saving = useRef(false)
 
   useEffect(() => {
@@ -67,7 +70,9 @@ export function GuestVisibilityField({ documentId }: { documentId: string }) {
       >
         Tout visiteur du site peut la lire, sans compte.
       </p>
-      {loadFailure ? <RetryNotice message={loadFailure} onRetry={() => setAttempt((n) => n + 1)} /> : null}
+      {shownFailure ? (
+        <RetryNotice message={shownFailure} onRetry={() => setAttempt((n) => n + 1)} busy={reading} />
+      ) : null}
       {error ? (
         <p role="alert" style={{ color: theme.state.error.color, margin: '0.4rem 0 0' }}>
           {error}

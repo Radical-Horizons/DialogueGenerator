@@ -172,6 +172,12 @@ export const HELP_TERMS = {
       "Ordre des champs dans « Prévisualiser le contexte » et dans le calcul d'Optimiser. Les générations de scène utilisent toujours Narratif.",
     ...MODELS,
   },
+  promptOrganizationMode: {
+    name: "mode d'organisation",
+    definition:
+      'Par défaut : ordre de la configuration. Narratif : identité, caractérisation, voix, histoire, mécaniques. Minimal : champs essentiels seulement.',
+    ...MODELS,
+  },
   settingsPrompts: {
     name: 'PROMPTS',
     definition: 'Emplacement des fichiers de prompt sur le serveur. Cliquer sur un chemin pour le copier.',

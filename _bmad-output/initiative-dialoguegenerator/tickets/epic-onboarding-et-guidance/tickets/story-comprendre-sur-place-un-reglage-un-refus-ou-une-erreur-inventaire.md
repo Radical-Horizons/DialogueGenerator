@@ -555,7 +555,7 @@ ni serveur, ni navigateur. Seuls les messages du schéma Unity ont été obtenus
 | « Erreur polling validation batch », « Erreur validation batch » | `batchValidationJobStore.ts:87, 120` | panne du suivi | non | non | jargon | **à changer** : « Validation interrompue : le serveur ne répond plus. La relancer. » |
 | « Erreur : {gEM} » | `ExportLogsPanel.tsx:125`, `:71` | journal d'export | T | non | T | **à changer** : « Journal d'export illisible : {cause}. » + « Réessayer » |
 | Détail d'un export : `errors[]`, « Warnings GDD », « Dialogue ID », `validation_status` | `ExportLogsPanel.tsx:213-250` | anciens messages gardés tels quels | non | non | oui | **rien** : journal daté ; les nouveaux messages y entreront |
-| « Aucun dialogue sélectionné », « Erreur lors de l'export PNG: … », « …SVG: … », « Erreur lors de l'auto-layout: … » | `useGraphToolbar.ts:225-265`, `utils/graphExport.ts:55, 95` (« Élément ReactFlow introuvable dans le DOM ») | image du graphe | non | non | **oui** | **à changer** : « Image non exportée. Ouvrir le Graphe, puis réessayer. » ; « Rangement impossible. Réessayer. » |
+| « Aucun dialogue sélectionné », « Erreur lors de l'export PNG: … », « …SVG: … », « Erreur lors de l'auto-layout: … » | `useGraphToolbar.ts:225-265`, `utils/graphExport.ts:55, 95` (« Élément ReactFlow introuvable dans le DOM ») | image du graphe | non | non | **oui** | **à changer** : « Image non exportée. Réessayer. » ; « Rangement impossible. Réessayer. » |
 | « Impossible de charger le schéma » | `UnitySchemaReferencePanel.tsx:32` | panne | non | non | T | rien (secondaire) |
 
 #### Messages réels du schéma et phrases proposées

@@ -9,7 +9,8 @@ from unittest.mock import MagicMock
 from fastapi.testclient import TestClient
 
 from api.main import app
-from api.dependencies import get_config_service
+from api.dependencies import get_config_service, get_flag_catalog_service
+from services.flag_catalog_service import FlagCatalogService
 from services.unity_document_format import UNITY_SCHEMA_VERSION
 from services.unity_persisted_document_io import DAMAGED_SCENE_MESSAGE
 
@@ -577,6 +578,30 @@ class TestPutDocumentDraftVsExport:
         assert response.status_code == 200
         persisted = json.loads((tmp_path / "flag-doc.json").read_text(encoding="utf-8"))
         assert persisted["nodes"][0]["consequences"]["flag"] == "FLAG_RENCONTRE_VALKAZER_INIT"
+
+    @pytest.mark.parametrize(
+        ("mode", "status_code"), [("draft", 200), ("export", 422)], ids=["au fil de la saisie", "export"]
+    )
+    def test_an_unreadable_flag_catalog_never_loses_a_draft(
+        self, client, mock_config_service, tmp_path, mode, status_code
+    ):
+        """Story 11.3 : catalogue abîmé sur le serveur, la saisie s'enregistre et rien de technique ne s'affiche."""
+        catalog = tmp_path / "FlagCatalog.csv"
+        catalog.write_text("Id,Type\nA,bool\n", encoding="utf-8")
+        app.dependency_overrides[get_flag_catalog_service] = lambda: FlagCatalogService(catalog)
+        scenes = tmp_path / "Dialogue"
+        scenes.mkdir()
+        mock_config_service.get_unity_dialogues_path.return_value = scenes
+
+        response = client.put(
+            "/api/v1/documents/quai",
+            json={"document": _canonical_doc() | {"dialogueFlags": []}, "revision": 1, "validationMode": mode},
+        )
+
+        assert response.status_code == status_code, response.text
+        assert (scenes / "quai.json").exists() is (mode == "draft")
+        assert "catalogue du serveur est illisible" in response.text
+        assert "Colonnes" not in response.text
 
 
 class TestGetLayout:

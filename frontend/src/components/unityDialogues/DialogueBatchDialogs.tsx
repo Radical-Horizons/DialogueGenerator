@@ -143,7 +143,7 @@ export function DialogueBatchDialogs({
             overflow: 'auto',
           }}
         >
-          <ExportLogsPanel onClose={() => actions.setShowExportLogsPanel(false)} />
+          <ExportLogsPanel onClose={() => actions.setShowExportLogsPanel(false)} onOpenDialogue={openDialogue} />
         </Overlay>
       )}
     </>

@@ -3,6 +3,7 @@ import * as graphAPI from '../../api/graph'
 import type { UserResponse } from '../../types/api'
 import { useAuthStore } from '../authStore'
 import { useGraphStore } from '../graphStore'
+import { toastManager } from '../toastStore'
 
 vi.mock('../../api/graph', () => ({ validateGraph: vi.fn() }))
 
@@ -26,5 +27,27 @@ describe('validateGraph', () => {
     as('guest')
     await useGraphStore.getState().validateGraph()
     expect(graphAPI.validateGraph).not.toHaveBeenCalled()
+  })
+})
+
+describe('cycle intentionnel', () => {
+  afterEach(() => {
+    vi.restoreAllMocks()
+    useGraphStore.setState({ intentionalCycles: [] })
+    localStorage.clear()
+  })
+
+  it('stockage plein : le message et l’écran disent la même chose, rien ne change', () => {
+    const show = vi.spyOn(toastManager, 'show')
+    vi.spyOn(console, 'error').mockImplementation(() => undefined)
+    useGraphStore.setState({ intentionalCycles: ['a'] })
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw new DOMException('plein', 'QuotaExceededError')
+    })
+    useGraphStore.getState().markCycleAsIntentional('b')
+    expect(show).toHaveBeenLastCalledWith(expect.stringContaining('Cycle non marqué'), 'error')
+    useGraphStore.getState().unmarkCycleAsIntentional('a')
+    expect(show).toHaveBeenLastCalledWith(expect.stringContaining('non retirée'), 'error')
+    expect(useGraphStore.getState().intentionalCycles).toEqual(['a'])
   })
 })

@@ -137,6 +137,23 @@ def _node_data(node: Dict[str, Any]) -> Dict[str, Any]:
     return data if isinstance(data, dict) else {}
 
 
+def _node_name(node: Dict[str, Any]) -> str:
+    """Nom d'un nœud pour l'auteur, celui de l'écran (``scriptNodeTitle``) ; jamais son identifiant."""
+    data = _node_data(node)
+    for key in ("title", "displayName", "label"):
+        name = data.get(key) or node.get(key)
+        if isinstance(name, str) and name.strip():
+            return name.strip()
+    if _node_id(node) == "START":
+        return "Ouverture"
+    return "Test" if _node_type(node) == "testNode" else "Sans titre"
+
+
+def _names_by_id(nodes: List[Dict[str, Any]]) -> Dict[str, str]:
+    """Nom de chaque nœud, par identifiant."""
+    return {nid: _node_name(node) for node in nodes for nid in (_node_id(node),) if nid}
+
+
 def _is_dialogue_like(node_type: Optional[str]) -> bool:
     """True si le nœud est un nœud de dialogue au sens Unity / éditeur."""
     if not node_type:
@@ -240,7 +257,7 @@ class GraphValidationService:
                 result.add_error(
                     "missing_stable_id",
                     None,
-                    f"Nœud à l'index {i} : stableID manquant",
+                    f"« {_node_name(node)} » (réplique {i + 1} du fichier) : identifiant manquant.",
                 )
 
     @staticmethod
@@ -276,13 +293,13 @@ class GraphValidationService:
                     result.add_error(
                         "missing_stable_id",
                         str(root_id),
-                        f"Nœud [{root_id}] : identifiant document (data.id) manquant",
+                        f"« {_node_name(node)} » : identifiant à réparer.",
                     )
                 elif str(data_id) != str(root_id):
                     result.add_error(
                         "missing_stable_id",
                         str(root_id),
-                        f"Nœud [{root_id}] : data.id incohérent avec l'identifiant du nœud",
+                        f"« {_node_name(node)} » : identifiant à réparer.",
                     )
 
             raw_display = (
@@ -293,7 +310,7 @@ class GraphValidationService:
                 result.add_error(
                     "missing_display_name",
                     node_id,
-                    f"Nœud [{node_id}] : DisplayName manquant",
+                    "Réplique sans titre.",
                 )
 
             line_val = data.get("line")
@@ -304,7 +321,7 @@ class GraphValidationService:
                 result.add_error(
                     "missing_dialogue_text",
                     node_id,
-                    f"Nœud [{node_id}] : contenu vide (ni dialogue ni choix)",
+                    f"« {_node_name(node)} » : ni texte ni réponse.",
                 )
 
     @staticmethod
@@ -323,7 +340,7 @@ class GraphValidationService:
                     result.add_error(
                         "missing_test",
                         node_id,
-                        f"Nœud test [{node_id}] : test d'attribut manquant",
+                        "Test sans caractéristique ni compétence.",
                     )
     
     @staticmethod
@@ -333,7 +350,8 @@ class GraphValidationService:
         result: ValidationResult
     ):
         """Valide que tous les edges pointent vers des nœuds existants."""
-        node_ids = {nid for node in nodes for nid in (_node_id(node),) if nid}
+        names = _names_by_id(nodes)
+        node_ids = set(names)
         
         for edge in edges:
             source_id = edge.get("source")
@@ -343,7 +361,7 @@ class GraphValidationService:
                 result.add_error(
                     "broken_reference",
                     source_id,
-                    f"Edge source '{source_id}' n'existe pas",
+                    "Un lien part d'une réplique supprimée.",
                     target=target_id
                 )
             
@@ -355,7 +373,7 @@ class GraphValidationService:
                 result.add_error(
                     "broken_reference",
                     source_id,
-                    f"Edge target '{target_id}' n'existe pas",
+                    f"« {names.get(str(source_id), 'Sans titre')} » : un lien mène à une réplique supprimée.",
                     target=target_id
                 )
     
@@ -370,21 +388,17 @@ class GraphValidationService:
         """
         entry_id = _resolve_graph_entry_node_id(nodes)
 
-        node_ids = {nid for node in nodes for nid in (_node_id(node),) if nid}
+        names = _names_by_id(nodes)
         targets = {edge.get("target") for edge in edges if edge.get("target")}
 
-        for node_id in node_ids:
+        for node_id in names:
             if node_id == entry_id or node_id == "END":
                 continue
             if node_id not in targets:
                 result.add_warning(
                     "orphan_node",
                     node_id,
-                    (
-                        f"Nœud « {node_id} » : aucune connexion entrante (orphelin). "
-                        "À ne pas confondre avec un nœud relié mais sur une branche "
-                        "inaccessible depuis l'entrée (voir « inatteignable »)."
-                    ),
+                    f"« {names[node_id]} » : aucun lien n'y mène.",
                 )
     
     @staticmethod
@@ -404,7 +418,7 @@ class GraphValidationService:
             result.add_error(
                 "missing_start",
                 None,
-                "Aucun nœud d'entrée résolu (START ou premier nœud dialogue hors test/END)",
+                "Aucune réplique d'ouverture.",
             )
             return
 
@@ -412,9 +426,9 @@ class GraphValidationService:
         reachable = GraphValidationService._find_reachable_nodes(start_node_id, edges)
 
         # Comparer avec tous les nœuds (id racine ou data.id)
-        all_node_ids = {nid for node in nodes for nid in (_node_id(node),) if nid}
+        names = _names_by_id(nodes)
         
-        for node_id in all_node_ids:
+        for node_id in names:
             # END n'est pas un vrai nœud
             if node_id == "END":
                 continue
@@ -423,10 +437,7 @@ class GraphValidationService:
                 result.add_warning(
                     "unreachable_node",
                     node_id,
-                    (
-                        f"Nœud « {node_id} » : inatteignable depuis l'entrée du dialogue "
-                        "(peut toutefois avoir des connexions entrantes ; îlot séparé)."
-                    ),
+                    f"« {names[node_id]} » : jamais atteinte depuis l'ouverture.",
                 )
     
     @staticmethod
@@ -479,6 +490,7 @@ class GraphValidationService:
             if source and target:
                 adjacency[source].append(target)
         
+        names = _names_by_id(nodes)
         # Détecter tous les cycles avec leurs chemins complets
         detected_cycles: List[Dict[str, Any]] = []
         visited: Set[str] = set()
@@ -509,7 +521,7 @@ class GraphValidationService:
                     cycle_id = f"cycle_{hashlib.sha256(node_str.encode()).hexdigest()[:16]}"
                     
                     # Formater le chemin pour affichage
-                    path_str = " → ".join(cycle_path[:-1]) + f" → {cycle_path[0]}"
+                    path_str = " → ".join(names.get(nid, "Sans titre") for nid in cycle_path)
                     
                     # Vérifier si ce cycle n'a pas déjà été détecté (même cycle_id)
                     if not any(c.get("cycle_id") == cycle_id for c in detected_cycles):
@@ -535,7 +547,7 @@ class GraphValidationService:
             result.add_warning(
                 "cycle_detected",
                 first_node,
-                f"Cycle détecté : {cycle['path']}",
+                f"Boucle : {cycle['path']}",
                 cycle_path=cycle["path"],
                 cycle_nodes=cycle["nodes"],
                 cycle_id=cycle["cycle_id"]
@@ -563,7 +575,7 @@ class GraphValidationService:
             result.add_error(
                 "missing_start",
                 None,
-                "Aucun nœud d'entrée résolu (START ou premier nœud dialogue hors test/END)",
+                "Aucune réplique d'ouverture.",
             )
             return result
 
@@ -599,7 +611,7 @@ class GraphValidationService:
                 result.add_error(
                     "dead_end_node",
                     nid,
-                    f"Nœud « {nid} » : inatteignable depuis l'entrée du dialogue (dead end).",
+                    f"« {_node_name(node)} » : jamais atteinte depuis l'ouverture.",
                 )
 
     @staticmethod
@@ -640,10 +652,7 @@ class GraphValidationService:
                 result.add_warning(
                     "cul_de_sac_node",
                     nid,
-                    (
-                        f"Nœud « {nid} » : cul-de-sac — toutes les sorties aboutissent à END "
-                        "ou aucune sortie (non-END) n'est définie."
-                    ),
+                    f"« {_node_name(node)} » : aucune suite, le dialogue s'arrête là.",
                 )
 
     @staticmethod

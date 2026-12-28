@@ -2,6 +2,7 @@
  * Tests ExportLogsPanel (Story 5.6 / FR54).
  */
 import { networkFailure } from '../../testFixtures/apiErrors'
+import type { ComponentProps } from 'react'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, fireEvent, waitFor } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
@@ -24,7 +25,7 @@ vi.mock('../../utils/logPanelUtils', async (importOriginal) => {
   }
 })
 
-import { renderedExport } from '../../testFixtures/unityExport'
+import { refusal, renderedExport } from '../../testFixtures/unityExport'
 import { getExportLogs } from '../../api/exports'
 import { previewUnityDialogueExport } from '../../api/dialogues'
 import { downloadLogBlob } from '../../utils/logPanelUtils'
@@ -37,11 +38,11 @@ function makeQueryClient() {
   return new QueryClient({ defaultOptions: { queries: { retry: false } } })
 }
 
-function renderPanel() {
+function renderPanel(props: Partial<ComponentProps<typeof ExportLogsPanel>> = {}) {
   const qc = makeQueryClient()
   return render(
     <QueryClientProvider client={qc}>
-      <ExportLogsPanel />
+      <ExportLogsPanel {...props} />
     </QueryClientProvider>,
   )
 }
@@ -165,6 +166,20 @@ describe('ExportLogsPanel', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Voir JSON' }))
     expect(await screen.findByTestId('export-preview-single-meta')).toHaveTextContent('doc_ok.json')
     expect(mockPreview).toHaveBeenCalledWith('doc_ok')
+  })
+
+  it('aperçu refusé : « aller à » ouvre la scène sur la réplique', async () => {
+    mockGetExportLogs.mockResolvedValue({ ...sampleResponse, entries: [sampleResponse.entries[0]] })
+    const issue = { code: 'x', message: 'Une réponse est vide.', node_id: 'START' }
+    mockPreview.mockResolvedValue(
+      renderedExport({ filename: 'doc_ok.json', validation: { ...refusal(issue.message), structured_errors: [issue] } as never }),
+    )
+    const onOpenDialogue = vi.fn()
+    renderPanel({ onOpenDialogue })
+    fireEvent.click(await screen.findByText('doc_ok'))
+    fireEvent.click(screen.getByRole('button', { name: 'Voir JSON' }))
+    fireEvent.click(await screen.findByRole('button', { name: /^aller à/ }))
+    expect(onOpenDialogue).toHaveBeenCalledExactlyOnceWith('doc_ok', 'START')
   })
 
   it('aperçu indisponible : l’erreur est dite, sans tenter le téléchargement', async () => {

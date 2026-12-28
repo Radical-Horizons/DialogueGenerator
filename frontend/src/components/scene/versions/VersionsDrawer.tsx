@@ -46,6 +46,7 @@ import { messageTimeLabel } from '../discussion/discussionLabels'
 import { useDiscussionAccess } from '../discussion/discussionAccess'
 import { useNodeVersions, type NodeVersions } from './useNodeVersions'
 import { VERSIONS_DRAWER_ID, VERSIONS_LABELS as L } from './versionsLabels'
+import { useHeldFailure } from '../../../hooks/useHeldFailure'
 
 export interface VersionsDrawerProps {
   onClose: () => void
@@ -398,6 +399,8 @@ export function VersionsDrawer({ onClose, inertRootRef }: VersionsDrawerProps) {
   const nodeId = useDrawerStore((s) => drawerNodeId(s, 'versions'))
   const status = useEditJournalStore((s) => s.status)
   const failure = useEditJournalStore((s) => s.failure)
+  const journalOf = useEditJournalStore((s) => s.dialogueId)
+  const shownFailure = useHeldFailure(status === 'error' ? failure : null, status === 'loading', journalOf)
   const readOnly = useSceneReadOnly()
   const versions = useNodeVersions(nodeId)
   const nodeData = useGraphStore((s) => (nodeId ? s.nodes.find((n) => n.id === nodeId)?.data : undefined)) as
@@ -429,13 +432,17 @@ export function VersionsDrawer({ onClose, inertRootRef }: VersionsDrawerProps) {
         }
       />
       {nodeId && <PromptRow nodeId={nodeId} />}
-      {status === 'loading' || status === 'idle' ? (
+      {!shownFailure && (status === 'loading' || status === 'idle') ? (
         <p role="status" data-testid="versions-loading" style={statusStyle}>
           {L.loading}
         </p>
-      ) : status === 'error' ? (
+      ) : shownFailure ? (
         <div data-testid="versions-unavailable" style={{ margin: 20, display: 'flex', flexDirection: 'column', gap: 9 }}>
-          <RetryNotice message={failure} onRetry={() => void useEditJournalStore.getState().retry()} />
+          <RetryNotice
+            message={shownFailure}
+            onRetry={() => void useEditJournalStore.getState().retry()}
+            busy={status === 'loading'}
+          />
           <p style={{ margin: 0, fontSize: '12px', lineHeight: 1.45, color: redesignText.secondary }}>{L.unavailableHint}</p>
         </div>
       ) : !versions || !nodeId ? null : versions.recorded === 0 ? (

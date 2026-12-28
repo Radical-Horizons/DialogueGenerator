@@ -10,11 +10,11 @@ import {
   type GenerationLogEntry,
   type GetGenerationLogsParams,
 } from '../../api/llmUsage'
-import { failureMessage } from '../../types/errors'
 import { formatCostDetail, formatDurationMs, formatNumber } from '../../utils/formatCurrency'
 import './GenerationLogsPanel.css'
 import { RetryNotice } from '../shared/RetryNotice'
 import { StyledSelect } from '../shared/StyledSelect'
+import { useQueryFailure } from '../../hooks/useHeldFailure'
 
 import {
   csvEscape,
@@ -52,12 +52,14 @@ export function GenerationLogsPanel({ dialogueId }: GenerationLogsPanelProps) {
     return { start_date, end_date }
   }, [period])
 
-  const { data, isLoading, isError, error, refetch, isFetching } = useQuery({
+  const query = useQuery({
     queryKey: ['generation-logs', dialogueId, params],
     queryFn: () => getGenerationLogs(dialogueId, params),
     enabled: !!dialogueId,
     staleTime: 15_000,
   })
+  const { data, isLoading, refetch, isFetching } = query
+  const failure = useQueryFailure('Logs illisibles', query, dialogueId)
 
   const entries = useMemo(
     () => filterByProvider(data?.entries ?? [], provider),
@@ -131,14 +133,14 @@ export function GenerationLogsPanel({ dialogueId }: GenerationLogsPanelProps) {
     )
   }
 
-  if (isLoading) {
+  if (isLoading && !failure) {
     return <div className="glp glp--loading">Chargement des logs...</div>
   }
 
-  if (isError) {
+  if (failure) {
     return (
       <div className="glp">
-        <RetryNotice message={failureMessage('Logs illisibles', error)} onRetry={() => void refetch()} busy={isFetching} />
+        <RetryNotice message={failure} onRetry={() => void refetch()} busy={isFetching} />
       </div>
     )
   }

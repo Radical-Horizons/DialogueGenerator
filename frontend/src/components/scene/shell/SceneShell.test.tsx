@@ -36,6 +36,7 @@ import * as aiConversationsAPI from '../../../api/aiConversations'
 import { SCENE_BINDER_COLLAPSED_STORAGE_KEY } from '../../../hooks/useSceneBinderLayout'
 import { useSceneFocusStore } from './useSceneFocus'
 import { SCENE_RESUME_STORAGE_KEY, readSceneResume } from '../../../utils/sceneResume'
+import { networkFailure } from '../../../testFixtures/apiErrors'
 import { mockViewportWidth, type ViewportMock } from '../../../test/mockViewportWidth'
 import { redesignDim } from '../../../theme/redesignTokens'
 
@@ -321,6 +322,17 @@ describe('SceneShell (story 20.5, lot A)', () => {
     expect(within(binder).getByText('CLASSEUR — 0 SCÈNE')).toBeInTheDocument()
     expect(within(binder).getByText("Les scènes s'afficheront ici, la plus récente en haut.")).toBeInTheDocument()
     expect(within(binder).getByRole('button', { name: 'Nouvelle scène' })).toBeInTheDocument()
+  })
+
+  it('liste des scènes illisible : « Réessayer » ne ferme pas la scène ouverte', async () => {
+    vi.mocked(unityDialoguesAPI.listUnityDialogues).mockRejectedValue(networkFailure())
+    renderShell('/scene?scene=forgeron&vue=graphe')
+    const editor = await screen.findByTestId('graph-editor-stub')
+    const retry = await screen.findByRole('button', { name: 'Réessayer' })
+    vi.mocked(unityDialoguesAPI.listUnityDialogues).mockReturnValue(new Promise(() => undefined))
+    fireEvent.click(retry)
+    await waitFor(() => expect(retry).toHaveAttribute('aria-disabled', 'true'))
+    expect(screen.getByTestId('graph-editor-stub')).toBe(editor)
   })
 
   it('« + » du classeur : PUT createOnly sous un id neutre, ouverture, classeur relu', async () => {

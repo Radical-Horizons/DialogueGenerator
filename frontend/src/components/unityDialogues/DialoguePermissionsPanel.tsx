@@ -12,6 +12,7 @@ import { theme } from '../../theme'
 import { failureMessage, getErrorMessage } from '../../types/errors'
 import { redesignBackdrop, redesignShadow } from '../../theme/redesignTokens'
 import { layer } from '../../theme/layers'
+import { useHeldFailure } from '../../hooks/useHeldFailure'
 
 export interface DialoguePermissionsPanelProps {
   documentId: string
@@ -29,6 +30,7 @@ export function DialoguePermissionsPanel({
   const [revokingIds, setRevokingIds] = useState<Set<string>>(() => new Set())
   /** Lecture de la liste : se relance. Les autres échecs se refont par leur propre bouton. */
   const [loadFailure, setLoadFailure] = useState<string | null>(null)
+  const shownFailure = useHeldFailure(loadFailure, isLoading, documentId)
   const [error, setError] = useState<string | null>(null)
   const loadGeneration = useRef(0)
   const revokingIdsRef = useRef<Set<string>>(new Set())
@@ -159,7 +161,7 @@ export function DialoguePermissionsPanel({
           Permissions
         </h2>
 
-        {loadFailure && <RetryNotice message={loadFailure} onRetry={() => void loadPermissions()} busy={isLoading} />}
+        {shownFailure && <RetryNotice message={shownFailure} onRetry={() => void loadPermissions()} busy={isLoading} />}
         {error && (
           <p role="alert" style={{ color: theme.state.error.color }}>
             {error}

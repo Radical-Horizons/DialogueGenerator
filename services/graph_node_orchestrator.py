@@ -683,7 +683,7 @@ class GraphNodeOrchestrator:
         target_outcome: Optional[str] = None,
     ) -> GenerationResult:
         if not (0 <= target_choice_index < len(parent_choices)):
-            raise ValueError(f"Index de choix invalide: {target_choice_index}.")
+            raise ValueError("Cette réponse n'existe plus dans la réplique : rien à générer.")
 
         choice_data = parent_choices[target_choice_index]
 

@@ -4,7 +4,6 @@
 
 import { resolveToken } from '../theme/publishTokens'
 import { redesignSurface } from '../theme/redesignTokens'
-import { AuthorError } from '../types/errors'
 import { importWithReload } from './lazyWithReload'
 
 /** Marque un chrome du canvas à laisser hors de l'image (barrette de zoom, carte de la scène). */
@@ -37,10 +36,10 @@ async function releaseCanvasFocus(reactFlowElement: HTMLElement): Promise<void> 
 
 const loadHtmlToImage = () => importWithReload('export-image', () => import('html-to-image'))
 
-/** Le canvas à capturer ; absent quand le Graphe n'est pas la vue affichée. */
+/** Le canvas à capturer. */
 function displayedGraph(): HTMLElement {
   const canvas = document.querySelector<HTMLElement>('.react-flow')
-  if (!canvas) throw new AuthorError("Le Graphe n'est pas affiché. L'ouvrir, puis réessayer.")
+  if (!canvas) throw new Error('Canvas du graphe absent de la page')
   return canvas
 }
 

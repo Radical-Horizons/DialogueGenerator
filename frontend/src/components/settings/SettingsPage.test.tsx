@@ -147,7 +147,7 @@ beforeEach(() => {
   contextActions.detectFields.mockResolvedValue(undefined)
   contextActions.loadSuggestions.mockResolvedValue(undefined)
   contextActions.getPreview.mockResolvedValue({ preview: 'PERSONNAGE : Grish', tokens: 1234 })
-  useContextConfigStore.setState({ ...contextActions, organization: 'default' })
+  useContextConfigStore.setState({ ...contextActions, organization: 'default', fieldErrors: {} })
   useLLMStore.setState({ model: 'gpt-6.2-sol', availableModels: MODELS, loadModels: vi.fn().mockResolvedValue(undefined) })
   vi.mocked(putUserSettingsNamespace).mockImplementation(async (_namespace, settings) => settings)
   useSceneGenerationSettingsStore.setState({ settings: defaultSceneGenerationSettings() })
@@ -357,6 +357,16 @@ describe('SettingsPage — Notion et GDD', () => {
     expect(screen.getByTestId('field-selector-metadata')).toHaveTextContent('character')
     expect(screen.getByText('Vocabulaire Alteir')).toBeInTheDocument()
     expect(screen.queryByTestId('settings-notion-resume')).toBeNull()
+  })
+
+  it('champs non détectés : les types en échec sont nommés dans chaque bloc, « Réessayer » relit', async () => {
+    useContextConfigStore.setState({ fieldErrors: { location: 'Cause.', item: 'Cause.' } })
+    renderPage('/reglages?section=notion')
+    const failures = await screen.findAllByText('Champs non détectés : Lieux, Objets.')
+    expect(failures).toHaveLength(2)
+    contextActions.detectFields.mockClear()
+    fireEvent.click(screen.getAllByRole('button', { name: 'Réessayer' })[0])
+    await waitFor(() => expect(contextActions.detectFields.mock.calls.map(([type]) => type)).toEqual(expect.arrayContaining(['location', 'item'])))
   })
 
   it('sync reprenable : REPRISE dans la colonne et bannière dans le bloc Notion', async () => {

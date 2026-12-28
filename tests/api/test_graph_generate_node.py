@@ -332,7 +332,7 @@ async def test_generate_node_validation_invalid_target_choice_index(
         data = response.json()
         assert "error" in data
         assert "message" in data["error"]
-        assert "Index de choix invalide" in data["error"]["message"] or "invalide" in data["error"]["message"].lower()
+        assert data["error"]["message"] == "Cette réponse n'existe plus dans la réplique : rien à générer."
 
 
 @pytest.mark.asyncio

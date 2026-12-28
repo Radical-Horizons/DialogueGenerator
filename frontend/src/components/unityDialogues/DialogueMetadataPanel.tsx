@@ -21,6 +21,7 @@ import { formatCostEur } from '../../utils/dialogueMetadataFormat'
 import { formatNumber } from '../../utils/formatCurrency'
 import { DialogueCostBreakdown } from '../usage/DialogueCostBreakdown'
 import { DialoguePermissionsPanel } from './DialoguePermissionsPanel'
+import { useHeldFailure } from '../../hooks/useHeldFailure'
 
 export interface DialogueMetadataPanelProps {
   documentId: string
@@ -110,6 +111,7 @@ export function DialogueMetadataPanel({
   const [showCosts, setShowCosts] = useState(false)
   const [showPermissions, setShowPermissions] = useState(false)
   const loadGeneration = useRef(0)
+  const failure = useHeldFailure(error, isLoading, documentId)
 
   const load = useCallback(() => {
     const generation = ++loadGeneration.current
@@ -191,13 +193,13 @@ export function DialogueMetadataPanel({
           >
             Métadonnées dialogue
           </h2>
-          {isLoading && (
+          {isLoading && !failure && (
             <p role="status" style={{ margin: 0, fontSize: '13px', color: redesignText.secondary }}>
               Chargement…
             </p>
           )}
-          {error && (
-            <RetryNotice message={error} onRetry={load} busy={isLoading} />
+          {failure && (
+            <RetryNotice message={failure} onRetry={load} busy={isLoading} />
           )}
           {metadata && (
             <>

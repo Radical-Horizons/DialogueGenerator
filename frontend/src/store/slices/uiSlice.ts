@@ -277,6 +277,7 @@ export const createUISlice: StateCreator<GraphState, [], [], UISlice> = (set, ge
         console.error('Erreur lors de la sauvegarde des cycles intentionnels:', error)
         if (error instanceof DOMException && error.name === 'QuotaExceededError') {
           toastManager.show(CYCLE_NOT_MARKED, 'error')
+          return state
         }
       }
 
@@ -300,6 +301,7 @@ export const createUISlice: StateCreator<GraphState, [], [], UISlice> = (set, ge
         console.error('Erreur lors de la sauvegarde des cycles intentionnels:', error)
         if (error instanceof DOMException && error.name === 'QuotaExceededError') {
           toastManager.show(CYCLE_NOT_UNMARKED, 'error')
+          return state
         }
       }
 

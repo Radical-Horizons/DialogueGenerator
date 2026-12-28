@@ -32,6 +32,7 @@ export interface SceneBinderProps {
   isLoading: boolean
   loadFailure: string | null
   onRetryLoad: () => void
+  retryingLoad?: boolean
   currentSceneId: string | null
   onOpenScene: (scene: UnityDialogueMetadata) => void
   /** Faux pour l'invité : ces écrans demandent un compte. */
@@ -102,6 +103,7 @@ export function SceneBinder({
   isLoading,
   loadFailure,
   onRetryLoad,
+  retryingLoad = false,
   currentSceneId,
   onOpenScene,
   showAccountLinks = false,
@@ -201,7 +203,7 @@ export function SceneBinder({
           </p>
         )}
         {loadFailure && !scenes && (
-          <RetryNotice message={loadFailure} onRetry={onRetryLoad} style={{ padding: '9px 20px' }} />
+          <RetryNotice message={loadFailure} onRetry={onRetryLoad} busy={retryingLoad} style={{ padding: '9px 20px' }} />
         )}
         {scenes && scenes.length === 0 && (
           <p style={{ margin: 0, padding: '5px 20px 0', fontSize: '12.5px', lineHeight: 1.5, color: redesignText.secondary }}>

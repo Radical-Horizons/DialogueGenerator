@@ -11,6 +11,7 @@ import { failureMessage, getErrorMessage } from '../../types/errors'
 import { redesignBackdrop, redesignShadow } from '../../theme/redesignTokens'
 import { layer } from '../../theme/layers'
 import { GuestVisibilityField } from './GuestVisibilityField'
+import { useHeldFailure } from '../../hooks/useHeldFailure'
 
 export interface DialogueSharingModalProps {
   documentId: string
@@ -30,6 +31,7 @@ export function DialogueSharingModal({
   const [revokingIds, setRevokingIds] = useState<Set<string>>(() => new Set())
   /** Lecture de la liste : se relance. Les autres échecs se refont par leur propre bouton. */
   const [loadFailure, setLoadFailure] = useState<string | null>(null)
+  const shownFailure = useHeldFailure(loadFailure, isLoading, documentId)
   const [error, setError] = useState<string | null>(null)
   const loadGeneration = useRef(0)
 
@@ -172,7 +174,7 @@ export function DialogueSharingModal({
           </button>
         </form>
 
-        {loadFailure && <RetryNotice message={loadFailure} onRetry={() => void loadShares()} busy={isLoading} />}
+        {shownFailure && <RetryNotice message={shownFailure} onRetry={() => void loadShares()} busy={isLoading} />}
         {error && (
           <p role="alert" style={{ color: theme.state.error.color, marginTop: '0.75rem' }}>
             {error}

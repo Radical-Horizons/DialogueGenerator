@@ -465,7 +465,7 @@ export function SceneVersionsDrawer({ onClose, inertRootRef }: SceneVersionsDraw
       s.nodes.filter((node) => node.type !== 'testNode' && typeof node.data?.line === 'string' && node.data.line.trim())
         .length,
   )
-  const { list, failure, retry, rename } = useSceneVersionList(documentId)
+  const { list, failure, retry, retrying, rename } = useSceneVersionList(documentId)
   const versions = list?.versions ?? []
 
   const [pickedId, setPickedId] = useState<string | null>(null)
@@ -473,7 +473,7 @@ export function SceneVersionsDrawer({ onClose, inertRootRef }: SceneVersionsDraw
   const [restoring, setRestoring] = useState(false)
   const currentSelected = pickedId === CURRENT
   const selected = currentSelected ? null : (versions.find((version) => version.id === pickedId) ?? versions[0] ?? null)
-  const { content, broken, failure: contentFailure, retry: retryContent } = useSceneVersionContent(documentId, selected?.id ?? null)
+  const { content, broken, failure: contentFailure, retry: retryContent, retrying: retryingContent } = useSceneVersionContent(documentId, selected?.id ?? null)
   const diff = useVersionDiff(content)
 
   const pick = (id: string) => {
@@ -540,7 +540,7 @@ export function SceneVersionsDrawer({ onClose, inertRootRef }: SceneVersionsDraw
           {L.loading}
         </p>
       )}
-      {failure && <RetryNotice message={failure} onRetry={retry} style={{ padding: '14px 20px' }} />}
+      {failure && <RetryNotice message={failure} onRetry={retry} busy={retrying} style={{ padding: '14px 20px' }} />}
       {list && versions.length === 0 && (
         <div data-testid="scene-history-empty" style={{ padding: 20, display: 'flex', flexDirection: 'column', gap: 7 }}>
           <span style={{ fontSize: '13.5px', color: redesignText.body }}>{L.empty}</span>
@@ -590,7 +590,7 @@ export function SceneVersionsDrawer({ onClose, inertRootRef }: SceneVersionsDraw
           )}
           {selected && contentFailure && (
             <div style={{ flex: 1 }}>
-              <RetryNotice message={contentFailure} onRetry={retryContent} style={{ padding: '14px 20px' }} />
+              <RetryNotice message={contentFailure} onRetry={retryContent} busy={retryingContent} style={{ padding: '14px 20px' }} />
             </div>
           )}
           {selected && !broken && !contentFailure && !diff && (

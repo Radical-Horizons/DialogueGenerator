@@ -8,6 +8,7 @@ import httpx
 import pytest
 
 from services.gdd_notion_sync_config_store import GddNotionSyncConfigStore
+from services.gdd_notion_sync_errors import notion_failure_cause
 from services.gdd_notion_sync_service import GddNotionSyncService
 
 PERSONNAGES_DB = "1886e4d2-1b45-81a2-9340-f77f5f2e5885"
@@ -249,3 +250,20 @@ async def test_archive_restore_says_the_context_was_not_reloaded(
     assert result["ok"] is True
     assert "Contexte GDD non rechargé" in result["message"]
     assert [p.name for p in live.iterdir()] == ["ancien.json"]
+
+
+@pytest.mark.parametrize(
+    ("status_code", "cause"),
+    [
+        (401, "jeton refusé, le remplacer dans Réglages › Notion et GDD"),
+        (403, "Notion refuse la demande (code 403). Prévenir l'administrateur"),
+        (503, "Notion ne répond pas. Réessayer"),
+    ],
+)
+def test_a_refusal_is_not_told_as_an_outage(status_code: int, cause: str) -> None:
+    """Notion qui refuse a répondu : réessayer n'y changerait rien ; l'adresse reste au journal."""
+    request = httpx.Request("GET", "https://api.notion.com/v1/users/me")
+    error = httpx.HTTPStatusError("boum", request=request, response=httpx.Response(status_code, request=request))
+
+    assert notion_failure_cause(error) == cause
+    assert notion_failure_cause(httpx.ConnectError("boum")) == "Notion ne répond pas. Réessayer"

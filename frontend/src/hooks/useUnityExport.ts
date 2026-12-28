@@ -39,13 +39,18 @@ export function useUnityExport(
       toast(EMPTY_SCENE_EXPORT_MESSAGE, 'warning')
       return null
     }
+    const { documentId } = useGraphStore.getState()
+    // Scène quittée pendant l'attente : son verdict ne s'affiche pas sur la suivante.
+    const left = () => useGraphStore.getState().documentId !== documentId
     open()
     try {
       const rendered = await renderSavedDialogue()
+      if (left()) return null
       show(rendered.validation)
       if (rendered.validation.is_valid) return rendered
       toast(exportRefusedMessage(rendered.validation.error_count), 'error')
     } catch (err) {
+      if (left()) return null
       showFailure({ message: exportFailureMessage('Export impossible', err), onRetry: retry })
     }
     return null

@@ -19,6 +19,7 @@ import { RetryNotice } from '../shared/RetryNotice'
 import { ModalFocusTrap } from '../shared/ModalFocusTrap'
 import { SchemaValidationIssueList } from '../graph/SchemaValidationIssueList'
 import { ExportPreviewJsonTree } from './ExportPreviewJsonTree'
+import { useHeldFailure } from '../../hooks/useHeldFailure'
 
 const modalStyle: React.CSSProperties = {
   position: 'fixed',
@@ -98,6 +99,7 @@ export const ExportPreviewModal = memo(function ExportPreviewModal({
   const { ref: panelRef, isNarrow } = useNarrowInlineSize(520)
   const typo = isNarrow ? modalTypography.narrow : modalTypography.comfortable
   const [copied, setCopied] = useState(false)
+  const failure = useHeldFailure(error, isLoading, isOpen)
   const [expandedBatchItems, setExpandedBatchItems] = useState<Set<string>>(() => new Set())
 
   const copyText =
@@ -188,7 +190,7 @@ export const ExportPreviewModal = memo(function ExportPreviewModal({
             {mode === 'batch' ? 'Prévisualisation export batch' : 'Prévisualisation export'}
           </h3>
 
-          {isLoading && (
+          {isLoading && !failure && (
             <p
               data-testid="export-preview-loading"
               style={{ color: theme.text.secondary, fontSize: `${typo.bodyFontRem}rem` }}
@@ -197,8 +199,13 @@ export const ExportPreviewModal = memo(function ExportPreviewModal({
             </p>
           )}
 
-          {error && (
-            <RetryNotice testId="export-preview-error" message={error.message} onRetry={error.retry} />
+          {failure && (
+            <RetryNotice
+              testId="export-preview-error"
+              message={failure.message}
+              onRetry={failure.retry}
+              busy={isLoading}
+            />
           )}
 
           {showLargeWarning && (

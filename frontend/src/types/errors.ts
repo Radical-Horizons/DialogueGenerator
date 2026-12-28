@@ -60,6 +60,11 @@ function noAnswerOf(error: unknown): NoAnswer | null {
   return UNREACHABLE_CODES.has(code) ? 'unreachable' : null
 }
 
+/** Serveur injoignable ou trop lent : la demande n'a pas eu de réponse. */
+export function isServerSilent(error: unknown): boolean {
+  return noAnswerOf(error) !== null
+}
+
 const NO_ANSWER: Record<NoAnswer, { sentence: string; cause: string }> = {
   unreachable: {
     sentence: 'Serveur injoignable. Vérifier la connexion, puis réessayer.',

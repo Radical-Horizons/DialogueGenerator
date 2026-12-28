@@ -23,7 +23,8 @@ import { removeNodesWithUndoToast } from './useNodeRemovalToast'
 import type { LastExportDownload } from './useUnityExportDownload'
 import type { ExportPreviewResponse } from '../types/graph'
 
-const IMAGE_EXPORT_FAILED_MESSAGE = 'Image non exportée. Ouvrir le Graphe, puis réessayer.'
+const IMAGE_EXPORT_FAILED_MESSAGE = 'Image non exportée. Réessayer.'
+const GRAPH_NOT_READY_MESSAGE = "Image non exportée : le graphe n'est pas encore affiché. Réessayer."
 
 export interface UseGraphToolbarReturn {
   showAutoLayoutDropdown: boolean
@@ -158,7 +159,7 @@ export function useGraphToolbar(
   const [showFlowSimulationPanel, setShowFlowSimulationPanel] = useState(false)
   const [showGameSystemsIntegrationPanel, setShowGameSystemsIntegrationPanel] = useState(false)
   const [showContextRulesModal, setShowContextRulesModal] = useState(false)
-  const schemaValidation = useSchemaValidationPanel()
+  const schemaValidation = useSchemaValidationPanel(activeDialogueFilename)
   const [showCostBreakdown, setShowCostBreakdown] = useState(false)
   const [showShortcutsTooltip, setShowShortcutsTooltip] = useState(false)
   const [showSearchBar, setShowSearchBar] = useState(false)
@@ -227,7 +228,7 @@ export function useGraphToolbar(
 
   const handleOpenExportDialog = useCallback(() => {
     if (!reactFlowInstance || !activeDialogueFilename) {
-      toast(IMAGE_EXPORT_FAILED_MESSAGE, 'warning')
+      toast(GRAPH_NOT_READY_MESSAGE, 'warning')
       return
     }
     setShowExportFormatDialog(true)
@@ -235,7 +236,7 @@ export function useGraphToolbar(
 
   const handleExportPNG = useCallback(async () => {
     if (!reactFlowInstance || !activeDialogueFilename) {
-      toast(IMAGE_EXPORT_FAILED_MESSAGE, 'warning')
+      toast(GRAPH_NOT_READY_MESSAGE, 'warning')
       return
     }
     try {
@@ -251,7 +252,7 @@ export function useGraphToolbar(
 
   const handleExportSVG = useCallback(async () => {
     if (!reactFlowInstance || !activeDialogueFilename) {
-      toast(IMAGE_EXPORT_FAILED_MESSAGE, 'warning')
+      toast(GRAPH_NOT_READY_MESSAGE, 'warning')
       return
     }
     try {

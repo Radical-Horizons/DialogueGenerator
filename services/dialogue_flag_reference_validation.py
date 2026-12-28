@@ -327,8 +327,8 @@ def analyze_dialogue_flag_references(
                 flag_id=fid,
                 kind="not_in_unity",
                 message=(
-                    f"Flag « {fid} » défini dans le GDD mais absent de FlagCatalog.csv : le jeu ne le "
-                    "connaît pas encore (``python -m scripts.generate_unity_catalogs_from_gdd --flags``)."
+                    f"Flag « {fid} » défini dans le GDD, mais encore inconnu du jeu : "
+                    "demander la mise à jour du catalogue Unity."
                 ),
             )
         )

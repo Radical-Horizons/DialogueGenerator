@@ -117,15 +117,15 @@ class BatchValidationService:
         try:
             resolved_id = validate_document_id(document_id)
         except ValueError:
-            return not_validated("skipped", "invalid_document_id", "Identifiant de dialogue invalide")
+            return not_validated("skipped", "invalid_document_id", "Nom de scène invalide.")
         if not access_allowed:
-            return not_validated("denied", "access_denied", "Dialogue inaccessible")
+            return not_validated("denied", "access_denied", "Droits insuffisants sur cette scène.")
         try:
             document = read_document_blob(resolve_unity_dir(self._config), resolved_id)
         except ScenesFolderUnavailableError:
             raise
         except FileNotFoundError:
-            return not_validated("skipped", "not_found", "Dialogue introuvable sur le disque")
+            return not_validated("skipped", "not_found", "Scène introuvable : elle a été supprimée ou renommée.")
         except Exception as exc:  # noqa: BLE001 — isolé par item
             logger.warning("Lecture batch-validate échouée pour %s: %s", document_id, exc)
             message = DAMAGED_SCENE_MESSAGE if isinstance(exc, ValueError) else UNREADABLE_SCENE_MESSAGE
@@ -180,7 +180,7 @@ class BatchValidationService:
             return [
                 BatchValidationIssue(
                     type="schema_not_found",
-                    message="Document absent pour validation schéma",
+                    message="Scène introuvable : elle a été supprimée ou renommée.",
                     severity="error",
                     source="schema",
                 )

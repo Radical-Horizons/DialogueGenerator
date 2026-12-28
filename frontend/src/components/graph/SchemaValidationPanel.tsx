@@ -9,6 +9,7 @@ import { SchemaValidationIssueList } from './SchemaValidationIssueList'
 import { UnitySchemaReferencePanel } from './UnitySchemaReferencePanel'
 import type { SchemaPanelFailure } from '../../hooks/useSchemaValidationPanel'
 import type { SchemaValidationIssue } from '../../types/graph'
+import { useHeldFailure } from '../../hooks/useHeldFailure'
 
 interface SchemaValidationPanelProps {
   isOpen: boolean
@@ -44,6 +45,7 @@ export function SchemaValidationPanel({
   whereOf,
 }: SchemaValidationPanelProps) {
   const [showSchemaReference, setShowSchemaReference] = useState(false)
+  const shownFailure = useHeldFailure(failure, isLoading, isOpen)
 
   if (!isOpen) return null
 
@@ -74,7 +76,7 @@ export function SchemaValidationPanel({
           padding: '0 4px',
         }}
       >
-        {isLoading && (
+        {isLoading && !shownFailure && (
           <div
             data-testid="schema-loading-indicator"
             style={{ textAlign: 'center', padding: '1rem 0', color: theme.text.secondary }}
@@ -83,8 +85,13 @@ export function SchemaValidationPanel({
           </div>
         )}
 
-        {!isLoading && failure && (
-          <RetryNotice testId="schema-failure" message={failure.message} onRetry={failure.onRetry} />
+        {shownFailure && (
+          <RetryNotice
+            testId="schema-failure"
+            message={shownFailure.message}
+            onRetry={shownFailure.onRetry}
+            busy={isLoading}
+          />
         )}
 
         {!isLoading && !failure && (

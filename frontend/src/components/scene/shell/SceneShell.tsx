@@ -62,7 +62,7 @@ export function SceneShell() {
   const address = useSceneAddress()
   const { sceneId, view, leaveScene, changeScene } = address
 
-  const { entry: currentEntry, isLoading: scenesLoading, failure: scenesFailure, retry: retryScenes } = useOpenSceneEntry(sceneId)
+  const { entry: currentEntry, isLoading: scenesLoading, failure: scenesFailure, retrying: scenesRetrying, retry: retryScenes } = useOpenSceneEntry(sceneId)
   // Une scène absente du classeur ne s'ouvre pas : rien n'est chargé, donc rien d'enregistré.
   // Classeur illisible : on laisse le graphe tenter le chargement, il dit lui-même l'échec.
   const canOpenScene = Boolean(sceneId) && (Boolean(currentEntry) || scenesFailure !== null)
@@ -179,6 +179,7 @@ export function SceneShell() {
     isLoading: scenesLoading,
     loadFailure: scenesFailure,
     onRetryLoad: retryScenes,
+    retryingLoad: scenesRetrying,
     currentSceneId: canOpenScene ? sceneId : null,
     onOpenScene: openScene,
     showAccountLinks: !isGuest,
@@ -258,6 +259,7 @@ export function SceneShell() {
                 isLoading={scenesLoading}
                 loadFailure={scenesFailure}
                 onRetryLoad={retryScenes}
+                retryingLoad={scenesRetrying}
                 onCreateScene={createScene}
                 creating={newScene.creating}
                 createError={newScene.error}

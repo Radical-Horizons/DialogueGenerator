@@ -6,6 +6,7 @@ from typing import List, Tuple, Type
 
 import httpx
 
+from services.gdd_notion_sync_retry import is_transient_notion_http_error
 from services.gdd_notion_sync_utils import redact_notion_token_from_text
 
 # Erreurs attendues côté Notion / IO : pas de catch ``Exception`` fourre-tout.
@@ -36,6 +37,19 @@ class GddCategoryFileUnreadableError(ValueError):
     """Le fichier local d'une base est abîmé ; le texte dit quoi faire."""
 
 
+def notion_failure_cause(exc: BaseException) -> str:
+    """Cause d'une demande à Notion en échec, sans adresse ni texte technique."""
+    if isinstance(exc, httpx.HTTPStatusError):
+        status_code = exc.response.status_code
+        if status_code == httpx.codes.UNAUTHORIZED:
+            return "jeton refusé, le remplacer dans Réglages › Notion et GDD"
+        if not is_transient_notion_http_error(exc):
+            return f"Notion refuse la demande (code {status_code}). Prévenir l'administrateur"
+    if isinstance(exc, httpx.HTTPError):
+        return "Notion ne répond pas. Réessayer"
+    return "erreur inattendue. Réessayer ; si l'erreur revient, prévenir l'administrateur"
+
+
 def fatal_sync_message(exc: BaseException) -> str:
     """Phrase d'une synchronisation arrêtée ; l'adresse et le code HTTP restent au journal."""
     if isinstance(exc, NotionTokenRefusedError):
@@ -43,7 +57,7 @@ def fatal_sync_message(exc: BaseException) -> str:
     if isinstance(exc, GddCategoryFileUnreadableError):
         return f"Synchronisation échouée : {exc}"
     if isinstance(exc, httpx.HTTPError):
-        return "Synchronisation échouée : Notion ne répond pas. Réessayer."
+        return f"Synchronisation échouée : {notion_failure_cause(exc)}."
     return "Synchronisation échouée. Réessayer ; si l'erreur revient, prévenir l'administrateur."
 
 

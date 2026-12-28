@@ -76,13 +76,13 @@ describe('GraphValidationPanel (FR36)', () => {
       {
         type: 'missing_display_name',
         node_id: 'n1',
-        message: 'Nœud [n1] : DisplayName manquant',
+        message: 'Réplique sans titre.',
         severity: 'error',
       },
       {
         type: 'missing_display_name',
         node_id: 'n2',
-        message: 'Nœud [n2] : DisplayName manquant',
+        message: 'Réplique sans titre.',
         severity: 'error',
       },
     ]
@@ -92,10 +92,9 @@ describe('GraphValidationPanel (FR36)', () => {
         onClose={noopClose}
       />
     )
-    expect(screen.getByText(/DisplayName manquant \(2\)/)).toBeTruthy()
-    expect(screen.queryByText(/Nœud \[n1\]/)).toBeNull()
-    expect(screen.queryByText(/Nœud \[n2\]/)).toBeNull()
-    expect(screen.getByRole('button', { name: /Corriger tous les displayName/i })).toBeTruthy()
+    expect(screen.getByText(/Répliques sans titre \(2\)/)).toBeTruthy()
+    expect(screen.queryByText('Réplique sans titre.')).toBeNull()
+    expect(screen.getByRole('button', { name: /Titrer toutes les répliques/ })).toBeTruthy()
   })
 
   it('invité : les erreurs se lisent, aucune réparation n’est proposée', () => {
@@ -105,27 +104,27 @@ describe('GraphValidationPanel (FR36)', () => {
       render(
         <GraphValidationPanel
           validationErrors={[
-            { type: 'missing_display_name', node_id: 'n1', message: 'DisplayName manquant', severity: 'error' },
-            { type: 'missing_stable_id', node_id: 'n2', message: 'data.id manquant', severity: 'error', target: 'data.id' },
+            { type: 'missing_display_name', node_id: 'n1', message: 'Réplique sans titre.', severity: 'error' },
+            { type: 'missing_stable_id', node_id: 'n2', message: '« La rive » : identifiant à réparer.', severity: 'error', target: 'data.id' },
           ]}
           onClose={noopClose}
         />
       )
-      expect(screen.getByText(/DisplayName manquant \(1\)/)).toBeTruthy()
-      expect(screen.queryByRole('button', { name: /Corriger tous/i })).toBeNull()
-      expect(screen.queryByRole('button', { name: /Générer stableID/i })).toBeNull()
+      expect(screen.getByText(/Répliques sans titre \(1\)/)).toBeTruthy()
+      expect(screen.queryByRole('button', { name: /Titrer toutes/ })).toBeNull()
+      expect(screen.queryByRole('button', { name: /Réparer l'identifiant/ })).toBeNull()
       expect(screen.getByRole('button', { name: /Éditer le nœud/i })).toBeTruthy()
     } finally {
       useAuthStore.setState({ user: before })
     }
   })
 
-  it('affiche le libellé FR37 pour missing_dialogue_text et bouton Éditer le nœud', () => {
+  it('réplique vide : titre du groupe, phrase sans identifiant, bouton Éditer le nœud', () => {
     const errors = [
       {
         type: 'missing_dialogue_text',
         node_id: 'n1',
-        message: 'Nœud [n1] : contenu vide (ni dialogue ni choix)',
+        message: '« La rive » : ni texte ni réponse.',
         severity: 'error',
       },
     ]
@@ -135,18 +134,20 @@ describe('GraphValidationPanel (FR36)', () => {
         onClose={noopClose}
       />
     )
-    expect(screen.getByText(/Contenu dialogue vide \(FR37\)/)).toBeTruthy()
+    expect(screen.getByText(/Répliques vides \(1\)/)).toBeTruthy()
+    expect(screen.getByText('« La rive » : ni texte ni réponse.')).toBeTruthy()
+    expect(screen.queryByText(/n1/)).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: /Éditer le nœud/i }))
     expect(setSelectedNodeMock).toHaveBeenCalledWith('n1')
     expect(focusNodeMock).toHaveBeenCalledWith('n1')
   })
 
-  it('affiche Générer stableID pour missing_stable_id lié à data.id', () => {
+  it('« Réparer l’identifiant » se décide sur le type, quel que soit le texte', () => {
     const errors = [
       {
         type: 'missing_stable_id',
         node_id: 'n1',
-        message: 'Nœud [n1] : identifiant document (data.id) manquant',
+        message: 'Phrase quelconque.',
         severity: 'error',
       },
     ]
@@ -156,7 +157,7 @@ describe('GraphValidationPanel (FR36)', () => {
         onClose={noopClose}
       />
     )
-    const btn = screen.getByRole('button', { name: /aligner data\.id/i })
+    const btn = screen.getByRole('button', { name: /^Réparer l'identifiant/ })
     expect(btn).toBeTruthy()
     fireEvent.click(btn)
     expect(syncNodeDocumentIdMock).toHaveBeenCalledWith('n1')
@@ -167,13 +168,13 @@ describe('GraphValidationPanel (FR36)', () => {
       {
         type: 'missing_display_name',
         node_id: 'n1',
-        message: 'Nœud [n1] : DisplayName manquant',
+        message: 'Réplique sans titre.',
         severity: 'error',
       },
       {
         type: 'missing_display_name',
         node_id: 'n2',
-        message: 'Nœud [n2] : DisplayName manquant',
+        message: 'Réplique sans titre.',
         severity: 'error',
       },
     ]
@@ -183,7 +184,7 @@ describe('GraphValidationPanel (FR36)', () => {
         onClose={noopClose}
       />
     )
-    fireEvent.click(screen.getByRole('button', { name: /Corriger tous les displayName/i }))
+    fireEvent.click(screen.getByRole('button', { name: /Titrer toutes les répliques/ }))
     expect(syncMissingDisplayNamesMock).toHaveBeenCalledWith(['n1', 'n2'])
     await Promise.resolve()
     expect(validateGraphMock).toHaveBeenCalled()
@@ -278,7 +279,7 @@ describe('GraphValidationPanel (FR36)', () => {
       {
         type: 'missing_display_name',
         node_id: 'n1',
-        message: 'Nœud [n1] : DisplayName manquant',
+        message: 'Réplique sans titre.',
         severity: 'error',
       },
       {

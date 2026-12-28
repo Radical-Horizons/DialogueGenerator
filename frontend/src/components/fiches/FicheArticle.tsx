@@ -22,6 +22,7 @@ export interface FicheArticleProps extends Omit<FicheSyncLineProps, 'fiche'> {
   detail: GddFicheDetail | null
   detailFailure: string | null
   onRetryDetail: () => void
+  retryingDetail?: boolean
   categoryKey: string
   singular: string
 }
@@ -31,6 +32,7 @@ export function FicheArticle({
   detail,
   detailFailure,
   onRetryDetail,
+  retryingDetail = false,
   categoryKey,
   singular,
   ...sync
@@ -68,7 +70,7 @@ export function FicheArticle({
 
       <FicheUses uses={fiche.uses} />
 
-      {detailFailure && <RetryNotice message={detailFailure} onRetry={onRetryDetail} style={{ marginTop: 34 }} />}
+      {detailFailure && <RetryNotice message={detailFailure} onRetry={onRetryDetail} busy={retryingDetail} style={{ marginTop: 34 }} />}
       {!detail && !detailFailure && (
         <p style={{ marginTop: 34, fontSize: '13px', color: redesignText.secondary }}>Lecture de la fiche…</p>
       )}

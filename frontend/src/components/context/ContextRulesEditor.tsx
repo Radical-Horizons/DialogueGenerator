@@ -12,6 +12,7 @@ import { useAuthStore } from '../../store/authStore'
 import { selectIsActiveAdmin } from '../../store/authSelectors'
 import { AdminOnlyNote } from '../shared/AdminOnlyNote'
 import { InactiveAction } from '../shared/InactiveAction'
+import { RetryNotice } from '../shared/RetryNotice'
 import { StyledSelect } from '../shared/StyledSelect'
 
 const ENTITY_TYPE_OPTIONS: { value: EntityTypeStr; label: string }[] = [
@@ -213,6 +214,7 @@ export function ContextRulesEditor() {
     selectedDialogueType,
     source,
     isLoading,
+    loadError,
     error,
     loadRulesByDialogueType,
     createRule,
@@ -341,14 +343,22 @@ export function ContextRulesEditor() {
         </p>
       </details>
 
+      {loadError && (
+        <RetryNotice
+          message={loadError}
+          onRetry={() => void loadRulesByDialogueType(selectedDialogueType)}
+          busy={isLoading}
+          style={{ padding: '0.3rem 0.5rem' }}
+        />
+      )}
       {error && (
-        <div style={{ padding: '0.3rem 0.5rem', color: theme.state.error.color, fontSize: remSize('small') }}>
+        <div role="alert" style={{ padding: '0.3rem 0.5rem', color: theme.state.error.color, fontSize: remSize('small') }}>
           {error}
         </div>
       )}
 
       {/* Liste des règles */}
-      {isLoading ? (
+      {loadError ? null : isLoading ? (
         <div style={{ padding: '0.4rem 0.5rem', color: theme.text.secondary, fontSize: remSize('small') }}>
           Chargement…
         </div>

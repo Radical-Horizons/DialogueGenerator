@@ -17,10 +17,10 @@ import {
   type DialogueCostSummaryEntry,
 } from '../../api/llmUsage'
 import { theme } from '../../theme'
-import { failureMessage } from '../../types/errors'
 import { formatCostDetail, formatCurrency, formatNumber } from '../../utils/formatCurrency'
 import { ModalFocusTrap } from '../shared/ModalFocusTrap'
 import { RetryNotice } from '../shared/RetryNotice'
+import { useQueryFailure } from '../../hooks/useHeldFailure'
 import './DialogueCostBreakdown.css'
 
 // ── Helpers ──────────────────────────────────────────────────────────────────
@@ -102,12 +102,14 @@ export function DialogueCostBreakdown({ dialogueId }: DialogueCostBreakdownProps
   const [tooltip, setTooltip] = useState<TooltipState | null>(null)
   const [showComparison, setShowComparison] = useState(false)
 
-  const { data, isLoading, isError, error, refetch, isFetching } = useQuery({
+  const query = useQuery({
     queryKey: ['dialogue-costs', dialogueId],
     queryFn: () => getDialogueCosts(dialogueId),
     enabled: !!dialogueId,
     staleTime: 30_000,
   })
+  const { data, isLoading, refetch, isFetching } = query
+  const failure = useQueryFailure('Coûts illisibles', query)
 
   const handleBarClick = useCallback(
     (entry: NodeCostEntry, event: React.MouseEvent<HTMLDivElement>) => {
@@ -132,7 +134,7 @@ export function DialogueCostBreakdown({ dialogueId }: DialogueCostBreakdownProps
     )
   }
 
-  if (isLoading) {
+  if (isLoading && !failure) {
     return (
       <div className="dcb__loading" role="status" aria-live="polite">
         Chargement des coûts…
@@ -140,9 +142,9 @@ export function DialogueCostBreakdown({ dialogueId }: DialogueCostBreakdownProps
     )
   }
 
-  if (isError) {
+  if (failure) {
     return (
-      <RetryNotice message={failureMessage('Coûts illisibles', error)} onRetry={() => void refetch()} busy={isFetching} />
+      <RetryNotice message={failure} onRetry={() => void refetch()} busy={isFetching} />
     )
   }
 
@@ -247,13 +249,15 @@ interface AllDialoguesComparisonProps {
 }
 
 function AllDialoguesComparison({ currentDialogueId, onBack }: AllDialoguesComparisonProps) {
-  const { data, isLoading, isError, error, refetch, isFetching } = useQuery({
+  const query = useQuery({
     queryKey: ['all-dialogues-costs'],
     queryFn: getAllDialoguesCosts,
     staleTime: 30_000,
   })
+  const { data, isLoading, refetch, isFetching } = query
+  const failure = useQueryFailure('Coûts illisibles', query)
 
-  if (isLoading) {
+  if (isLoading && !failure) {
     return (
       <div className="dcb__loading" role="status" aria-live="polite">
         Chargement des coûts…
@@ -261,9 +265,9 @@ function AllDialoguesComparison({ currentDialogueId, onBack }: AllDialoguesCompa
     )
   }
 
-  if (isError) {
+  if (failure) {
     return (
-      <RetryNotice message={failureMessage('Coûts illisibles', error)} onRetry={() => void refetch()} busy={isFetching} />
+      <RetryNotice message={failure} onRetry={() => void refetch()} busy={isFetching} />
     )
   }
 

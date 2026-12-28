@@ -96,6 +96,41 @@ test.describe('Comprendre sur place', () => {
       await expect(popover).toHaveCount(0)
     })
 
+    test('« Flag posé » : flag du catalogue refusé par Unity ici, le geste dit, puis la définition', async ({ page, request }, testInfo) => {
+      id = uniqueE2EDocumentId('e2e-understand', testInfo)
+      await seedDocumentWithRetry(request, API_BASE, id, SCENE)
+      await page.route('**/api/v1/mechanics/flags*', (route) =>
+        route.fulfill({
+          json: {
+            total: 1,
+            flags: [
+              {
+                id: 'Flag_barque_louee',
+                label: 'Barque louée',
+                type: 'bool',
+                semanticType: 'bool',
+                category: 'Event',
+                description: '',
+                defaultValue: 'false',
+                tags: [],
+                isFavorite: false,
+              },
+            ],
+          },
+        }),
+      )
+      await gotoSceneGraphAndWaitForDocument(page, id)
+      await page.getByTestId('scene-view-bar').getByRole('button', { name: 'TECHNIQUE' }).click()
+      const card = await showCardAtFullZoom(page, 'START')
+      await card.getByRole('button', { name: /^POSE : / }).click()
+      const popover = page.getByRole('dialog', { name: 'Mécaniques de la réplique' })
+      await popover.getByRole('combobox', { name: 'Flag posé' }).fill('flag_barque_louee')
+      await expect(popover.getByRole('alert')).toContainText('Le poser par un effet de réponse')
+      await popover.getByRole('button', { name: 'Aide : Flag posé' }).click()
+      await expect(popover.getByTestId('field-help')).toBeVisible()
+      await capture(page, 'flag-pose-aide', popover)
+    })
+
     test('raison d’une entrée d’Actions ▾ et nom des boutons, au clavier puis à la souris', async ({ page, request }, testInfo) => {
       id = uniqueE2EDocumentId('e2e-understand', testInfo)
       await seedDocumentWithRetry(request, API_BASE, id, SCENE)
@@ -103,7 +138,8 @@ test.describe('Comprendre sur place', () => {
       const name = page.getByTestId('icon-name')
       const reason = page.getByTestId('inactive-reason')
 
-      // La première réplique est choisie à l'ouverture.
+      // La première réplique est choisie à l'ouverture, une fois la scène vérifiée.
+      await expect(page.locator('.react-flow__node.selected')).toHaveCount(1)
       await page.locator('.react-flow__pane').click({ position: { x: 12, y: 400 } })
       const undo = page.getByTestId('btn-undo')
       await undo.hover()
@@ -286,9 +322,19 @@ test.describe('Comprendre sur place', () => {
   test.describe('invité', () => {
     test.use({ storageState: { cookies: [], origins: [] } })
 
-    test('l’export et les menus lui restent fermés, rien ne pointe vers l’aide', async ({ page }) => {
-      await page.goto('/scene')
-      await expect(page.getByTestId('scene-home-scroll')).toBeVisible({ timeout: E2E_MS.documentLoad })
+    test('scène ouverte : ni export ni mécanique à écrire, rien ne pointe vers l’aide', async ({ page, request }, testInfo) => {
+      id = uniqueE2EDocumentId('e2e-understand', testInfo)
+      await seedDocumentWithRetry(request, API_BASE, id, SCENE)
+      const opened = await request.put(`${API_BASE}/api/v1/dialogues/${encodeURIComponent(id)}/guest-visibility`, {
+        data: { visible: true },
+      })
+      expect(opened.ok(), await opened.text()).toBe(true)
+      await page.goto(`/scene?scene=${encodeURIComponent(id)}&vue=script`)
+      await expect(page.getByRole('article', { name: /^Réplique/ }).first()).toBeVisible({ timeout: E2E_MS.documentLoad })
+      await expect(page.getByRole('button', { name: 'Ajouter une mécanique' })).toHaveCount(0)
+      const actions = page.getByTestId('btn-actions-dropdown')
+      if (await actions.count()) await actions.click()
+      await expect(page.getByTestId('btn-export-unity')).toHaveCount(0)
       await expect(page.locator('a[href*="/aide"]')).toHaveCount(0)
     })
   })

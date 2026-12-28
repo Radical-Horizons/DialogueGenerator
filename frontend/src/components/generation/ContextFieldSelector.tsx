@@ -31,8 +31,9 @@ export function ContextFieldSelector({
     toggleField,
     detectFields,
     isLoading,
-    error,
+    fieldErrors,
   } = useContextConfigStore()
+  const error = fieldErrors[elementType]
 
   const [searchQuery, setSearchQuery] = useState('')
   const [expandedPaths, setExpandedPaths] = useState<Set<string>>(new Set())
@@ -76,6 +77,7 @@ export function ContextFieldSelector({
       <RetryNotice
         message={error}
         onRetry={() => void detectFields(elementType).catch(console.error)}
+        busy={isLoading}
         style={{ padding: '1rem' }}
       />
     )

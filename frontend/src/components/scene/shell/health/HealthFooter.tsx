@@ -10,6 +10,7 @@ import { popoverLinkStyle, statusColors } from '../statusBarStyles'
 import { checkUnityExport } from './checkUnityExport'
 import { footButton, healthMono } from './healthStyles'
 import { ReviewError, ReviewRun } from './ReviewRun'
+import { useHeldFailure } from '../../../../hooks/useHeldFailure'
 
 const MAX_EXPORT_ERRORS = 5
 
@@ -34,6 +35,10 @@ export function HealthFooter({
   onOpenFlags: () => void
 }) {
   const exportCheck = useSceneDiagnosticsStore((s) => s.exportCheck)
+  const exportFailure = useHeldFailure(
+    exportCheck.status === 'failed' ? exportCheck.message : null,
+    exportCheck.status === 'running',
+  )
 
   const openCheck = (kind: SceneCheckKind | 'flags') => {
     onClose()
@@ -88,11 +93,12 @@ export function HealthFooter({
           testIdPrefix="scene-health-export-error"
         />
       )}
-      {exportCheck.status === 'failed' && (
+      {exportFailure && (
         <RetryNotice
           testId="scene-health-export-failed"
-          message={exportCheck.message}
+          message={exportFailure}
           onRetry={() => void checkUnityExport()}
+          busy={exportCheck.status === 'running'}
         />
       )}
       <span style={{ ...healthMono, lineHeight: 1.7, color: redesignText.muted }}>

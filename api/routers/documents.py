@@ -61,6 +61,7 @@ from services.game_systems_social_diagnostics import validate_document_social_sy
 from services.dialogue_access import DialogueAccessDeniedError
 from services.document_persistence_service import DocumentPersistenceService
 from services.flag_catalog_index import CatalogRefusalError
+from services.flag_catalog_service import FlagCatalogUnreadableError
 from services.scene_files import DialogueNotFoundError, DialogueRevisionConflictError, SCENE_KEY
 from services.unity_document_format import to_canonical_document
 from services.unity_export_rendering import export_refused_message
@@ -126,11 +127,30 @@ def _check_against_catalogs(
 ) -> tuple[list[_CatalogIssue], list[str]]:
     """Confronte flags, conditions et effets de la scène aux catalogues.
 
-    Un refus est rendu, pas levé : une liaison vide ou un flag retiré du catalogue ne doit pas
+    Un refus, comme un catalogue illisible, est rendu, pas levé : une liaison vide ou un flag retiré du catalogue ne doit pas
     faire perdre l'enregistrement au fil de la saisie, et la donnée de l'auteur reste telle quelle.
 
     Returns:
         Champs refusés, un au plus par sorte, et alertes de seuil des flags.
+    """
+    try:
+        return _catalog_refusals(document, flags, conditions, effects)
+    except FlagCatalogUnreadableError as exc:
+        return [
+            _CatalogIssue("dialogueFlags", "flag_catalog_unreadable", str(exc), "dialogueFlags")
+        ], []
+
+
+def _catalog_refusals(
+    document: dict[str, Any],
+    flags: DialogueFlagsService,
+    conditions: VisibilityConditionValidationService,
+    effects: ChoiceEffectValidationService,
+) -> tuple[list[_CatalogIssue], list[str]]:
+    """Refus de chaque catalogue.
+
+    Raises:
+        FlagCatalogUnreadableError: Rien n'a pu être vérifié.
     """
     issues: list[_CatalogIssue] = []
     warnings: list[str] = []
@@ -139,6 +159,8 @@ def _check_against_catalogs(
             document["dialogueFlags"], warnings = flags.normalize_and_warnings(
                 document["dialogueFlags"]
             )
+        except FlagCatalogUnreadableError:
+            raise
         except ValueError as exc:
             issues.append(
                 _CatalogIssue("dialogueFlags", "invalid_dialogue_flag", str(exc), "dialogueFlags")

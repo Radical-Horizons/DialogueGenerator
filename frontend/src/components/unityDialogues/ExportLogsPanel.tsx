@@ -5,7 +5,6 @@ import { useCallback, useMemo, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { getExportLogs, type ExportLogEntry, type ExportLogStatus } from '../../api/exports'
 import { previewUnityDialogueExport } from '../../api/dialogues'
-import { failureMessage } from '../../types/errors'
 import { exportFailureMessage } from '../../utils/graphApiErrors'
 import { RetryNotice } from '../shared/RetryNotice'
 import { formatBytes } from '../../utils/formatBytes'
@@ -20,15 +19,18 @@ import {
 import { StyledSelect } from '../shared/StyledSelect'
 import { ExportPreviewModal } from './ExportPreviewModal'
 import type { ExportPreviewResponse } from '../../types/graph'
+import { useQueryFailure } from '../../hooks/useHeldFailure'
 import './ExportLogsPanel.css'
 
 type StatusFilter = 'all' | ExportLogStatus
 
 export interface ExportLogsPanelProps {
   onClose?: () => void
+  /** « aller à » d'une erreur de l'aperçu : ouvre la scène sur la réplique. */
+  onOpenDialogue?: (documentId: string, focusNodeId?: string) => void
 }
 
-export function ExportLogsPanel({ onClose }: ExportLogsPanelProps) {
+export function ExportLogsPanel({ onClose, onOpenDialogue }: ExportLogsPanelProps) {
   const [period, setPeriod] = useState<PeriodFilter>('week')
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('all')
   const [selectedEntry, setSelectedEntry] = useState<ExportLogEntry | null>(null)
@@ -46,11 +48,13 @@ export function ExportLogsPanel({ onClose }: ExportLogsPanelProps) {
     }
   }, [period, statusFilter])
 
-  const { data, isLoading, isError, error, refetch, isFetching } = useQuery({
+  const query = useQuery({
     queryKey: ['export-logs', queryParams],
     queryFn: () => getExportLogs(queryParams),
     staleTime: 15_000,
   })
+  const { data, isLoading, refetch, isFetching } = query
+  const failure = useQueryFailure("Journal d'export illisible", query)
 
   const entries = useMemo(() => data?.entries ?? [], [data?.entries])
   const totalCount = data?.total_count ?? 0
@@ -120,15 +124,15 @@ export function ExportLogsPanel({ onClose }: ExportLogsPanelProps) {
     [entries],
   )
 
-  if (isLoading) {
+  if (isLoading && !failure) {
     return <div className="elp elp--loading">Chargement des logs d&apos;export…</div>
   }
 
-  if (isError) {
+  if (failure) {
     return (
       <div className="elp elp--error">
         <RetryNotice
-          message={failureMessage("Journal d'export illisible", error)}
+          message={failure}
           onRetry={() => void refetch()}
           busy={isFetching}
         />
@@ -268,6 +272,7 @@ export function ExportLogsPanel({ onClose }: ExportLogsPanelProps) {
         isLoading={previewLoading}
         error={previewError}
         singlePreview={singlePreview}
+        onOpenDialogue={onOpenDialogue}
         onClose={() => {
           setPreviewOpen(false)
           setSinglePreview(null)

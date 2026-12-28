@@ -304,7 +304,7 @@ class TestSimulateFlowEndpoint:
         dead_end = next(e for e in data["dead_ends"] if e["node_id"] == "B")
         assert dead_end["type"] == "dead_end_node"
         assert dead_end["severity"] == "error"
-        assert "B" in dead_end["message"]
+        assert dead_end["message"] == "« Sans titre » : jamais atteinte depuis l'ouverture."
 
     def test_cul_de_sac_items_have_correct_fields(self):
         """Items cul_de_sac_node ont type, node_id, severity=warning et message."""
@@ -323,7 +323,7 @@ class TestSimulateFlowEndpoint:
         cul_de_sac = next(w for w in data["cul_de_sacs"] if w["node_id"] == "A")
         assert cul_de_sac["type"] == "cul_de_sac_node"
         assert cul_de_sac["severity"] == "warning"
-        assert "A" in cul_de_sac["message"]
+        assert cul_de_sac["message"] == "« Sans titre » : aucune suite, le dialogue s'arrête là."
 
 
 class TestSimulateFlowCoverage:

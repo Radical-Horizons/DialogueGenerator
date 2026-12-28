@@ -14,9 +14,10 @@ import pytest
 from fastapi.testclient import TestClient
 from httpx import Response
 
-from api.dependencies import get_cd_rules_service, get_config_service
+from api.dependencies import get_batch_validation_service, get_cd_rules_service, get_config_service
 from api.main import app
 from api.routers.auth import get_current_user
+from services.batch_validation_service import BatchValidationService
 from services.configuration_service import ConfigurationService
 from services.context_dropping_rules_service import ContextDroppingRulesService
 
@@ -64,6 +65,7 @@ def site(tmp_path: Path) -> Iterator[Site]:
     rules = tmp_path / "regles.json"
     rules.write_text("{ abîmé", encoding="utf-8")
     app.dependency_overrides[get_config_service] = lambda: config
+    app.dependency_overrides[get_batch_validation_service] = lambda: BatchValidationService(config_service=config)
     app.dependency_overrides[get_cd_rules_service] = lambda: ContextDroppingRulesService(rules)
     yield Site(TestClient(app, raise_server_exceptions=False), scenes, config)
     app.dependency_overrides.clear()
@@ -127,6 +129,21 @@ def _batch_validate(site: Site) -> Response:
     return site.client.post("/api/v1/dialogues/batch-validate", json={"document_ids": [SCENE]})
 
 
+def _batch_validate_links(site: Site) -> Response:
+    """Lien cassé, réplique jamais atteinte, boucle, réplique vide."""
+    site.store(
+        {
+            "schemaVersion": "1.2.0",
+            "nodes": [
+                {"id": START, "title": "Le quai", "line": "Bonsoir.", "nextNode": f"node-{'c' * 32}"},
+                {"id": LATER, "title": "La rive", "line": "Montez.", "nextNode": f"node-{'d' * 32}"},
+                {"id": f"node-{'d' * 32}", "nextNode": LATER},
+            ],
+        }
+    )
+    return site.client.post("/api/v1/dialogues/batch-validate", json={"document_ids": [SCENE]})
+
+
 def _save(site: Site, document: dict[str, Any], mode: str = "draft") -> Response:
     return site.client.put(
         f"/api/v1/documents/{SCENE}",
@@ -166,6 +183,7 @@ CASES: dict[str, tuple[Callable[[Site], Response], int, str | None]] = {
     "archive refusée": (_refused_archive, 422, "Archive refusée : 1 scène à corriger."),
     "export en lot": (_batch_export, 200, None),
     "validation en lot": (_batch_validate, 200, None),
+    "validation en lot, liens cassés": (_batch_validate_links, 200, None),
     "ancien format enregistré": (lambda s: _save(s, {"nodes": [], "edges": []}), 400, None),
     "fiche de scène invalide": (
         lambda s: _save(s, {"schemaVersion": "1.2.0", "nodes": [], "scene": "x"}), 400, None,
@@ -235,6 +253,17 @@ def test_a_refused_export_points_to_each_reply(site: Site) -> None:
     assert {found["document_id"] for found in structured} == {SCENE}
     assert {found["node_id"] for found in structured} == {START, LATER}
     assert all(found["path"].startswith("nodes.") for found in structured)
+
+
+def test_a_link_diagnostic_names_the_reply(site: Site) -> None:
+    """Un constat de structure nomme la réplique par son titre ; son identifiant reste un champ machine."""
+    issues = _batch_validate_links(site).json()["items"][0]["issues"]
+    unreached = next(i for i in issues if i["type"] == "unreachable_node" and i["node_id"] == LATER)
+    loop = next(i for i in issues if i["type"] == "cycle_detected")
+
+    assert unreached["message"] == "« La rive » : jamais atteinte depuis l'ouverture."
+    assert loop["message"].startswith("Boucle : ")
+    assert "La rive" in loop["message"]
 
 
 def test_a_co_editor_learns_who_can_delete(site: Site) -> None:

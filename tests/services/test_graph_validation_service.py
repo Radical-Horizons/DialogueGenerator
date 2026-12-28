@@ -31,7 +31,7 @@ class TestValidateCycles:
         assert len(result.warnings) == 1
         warning = result.warnings[0]
         assert warning.type == "cycle_detected"
-        assert warning.cycle_path == "A → B → C → A"
+        assert warning.cycle_path == "Node A → Node B → Node C → Node A"
         assert set(warning.cycle_nodes) == {"A", "B", "C"}
         assert warning.cycle_id is not None
         assert warning.cycle_id.startswith("cycle_")
@@ -64,8 +64,8 @@ class TestValidateCycles:
         
         # Vérifier les chemins
         paths = [w.cycle_path for w in result.warnings]
-        assert "A → B → A" in paths or "B → A → B" in paths
-        assert "C → D → E → C" in paths or "D → E → C → D" in paths or "E → C → D → E" in paths
+        assert "Node A → Node B → Node A" in paths or "Node B → Node A → Node B" in paths
+        assert "Node C → Node D → Node E → Node C" in paths
     
     def test_no_cycles_no_warnings(self):
         """Test: Graphe sans cycles ne génère pas de warnings."""
@@ -181,7 +181,7 @@ class TestUnityDialogueStructureFr36:
         ]
         result = GraphValidationService.validate_graph(nodes, [])
         assert any(
-            e.type == "missing_stable_id" and "incohérent" in e.message for e in result.errors
+            e.type == "missing_stable_id" and "à réparer" in e.message for e in result.errors
         )
 
     def test_valid_dialogue_node_no_structural_errors(self):
@@ -234,8 +234,7 @@ class TestFr37ContentCompleteness:
         ]
         result = GraphValidationService.validate_graph(nodes, [])
         err = next(e for e in result.errors if e.type == "missing_dialogue_text")
-        assert "contenu vide" in err.message
-        assert "ni dialogue ni choix" in err.message
+        assert err.message.endswith("ni texte ni réponse.")
 
     def test_missing_test_message(self):
         nodes = [{"id": "T1", "type": "testNode", "data": {"id": "T1"}}]
@@ -245,8 +244,7 @@ class TestFr37ContentCompleteness:
         err = result.errors[0]
         assert err.type == "missing_test"
         assert err.node_id == "T1"
-        assert "Nœud test [T1]" in err.message
-        assert "test d'attribut manquant" in err.message
+        assert err.message == "Test sans caractéristique ni compétence."
 
     def test_end_node_empty_no_dialogue_text_error(self):
         nodes = [{"id": "END", "type": "endNode", "data": {"id": "END"}}]
@@ -295,8 +293,7 @@ class TestOrphanNodesFr40:
         assert "orphan_node" in types
         orphan = next(w for w in result.warnings if w.type == "orphan_node")
         assert orphan.node_id == "ORPHAN"
-        assert "orphelin" in orphan.message.lower()
-        assert "entrée" in orphan.message.lower() or "inatteignable" in orphan.message.lower()
+        assert orphan.message.endswith("aucun lien n'y mène.")
 
     def test_start_never_orphan_even_without_incoming_edge(self):
         nodes = [

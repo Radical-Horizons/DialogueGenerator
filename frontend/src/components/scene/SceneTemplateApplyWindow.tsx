@@ -24,6 +24,7 @@ import { useToast } from '../shared'
 import { RetryNotice } from '../shared/RetryNotice'
 import { SceneDialog } from './SceneWindow'
 import { buttonStyle, monoLabel } from './sceneStyles'
+import { useHeldFailure } from '../../hooks/useHeldFailure'
 
 const noteStyle = { margin: 0, fontSize: '13px', lineHeight: 1.55, color: redesignText.secondary }
 
@@ -37,6 +38,7 @@ export function SceneTemplateApplyWindow({
   const templates = useTemplateStore((state) => state.templates)
   const isLoading = useTemplateStore((state) => state.isLoading)
   const error = useTemplateStore((state) => state.error)
+  const failure = useHeldFailure(error, isLoading)
   const loadTemplates = useTemplateStore((state) => state.loadTemplates)
   const toast = useToast()
   const [applying, setApplying] = useState<string | null>(null)
@@ -98,8 +100,8 @@ export function SceneTemplateApplyWindow({
         Remplace la distribution, le lieu, le brief et les fiches liées. Les répliques, les tons et
         le profil d’auteur restent.
       </p>
-      {error ? (
-        <RetryNotice message={error} onRetry={() => void loadTemplates()} style={{ marginBottom: redesignSpacing.sm }} />
+      {failure ? (
+        <RetryNotice message={failure} onRetry={() => void loadTemplates()} busy={isLoading} style={{ marginBottom: redesignSpacing.sm }} />
       ) : null}
       {templates.length === 0 ? (
         <p style={noteStyle}>

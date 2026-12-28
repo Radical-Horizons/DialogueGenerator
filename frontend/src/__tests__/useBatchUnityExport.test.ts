@@ -1,7 +1,7 @@
 /**
  * Story 5.2 FR50 — export batch Unity : progression, annulation, échecs.
  */
-import { apiRefusal } from '../testFixtures/apiErrors'
+import { apiRefusal, networkFailure } from '../testFixtures/apiErrors'
 import { SCENES_FOLDER_UNAVAILABLE } from '../utils/errorCodes'
 import { describe, it, expect, beforeEach, vi, afterEach } from 'vitest'
 import { renderHook, act, waitFor } from '@testing-library/react'
@@ -147,5 +147,19 @@ describe('useBatchUnityExport', () => {
     await act(() => result.current.retryFailedExports())
     expect(batchExportMock.mock.calls.map(([request]) => request.document_ids)).toEqual([['d2'], ['d3']])
     expect(result.current.batchSummary?.failure).toBeNull()
+    // Exportée avant la panne, « d1 » reste au bilan et au téléchargement.
+    expect(result.current.batchSummary?.exportedFilenames).toEqual(['d1.json', 'reste.json', 'reste.json'])
+  })
+
+  it.each([
+    ['serveur injoignable', networkFailure()],
+    ['proxy sans serveur', apiRefusal('', { status: 502, code: '' })],
+  ])('%s : une panne arrête le lot, aucune scène comptée refusée', async (_case, error) => {
+    batchExportMock.mockReset().mockRejectedValue(error)
+    const { result } = renderHook(() => useBatchUnityExport(toastMock))
+    await act(() => result.current.startBatchExport(['d1', 'd2']))
+    expect(batchExportMock).toHaveBeenCalledOnce()
+    expect(result.current.batchSummary).toMatchObject({ failedCount: 0, failed: [] })
+    expect(result.current.batchSummary?.failure).toMatch(/^Export impossible : /)
   })
 })

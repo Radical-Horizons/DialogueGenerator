@@ -7,13 +7,18 @@ export function formatBatchExportSummary(
   cancelled: boolean,
 ): string {
   if (cancelled) {
-    return `Export batch annulé : ${exportedCount} dialogue${exportedCount !== 1 ? 's' : ''} prêt${exportedCount !== 1 ? 's' : ''} avant l'arrêt`
+    return `Export batch annulé : ${readyBeforeStopLabel(exportedCount)}`
   }
   const failurePart =
     failedCount > 0
       ? `. ${failedCount} scène${failedCount !== 1 ? 's' : ''} refusée${failedCount !== 1 ? 's' : ''} : voir la liste.`
       : ''
   return `Export batch terminé : ${exportedCount} dialogue${exportedCount !== 1 ? 's' : ''} prêt${exportedCount !== 1 ? 's' : ''} à télécharger${failurePart}`
+}
+
+/** Scènes déjà prêtes quand une panne arrête le lot ; elles restent au bilan du réessai. */
+export function readyBeforeStopLabel(exportedCount: number): string {
+  return `${exportedCount} dialogue${exportedCount !== 1 ? 's' : ''} prêt${exportedCount !== 1 ? 's' : ''} avant l'arrêt`
 }
 
 /** Libellé progression export batch (AC #1). */

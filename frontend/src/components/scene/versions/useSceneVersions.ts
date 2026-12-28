@@ -6,7 +6,7 @@ import { useEffect } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { getSceneVersion, isUnreadableVersion, listSceneVersions, nameSceneVersion } from '../../../api/sceneVersions'
 import { useGraphViewStore } from '../../../store/graphViewStore'
-import { failureMessage } from '../../../types/errors'
+import { useQueryFailure } from '../../../hooks/useHeldFailure'
 import type { SceneVersionItem, SceneVersionList } from '../../../types/sceneVersions'
 import { SCENE_VERSIONS_LABELS as L } from './sceneVersionsLabels'
 
@@ -48,8 +48,14 @@ export function useSceneVersionList(documentId: string | null) {
     )
   }
 
-  const failure = query.isError && !query.data ? failureMessage(L.unavailable, query.error) : null
-  return { list: query.data ?? null, failure, retry: () => void query.refetch(), rename }
+  const failure = useQueryFailure(L.unavailable, query, documentId)
+  return {
+    list: query.data ?? null,
+    failure: query.data ? null : failure,
+    retry: () => void query.refetch(),
+    retrying: query.isFetching,
+    rename,
+  }
 }
 
 export function useSceneVersionContent(documentId: string | null, versionId: string | null) {
@@ -61,10 +67,12 @@ export function useSceneVersionContent(documentId: string | null, versionId: str
     retry: false,
   })
   const broken = query.isError && isUnreadableVersion(query.error)
+  const failure = useQueryFailure(L.unavailableVersion, query, versionId)
   return {
     content: query.data ?? null,
     broken,
-    failure: query.isError && !broken ? failureMessage(L.unavailableVersion, query.error) : null,
+    failure: broken ? null : failure,
     retry: () => void query.refetch(),
+    retrying: query.isFetching,
   }
 }

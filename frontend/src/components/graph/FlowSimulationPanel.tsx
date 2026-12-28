@@ -121,8 +121,7 @@ export function FlowSimulationPanel({ onClose }: FlowSimulationPanelProps) {
     >
 
       <p style={{ fontSize: '0.8rem', color: theme.text.secondary, marginBottom: '0.5rem' }}>
-        Détecte les nœuds inatteignables (dead ends) et les cul-de-sacs (nœuds sans sortie
-        non-END).
+        Détecte les répliques jamais atteintes depuis l'ouverture (dead ends) et celles sans suite (cul-de-sacs).
       </p>
 
       <InactiveAction reason={!loading && nodes.length === 0 ? EMPTY_SCENE_REASON : null}>

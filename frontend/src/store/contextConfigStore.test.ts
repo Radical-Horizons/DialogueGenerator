@@ -36,7 +36,7 @@ describe('contextConfigStore', () => {
       uniqueFieldsByItem: {},
       suggestions: {},
       isLoading: false,
-      error: null,
+      fieldErrors: {},
       contextOptimizationPinnedKeys: [],
       contextOptimizationStrategy: 'conservative',
       contextOptimizationProxyThreshold: 50,
@@ -55,7 +55,7 @@ describe('contextConfigStore', () => {
       community: [],
     })
     expect(store.isLoading).toBe(false)
-    expect(store.error).toBe(null)
+    expect(store.fieldErrors).toEqual({})
   })
 
   it('devrait permettre de basculer un champ', () => {
@@ -331,7 +331,7 @@ describe('lectures du serveur', () => {
     const refused = apiRefusal('GDD absent')
     mockConfigAPI.getContextFields.mockRejectedValue(refused)
     await expect(state().detectFields('character')).rejects.toBe(refused)
-    expect(state()).toMatchObject({ isLoading: false, error: 'Champs non détectés : GDD absent.' })
+    expect(state()).toMatchObject({ isLoading: false, fieldErrors: { character: 'Champs non détectés : GDD absent.' } })
   })
 
   it('suggestions : rangées par type, un échec ne bloque rien', async () => {
@@ -407,7 +407,18 @@ describe('lectures du serveur', () => {
     })
     mockConfigAPI.previewContext.mockRejectedValueOnce(new Error('trop long'))
     await expect(state().getPreview({}, '', 10)).rejects.toThrow('trop long')
-    expect(state().error).toBeNull()
+    expect(state().fieldErrors).toEqual({})
+  })
+
+  it('détection en échec : dite pour son type, pas effacée par le suivant, levée quand ce type est lu', async () => {
+    mockConfigAPI.getContextFields.mockRejectedValueOnce(new Error('coupure'))
+    await expect(state().detectFields('character')).rejects.toThrow()
+    mockConfigAPI.getContextFields.mockResolvedValue({ fields: {}, unique_fields_by_item: {} } as never)
+    await state().detectFields('location')
+    expect(Object.keys(state().fieldErrors)).toEqual(['character'])
+    expect(state().fieldErrors.character).toMatch(/^Champs non détectés/)
+    await state().detectFields('character')
+    expect(state().fieldErrors).toEqual({})
   })
 })
 

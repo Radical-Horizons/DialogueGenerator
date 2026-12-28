@@ -22,7 +22,7 @@ const makeRule = (overrides: Partial<ContextRule> = {}): ContextRule => ({
 
 describe('contextRulesStore', () => {
   beforeEach(() => {
-    useContextRulesStore.setState({ rules: [], isLoading: false, error: null })
+    useContextRulesStore.setState({ rules: [], isLoading: false, loadError: null, error: null })
     vi.restoreAllMocks()
   })
 
@@ -42,13 +42,14 @@ describe('contextRulesStore', () => {
       expect(result.current.isLoading).toBe(false)
     })
 
-    it('positionne error si API echoue', async () => {
+    it('liste illisible : un échec de lecture, à part des gestes refusés', async () => {
       vi.spyOn(contextAPI, 'getRulesByDialogueType').mockRejectedValue(new Error('API error'))
 
       const { result } = renderHook(() => useContextRulesStore())
       await act(async () => { await result.current.loadRulesByDialogueType('salutation') })
 
-      expect(result.current.error).toBeTruthy()
+      expect(result.current.loadError).toMatch(/^Règles illisibles/)
+      expect(result.current.error).toBeNull()
       expect(result.current.rules).toEqual([])
     })
   })

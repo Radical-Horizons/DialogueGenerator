@@ -41,6 +41,7 @@ import {
   resolveSelectedFiche,
 } from './gddFichesModel'
 import { fichesHairline, fichesMonoLabel } from './fichesStyles'
+import { useQueryFailure } from '../../hooks/useHeldFailure'
 
 export const FICHES_WIDE_QUERY = '(min-width: 1024px)'
 export const FICHES_COMPACT_QUERY = '(max-width: 767px)'
@@ -73,6 +74,7 @@ export function GddFichesPage() {
   const queryClient = useQueryClient()
 
   const listQuery = useQuery({ queryKey: GDD_FICHES_QUERY_KEY, queryFn: listGddFiches })
+  const listFailure = useQueryFailure("Les fiches du GDD n'ont pas pu être lues", listQuery)
   const categories = listQuery.data?.categories ?? []
   const categoryKey = searchParams.get('cat') ?? DEFAULT_FICHES_CATEGORY
   const category =
@@ -87,6 +89,7 @@ export function GddFichesPage() {
     queryFn: () => getGddFiche(category!.key, selected!.id),
     enabled: Boolean(category && selected),
   })
+  const detailFailure = useQueryFailure("Le contenu de la fiche n'a pas pu être lu", detailQuery, selected?.id)
 
   // Le filtre appartient à une catégorie : il repart vide quand on en change.
   const [filter, setFilter] = useState({ category: categoryKey, query: '' })
@@ -229,13 +232,14 @@ export function GddFichesPage() {
           currentKey={category?.key ?? categoryKey}
           stacked={stacked}
         />
-        {listQuery.isLoading && (
+        {listQuery.isLoading && !listFailure && (
           <p style={{ margin: 0, padding: 20, fontSize: '13px', color: redesignText.secondary }}>Lecture des fiches…</p>
         )}
-        {listQuery.isError && (
+        {listFailure && (
           <RetryNotice
-            message={failureMessage("Les fiches du GDD n'ont pas pu être lues", listQuery.error)}
+            message={listFailure}
             onRetry={() => void listQuery.refetch()}
+            busy={listQuery.isFetching}
             style={{ flex: 1, alignSelf: 'flex-start', padding: 20 }}
           />
         )}
@@ -257,8 +261,9 @@ export function GddFichesPage() {
                   key={selected.id}
                   summary={selected}
                   detail={detailQuery.data ?? null}
-                  detailFailure={detailQuery.isError ? failureMessage("Le contenu de la fiche n'a pas pu être lu", detailQuery.error) : null}
+                  detailFailure={detailFailure}
                   onRetryDetail={() => void detailQuery.refetch()}
+                  retryingDetail={detailQuery.isFetching}
                   categoryKey={category.key}
                   singular={category.singular}
                   onSync={() => void runSync()}

@@ -1,5 +1,5 @@
 /** Refus et pannes de l'export Unity : mêmes phrases depuis Santé, Actions et l'Accueil. */
-import { failureMessage, readApiError } from '../types/errors'
+import { failureMessage, isServerSilent, readApiError } from '../types/errors'
 import type { SchemaValidationIssue, ValidateSchemaResponse } from '../types/graph'
 import { SCENES_FOLDER_UNAVAILABLE, hasErrorCode } from './errorCodes'
 
@@ -17,7 +17,13 @@ export function exportFailureMessage(what: string, error: unknown): string {
     : failureMessage(what, error)
 }
 
-/** Aucune scène ne s'exportera : inutile de continuer un lot. */
+/** Panne du serveur, pas un refus de la scène : le lot s'arrête, « Réessayer » reprend les scènes restantes. */
+export function stopsExportBatch(error: unknown): boolean {
+  const { status } = readApiError(error)
+  return isScenesFolderUnavailable(error) || isServerSilent(error) || status === 502 || status === 503 || status === 504
+}
+
+/** Aucune scène ne se lit ni ne s'écrit. */
 export function isScenesFolderUnavailable(error: unknown): boolean {
   return hasErrorCode(error, SCENES_FOLDER_UNAVAILABLE)
 }

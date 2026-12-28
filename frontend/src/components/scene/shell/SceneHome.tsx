@@ -54,6 +54,7 @@ export interface SceneHomeProps {
   isLoading: boolean
   loadFailure: string | null
   onRetryLoad: () => void
+  retryingLoad?: boolean
   /** Absent pour l'invité : ni bouton, ni création. */
   onCreateScene?: () => void
   creating: boolean
@@ -80,6 +81,7 @@ export function SceneHome({
   isLoading,
   loadFailure,
   onRetryLoad,
+  retryingLoad = false,
   onCreateScene,
   creating,
   createError,
@@ -100,7 +102,7 @@ export function SceneHome({
   const hasList = Boolean(scenes && scenes.length > 0)
   const couvertures = view === 'couvertures'
 
-  const { shown, searchPending, collections, refreshCollections, filterOptions } = useShownScenes(scenes, canWrite)
+  const { shown, searchPending, collections, collectionsSettled, refreshCollections, filterOptions } = useShownScenes(scenes, canWrite)
   const covers = useCoverContext(scenes, couvertures, canWrite)
   const { resumeScene, offered } = useSceneToResume(scenes, homeRef, onResumeScene)
   const { menu, openMenu, closeMenu, refocusOnNextList } = useSceneMenu(scenes, homeRef)
@@ -215,6 +217,7 @@ export function SceneHome({
             count={actions.checkedCount}
             allSelected={actions.allVisibleChecked}
             collections={collections}
+            collectionsSettled={collectionsSettled}
             busy={actions.batchValidation.isValidating || actions.batch.isBatchExporting}
             addingToCollection={actions.isAddingToCollection}
             compact={compact}
@@ -263,7 +266,7 @@ export function SceneHome({
         )}
         {isLoading && !scenes && <p style={{ ...secondaryText, padding: '20px 0' }}>Chargement des scènes…</p>}
         {loadFailure && !scenes && (
-          <RetryNotice message={loadFailure} onRetry={onRetryLoad} style={{ padding: '20px 0' }} />
+          <RetryNotice message={loadFailure} onRetry={onRetryLoad} busy={retryingLoad} style={{ padding: '20px 0' }} />
         )}
         {hasList && shown.length === 0 && (
           <NoSceneMatches searchPending={searchPending} canCreate={Boolean(onCreateScene)} compact={compact} />

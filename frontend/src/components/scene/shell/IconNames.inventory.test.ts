@@ -10,7 +10,7 @@ import { hasWord } from '../../../utils/iconButtonName'
 
 const COMPONENTS = join(__dirname, '../..')
 /** Dossiers rendus dans la scène ouverte. */
-const FOLDERS = ['scene', 'graph', 'context', 'shared', 'unityDialogues', 'help']
+const FOLDERS = ['scene', 'graph', 'context', 'shared', 'unityDialogues', 'help', 'generation']
 const BUTTON_TAGS = new Set(['button', 'a', 'Link', 'HelpLink'])
 
 interface Finding {
@@ -40,10 +40,9 @@ export function iconButtonFaults(fileName: string, source: string): Finding[] {
     if (opening && BUTTON_TAGS.has(opening.tagName.getText())) {
       const attributes = opening.attributes.properties
       const has = (name: string) => attributes.some((a) => ts.isJsxAttribute(a) && a.name.getText() === name)
-      const spread = attributes.some(ts.isJsxSpreadAttribute)
       if (!(ts.isJsxElement(node) && node.children.some(showsWord))) {
         const where = `${fileName}:${file.getLineAndCharacterOfPosition(node.getStart()).line + 1}`
-        if (!has('aria-label') && !spread) faults.push({ where, fault: 'sans nom' })
+        if (!has('aria-label')) faults.push({ where, fault: 'sans nom' })
         if (has('title')) faults.push({ where, fault: 'title en double' })
       }
     }
@@ -72,6 +71,7 @@ describe('boutons sans texte', () => {
     ['<button onClick={f}>×</button>', 'sans nom'],
     ['<button><SearchIcon /></button>', 'sans nom'],
     ["<button>{open ? '▾' : '▸'}</button>", 'sans nom'],
+    ['<button {...chainStopProps}>×</button>', 'sans nom'],
     ['<button aria-label="Fermer" title="Fermer">×</button>', 'title en double'],
   ])('%s est refusé : %s', (jsx, fault) => {
     expect(iconButtonFaults('x.tsx', jsx).map((found) => found.fault)).toEqual([fault])

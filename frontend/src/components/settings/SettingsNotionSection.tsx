@@ -12,6 +12,7 @@ import { ContextFieldSelector } from '../generation/ContextFieldSelector'
 import { GddNotionSyncSection } from '../generation/GddNotionSyncSection'
 import { VocabularyGuidesTab } from '../generation/VocabularyGuidesTab'
 import { ErrorBoundary } from '../shared/ErrorBoundary'
+import { RetryNotice } from '../shared/RetryNotice'
 import { StyledSelect } from '../shared/StyledSelect'
 import { HELP_TERMS } from '../../utils/helpTerms'
 import { theme } from '../../theme'
@@ -128,6 +129,10 @@ export function SettingsNotionSection({ notionResumeAvailable }: { notionResumeA
 /** Sélecteur de champs d'un type de fiche (contexte narratif ou métadonnées). */
 function ContextFields({ onDetectAll, showOnlyEssential }: { onDetectAll: () => void; showOnlyEssential: boolean }) {
   const [selectedElementType, setSelectedElementType] = useState('character')
+  const detecting = useContextConfigStore((s) => s.isLoading)
+  const fieldErrors = useContextConfigStore((s) => s.fieldErrors)
+  // Le type affiché dit son échec lui-même, avec sa cause.
+  const otherFailures = ELEMENT_TYPES.filter(({ id }) => id !== selectedElementType && fieldErrors[id])
   const selectAllFields = useContextConfigStore((s) => s.selectAllFields)
   const selectEssentialFields = useContextConfigStore((s) => s.selectEssentialFields)
   const selectEssentialMetadataFields = useContextConfigStore((s) => s.selectEssentialMetadataFields)
@@ -175,6 +180,14 @@ function ContextFields({ onDetectAll, showOnlyEssential }: { onDetectAll: () => 
           Tout sélectionner
         </button>
       </div>
+      {otherFailures.length > 0 && (
+        <RetryNotice
+          message={`Champs non détectés : ${otherFailures.map(({ label }) => label).join(', ')}.`}
+          onRetry={onDetectAll}
+          busy={detecting}
+          style={{ marginBottom: 14 }}
+        />
+      )}
       <div style={{ borderTop: settingsHairline, paddingTop: 9 }}>
         <ContextFieldSelector elementType={selectedElementType} showOnlyEssential={showOnlyEssential} />
       </div>

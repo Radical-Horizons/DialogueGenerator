@@ -39,6 +39,17 @@ function openDialogue(overrides: Record<string, unknown> = {}) {
   } as never)
 }
 
+/** Panneau de l'éditeur : il suit la scène ouverte. */
+function renderSceneExport(scene: string) {
+  return renderHook(
+    ({ scope }) => {
+      const panel = useSchemaValidationPanel(scope)
+      return { panel, ...useUnityExport(toast, panel, { registerSuccessfulExport }) }
+    },
+    { initialProps: { scope: scene } },
+  )
+}
+
 function renderExport() {
   return renderHook(() => {
     const panel = useSchemaValidationPanel()
@@ -125,6 +136,39 @@ describe('useUnityExport — Export Unity', () => {
       issues: [],
       failure: { message: 'Export impossible : révision périmée.' },
     })
+  })
+
+  it('autre scène ouverte : la panne de la précédente se ferme avec elle, son verdict tardif se perd', async () => {
+    vi.mocked(previewUnityDialogueExport).mockRejectedValueOnce(networkFailure())
+    openDialogue({ hasUnsavedChanges: false })
+    const { result, rerender } = renderSceneExport('scene_a')
+    await act(() => result.current.handleExportUnity())
+    expect(result.current.panel.failure).not.toBeNull()
+    rerender({ scope: 'scene_b' })
+    expect(result.current.panel).toMatchObject({ isOpen: false, failure: null })
+
+    rerender({ scope: 'scene_a' })
+    let answer: (value: typeof RENDERED) => void = () => undefined
+    vi.mocked(previewUnityDialogueExport).mockReturnValueOnce(new Promise((resolve) => { answer = resolve }))
+    let exporting: Promise<void> = Promise.resolve()
+    act(() => { exporting = result.current.handleExportUnity() })
+    useGraphStore.setState({ documentId: 'scene_b' })
+    rerender({ scope: 'scene_b' })
+    await act(async () => {
+      answer(RENDERED)
+      await exporting
+    })
+    expect(result.current.panel.isOpen).toBe(false)
+    expect(registerSuccessfulExport).not.toHaveBeenCalled()
+
+    await act(async () => {
+      let verdict: (value: typeof RENDERED.validation) => void = () => undefined
+      const running = result.current.panel.run(() => new Promise((resolve) => { verdict = resolve }))
+      rerender({ scope: 'scene_c' })
+      verdict(refusal())
+      await running
+    })
+    expect(result.current.panel.isOpen).toBe(false)
   })
 
   it('panne : le panneau la dit, aucune erreur comptée ; « Réessayer » livre le fichier', async () => {

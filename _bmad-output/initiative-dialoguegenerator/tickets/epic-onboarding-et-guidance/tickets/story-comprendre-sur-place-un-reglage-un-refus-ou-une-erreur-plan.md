@@ -3,14 +3,14 @@ title: 'Comprendre sur place un réglage, un refus ou une erreur'
 type: feature
 ticket: 3
 created: '2026-12-27'
-status: in-progress
+status: in-review
 baseline_revision: '31d551d828fa8cbbc92970190c30ddcb8aba8ccf'
 route: full
 route_source: auto
 risk: medium
-review: ''
-review_source: ''
-lenses_ran: []
+review: quick
+review_source: pinned
+lenses_ran: [quick]
 review_loop_iteration: 0
 context:
   - docs/design/refonte-scene/README.md
@@ -176,6 +176,35 @@ Chemins et lignes : inventaire. Points d'appui (`frontend/src/`) :
 - 2026-12-27 — Approuvé par l'auteur : sens du GDD pour Respect et Influence, réglages sans effet dits et non rebranchés. Questions ouvertes closes, vue Jouer et test du geste « effet de réponse » ajoutés.
 
 ## Review Triage Log
+
+| Relecteur | Constat | Verdict | Suite | Preuve |
+|---|---|---|---|---|
+| Serveur | `flag_catalog_service` / `documents.py` : catalogue de flags illisible, le brouillon part en erreur et la saisie est perdue | high | patch | `FlagCatalogUnreadableError` ; brouillon gardé (200), export refusé (422) ; test. |
+| Serveur | `template_ab_testing_service` : bornes et avis dits en anglais ou par clé | medium | patch | Phrases en français, bornes nommées. |
+| Serveur | `gdd_notion_sync_errors` : un refus de Notion dit comme une panne | medium | patch | `notion_failure_cause` partagé par la synchro et le test de connexion ; test. |
+| Serveur | Jeton Notion absent : le message ne dit pas où le mettre | low | patch | Renvoie à Réglages › Notion et GDD. |
+| Serveur | `graph_node_orchestrator` : réponse disparue dite par son index | medium | patch | « Cette réponse n'existe plus dans la réplique : rien à générer. » ; test. |
+| Serveur | Contrat d'API : `document_id` et `node_id` des erreurs structurées non écrits | low | patch | `api-contracts-api.md`. |
+| Serveur | Message de réparation d'identifiant décidé sur le texte | medium | patch | Décision sur le code. |
+| Moi | `graph_validation_service` : les constats de liens montrent des identifiants de nœuds | medium | patch | Répliques nommées par leur titre. Le test en lot ne lisait pas la scène posée (service non surchargé) : corrigé, il voit maintenant les vrais constats. |
+| Scène | « Réessayer » de la liste démonte la scène ouverte | high | patch | Échec tenu pendant le réessai ; test dans `SceneShell.test.tsx`. |
+| Scène | « Réessayer » disparaît et perd le focus au réessai (une vingtaine d'écrans) | medium | patch | `useQueryFailure` / `useHeldFailure` ; test. |
+| Scène | Collections pas encore lues dites « illisibles » | low | patch | `collectionsSettled` ; test. |
+| Scène | Recherche de fiches : bouton `disabled`, sans raison après un échec | medium | patch | `InactiveAction` ; test. |
+| Scène | Cycle « non marqué » alors que l'écran le marque (stockage plein) | medium | patch | L'état ne change plus ; test. |
+| Scène | Verdict d'export d'une scène affiché sur la suivante | medium | patch | Panneau fermé au changement de scène, verdict tardif ignoré ; test. |
+| Reste | Export en lot : une panne compte chaque scène en erreur | medium | patch | `stopsExportBatch` ; test. |
+| Reste | Export en lot : « Réessayer » oublie les scènes déjà exportées | high | patch | Gardées au bilan et au téléchargement ; test. |
+| Reste | Détection des champs : l'échec d'un type efface celui d'un autre | medium | patch | `fieldErrors` par type ; tests. |
+| Reste | Règles de contexte : liste illisible dite « Aucune règle définie » | medium | patch | `loadError` à part ; test. |
+| Reste | « Aller à » absent de l'aperçu ouvert depuis le journal d'export | low | patch | `onOpenDialogue` transmis ; test. |
+| Reste | Image du graphe : consigne d'ouvrir le Graphe alors qu'on y est | low | patch | « Image non exportée. Réessayer. » |
+| Reste | « Mode d'organisation » : définition hors de la source commune | low | patch | `HELP_TERMS.promptOrganizationMode`, mot pour mot dans le guide. |
+| Reste | `IconNames.inventory` : un attribut étalé exempte un bouton sans nom | medium | patch | Exemption retirée, dossier `generation` ajouté, cas de contrôle. |
+| Reste | Test e2e de l'invité : ne vérifie que l'Accueil | medium | patch | Scène ouverte à l'invité, export et mécaniques absents, aucun lien vers l'aide. |
+| Reste | `deferred-work.md` : « influence par locuteur » périmé | low | patch | Entrée corrigée. |
+| Reste | `.claude/rules/scene_play.md` décrit encore des jauges par locuteur | low | defer | Fichier d'instructions : texte proposé dans `deferred-work.md`. |
+| Validation | Coque redessinée à chaque relecture de la liste, apportée par la tenue de l'échec | medium | patch | `isFetching` lu en échec seulement ; vu par `SceneShell.renders.test.tsx`. |
 
 ## Design Notes
 

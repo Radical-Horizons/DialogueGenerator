@@ -2,7 +2,7 @@
  * État du panneau « Validation schéma Unity » (FR48, FR51), le même dans l'éditeur et à l'Accueil.
  * Un verdict (conforme, ou ses erreurs) et une panne sont deux états : une panne ne compte aucune erreur.
  */
-import { useCallback, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { SchemaValidationIssue, ValidateSchemaResponse } from '../types/graph'
 import { exportFailureMessage, schemaIssues } from '../utils/graphApiErrors'
 
@@ -43,13 +43,26 @@ const CLOSED: SchemaValidationPanelState = {
   failure: null,
 }
 
-export function useSchemaValidationPanel(): SchemaValidationPanelControls {
+/** @param scope - Scène ouverte, dans l'éditeur : en changer ferme le panneau, et un verdict parti d'une autre est perdu. */
+export function useSchemaValidationPanel(scope: string | null = null): SchemaValidationPanelControls {
   const [state, setState] = useState<SchemaValidationPanelState>(CLOSED)
+  const scopeRef = useRef(scope)
+  const askedFor = useRef(scope)
+  useEffect(() => {
+    if (scopeRef.current === scope) return
+    scopeRef.current = scope
+    setState(CLOSED)
+  }, [scope])
+  const isLate = () => askedFor.current !== scopeRef.current
 
   const close = useCallback(() => setState(CLOSED), [])
-  const open = useCallback(() => setState({ ...CLOSED, isOpen: true, isLoading: true }), [])
+  const open = useCallback(() => {
+    askedFor.current = scopeRef.current
+    setState({ ...CLOSED, isOpen: true, isLoading: true })
+  }, [])
 
   const show = useCallback((validation: ValidateSchemaResponse, documentId?: string) => {
+    if (isLate()) return
     setState((previous) => ({
       ...CLOSED,
       // Fermé pendant l'attente : seul un refus rouvre le panneau.
@@ -65,6 +78,7 @@ export function useSchemaValidationPanel(): SchemaValidationPanelControls {
   }, [])
 
   const showFailure = useCallback((failure: SchemaPanelFailure) => {
+    if (isLate()) return
     setState({ ...CLOSED, isOpen: true, failure })
   }, [])
 

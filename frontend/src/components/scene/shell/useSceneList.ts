@@ -7,7 +7,7 @@ import { useCallback } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import * as unityDialoguesAPI from '../../../api/unityDialogues'
 import type { UnityDialogueListResponse, UnityDialogueMetadata } from '../../../types/api'
-import { failureMessage } from '../../../types/errors'
+import { isRetrying, useQueryFailure } from '../../../hooks/useHeldFailure'
 import { getDialogueDisplayTitle } from '../../../utils/formatDialogueTitle'
 import { SCENE_BINDER_QUERY_KEY } from '../../../utils/sceneBinderQuery'
 import { isSameScene } from '../../../utils/sceneRoute'
@@ -27,8 +27,9 @@ export interface OpenSceneQuery {
   /** `null` : liste pas encore lue, ou scène absente de la liste. */
   entry: OpenSceneEntry | null
   isLoading: boolean
-  /** Phrase de l'échec de lecture de la liste ; `null` sans échec. */
+  /** Phrase de l'échec de lecture de la liste, tenue pendant le réessai : la scène ouverte sans elle le reste. */
   failure: string | null
+  retrying: boolean
   retry: () => void
 }
 
@@ -45,11 +46,14 @@ export function useOpenSceneEntry(sceneId: string | null): OpenSceneQuery {
     },
     [sceneId],
   )
-  const { data, isLoading, isError, error, refetch } = useQuery({ ...LIST_QUERY, select })
+  const query = useQuery({ ...LIST_QUERY, select })
+  const { data, isLoading, refetch } = query
+  const failure = useQueryFailure("Les scènes n'ont pas pu être lues", query)
   return {
     entry: data ?? null,
     isLoading,
-    failure: isError ? failureMessage("Les scènes n'ont pas pu être lues", error) : null,
+    failure,
+    retrying: isRetrying(query),
     retry: () => void refetch(),
   }
 }

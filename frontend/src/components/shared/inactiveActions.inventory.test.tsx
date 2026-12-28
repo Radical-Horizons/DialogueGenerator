@@ -61,6 +61,7 @@ const abTest = (patch: Partial<Parameters<typeof ABTestForm>[0]['settings']>) =>
 
 const selectionBar = (patch: { busy?: boolean; collections?: DialogueCollection[] | null }) => (
   <SceneHomeSelectionBar
+    collectionsSettled
     count={2}
     allSelected={false}
     collections={[]}
