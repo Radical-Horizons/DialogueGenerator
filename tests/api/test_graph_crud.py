@@ -263,8 +263,7 @@ class TestGraphValidate:
         errors = response.json()["errors"]
         err = next(e for e in errors if e.get("type") == "missing_dialogue_text")
         msg = err.get("message", "")
-        assert "contenu vide" in msg
-        assert "ni dialogue ni choix" in msg
+        assert msg == "« Scène » : ni texte ni réponse."
 
     def test_validate_graph_fr37_missing_test_message(self, client: TestClient):
         """POST validate : message FR37 pour testNode sans attribut test."""
@@ -296,5 +295,4 @@ class TestGraphValidate:
         err = next(e for e in errors if e.get("type") == "missing_test")
         assert err.get("node_id") == "T1"
         msg = err.get("message", "")
-        assert "Nœud test [T1]" in msg
-        assert "test d'attribut manquant" in msg
+        assert msg == "Test sans caractéristique ni compétence."

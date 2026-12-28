@@ -3,7 +3,7 @@ title: 'Comprendre sur place un réglage, un refus ou une erreur'
 type: feature
 ticket: 3
 created: '2026-12-27'
-status: in-review
+status: done
 baseline_revision: '31d551d828fa8cbbc92970190c30ddcb8aba8ccf'
 route: full
 route_source: auto
