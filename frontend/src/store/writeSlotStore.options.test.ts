@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { act } from '@testing-library/react'
 import { useAnnouncerStore } from './announcerStore'
 import { useDetachWarningStore } from './detachWarningStore'
+import { graphUndoRedoShortcuts } from '../hooks/useGraphToolbar'
 import { useGraphStore } from './graphStore'
 import { useWriteSlotStore } from './writeSlotStore'
 import {
@@ -313,7 +314,7 @@ describe('writeSlotStore — options sur place (story 20.11 lot C)', () => {
       await act(async () => {
         await useWriteSlotStore.getState().rejectOption('gen-1')
       })
-      expect(rejectNode).toHaveBeenCalledWith('gen-1')
+      expect(rejectNode).toHaveBeenCalledWith('gen-1', expect.any(Function))
     } finally {
       useGraphStore.setState({ rejectNode: realReject })
     }
@@ -328,13 +329,65 @@ describe('writeSlotStore — options sur place (story 20.11 lot C)', () => {
     const before = reply().options
     await act(async () => useWriteSlotStore.getState().rejectOption('gen-1'))
     expect(reply().options.map((o) => o.line)).toEqual(['Je pars donc.', 'Trois.'])
-    // Pas une étape d'annulation : CTRL+Z ferait autre chose.
     expect(toastManager.getToasts().at(-1)).toMatchObject({ message: 'Option rejetée' })
-    expect(toastManager.getToasts().at(-1)!.actions![0].hint).toBeUndefined()
+    expect(toastManager.getToasts().at(-1)!.actions![0].hint).toBe('CTRL+Z')
     cancelLastToast()
     expect(reply().options).toEqual(before.map((o, i) => (i === 1 ? { ...o, line: 'Deux, retouché.' } : o)))
     expect(reply().shown).toBe(1)
     expect(lineOf('gen-1')).toBe('Deux, retouché.')
+  })
+
+  describe('option rejetée, puis reprise', () => {
+    const ctrlZ = () => {
+      const [undo] = graphUndoRedoShortcuts(false)
+      act(() => undo.handler(new KeyboardEvent('keydown', { key: 'z', ctrlKey: true })))
+    }
+    const rejectSecond = async () => {
+      await firstReply()
+      await variant('Deux.', 'call-2')
+      await act(async () => useWriteSlotStore.getState().rejectOption('gen-1'))
+      expect(reply().options.map((o) => o.line)).toEqual(['Je pars donc.'])
+    }
+    const unplaced = () => useReceivedTextsStore.getState().texts.map(({ line, reason }) => [line, reason])
+
+    beforeEach(() => useReceivedTextsStore.setState({ texts: [] }))
+
+    it('CTRL+Z rend l’option tant que le toast est là, puis défait l’étape d’avant', async () => {
+      await rejectSecond()
+      ctrlZ()
+      expect(reply().options.map((o) => o.line)).toEqual(['Je pars donc.', 'Deux.'])
+      expect(toastManager.getToasts().some((toast) => toast.message === 'Option rejetée')).toBe(false)
+      ctrlZ()
+      expect(node('gen-1')).toBeUndefined()
+    })
+
+    it('une frappe après le rejet : CTRL+Z défait la frappe d’abord, puis rend l’option', async () => {
+      await rejectSecond()
+      act(() => commitNodeText('gen-1', 'line', 'Je pars, donc.'))
+      ctrlZ()
+      expect([lineOf('gen-1'), reply().options.length]).toEqual(['Je pars donc.', 1])
+      ctrlZ()
+      expect(reply().options).toHaveLength(2)
+    })
+
+    it('réplique gardée entre-temps : « Annuler » met le texte payé dans les sans place', async () => {
+      await rejectSecond()
+      const cancel = toastManager.getToasts().find((toast) => toast.message === 'Option rejetée')!.actions![0]
+      await act(async () => useWriteSlotStore.getState().keepOption('gen-1'))
+      act(() => cancel.action())
+      expect(unplaced()).toEqual([['Deux.', 'closed']])
+      expect(lineOf('gen-1')).toBe('Je pars donc.')
+    })
+
+    it('autre scène ouverte entre-temps : le texte va aux sans place de la sienne', async () => {
+      await rejectSecond()
+      const cancel = toastManager.getToasts().find((toast) => toast.message === 'Option rejetée')!.actions![0]
+      const scene = useGraphStore.getState().documentId
+      act(() => useGraphStore.setState({ documentId: 'autre-scene', dialogueMetadata: { title: 'Autre', node_count: 0, edge_count: 0, filename: 'autre-scene' } }))
+      act(() => cancel.action())
+      expect(unplaced()).toEqual([['Deux.', 'closed']])
+      expect(useReceivedTextsStore.getState().texts[0].dialogueId).toBe(scene)
+    })
   })
 
   it('Rejeter l’option que Réessayer remplace, puis « Annuler » : le texte reçu la remplace bien', async () => {

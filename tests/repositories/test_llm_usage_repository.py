@@ -289,13 +289,13 @@ def test_update_non_identical_legacy_ambiguity_is_refused(
 def test_mark_node_deleted_reports_real_write(
     repository: FileLLMUsageRepository, sample_record: LLMUsageRecord
 ) -> None:
-    """mark_node_deleted rend True quand l'écriture a lieu, False quand la cible est ambiguë."""
+    """mark_node_deleted rend les records écrits, aucun quand la cible est ambiguë."""
     copies = sample_record.model_copy()
     copies.node_id = "NODE_COPIES"
     copies.dialogue_id = "D"
     repository.save(copies)
     repository.save(copies.model_copy())
-    assert repository.mark_node_deleted("NODE_COPIES", "D") is True
+    assert repository.mark_node_deleted("NODE_COPIES", "D")
     assert all(r.deleted for r in repository.get_all())
 
     ambiguous_a = sample_record.model_copy()
@@ -306,7 +306,7 @@ def test_mark_node_deleted_reports_real_write(
     ambiguous_b.prompt = "différent"
     repository.save(ambiguous_a)
     repository.save(ambiguous_b)
-    assert repository.mark_node_deleted("NODE_AMBIGUOUS", "D") is False
+    assert repository.mark_node_deleted("NODE_AMBIGUOUS", "D") == []
 
 
 def test_update_many_loads_and_saves_each_daily_file_once(
@@ -412,11 +412,27 @@ def test_mark_node_deleted_marks_every_generation_of_the_node_in_its_dialogue(
         record.node_id = "NODE_1"
         repository.save(record)
 
-    assert repository.mark_node_deleted("NODE_1", dialogue_id="D") is True
+    assert {r.call_id for r in repository.mark_node_deleted("NODE_1", dialogue_id="D")} == {"gen-1", "gen-2"}
 
     by_call = {r.call_id: r for r in repository.get_all()}
     assert by_call["gen-1"].deleted and by_call["gen-2"].deleted
     assert not by_call["gen-3"].deleted
+
+
+def test_restore_node_calls_brings_back_only_the_named_calls_of_the_node(
+    repository: FileLLMUsageRepository, sample_record: LLMUsageRecord
+) -> None:
+    """START rejeté, regénéré puis rejeté : annuler le second rejet laisse le premier supprimé."""
+    for call_id, node_id, dialogue in (
+        ("old", "START", "D"), ("new", "START", "D.json"), ("other", "N2", "D"), ("away", "START", "E")
+    ):
+        record = _call_record(sample_record, call_id=call_id, prompt=call_id, tokens=1, cost=0.0)
+        record.node_id, record.dialogue_id, record.deleted = node_id, dialogue, True
+        repository.save(record)
+
+    assert repository.restore_node_calls("START", "D", ["new", "other", "away"]) == 1
+
+    assert {r.call_id for r in repository.get_all() if not r.deleted} == {"new"}
 
 
 def test_update_many_written_omits_ambiguous_targets(
@@ -516,7 +532,7 @@ def test_marking_deleted_after_a_cost_read_keeps_prompt_and_response(
     repository.get_cost_lines()
     reads.clear()
 
-    assert repository.mark_node_deleted("N1", dialogue_id="D") is True
+    assert repository.mark_node_deleted("N1", dialogue_id="D")
 
     marked_day = (sample_record.timestamp - timedelta(days=2)).date()
     assert set(reads) == {marked_day}

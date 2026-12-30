@@ -46,20 +46,20 @@ export const createPendingReplySlice: StateCreator<GraphState, [], [], PendingRe
       }
     },
 
-    rejectNode: async (nodeId) => {
-      nodeNamed(nodeId)
+    rejectNode: async (nodeId, onRestored) => {
+      const { line } = nodeNamed(nodeId).data
       const dialogueId = openDialogueId(get())
       // `deleteNode` défait aussi les liens, dans la même étape : CTRL+Z rend la réplique reliée.
       get().deleteNode(nodeId)
       if (dialogueId) {
-        set(({ rejectedNodeIds }) => ({
-          rejectedNodeIds: {
-            ...rejectedNodeIds,
-            [dialogueId]: [...new Set([...(rejectedNodeIds[dialogueId] ?? []), nodeId])],
+        set(({ rejectedReplies }) => ({
+          rejectedReplies: {
+            ...rejectedReplies,
+            [dialogueId]: [...(rejectedReplies[dialogueId] ?? []).filter(({ id }) => id !== nodeId), { id: nodeId, line }],
           },
         }))
       }
-      showUndoToast('Réplique rejetée')
+      showUndoToast('Réplique rejetée', undefined, onRestored)
       try {
         await get().saveDialogue()
       } catch (err) {

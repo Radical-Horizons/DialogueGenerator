@@ -90,6 +90,12 @@ export const GENERAL_SHORTCUTS: readonly ShortcutHelpEntry[] = [
   },
   { context: 'Scène', keys: ['p'], description: 'Ouvrir la vue Jouer depuis le Graphe ou le Script' },
   { context: 'Scène', keys: ['ctrl+j'], description: 'Aller à une réplique, depuis le Graphe ou le Script' },
+  {
+    context: 'Scène',
+    keys: ['arrowleft', 'arrowright'],
+    description: 'Réplique générée : option précédente ou suivante',
+    account: true,
+  },
   // Script
   { context: 'Script', keys: ['tab'], description: 'Suite vide suivante (ou réplique du lot à valider)' },
   { context: 'Script', keys: ['shift+tab'], description: 'Suite vide précédente' },

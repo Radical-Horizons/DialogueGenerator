@@ -232,7 +232,7 @@ class ILLMUsageRepository(Protocol):
         """
         ...
 
-    def mark_node_deleted(self, node_id: str, dialogue_id: str) -> bool:
+    def mark_node_deleted(self, node_id: str, dialogue_id: str) -> List[LLMUsageRecord]:
         """Marque comme supprimés tous les enregistrements encore actifs d'un nœud.
 
         Args:
@@ -240,7 +240,20 @@ class ILLMUsageRepository(Protocol):
             dialogue_id: Dialogue du nœud ; un nœud homonyme d'un autre dialogue reste actif.
 
         Returns:
-            True si au moins un enregistrement a été réécrit, False sinon.
+            Les enregistrements réécrits ; vide si aucun.
+        """
+        ...
+
+    def restore_node_calls(self, node_id: str, dialogue_id: str, call_ids: Collection[str]) -> int:
+        """Rend actifs des appels marqués supprimés avec leur nœud (rejet annulé).
+
+        Args:
+            node_id: ID du nœud revenu.
+            dialogue_id: Dialogue du nœud.
+            call_ids: Appels que le rejet avait marqués ; les autres le restent.
+
+        Returns:
+            Nombre d'enregistrements réécrits.
         """
         ...
 
@@ -703,7 +716,7 @@ class FileLLMUsageRepository:
         kept = [record for record in generations if record.option_rank is not None]
         return next(reversed(kept or generations), None)
 
-    def mark_node_deleted(self, node_id: str, dialogue_id: str) -> bool:
+    def mark_node_deleted(self, node_id: str, dialogue_id: str) -> List[LLMUsageRecord]:
         """Marque comme supprimés tous les enregistrements encore actifs d'un nœud.
 
         Un nœud régénéré a plusieurs enregistrements : n'en marquer qu'un laissait
@@ -715,7 +728,7 @@ class FileLLMUsageRepository:
             dialogue_id: Dialogue du nœud ; un nœud homonyme d'un autre dialogue reste actif.
 
         Returns:
-            True si au moins un enregistrement a été réécrit, False sinon.
+            Les enregistrements réécrits ; vide si aucun.
         """
         with self._lock:
             targets = self._load_records_where(
@@ -725,7 +738,33 @@ class FileLLMUsageRepository:
             )
             for record in targets:
                 record.deleted = True
-            return bool(self.update_many_written(targets))
+            return self.update_many_written(targets)
+
+    def restore_node_calls(self, node_id: str, dialogue_id: str, call_ids: Collection[str]) -> int:
+        """Rend actifs des appels marqués supprimés avec leur nœud (rejet annulé).
+
+        Les appels sont nommés : un nœud recréé sous le même identifiant laisse derrière lui
+        d'anciennes générations, qui doivent rester supprimées.
+
+        Args:
+            node_id: ID du nœud revenu.
+            dialogue_id: Dialogue du nœud.
+            call_ids: Appels que le rejet avait marqués ; les autres le restent.
+
+        Returns:
+            Nombre d'enregistrements réécrits.
+        """
+        wanted = set(call_ids)
+        with self._lock:
+            targets = self._load_records_where(
+                lambda record: record.call_id in wanted
+                and record.deleted
+                and record.node_id == node_id
+                and is_same_dialogue(record.dialogue_id, dialogue_id)
+            )
+            for record in targets:
+                record.deleted = False
+            return self.update_many(targets, ("deleted",))
 
     def rename_dialogue(self, dialogue_id: str, new_name: str, *, except_account: Optional[str]) -> int:
         """Range sous un autre nom les appels d'un dialogue, sauf ceux d'un compte."""

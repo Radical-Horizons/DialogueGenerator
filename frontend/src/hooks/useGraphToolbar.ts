@@ -20,8 +20,9 @@ import type { GraphLayoutSpacingMode, TextCardLayoutDirection } from '../utils/t
 import { validateSavedDialogue } from '../store/utils/savedDialogueRender'
 import { useSchemaValidationPanel, type SchemaValidationPanelState } from './useSchemaValidationPanel'
 import { useUnityExport } from './useUnityExport'
+import { focusIsInModal } from '../utils/returnFocus'
 import { useUnityExportDownload } from './useUnityExportDownload'
-import { removeNodesWithUndoToast } from './useNodeRemovalToast'
+import { canCancelOutsideStack, cancelOutsideStack, removeNodesWithUndoToast } from './useNodeRemovalToast'
 import type { LastExportDownload } from './useUnityExportDownload'
 import type { ExportPreviewResponse } from '../types/graph'
 
@@ -88,20 +89,26 @@ export interface UseGraphToolbarReturn {
   dismissExportDownload: () => void
 }
 
+/** CTRL+Z et la flèche « Annuler » : une option tout juste rejetée d'abord, sinon la pile. */
+function undoLastGesture(): void {
+  if (!cancelOutsideStack()) useGraphStore.getState().undo()
+}
+
 /**
  * CTRL+Z, CTRL+Y et CTRL+MAJ+Z du graphe : le seul point qui applique l'undo du store, aussi
  * depuis un champ `data-store-undo` (story 18.4).
  */
 export function graphUndoRedoShortcuts(isLoadingDialogue: boolean): KeyboardShortcut[] {
   const store = useGraphStore.getState
-  const canUndo = () => !isLoadingDialogue && !isSceneReadOnly(store()) && store().canUndo()
+  const canUndo = () =>
+    !isLoadingDialogue && !isSceneReadOnly(store()) && (canCancelOutsideStack() || store().canUndo())
   const canRedo = () => !isLoadingDialogue && !isSceneReadOnly(store()) && store().canRedo()
   return [
     {
       key: 'ctrl+z',
       handler: (e) => {
         e.preventDefault()
-        if (canUndo()) store().undo()
+        if (canUndo()) undoLastGesture()
       },
       description: 'Annuler (undo)',
       enabled: canUndo,
@@ -172,12 +179,11 @@ export function useGraphToolbar(
 
   const reactFlowInstance = useGraphViewStore((s) => s.reactFlowInstance)
 
-  const { selectedNodeId, layoutSpacingMode, setLayoutSpacingMode, undo, redo, isGraphLoading } = useGraphStore(
+  const { selectedNodeId, layoutSpacingMode, setLayoutSpacingMode, redo, isGraphLoading } = useGraphStore(
     useShallow((s) => ({
       selectedNodeId: s.selectedNodeId,
       layoutSpacingMode: s.layoutSpacingMode,
       setLayoutSpacingMode: s.setLayoutSpacingMode,
-      undo: s.undo,
       redo: s.redo,
       isGraphLoading: s.isLoading,
     }))
@@ -292,8 +298,8 @@ export function useGraphToolbar(
           e.preventDefault()
           setShowJumpToNodeModal(true)
         },
-        description: 'Aller à un nœud (Jump to Node)',
-        enabled: true,
+        description: 'Aller à une réplique',
+        enabled: () => !focusIsInModal(),
       },
       {
         key: 'delete',
@@ -504,7 +510,7 @@ export function useGraphToolbar(
     exportPreview: unityExport.preview,
     handleExportFromPreview: unityExport.handleExportFromPreview,
     closePreview: unityExport.closePreview,
-    undo,
+    undo: undoLastGesture,
     redo,
     lastExportDownload: exportDownload.lastExportDownload,
     isExportDownloading: exportDownload.isDownloading,

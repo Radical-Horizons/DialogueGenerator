@@ -70,7 +70,7 @@ describe('useGraphToolbarMenuItems — palette', () => {
     expect(enabledMenu).toEqual([
       'Nouveau nœud',
       'Générer nœud',
-      'Aller à un nœud (Ctrl+J)',
+      'Aller à une réplique (CTRL+J)',
       'Exporter en image (PNG/SVG)',
       'Export Unity',
       'Prévisualiser export',
@@ -106,7 +106,7 @@ describe('useGraphToolbarMenuItems — palette', () => {
     published().find((c) => c.id === 'graph.export-unity')?.run()
     expect(p.handleExportUnity).toHaveBeenCalledTimes(2)
 
-    fireEvent.click(screen.getByRole('menuitem', { name: 'Aller à un nœud (Ctrl+J)' }))
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Aller à une réplique (CTRL+J)' }))
     published().find((c) => c.id === 'graph.jump-to-node')?.run()
     expect(p.setShowJumpToNodeModal).toHaveBeenNthCalledWith(1, true)
     expect(p.setShowJumpToNodeModal).toHaveBeenNthCalledWith(2, true)

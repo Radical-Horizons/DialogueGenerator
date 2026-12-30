@@ -2,7 +2,7 @@ import { useGraphStore } from '../../store/graphStore'
 import { focusPageTitle, isFocusFree } from '../../utils/returnFocus'
 import { placeCardFocus } from './cardTabOrder'
 
-/** Une carte hors de la vue n'est pas dans le DOM : « Aller à un nœud » l'y amène en 400 ms. */
+/** Une carte hors de la vue n'est pas dans le DOM : « Aller à une réplique » l'y amène en 400 ms. */
 const CARD_WAIT_MS = 700
 
 /** Repli du focus dans une scène (`registerFocusFallback`) : la carte sélectionnée, si le Graphe est affiché. */

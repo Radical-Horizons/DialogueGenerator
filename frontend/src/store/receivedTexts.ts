@@ -10,8 +10,8 @@ import type { DisplacedOption } from '../utils/editJournalModel'
 
 export const RECEIVED_TEXTS_STORAGE_KEY = 'dialogueGenerator.receivedTexts.v1'
 
-/** `target` : réponse supprimée ou reliée ailleurs ; `gone` : réplique retirée ; `full` : quatre options ; `request` : pose impossible. */
-export type UnplacedReason = 'target' | 'gone' | 'full' | 'request'
+/** `target` : réponse supprimée ou reliée ailleurs ; `gone` : réplique retirée ; `full` : quatre options ; `closed` : options closes ; `request` : pose impossible. */
+export type UnplacedReason = 'target' | 'gone' | 'full' | 'closed' | 'request'
 
 export interface ReceivedText {
   /** Un appel = un texte : le même résultat relu ne s'ajoute pas deux fois. */
@@ -94,13 +94,17 @@ export const useReceivedTextsStore = create<ReceivedTextsState>((set) => ({
   reload: () => set({ texts: readAll() }),
 }))
 
-/** Options qui n'ont plus de place dans leur réplique : quatre au plus. */
-export function keepDisplacedOptions(dialogueId: string, displaced: readonly DisplacedOption[]): void {
+/** Options qui n'ont plus de place dans leur réplique : elle en a quatre, ou n'en propose plus. */
+export function keepDisplacedOptions(
+  dialogueId: string,
+  displaced: readonly DisplacedOption[],
+  reason: UnplacedReason = 'full',
+): void {
   for (const { nodeId, speaker, option } of displaced) {
     useReceivedTextsStore.getState().keep({
       id: option.callId ?? `${dialogueId}|${nodeId}|${option.line}`,
       dialogueId,
-      reason: 'full',
+      reason,
       speaker,
       title: option.title,
       line: option.line,

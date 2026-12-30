@@ -4,6 +4,7 @@
  * gestes sont ceux de la liste des dialogues (`useDialogueBatchActions`) ; ici, seulement leur
  * place. Boutons à filet, jamais pleins : le seul bouton plein de l'écran est « Nouvelle scène ».
  */
+import { MenuChevron } from '../../shared/MenuChevron'
 import { useEffect, useId, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent } from 'react'
 import type { DialogueCollection } from '../../../api/collections'
 import { layer } from '../../../theme/layers'
@@ -177,7 +178,7 @@ export function SceneHomeSelectionBar({
           }}
         >
           {addingToCollection ? 'Ajout…' : SCENE_HOME_ADD_TO_COLLECTION}
-          <span style={{ fontSize: '10px', color: redesignText.label }}>▾</span>
+          <MenuChevron />
         </span>
         <InactiveAction reason={addReason}>
           <select
@@ -330,9 +331,7 @@ export function SceneHomeExportsMenu({
         }}
       >
         Exports
-        <span aria-hidden="true" style={{ fontSize: '10px', color: redesignText.label }}>
-          ▾
-        </span>
+        <MenuChevron />
       </button>
       {open && (
         <div

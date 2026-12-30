@@ -102,7 +102,7 @@ export function JumpToNodeModal({ isOpen, onClose, onSelectNodeId }: JumpToNodeM
     }
     const live = (inputRef.current?.value ?? query).trim()
     if (live !== '') {
-      setNotFoundMessage('Nœud non trouvé')
+      setNotFoundMessage('Réplique introuvable')
     }
   }, [suggestions, highlightedIndex, query, handleSelect])
 
@@ -158,7 +158,7 @@ export function JumpToNodeModal({ isOpen, onClose, onSelectNodeId }: JumpToNodeM
       <div
         role="dialog"
         aria-modal="true"
-        aria-label="Aller à un nœud"
+        aria-label="Aller à une réplique"
         style={{
           position: 'fixed',
           top: 0,
@@ -198,7 +198,7 @@ export function JumpToNodeModal({ isOpen, onClose, onSelectNodeId }: JumpToNodeM
               fontSize: `${typo.subtitleFontRem}rem`,
             }}
           >
-            ID ou nom du nœud
+            Titre ou identifiant de la réplique
           </label>
           <input
             id="jump-to-node-input"

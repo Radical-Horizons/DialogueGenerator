@@ -139,7 +139,7 @@ function SceneSheetPanel({ documentId }: { documentId: string }) {
       style={{
         flexShrink: 0,
         maxHeight: expanded ? (isNewScene ? '70%' : '55%') : undefined,
-        overflowY: expanded ? 'auto' : undefined,
+        overflow: expanded ? 'auto' : phoneBand ? undefined : 'hidden',
         padding: expanded
           ? `${redesignSpacing.md}px ${redesignSpacing.lg}px`
           : phoneBand
@@ -150,7 +150,6 @@ function SceneSheetPanel({ documentId }: { documentId: string }) {
           flexDirection: 'column',
           gap: redesignSpacing.sm,
           position: 'relative',
-          overflow: 'hidden',
         }),
         borderBottom: `1px solid ${redesignHairline.standard}`,
         ...(phoneBand && { borderTop: `1px solid ${redesignHairline.standard}` }),

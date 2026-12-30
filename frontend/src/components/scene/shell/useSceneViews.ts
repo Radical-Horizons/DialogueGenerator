@@ -118,7 +118,7 @@ export function useSceneViews() {
     servedRevealRequests.current = revealGraphRequests
     selectView('graphe')
   }, [revealGraphRequests, selectView])
-  // P, « Jouer » de la barre du graphe et « Preview scénario » de Qualités ▾ ouvrent la vue Jouer.
+  // P et « Preview scénario » de Qualités ▾ ouvrent la vue Jouer.
   const playViewRequests = useGraphViewStore((s) => s.playViewRequests)
   const servedPlayRequests = useRef(playViewRequests)
   useEffect(() => {

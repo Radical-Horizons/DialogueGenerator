@@ -177,7 +177,7 @@ function sceneActions(p: GraphToolbarMenuItemsParams): SceneAction[] {
     },
     {
       id: 'jump-to-node',
-      label: 'Aller à un nœud (Ctrl+J)',
+      label: 'Aller à une réplique (CTRL+J)',
       paletteLabel: 'Aller à une réplique',
       shortcut: GRAPH_SHORTCUT_KEYS.jumpToNode,
       disabledReason: null,

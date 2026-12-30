@@ -270,10 +270,10 @@ test.describe('Fenêtres modales : clavier et audit', () => {
   test.setTimeout(E2E_TEST_TIMEOUT_MS.saveHeavy)
   const modal = (page: Page) => page.locator('[aria-modal="true"]').last()
 
-  test('menu « Actions ▾ » du Graphe : le focus revient à la carte sélectionnée ; « Aller à un nœud » l’amène à la carte choisie', async ({ page }) => {
+  test('menu « Actions ▾ » du Graphe : le focus revient à la carte sélectionnée ; « Aller à une réplique » l’amène à la carte choisie', async ({ page }) => {
     await openGraph(page)
     await page.locator('.react-flow__node[data-id="node-b"]').getByTestId('text-card-header').click({ position: { x: 4, y: 4 } })
-    for (const entry of [/^Aller à un nœud/, /^Exporter en image/, 'Prévisualiser export', /^Filtres/, /^Renommer une mécanique/, /^Règles de contexte/]) {
+    for (const entry of [/^Aller à une réplique/, /^Exporter en image/, 'Prévisualiser export', /^Filtres/, /^Renommer une mécanique/, /^Règles de contexte/]) {
       await page.getByTestId('btn-actions-dropdown').press('Enter')
       await page.getByRole('menuitem', { name: entry }).press('Enter')
       await checkWindow(page, String(entry), modal(page), /^La lame, Personnage A, 2 réponses$/)

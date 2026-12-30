@@ -398,12 +398,12 @@ describe('ScriptView (story 20.6, lot A)', () => {
     expect(within(aside).getByText('SUITE DE LA RÉPONSE 01')).toBeInTheDocument()
     const counters = within(aside).getAllByRole('definition')
     expect(counters.map((c) => c.textContent)).toEqual(['4', '18', '≈ 1 MIN', '6', '1'])
-    expect(screen.queryByRole('button', { name: 'FIL ▾' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'FIL' })).toBeNull()
     view.unmount()
 
     renderScript('medium')
     expect(screen.queryByRole('complementary', { name: 'Fil de la lecture' })).toBeNull()
-    const button = within(screen.getByTestId('tools-slot')).getByRole('button', { name: 'FIL ▾' })
+    const button = within(screen.getByTestId('tools-slot')).getByRole('button', { name: 'FIL' })
     fireEvent.click(button)
     const dialog = screen.getByRole('dialog', { name: 'Fil de la lecture' })
     expect(within(dialog).getByText('RÉPLIQUES')).toBeInTheDocument()
@@ -475,7 +475,7 @@ describe('ScriptView (story 20.6, lot A)', () => {
   it('scène sans réplique, fil replié : pas de « FIL ▾ »', async () => {
     await loadDoc({ schemaVersion: '1.1.0', nodes: [] })
     renderScript('medium')
-    expect(screen.queryByRole('button', { name: 'FIL ▾' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'FIL' })).toBeNull()
   })
 })
 
@@ -556,7 +556,7 @@ describe('ScriptView au clavier et vers le graphe (story 20.6, lot B)', () => {
   it('TAB ignoré sous un popover, une fenêtre modale ou avec CTRL ; une fenêtre masquée ne compte pas', async () => {
     await loadDoc()
     renderScript('medium')
-    const threadButton = within(screen.getByTestId('tools-slot')).getByRole('button', { name: 'FIL ▾' })
+    const threadButton = within(screen.getByTestId('tools-slot')).getByRole('button', { name: 'FIL' })
     fireEvent.click(threadButton)
     ;(document.activeElement as HTMLElement | null)?.blur?.()
     expect(pressTab().defaultPrevented).toBe(false)
@@ -1969,7 +1969,7 @@ describe('ScriptView en mode Focus (story 20.16)', () => {
   it('fil laissé ouvert en entrant : TAB mène quand même à la suite vide suivante', async () => {
     await loadDoc()
     const { rerender } = renderScript('narrow')
-    fireEvent.click(within(screen.getByTestId('tools-slot')).getByRole('button', { name: 'FIL ▾' }))
+    fireEvent.click(within(screen.getByTestId('tools-slot')).getByRole('button', { name: 'FIL' }))
     rerender(
       <MemoryRouter>
         <Harness tier="narrow" focusActive />
@@ -2049,7 +2049,7 @@ describe('ScriptView au téléphone (story 20.18 lot A, board `Mobile`)', () => 
     })
     expect(screen.getByTestId('script-slot')).toHaveAttribute('data-tab-target', 'true')
     expect(screen.queryByTestId('script-tab-banner')).toBeNull()
-    fireEvent.click(within(screen.getByTestId('tools-slot')).getByRole('button', { name: 'FIL ▾' }))
+    fireEvent.click(within(screen.getByTestId('tools-slot')).getByRole('button', { name: 'FIL' }))
     const thread = screen.getByRole('dialog', { name: 'Fil de la lecture' })
     expect(within(thread).getByText('RÉPLIQUES')).toBeInTheDocument()
     expect(within(thread).queryByTestId('script-thread-keys')).toBeNull()

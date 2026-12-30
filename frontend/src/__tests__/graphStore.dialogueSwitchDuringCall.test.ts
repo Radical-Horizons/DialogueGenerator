@@ -31,7 +31,7 @@ vi.mock('@/utils/graphJournal', async (importOriginal) => ({
 }))
 
 vi.mock('@/api/llmUsage', () => ({
-  markNodeDeleted: vi.fn().mockResolvedValue(undefined),
+  markNodeDeleted: vi.fn().mockResolvedValue([]),
 }))
 
 vi.mock('@/store/toastStore', async (importOriginal) => ({
@@ -117,7 +117,7 @@ describe('dialogue changé pendant un appel', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     useGraphStore.getState().resetGraph()
-    useGraphStore.setState({ rejectedNodeIds: {} })
+    useGraphStore.setState({ rejectedReplies: {} })
     useTemplateSessionStore.getState().setContextDroppingRulesOverlay(null)
     vi.mocked(graphAPI.validateGraph).mockResolvedValue({ errors: [], warnings: [], valid: true })
     openDialogue('dialogue-a', 'A')

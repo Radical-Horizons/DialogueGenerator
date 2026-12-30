@@ -37,9 +37,11 @@ import { ASK_LABELS } from '../discussion/askLabels'
 import { SCENE_TOUCH_TARGET_PX } from '../shell/binderStyles'
 import { SCENE_BINDER_QUERY_KEY } from '../../../utils/sceneBinderQuery'
 import { GRAPH_SHORTCUT_KEYS } from '../../../utils/graphShortcutKeys'
+import { focusIsInModal } from '../../../utils/returnFocus'
 import { lazyWithReload } from '../../../utils/lazyWithReload'
 import { buildSceneHref, readSceneLocation } from '../../../utils/sceneRoute'
 import { SCENE_MEDIUM_QUERY } from '../../../hooks/useSceneBinderLayout'
+import { focusReply } from '../compare/focusReply'
 import { HighlightSegments } from './HighlightSegments'
 import { GRAPH_JUMP_PALETTE_ID } from './paletteCommands'
 import { buildPaletteModel, parsePaletteQuery, type PaletteLine, type PaletteRow, type PaletteTarget } from './scenePaletteModel'
@@ -69,6 +71,8 @@ const ScriptJumpWindow = lazyWithReload(
 /** Réplique du chemin lu : le Script y défile ; sinon le Graphe s'ouvre sur sa carte, le chemin reste. */
 function goToLine(nodeId: string, inScript: boolean): void {
   const stays = revealSceneNode(nodeId, null, inScript ? 'script' : undefined)
+  // Une image plus tard : la fenêtre s'est fermée et a rendu le focus.
+  requestAnimationFrame(() => focusReply(nodeId))
   // Referme la revue en série, posée sur le Script, qui cacherait la réplique.
   if (stays) useGraphViewStore.getState().requestScriptView()
 }
@@ -119,7 +123,7 @@ export function ScenePalette({
       key: GRAPH_SHORTCUT_KEYS.jumpToNode,
       handler: openJump,
       description: 'Aller à une réplique',
-      enabled: inScript && !isOpen,
+      enabled: () => inScript && !focusIsInModal(),
     },
   ])
   // L'état ouvert est commun à tous les écrans : un démontage sans fermeture (retour arrière)

@@ -173,6 +173,15 @@ def test_marking_a_reply_deleted_needs_the_right_to_write(
         "scene-a": True, "scene-b": False
     }
 
+    restore = {"url": "/api/v1/llm-usage/nodes/START/restore-calls", "json": {"call_ids": done.json()["call_ids"]}}
+    _login("writer-b")
+    refused = client.post(**restore, params={"dialogue_id": "scene-a"})
+    _login("writer-a")
+    restored = client.post(**restore, params={"dialogue_id": "scene-a"})
+
+    assert (refused.status_code, restored.json()) == (403, {"restored": 1})
+    assert not any(record.deleted for record in usage.get_all())
+
 
 def test_calls_recorded_under_the_file_name_belong_to_the_scene(
     client: TestClient, usage: FileLLMUsageRepository

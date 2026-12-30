@@ -249,11 +249,11 @@ describe('ScenePalette (story 20.25, lot C)', () => {
         fireEvent.click(screen.getByText('Aller à une réplique'))
       }
       expect(run.jump).not.toHaveBeenCalled()
-      fireEvent.change(await screen.findByLabelText('ID ou nom du nœud'), { target: { value: 'lue' } })
+      fireEvent.change(await screen.findByLabelText('Titre ou identifiant de la réplique'), { target: { value: 'lue' } })
       fireEvent.click(await screen.findByRole('option', { name: /lue/i }))
       expect(useScriptPathStore.getState().scrollRequest?.nodeId).toBe('lue')
       expect(reveals()).toBe(before)
-      expect(screen.queryByLabelText('ID ou nom du nœud')).toBeNull()
+      expect(screen.queryByLabelText('Titre ou identifiant de la réplique')).toBeNull()
     })
   })
 

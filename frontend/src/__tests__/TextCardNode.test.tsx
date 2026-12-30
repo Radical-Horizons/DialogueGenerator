@@ -472,7 +472,7 @@ describe('TextCardNode (stories 20.2, 20.7)', () => {
       fireEvent.click(screen.getByRole('button', { name: 'Garder' }))
       await waitFor(() => expect(acceptNode).toHaveBeenCalledWith('START'))
       fireEvent.click(screen.getByRole('button', { name: 'Rejeter' }))
-      await waitFor(() => expect(rejectNode).toHaveBeenCalledWith('START'))
+      await waitFor(() => expect(rejectNode).toHaveBeenCalledWith('START', expect.any(Function)))
     })
 
     it('Régénérer : le texte courant devient l’option 1 et une variante s’écrit, sans modale (story 20.11 lot C)', async () => {

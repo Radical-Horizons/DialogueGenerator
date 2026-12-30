@@ -229,7 +229,7 @@ export function ScriptBlock({
   const isGuest = useAuthStore(selectIsGuest)
   const unfolded = options !== null && !options.folded
   const several = unfolded && options.options.length > 1
-  useArrivalFocus(node.id, ownArticleRef)
+  useArrivalFocus(node.id, ownArticleRef, true)
   const [comparing, setComparing] = useState(false)
   // Options parties (gardées, rejetées, undo) : la comparaison ne se rouvre pas à leur retour.
   if (comparing && !options) setComparing(false)
@@ -425,6 +425,7 @@ export function ScriptBlock({
       data-focus-dimmed={dimmed ? '' : undefined}
       style={{
         scrollMarginTop: 34,
+        scrollMarginBottom: 14,
         position: 'relative',
         opacity: dimmed ? redesignDim.focusBlock : 1,
         transition: 'opacity var(--dg-motion-base, 160ms) ease-out',

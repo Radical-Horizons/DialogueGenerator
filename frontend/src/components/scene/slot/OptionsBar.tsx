@@ -31,11 +31,12 @@ import { chainStopProps } from '../fieldChain'
 import { GenerationBody, type WriteSlotVariant } from './WriteSlot'
 import { CARD_ACTIONS_GAP, cardActionButton, keyHint, secondaryButtonFor } from './slotStyles'
 import { RedoInstructionsButton, RedoInstructionsField, RedoRefusal } from './RedoInstructions'
-import { useArrivalFocus } from './useArrivalFocus'
+import { LAUNCHER_PROPS, useArrivalFocus } from './useArrivalFocus'
 import { useRedoEstimate, useRedoInstructions } from './useRedoInstructions'
 import { useTouchDensity } from '../choiceRowGestures'
 import { useScenePhone } from '../../../hooks/useSceneBinderLayout'
 import { SCENE_TOUCH_TARGET_PX } from '../shell/binderStyles'
+import { focusFallback, isFocusFree } from '../../../utils/returnFocus'
 import { InactiveAction } from '../../shared/InactiveAction'
 import {
   BUDGET_REACHED_NOTE,
@@ -58,6 +59,14 @@ const navButton = (size: number): CSSProperties => ({
   lineHeight: 1,
   cursor: 'pointer',
 })
+
+/** La réplique partie avec le bouton qui avait le focus : il va à la consigne de l'emplacement revenu. */
+function focusReturnedSlot(): void {
+  if (!isFocusFree()) return
+  const instructions = document.querySelector<HTMLElement>('[data-testid="script-slot"] textarea')
+  if (instructions) instructions.focus({ preventScroll: true })
+  else focusFallback()
+}
 
 const stop = (event: { stopPropagation: () => void }) => event.stopPropagation()
 
@@ -293,6 +302,7 @@ export function OptionsActions({
           <button
             type="button"
             data-testid="reply-option-retry"
+            {...LAUNCHER_PROPS}
             tabIndex={card ? -1 : undefined}
             {...chainStopProps}
             onClick={run(() => store.retryOption(nodeId, { expectedTokens }))}
@@ -305,6 +315,7 @@ export function OptionsActions({
           <button
             type="button"
             data-testid="reply-option-variant"
+            {...LAUNCHER_PROPS}
             tabIndex={card ? -1 : undefined}
             {...chainStopProps}
             disabled={shownBlockedReason !== null}
@@ -321,7 +332,10 @@ export function OptionsActions({
           data-testid="reply-option-reject"
           tabIndex={card ? -1 : undefined}
           {...chainStopProps}
-          onClick={run(() => store.rejectOption(nodeId))}
+          onClick={run(() => {
+            void store.rejectOption(nodeId)
+            requestAnimationFrame(focusReturnedSlot)
+          })}
           style={buttonStyle}
         >
           Rejeter

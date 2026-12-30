@@ -50,7 +50,7 @@ export function ExportDownloadBanner({
         disabled={isDownloading}
         style={actionButtonStyle}
       >
-        Télécharger
+        Télécharger à nouveau
       </button>
       {isDownloading && (
         <span data-testid="export-download-progress">Téléchargement en cours…</span>

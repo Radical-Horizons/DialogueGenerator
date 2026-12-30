@@ -18,9 +18,12 @@ const FITTED: Viewport = { x: 40, y: 30, zoom: 0.4 }
 let viewport: Viewport = { x: 0, y: 120, zoom: 1 }
 
 const fitViewSpy = vi.fn<(options?: { nodes?: unknown[] }) => boolean>(() => true)
-/** Cadrage d'ensemble : celui que la garde doit retenir. */
+/** Cadrage d'ensemble, celui que la garde doit retenir. Comme React Flow, il s'applique au tour suivant. */
 const frameSpy = vi.fn(() => {
-  viewport = { ...FITTED }
+  setTimeout(() => {
+    viewport = { ...FITTED }
+  })
+  return FITTED
 })
 
 vi.mock('reactflow', async (importOriginal) => {
@@ -54,7 +57,8 @@ function renderCanvas() {
   return render(React.createElement(ReactFlowProvider, null, React.createElement(GraphCanvas)))
 }
 
-async function settle(ms = 250) {
+/** Par défaut, après le dernier recadrage de l'ouverture. */
+async function settle(ms = 800) {
   await act(async () => {
     await new Promise((resolve) => setTimeout(resolve, ms))
   })
@@ -84,6 +88,15 @@ describe('GraphCanvas — garde des ajustements automatiques', () => {
     await act(async () => useGraphViewStore.getState().requestFitView())
     await settle()
     expect(wholeGraphFits()).toBeGreaterThan(before)
+  })
+
+  it('ouverture : recadre plusieurs fois, la hauteur des cartes suit le zoom posé', async () => {
+    renderCanvas()
+    await settle()
+    expect(wholeGraphFits()).toBeGreaterThanOrEqual(4)
+    const settled = wholeGraphFits()
+    await settle(300)
+    expect(wholeGraphFits()).toBe(settled)
   })
 
   it('zoom à 100 % puis mesure des nœuds : la vue reste à 100 %', async () => {

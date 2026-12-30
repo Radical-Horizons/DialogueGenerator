@@ -31,7 +31,7 @@ vi.mock('@/utils/graphJournal', async (importOriginal) => ({
 }))
 
 vi.mock('@/api/llmUsage', () => ({
-  markNodeDeleted: vi.fn().mockResolvedValue(undefined),
+  markNodeDeleted: vi.fn().mockResolvedValue([]),
 }))
 
 vi.mock('@/store/toastStore', async (importOriginal) => ({

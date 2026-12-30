@@ -349,6 +349,12 @@ describe('TextCardNode — options sur la carte (story 20.11 lot C, board Gestes
     act(() => useWriteSlotStore.setState(arrived()))
     expect(screen.getByTestId('reply-option-keep')).toHaveFocus()
 
+    // Resté sur « Variante » après l'avoir lancée : ↵ en paierait une autre.
+    screen.getByTestId('reply-option-variant').focus()
+    act(() => useWriteSlotStore.setState({ arrivedReply: null }))
+    act(() => useWriteSlotStore.setState(arrived()))
+    expect(screen.getByTestId('reply-option-keep')).toHaveFocus()
+
     const pan = vi.fn()
     window.addEventListener('keydown', pan)
     fireEvent.keyDown(document.activeElement!, { key: 'ArrowLeft' })

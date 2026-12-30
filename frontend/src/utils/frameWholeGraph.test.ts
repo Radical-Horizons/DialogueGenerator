@@ -47,7 +47,8 @@ describe('frameWholeGraph', () => {
     const viewport = framed(nodes)!
     for (const box of nodes.map((node) => onScreen(node, viewport))) {
       expect(box.left).toBeGreaterThanOrEqual(0)
-      expect(box.top).toBeGreaterThanOrEqual(0)
+      // La rangée de sélection multiple, 46 px, se pose en haut du canvas.
+      expect(box.top).toBeGreaterThanOrEqual(46)
       expect(box.right).toBeLessThanOrEqual(PANE.width)
       expect(box.bottom).toBeLessThanOrEqual(PANE.height)
       expect(box.right <= CORNER.left || box.bottom <= CORNER.top).toBe(true)

@@ -8,7 +8,7 @@ import { useDialogueLoader } from '../hooks/useDialogueLoader'
 import { useGraphStore } from '../store/graphStore'
 import * as documentsAPI from '../api/documents'
 import * as graphAPI from '../api/graph'
-import { markNodeDeleted } from '../api/llmUsage'
+import { markNodeDeleted, restoreNodeCalls } from '../api/llmUsage'
 import { loadScene } from '../testFixtures/loadScene'
 
 vi.mock('../api/documents', () => ({
@@ -18,7 +18,7 @@ vi.mock('../api/documents', () => ({
   putLayout: vi.fn(),
 }))
 vi.mock('../api/graph', () => ({ validateGraph: vi.fn() }))
-vi.mock('../api/llmUsage', () => ({ markNodeDeleted: vi.fn() }))
+vi.mock('../api/llmUsage', () => ({ markNodeDeleted: vi.fn(), restoreNodeCalls: vi.fn() }))
 vi.mock('../utils/graphJournal', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../utils/graphJournal')>()),
   writeJournalEntry: vi.fn().mockResolvedValue(undefined),
@@ -54,11 +54,12 @@ describe('réplique retirée pendant une panne du serveur', () => {
     vi.clearAllMocks()
     vi.spyOn(console, 'error').mockImplementation(() => {})
     state().resetGraph()
-    useGraphStore.setState({ rejectedNodeIds: {} })
+    useGraphStore.setState({ rejectedReplies: {} })
     vi.mocked(documentsAPI.putDocument).mockResolvedValue({ revision: 2 })
     vi.mocked(documentsAPI.putLayout).mockResolvedValue({ revision: 2 })
     vi.mocked(graphAPI.validateGraph).mockResolvedValue({ errors: [], warnings: [], valid: true })
-    vi.mocked(markNodeDeleted).mockResolvedValue(undefined)
+    vi.mocked(markNodeDeleted).mockResolvedValue(['call-1'])
+    vi.mocked(restoreNodeCalls).mockResolvedValue(undefined)
   })
 
   afterEach(() => {
@@ -104,6 +105,32 @@ describe('réplique retirée pendant une panne du serveur', () => {
     expect(sentIds().at(-1)).toEqual(['N1', 'START'])
     expect(state().hasUnsavedChanges).toBe(false)
     expect(markNodeDeleted).not.toHaveBeenCalled()
+  })
+
+  it('rejet enregistré puis annulé : le coût redevient actif ; CTRL+Y le marque de nouveau', async () => {
+    await openScene(['N1', 'START'])
+    await act(() => state().rejectNode('START'))
+    expect(markNodeDeleted).toHaveBeenCalledOnce()
+
+    act(() => state().undo())
+    await wait(100)
+    expect(restoreNodeCalls).toHaveBeenCalledExactlyOnceWith('START', SCENE, ['call-1'])
+
+    act(() => state().redo())
+    await wait(100)
+    expect(markNodeDeleted).toHaveBeenCalledTimes(2)
+    expect(restoreNodeCalls).toHaveBeenCalledOnce()
+  })
+
+  it('ouverture rejetée puis écrite autrement sous le même identifiant : l’ancien coût reste marqué', async () => {
+    await openScene(['START'])
+    await act(() => state().rejectNode('START'))
+    act(() =>
+      state().addNode({ id: 'START', type: 'dialogueNode', position: { x: 0, y: 0 }, data: { ...pending('START'), line: 'Autre ouverture' } }),
+    )
+    await wait(100)
+    expect(sentIds().at(-1)).toEqual(['START'])
+    expect(restoreNodeCalls).not.toHaveBeenCalled()
   })
 
   it('dernière réplique supprimée à la main : la scène vidée s’enregistre, sans coût marqué', async () => {

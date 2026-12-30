@@ -19,11 +19,36 @@ const topOfUndoStack = () => {
 /** Un seul toast d'annulation à la fois : celui d'avant ne pourrait plus rien annuler. */
 let lastUndoToastId: string | null = null
 
+/** Geste affiché par un toast sans être une étape d'annulation : CTRL+Z doit le défaire d'abord. */
+let outsideStack: { toastId: string; step: ReturnType<typeof topOfUndoStack>; cancel: () => void } | null = null
+
 /**
- * Toast « message · Annuler », 6 s, barre de décompte. `hint` : la touche qui ferait pareil ; absente
- * quand le geste n'est pas une étape d'annulation (option rejetée).
+ * Toast « message · Annuler CTRL+Z », 6 s, barre de décompte, pour un geste hors de la pile (option
+ * rejetée). Tant qu'il est affiché et qu'aucune étape n'a suivi, CTRL+Z fait ce que fait son bouton.
  */
-export function showCancelToast(message: string, cancel: () => void, hint?: string): void {
+export function showCancelToast(message: string, cancel: () => void): void {
+  const toastId = showCountdownToast(message, cancel)
+  outsideStack = { toastId, step: topOfUndoStack(), cancel }
+}
+
+function pendingCancel() {
+  const shown = outsideStack && toastManager.getToasts().some((toast) => toast.id === outsideStack?.toastId)
+  return shown && outsideStack?.step === topOfUndoStack() ? outsideStack : null
+}
+
+export const canCancelOutsideStack = (): boolean => pendingCancel() !== null
+
+/** À essayer avant l'undo du store ; faux s'il n'y a rien à défaire avant lui. */
+export function cancelOutsideStack(): boolean {
+  const pending = pendingCancel()
+  if (!pending) return false
+  outsideStack = null
+  toastManager.remove(pending.toastId)
+  pending.cancel()
+  return true
+}
+
+function showCountdownToast(message: string, cancel: () => void): string {
   if (lastUndoToastId !== null) toastManager.remove(lastUndoToastId)
   lastUndoToastId = toastManager.show(
     message,
@@ -32,24 +57,26 @@ export function showCancelToast(message: string, cancel: () => void, hint?: stri
     [
       {
         label: 'Annuler',
-        hint,
+        hint: 'CTRL+Z',
         style: 'primary',
         action: cancel,
       },
     ],
     { placement: 'scene', countdown: true },
   )
+  return lastUndoToastId
 }
 
 /**
  * Toast « message · Annuler CTRL+Z ». À appeler juste après l'étape à annuler : il retient le sommet
- * de la pile d'undo du moment, ou l'étape qu'on lui donne.
+ * de la pile d'undo du moment, ou l'étape qu'on lui donne. `onUndone` : après un « Annuler » qui a défait.
  */
-export function showUndoToast(message: string, step = topOfUndoStack()): void {
-  const cancel = () => {
-    if (step !== undefined && topOfUndoStack() === step) useGraphStore.getState().undo()
-  }
-  showCancelToast(message, cancel, 'CTRL+Z')
+export function showUndoToast(message: string, step = topOfUndoStack(), onUndone?: () => void): void {
+  showCountdownToast(message, () => {
+    if (step === undefined || topOfUndoStack() !== step) return
+    useGraphStore.getState().undo()
+    onUndone?.()
+  })
 }
 
 const isTestNodeId = (id: string) => id.startsWith('test-node-') || id.startsWith('test:')

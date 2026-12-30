@@ -16,6 +16,12 @@ import type { TestOutcomeHandle } from '../../utils/graphEdgeBuilders'
 import type { GraphLayoutSpacingMode, TextCardLayoutDirection } from '../../utils/textCardLayout'
 import type { SceneVersionContent } from '../../types/sceneVersions'
 
+/** Réplique rejetée : son texte la distingue d'une autre générée depuis sous le même identifiant. */
+export interface RejectedReply {
+  id: string
+  line: unknown
+}
+
 /** Story 20.28 : journal local différent du serveur, proposé à la reprise. */
 export interface JournalRecovery {
   documentId: string
@@ -233,7 +239,7 @@ export interface GraphState {
    * Répliques rejetées dont le coût reste à marquer, par dialogue. L'enregistrement qui porte la
    * scène sans elles s'en charge, même relancé par l'autosave ou parti en quittant la scène.
    */
-  rejectedNodeIds: Record<string, string[]>
+  rejectedReplies: Record<string, RejectedReply[]>
   /** Le prochain enregistrement du dialogue ouvert remplace un état à garder comme version. */
   markVersionOrigin: (origin: VersionOrigin) => void
   /**
@@ -489,7 +495,8 @@ export interface GraphState {
 
   // Accept/Reject nodes (Story 1.4)
   acceptNode: (nodeId: string) => Promise<void>
-  rejectNode: (nodeId: string) => Promise<void>
+  /** `onRestored` : après « Annuler » du toast. */
+  rejectNode: (nodeId: string, onRestored?: () => void) => Promise<void>
 
   // Validation
   validateGraph: () => Promise<void>
@@ -622,7 +629,7 @@ export const initialState = {
   canEditDocument: true,
   canDeleteDocument: false,
   pendingVersionOrigins: {} as Record<string, VersionMark>,
-  rejectedNodeIds: {} as Record<string, string[]>,
+  rejectedReplies: {} as Record<string, RejectedReply[]>,
   dialogueFlagBindings: [] as DialogueFlagBinding[],
   layoutSpacingMode: 'normal' as GraphLayoutSpacingMode,
 }
