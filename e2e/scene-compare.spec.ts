@@ -166,7 +166,8 @@ test.describe('Comparer deux répliques', () => {
     await comparison(page).getByRole('button', { name: 'Aller à « Sur le seuil »' }).click()
     const target = page.getByRole('article', { name: 'Réplique Sur le seuil de Apprentie' })
     await expect(target).toBeInViewport({ timeout: E2E_MS.ui })
-    await expect(target.getByRole('button', { name: 'Comparer avec…' })).toBeFocused()
+    // Le texte, d'où ↵ écrit.
+    await expect(target.getByTestId('dialogue-line-read')).toBeFocused()
   })
 
   test('palette : « Comparer avec… — titre » ; sous 768 px la fenêtre se ferme', async ({ page }) => {

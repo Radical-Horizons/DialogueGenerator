@@ -19,6 +19,16 @@ const topOfUndoStack = () => {
 /** Un seul toast d'annulation à la fois : celui d'avant ne pourrait plus rien annuler. */
 let lastUndoToastId: string | null = null
 
+/** Étape que défait le toast affiché, quand il porte sur la pile. */
+let undoToast: { toastId: string; step: ReturnType<typeof topOfUndoStack> } | null = null
+
+/** Après un CTRL+Z : le toast de l'étape défaite s'en va, son « Annuler » ne ferait plus rien. */
+export function dismissSpentUndoToast(): void {
+  if (!undoToast || topOfUndoStack() === undoToast.step) return
+  toastManager.remove(undoToast.toastId)
+  undoToast = null
+}
+
 /** Geste affiché par un toast sans être une étape d'annulation : CTRL+Z doit le défaire d'abord. */
 let outsideStack: { toastId: string; step: ReturnType<typeof topOfUndoStack>; cancel: () => void } | null = null
 
@@ -72,11 +82,12 @@ function showCountdownToast(message: string, cancel: () => void): string {
  * de la pile d'undo du moment, ou l'étape qu'on lui donne. `onUndone` : après un « Annuler » qui a défait.
  */
 export function showUndoToast(message: string, step = topOfUndoStack(), onUndone?: () => void): void {
-  showCountdownToast(message, () => {
+  const toastId = showCountdownToast(message, () => {
     if (step === undefined || topOfUndoStack() !== step) return
     useGraphStore.getState().undo()
     onUndone?.()
   })
+  undoToast = { toastId, step }
 }
 
 const isTestNodeId = (id: string) => id.startsWith('test-node-') || id.startsWith('test:')

@@ -369,6 +369,8 @@ test.describe('Fenêtres modales : clavier et audit', () => {
     await page.getByRole('menuitem', { name: /^Comparer avec/ }).click()
     await checkWindow(page, 'comparer deux répliques', modal(page), /^La lame, Personnage A, 2 réponses$/)
 
+    // « À ÉCRIRE » d'une réponse n'est sur la carte qu'au zoom de lecture.
+    await page.getByRole('button', { name: 'Dézoomer' }).click()
     await page.getByRole('button', { name: 'À écrire : la suite de la réponse 04' }).first().press('Enter')
     await page.getByTestId('write-slot-instructions').press('Control+Enter')
     await expect(page.getByTestId('write-slot-draft').first()).toContainText('Voici la lame.', { timeout: E2E_MS.graphField })

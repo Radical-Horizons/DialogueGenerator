@@ -22,7 +22,7 @@ import { useSchemaValidationPanel, type SchemaValidationPanelState } from './use
 import { useUnityExport } from './useUnityExport'
 import { focusIsInModal } from '../utils/returnFocus'
 import { useUnityExportDownload } from './useUnityExportDownload'
-import { canCancelOutsideStack, cancelOutsideStack, removeNodesWithUndoToast } from './useNodeRemovalToast'
+import { canCancelOutsideStack, cancelOutsideStack, dismissSpentUndoToast, removeNodesWithUndoToast } from './useNodeRemovalToast'
 import type { LastExportDownload } from './useUnityExportDownload'
 import type { ExportPreviewResponse } from '../types/graph'
 
@@ -91,7 +91,9 @@ export interface UseGraphToolbarReturn {
 
 /** CTRL+Z et la flèche « Annuler » : une option tout juste rejetée d'abord, sinon la pile. */
 function undoLastGesture(): void {
-  if (!cancelOutsideStack()) useGraphStore.getState().undo()
+  if (cancelOutsideStack()) return
+  useGraphStore.getState().undo()
+  dismissSpentUndoToast()
 }
 
 /**
