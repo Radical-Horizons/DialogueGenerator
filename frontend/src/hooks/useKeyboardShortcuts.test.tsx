@@ -160,15 +160,22 @@ describe('useKeyboardShortcuts', () => {
     })
   })
 
-  it('ALT+chiffre suit la touche physique (AZERTY : ALT+2 produit « é »), pavé numérique compris', () => {
+  it('ALT+chiffre suit la touche physique (AZERTY : ALT+2 produit « é »), depuis un champ aussi', () => {
     const handler = vi.fn()
     renderHook(() => useKeyboardShortcuts([{ key: 'alt+2', handler, description: 'vue graphe' }]))
 
     press('é', { altKey: true, code: 'Digit2' })
-    press('2', { altKey: true, code: 'Numpad2' })
     press('2', { altKey: true, code: 'Digit3' })
     press('é', { code: 'Digit2' })
+    expect(handler).toHaveBeenCalledTimes(1)
 
+    const field = document.body.appendChild(document.createElement('textarea'))
+    fireEvent.keyDown(field, { key: 'é', altKey: true, code: 'Digit2' })
+    expect(handler).toHaveBeenCalledTimes(2)
+    // ALT+0201 écrit « É » au pavé numérique ; AltGr+2 écrit « ~ » et arrive en CTRL+ALT.
+    fireEvent.keyDown(field, { key: '2', altKey: true, code: 'Numpad2' })
+    fireEvent.keyDown(field, { key: '~', altKey: true, ctrlKey: true, code: 'Digit2' })
+    field.remove()
     expect(handler).toHaveBeenCalledTimes(2)
   })
 })

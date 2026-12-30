@@ -257,10 +257,12 @@ describe('TextCardNode — emplacement à écrire (story 20.11 lot B)', () => {
         fireEvent.keyDown(screen.getByTestId('write-slot-instructions'), { key })
       }
       fireEvent.keyDown(screen.getByTestId('write-slot-instructions'), { key: 'k', ctrlKey: true })
+      // Générer en lot, pendant que l'emplacement a le focus.
+      fireEvent.keyDown(screen.getByTestId('write-slot-instructions'), { key: 'Enter', ctrlKey: true, shiftKey: true })
     } finally {
       window.removeEventListener('keydown', listener)
     }
-    expect(seen).toEqual(['k'])
+    expect(seen).toEqual(['k', 'Enter'])
   })
 
   it('placé là où la suite de la réponse sera posée (cartes de la scène), pas sur la colonne suivante', () => {
@@ -333,6 +335,28 @@ describe('TextCardNode — options sur la carte (story 20.11 lot C, board Gestes
     fireEvent.click(screen.getByRole('button', { name: 'Option précédente' }))
     expect(screen.getByTestId('reply-options-counter')).toHaveTextContent('1/2')
     expect(useGraphStore.getState().nodes[0].data.line).toBe('Un.')
+  })
+
+  it('réplique reçue : « Garder » prend le focus s’il est libre ; ← → passent d’une option à l’autre sans bouger la carte', () => {
+    const arrived = () => ({ arrivedReply: { key: generatedKey(SCENE, 'START'), at: Date.now() } })
+    const field = document.body.appendChild(document.createElement('textarea'))
+    field.focus()
+    renderCard()
+    act(() => useWriteSlotStore.setState(arrived()))
+    expect(field).toHaveFocus()
+    field.remove()
+    act(() => useWriteSlotStore.setState({ arrivedReply: null }))
+    act(() => useWriteSlotStore.setState(arrived()))
+    expect(screen.getByTestId('reply-option-keep')).toHaveFocus()
+
+    const pan = vi.fn()
+    window.addEventListener('keydown', pan)
+    fireEvent.keyDown(document.activeElement!, { key: 'ArrowLeft' })
+    expect(useGraphStore.getState().nodes[0].data.line).toBe('Un.')
+    fireEvent.keyDown(document.activeElement!, { key: 'ArrowRight' })
+    expect(useGraphStore.getState().nodes[0].data.line).toBe('Deux.')
+    window.removeEventListener('keydown', pan)
+    expect(pan).not.toHaveBeenCalled()
   })
 
   it('réplique validée qu’on régénère : les actions d’option sont au pied, même sans À VALIDER', () => {

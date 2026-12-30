@@ -1,6 +1,6 @@
 /**
  * Diagnostics continus (story 20.14) : un recalcul 300 ms après la dernière modification du
- * document, sans requête réseau ; un autre dialogue efface aussitôt ceux du précédent.
+ * document, sans requête réseau ; un autre dialogue est calculé aussitôt.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { useGraphStore } from './graphStore'
@@ -59,6 +59,18 @@ describe('sceneDiagnosticsStore', () => {
     useGraphStore.setState({ isSaving: true })
     vi.advanceTimersByTime(SCENE_DIAGNOSTICS_DELAY_MS * 2)
     expect(computeCount()).toBe(before)
+  })
+
+  it('scène ouverte : ses problèmes sont là tout de suite, jamais « aucun » d’abord', () => {
+    const before = computeCount()
+    const seen: number[] = []
+    const stop = useSceneDiagnosticsStore.subscribe((s) => seen.push(s.diagnostics.errors.length))
+    useGraphStore.setState({ documentId: 'autre', document: doc('Salut.', '') as never })
+    stop()
+    expect(useSceneDiagnosticsStore.getState().documentId).toBe('autre')
+    expect(new Set(seen)).toEqual(new Set([1]))
+    vi.advanceTimersByTime(SCENE_DIAGNOSTICS_DELAY_MS * 2)
+    expect(computeCount()).toBe(before + 1)
   })
 
   it('réplique vide marquée sur la réplique ; un autre dialogue vide les diagnostics aussitôt', () => {

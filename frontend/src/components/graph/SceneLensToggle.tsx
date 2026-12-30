@@ -6,12 +6,15 @@
 import type { CSSProperties } from 'react'
 import { useSceneTargetHeight } from '../../hooks/useSceneBinderLayout'
 import { useGraphViewStore, type SceneLens } from '../../store/graphViewStore'
+import type { BarRoom } from './useBarRoom'
 import { redesignControl, redesignFont, redesignSurface, redesignText } from '../../theme/redesignTokens'
 
-const lensButtonStyle = (pressed: boolean, height: number): CSSProperties => ({
+const lensButtonStyle = (pressed: boolean, height: number, divided: boolean): CSSProperties => ({
   height,
   padding: '0 11px',
-  border: 'none',
+  borderStyle: 'solid',
+  borderColor: redesignControl.border,
+  borderWidth: divided ? '0 0 0 1px' : 0,
   fontFamily: redesignFont.mono,
   fontSize: '10px',
   letterSpacing: '0.08em',
@@ -25,44 +28,42 @@ const LENSES: Array<{ lens: SceneLens; label: string; title?: string }> = [
   { lens: 'technique', label: 'TECHNIQUE', title: 'Affiche identifiants, tags, conditions et effets.' },
 ]
 
-export function SceneLensToggle() {
+/** Le rappel de la touche cède le premier ; à l'étroit, TECHNIQUE reste seule et se referme d'un second clic. */
+export function SceneLensToggle({ room = 'wide' }: { room?: BarRoom }) {
+  const narrow = room === 'small'
   const current = useGraphViewStore((s) => s.sceneLens)
   const setSceneLens = useGraphViewStore((s) => s.setSceneLens)
   const height = useSceneTargetHeight(28) - 2
   return (
-    <>
-      <span aria-hidden="true" style={{ flex: 1, minWidth: 0 }} />
+    <div
+      role="group"
+      aria-label="Lentille"
+      data-testid="scene-lens-toggle"
+      style={{ display: 'flex', alignItems: 'center', gap: 9, flex: 'none' }}
+    >
       <div
-        role="group"
-        aria-label="Lentille"
-        data-testid="scene-lens-toggle"
-        style={{ display: 'flex', alignItems: 'center', gap: 9, flex: 'none' }}
+        style={{
+          display: 'flex',
+          border: `1px solid ${redesignControl.border}`,
+          borderRadius: 6,
+          overflow: 'hidden',
+        }}
       >
-        <div
-          style={{
-            display: 'flex',
-            border: `1px solid ${redesignControl.border}`,
-            borderRadius: 6,
-            overflow: 'hidden',
-          }}
-        >
-          {LENSES.map(({ lens, label, title }, index) => (
-            <button
-              key={lens}
-              type="button"
-              aria-pressed={current === lens}
-              title={title}
-              aria-description={title}
-              onClick={() => setSceneLens(lens)}
-              style={{
-                ...lensButtonStyle(current === lens, height),
-                ...(index > 0 && { borderLeft: `1px solid ${redesignControl.border}` }),
-              }}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
+        {LENSES.filter(({ lens }) => !narrow || lens === 'technique').map(({ lens, label, title }, index) => (
+          <button
+            key={lens}
+            type="button"
+            aria-pressed={current === lens}
+            title={title}
+            aria-description={title}
+            onClick={() => setSceneLens(narrow && current === lens ? 'texte' : lens)}
+            style={lensButtonStyle(current === lens, height, index > 0)}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+      {room === 'wide' && (
         <span
           style={{
             fontFamily: redesignFont.mono,
@@ -74,7 +75,7 @@ export function SceneLensToggle() {
         >
           TOUCHE L
         </span>
-      </div>
-    </>
+      )}
+    </div>
   )
 }

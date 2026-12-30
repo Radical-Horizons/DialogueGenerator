@@ -26,7 +26,10 @@ vi.mock('../utils/graphJournal', async (importOriginal) => ({
   readJournalEntry: vi.fn().mockResolvedValue(null),
   discardJournal: vi.fn().mockResolvedValue(undefined),
 }))
-vi.mock('../store/toastStore', () => ({ toastManager: { show: vi.fn() } }))
+vi.mock('../store/toastStore', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../store/toastStore')>()),
+  toastManager: { show: vi.fn(), remove: vi.fn() },
+}))
 
 const SCENE = 'forge'
 const outage = () => Object.assign(new Error('Unavailable'), { response: { status: 500 } })

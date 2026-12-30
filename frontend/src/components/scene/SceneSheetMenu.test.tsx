@@ -173,7 +173,7 @@ async function open(
   })
 }
 
-const trigger = () => screen.getByRole('button', { name: 'fiche de scène ▾' })
+const trigger = () => screen.getByRole('button', { name: 'fiche de scène' })
 
 function openMenu() {
   fireEvent.click(trigger())
@@ -302,7 +302,7 @@ describe('entrées et droits', () => {
     signIn('guest')
     render(<Harness />)
     await open({ can_edit: false, can_delete: false, is_owner: false })
-    expect(screen.queryByRole('button', { name: 'fiche de scène ▾' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'fiche de scène' })).toBeNull()
   })
 
   it('« Versions de la scène » en tête dès que le tiroir est permis, lecteur compris (story 10.5)', async () => {

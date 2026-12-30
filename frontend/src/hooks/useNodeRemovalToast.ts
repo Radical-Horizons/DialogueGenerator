@@ -20,10 +20,10 @@ const topOfUndoStack = () => {
 let lastUndoToastId: string | null = null
 
 /**
- * Toast « message · Annuler CTRL+Z », 6 s, barre de décompte. À appeler juste après l'étape à
- * annuler : il retient le sommet de la pile d'undo du moment, ou l'étape qu'on lui donne.
+ * Toast « message · Annuler », 6 s, barre de décompte. `hint` : la touche qui ferait pareil ; absente
+ * quand le geste n'est pas une étape d'annulation (option rejetée).
  */
-export function showUndoToast(message: string, step = topOfUndoStack()): void {
+export function showCancelToast(message: string, cancel: () => void, hint?: string): void {
   if (lastUndoToastId !== null) toastManager.remove(lastUndoToastId)
   lastUndoToastId = toastManager.show(
     message,
@@ -32,15 +32,24 @@ export function showUndoToast(message: string, step = topOfUndoStack()): void {
     [
       {
         label: 'Annuler',
-        hint: 'CTRL+Z',
+        hint,
         style: 'primary',
-        action: () => {
-          if (step !== undefined && topOfUndoStack() === step) useGraphStore.getState().undo()
-        },
+        action: cancel,
       },
     ],
     { placement: 'scene', countdown: true },
   )
+}
+
+/**
+ * Toast « message · Annuler CTRL+Z ». À appeler juste après l'étape à annuler : il retient le sommet
+ * de la pile d'undo du moment, ou l'étape qu'on lui donne.
+ */
+export function showUndoToast(message: string, step = topOfUndoStack()): void {
+  const cancel = () => {
+    if (step !== undefined && topOfUndoStack() === step) useGraphStore.getState().undo()
+  }
+  showCancelToast(message, cancel, 'CTRL+Z')
 }
 
 const isTestNodeId = (id: string) => id.startsWith('test-node-') || id.startsWith('test:')

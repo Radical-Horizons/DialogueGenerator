@@ -11,7 +11,7 @@
  * Au téléphone (story 20.18 lot A), dans le Script : toute cible fait 44 px de haut ; les actions
  * aussi sous un pointeur grossier, à toute largeur.
  */
-import { useMemo, type CSSProperties } from 'react'
+import { useMemo, useRef, type CSSProperties } from 'react'
 import { useWriteSlotStore } from '../../../store/writeSlotStore'
 import { ACTIVE_STATUSES, generatedCostLabel, variantKey, type ReplyOptions } from '../../../store/writeSlot/model'
 import { useGraphStore } from '../../../store/graphStore'
@@ -31,6 +31,7 @@ import { chainStopProps } from '../fieldChain'
 import { GenerationBody, type WriteSlotVariant } from './WriteSlot'
 import { CARD_ACTIONS_GAP, cardActionButton, keyHint, secondaryButtonFor } from './slotStyles'
 import { RedoInstructionsButton, RedoInstructionsField, RedoRefusal } from './RedoInstructions'
+import { useArrivalFocus } from './useArrivalFocus'
 import { useRedoEstimate, useRedoInstructions } from './useRedoInstructions'
 import { useTouchDensity } from '../choiceRowGestures'
 import { useScenePhone } from '../../../hooks/useSceneBinderLayout'
@@ -39,6 +40,7 @@ import { InactiveAction } from '../../shared/InactiveAction'
 import {
   BUDGET_REACHED_NOTE,
   OPTIONS_LEGEND,
+  stepOptionByKey,
   useVariantGeneration,
   VARIANT_BUSY_NOTE,
   variantBlockedReason,
@@ -60,8 +62,8 @@ const navButton = (size: number): CSSProperties => ({
 const stop = (event: { stopPropagation: () => void }) => event.stopPropagation()
 
 /**
- * « ‹ OPTION n SUR N › » et ses tirets (Script), « ‹ n/N › » (carte). Changer d'option écrit
- * l'option dans le nœud, sans étape d'undo.
+ * « ‹ OPTION n SUR N › » et ses tirets (Script), « ‹ n/N › » (carte), dès deux options : une seule n'a
+ * rien à parcourir. Changer d'option écrit l'option dans le nœud, sans étape d'undo.
  */
 export function OptionsNav({ nodeId, reply, variant }: { nodeId: string; reply: ReplyOptions; variant: WriteSlotVariant }) {
   const count = reply.options.length
@@ -70,6 +72,7 @@ export function OptionsNav({ nodeId, reply, variant }: { nodeId: string; reply: 
   const card = variant === 'card'
   const phone = useScenePhone() && !card
   const size = card ? 26 : phone ? SCENE_TOUCH_TARGET_PX : 24
+  if (count < 2) return null
   return (
     <div
       role="group"
@@ -79,7 +82,8 @@ export function OptionsNav({ nodeId, reply, variant }: { nodeId: string; reply: 
       onClick={stop}
       onMouseDown={card ? stop : undefined}
       onDoubleClick={stop}
-      style={{ display: 'flex', alignItems: 'center', gap: card ? 2 : 5, marginLeft: card ? 0 : 9, flex: 'none' }}
+      onKeyDown={card ? (event) => void stepOptionByKey(event, reply) : undefined}
+      style={{ display: 'flex', alignItems: 'center', gap: card ? 2 : 5, flex: 'none' }}
     >
       <button
         type="button"
@@ -154,10 +158,9 @@ export function OptionsNav({ nodeId, reply, variant }: { nodeId: string; reply: 
   )
 }
 
-/** « comparer les N côte à côte › » (Script, dès deux options). */
+/** « comparer les N côte à côte › » (Script). */
 export function CompareLink({ count, onCompare }: { count: number; onCompare: () => void }) {
   const phone = useScenePhone()
-  if (count < 2) return null
   return (
     <button
       type="button"
@@ -229,6 +232,9 @@ export function OptionsActions({
   const store = useWriteSlotStore.getState()
   const dialogueId = useGraphStore((state) => openDialogueId(state))
   const jobKey = dialogueId ? variantKey(dialogueId, nodeId) : null
+  // Au Script, c'est le bloc entier qui prend le focus.
+  const cardKeepRef = useRef<HTMLButtonElement>(null)
+  useArrivalFocus(nodeId, cardKeepRef)
 
   const run = (action: () => unknown) => (event: { stopPropagation: () => void }) => {
     event.stopPropagation()
@@ -254,10 +260,12 @@ export function OptionsActions({
     <div
       data-testid={card ? 'text-card-options-actions' : 'reply-options-actions'}
       className={card ? 'nodrag' : undefined}
+      onKeyDown={card ? (event) => void stepOptionByKey(event, reply) : undefined}
       style={{ display: 'flex', flexDirection: 'column', gap: 9 }}
     >
       <div style={{ display: 'flex', alignItems: 'center', gap: card ? CARD_ACTIONS_GAP : 9, flexWrap: 'wrap' }}>
         <button
+          ref={card ? cardKeepRef : undefined}
           type="button"
           data-testid="reply-option-keep"
           tabIndex={card ? -1 : undefined}

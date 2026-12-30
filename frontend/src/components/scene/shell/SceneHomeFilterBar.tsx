@@ -9,6 +9,7 @@
  */
 import { useEffect, useId, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import type { CollectionWritePayload, DialogueCollection } from '../../../api/collections'
+import { MenuChevron } from '../../shared/MenuChevron'
 import { CollectionDeleteDialog, CollectionFormDialog } from '../../unityDialogues/CollectionDialogs'
 import { DIALOGUE_DATE_PERIOD_LABELS, type DialogueDatePeriod } from '../../../utils/dialogueListFilters'
 import { lastInteractionWasKeyboard } from '../../../utils/inputModality'
@@ -124,9 +125,7 @@ function MenuSelect({
         >
           {valueLabel}
         </span>
-        <span aria-hidden="true" style={{ fontSize: '10px', color: redesignText.label }}>
-          ▾
-        </span>
+        <MenuChevron />
       </span>
       <select
         aria-label={label}
@@ -282,7 +281,7 @@ function MoreFilters({ authors, compact }: { authors: readonly SceneHomeOption[]
           gap: 7,
           padding: '0 10px',
           borderRadius: 6,
-          border: `1px solid ${active > 0 ? redesignAccent.base : redesignControl.border}`,
+          border: `1px solid ${active > 0 ? redesignAccent.base : redesignControl.inputBorder}`,
           background: active > 0 ? redesignAccent.selectedBg : 'transparent',
           color: active > 0 ? redesignText.strong : redesignText.secondary,
           fontFamily: 'inherit',
@@ -295,9 +294,7 @@ function MoreFilters({ authors, compact }: { authors: readonly SceneHomeOption[]
         {active > 0 && (
           <span style={{ fontFamily: redesignFont.mono, fontSize: '11px', color: redesignAccent.text }}>· {active}</span>
         )}
-        <span aria-hidden="true" style={{ fontSize: '10px', color: redesignText.label }}>
-          ▾
-        </span>
+        <MenuChevron />
       </button>
       {open && (
         <div

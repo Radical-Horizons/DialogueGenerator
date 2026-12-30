@@ -1,7 +1,7 @@
 /**
  * Barre de vue d'une scène (boards `Main` et `Graphe`) : SCRIPT · GRAPHE · JOUER, puis
- * l'emplacement où la vue active rend ↶ ↷ et Actions ▾. SCRIPT (20.6) pose son fil d'Ariane
- * après les onglets et « FIL ▾ » à droite sous 1280 px ; JOUER (20.24) son fil et ses outils.
+ * l'emplacement où la vue active rend ses commandes. Chaque vue pose son fil après les onglets ;
+ * GRAPHE toutes ses commandes, SCRIPT (20.6) « FIL ▾ » à droite sous 1280 px, JOUER (20.24) ses outils.
  * Vue Script (story 20.16) : A− / A+ (taille des répliques, réglage d'apparence) et « Focus CTRL+\ ».
  * Sous 1024 px et au doigt, les commandes font 44 px et la barre 52.
  * Au téléphone (story 20.18 lot A, board `Mobile`) : les onglets en grille de trois colonnes de
@@ -125,9 +125,9 @@ export interface SceneViewBarProps {
   onSelectView: (view: SceneView) => void
   /** Reçoit l'élément où la vue active rend ses commandes (portail). */
   actionsSlotRef: (element: HTMLDivElement | null) => void
-  /** Faux pour l'invité, sans Actions ▾ : ni filet, ni rangée vide au téléphone. */
+  /** Faux pour l'invité, sans Actions ▾ : pas de filet en Script. */
   withActions?: boolean
-  /** Vues Script et Jouer : emplacement du fil d'Ariane, entre les onglets et ↶ ↷. */
+  /** Emplacement du fil d'Ariane, entre les onglets et les commandes. */
   crumbSlotRef?: (element: HTMLDivElement | null) => void
   /** Vue Script : « FIL ▾ » ; vue Jouer : revenir, rejouer, ouvrir dans le script. */
   toolsSlotRef?: (element: HTMLDivElement | null) => void
@@ -159,7 +159,6 @@ export function SceneViewBar({
         view={view}
         onSelectView={onSelectView}
         actionsSlotRef={actionsSlotRef}
-        withActions={withActions}
         crumbSlotRef={crumbSlotRef}
         toolsSlotRef={toolsSlotRef}
       />
@@ -222,20 +221,20 @@ export function SceneViewBar({
           style={{ minWidth: 0, flex: view === 'jouer' ? '1 1 auto' : '0 1 auto', overflow: 'hidden' }}
         />
       )}
-      {(withActions || view === 'jouer') && (
+      {(withActions || view !== 'script') && (
         <span aria-hidden style={{ flex: 'none', width: 1, height: 20, background: redesignHairline.strong }} />
       )}
       <div
         ref={actionsSlotRef}
         data-testid="scene-view-bar-actions"
-        // L'emplacement prend la place libre, où la vue Graphe cale sa lentille à droite. En Script,
-        // c'est le fil qui cède : rétréci, « Actions ▾ » passait sous « A− ».
+        // L'emplacement prend la place libre, où la vue Graphe cale sa lentille à droite. C'est le fil
+        // qui cède, jamais les commandes : rétrécies, elles passeraient l'une sous l'autre.
         style={{
           display: 'flex',
           alignItems: 'center',
-          gap: 14,
+          gap: view === 'graphe' ? 9 : 14,
           minWidth: 0,
-          flex: view === 'jouer' ? 'none' : view === 'script' ? '1 0 auto' : '1 1 auto',
+          flex: view === 'jouer' ? 'none' : '1 0 auto',
         }}
       />
       {readingTools && onToggleFocus && <ReadingTools focusActive={focusActive} onToggleFocus={onToggleFocus} />}
@@ -260,12 +259,11 @@ function PhoneViewBar({
   view,
   onSelectView,
   actionsSlotRef,
-  withActions,
   crumbSlotRef,
   toolsSlotRef,
 }: Pick<
   SceneViewBarProps,
-  'view' | 'onSelectView' | 'actionsSlotRef' | 'withActions' | 'crumbSlotRef' | 'toolsSlotRef'
+  'view' | 'onSelectView' | 'actionsSlotRef' | 'crumbSlotRef' | 'toolsSlotRef'
 >) {
   return (
     <div
@@ -311,41 +309,39 @@ function PhoneViewBar({
           })}
         </nav>
       </div>
-      {(withActions || crumbSlotRef) && (
+      <div
+        data-testid="scene-view-bar-row"
+        style={{
+          minHeight: SCENE_TOUCH_TARGET_PX,
+          boxSizing: 'border-box',
+          display: 'flex',
+          alignItems: 'center',
+          gap: 14,
+          padding: '0 14px',
+          // Défiler coupe aussi les menus ancrés (Actions ▾) : seulement cette rangée, qui déborde.
+          overflowX: 'auto',
+          overflowY: 'hidden',
+          borderTop: `1px solid ${redesignHairline.standard}`,
+        }}
+      >
         <div
-          data-testid="scene-view-bar-row"
-          style={{
-            minHeight: SCENE_TOUCH_TARGET_PX,
-            boxSizing: 'border-box',
-            display: 'flex',
-            alignItems: 'center',
-            gap: 14,
-            padding: '0 14px',
-            // Défiler coupe aussi les menus ancrés (Actions ▾) : seulement cette rangée, qui déborde.
-            overflowX: 'auto',
-            overflowY: 'hidden',
-            borderTop: `1px solid ${redesignHairline.standard}`,
-          }}
-        >
+          ref={actionsSlotRef}
+          data-testid="scene-view-bar-actions"
+          style={{ display: 'flex', alignItems: 'center', gap: 14, flex: 'none' }}
+        />
+        {crumbSlotRef && (
+          // Jamais réduit à « S… » (story 20.18 lot B) : sous sa largeur minimale, la rangée défile.
           <div
-            ref={actionsSlotRef}
-            data-testid="scene-view-bar-actions"
-            style={{ display: 'flex', alignItems: 'center', gap: 14, flex: 'none' }}
+            ref={crumbSlotRef}
+            data-testid="scene-view-bar-crumb"
+            style={{ minWidth: PHONE_CRUMB_MIN_WIDTH_PX, flex: `1 1 ${PHONE_CRUMB_MIN_WIDTH_PX}px`, overflow: 'hidden' }}
           />
-          {crumbSlotRef && (
-            // Jamais réduit à « S… » (story 20.18 lot B) : sous sa largeur minimale, la rangée défile.
-            <div
-              ref={crumbSlotRef}
-              data-testid="scene-view-bar-crumb"
-              style={{ minWidth: PHONE_CRUMB_MIN_WIDTH_PX, flex: `1 1 ${PHONE_CRUMB_MIN_WIDTH_PX}px`, overflow: 'hidden' }}
-            />
-          )}
-          {!crumbSlotRef && <span style={{ flex: 1 }} />}
-          {toolsSlotRef && (
-            <div ref={toolsSlotRef} data-testid="scene-view-bar-tools" style={{ display: 'flex', alignItems: 'center', flex: 'none' }} />
-          )}
-        </div>
-      )}
+        )}
+        {!crumbSlotRef && <span style={{ flex: 1 }} />}
+        {toolsSlotRef && (
+          <div ref={toolsSlotRef} data-testid="scene-view-bar-tools" style={{ display: 'flex', alignItems: 'center', flex: 'none' }} />
+        )}
+      </div>
     </div>
   )
 }

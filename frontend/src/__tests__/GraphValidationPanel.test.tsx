@@ -217,7 +217,7 @@ describe('GraphValidationPanel (FR36)', () => {
     expect(focusNodeMock).toHaveBeenCalledWith('N1')
   })
 
-  it('0 erreur et 0 avertissement : en-tête avec point d’état vert et « 0 avertissement »', () => {
+  it('0 erreur et 0 avertissement : point d’état vert, aucun total qui contredirait la barre d’état', () => {
     render(
       <GraphValidationPanel
         validationErrors={[]}
@@ -225,11 +225,10 @@ describe('GraphValidationPanel (FR36)', () => {
         onClose={noopClose}
       />
     )
-    expect(screen.getByText('0 avertissement')).toBeInTheDocument()
     const dot = screen.getByTestId('graph-validation-header-dot')
     expect(dot).toHaveAttribute('data-tone', 'success')
     expect(dot).toHaveStyle({ backgroundColor: theme.state.success.color })
-    expect(dot.parentElement).toHaveTextContent('0 avertissement')
+    expect(dot.parentElement).toHaveTextContent(/^Vérification du graphe$/)
   })
 
   it('FR39: Ignorer masque l’avertissement lore révisable et remet le compteur affiché à 0', () => {

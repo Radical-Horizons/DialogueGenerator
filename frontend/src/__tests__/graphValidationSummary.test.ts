@@ -1,12 +1,9 @@
 import { describe, expect, it } from 'vitest'
-import type { Edge, Node } from 'reactflow'
 import {
   summarizeGraphValidationWarnings,
   visibleCycleHighlightNodeIds,
 } from '../utils/graphValidationSummary'
 import type { ValidationErrorDetail } from '../types/graph'
-
-const emptyGraph = { nodes: [] as Node[], edges: [] as Edge[] }
 
 describe('summarizeGraphValidationWarnings (FR41 cycles)', () => {
   it('compte les cycle_detected visibles après filtre intentionnel', () => {
@@ -28,12 +25,7 @@ describe('summarizeGraphValidationWarnings (FR41 cycles)', () => {
         cycle_path: 'n2 → n3',
       },
     ]
-    const summary = summarizeGraphValidationWarnings(
-      emptyGraph.nodes,
-      emptyGraph.edges,
-      warnings,
-      ['a']
-    )
+    const summary = summarizeGraphValidationWarnings(warnings, ['a'])
     expect(summary.cycleCount).toBe(1)
     expect(summary.visibleWarnings.filter((w) => w.type === 'cycle_detected')).toHaveLength(1)
     expect(summary.visibleWarnings[0]?.cycle_id).toBe('b')
@@ -50,12 +42,7 @@ describe('summarizeGraphValidationWarnings (FR41 cycles)', () => {
         cycle_path: 'n1',
       },
     ]
-    const summary = summarizeGraphValidationWarnings(
-      emptyGraph.nodes,
-      emptyGraph.edges,
-      warnings,
-      ['x']
-    )
+    const summary = summarizeGraphValidationWarnings(warnings, ['x'])
     expect(summary.cycleCount).toBe(0)
     expect(summary.visibleWarnings.some((w) => w.type === 'cycle_detected')).toBe(false)
   })

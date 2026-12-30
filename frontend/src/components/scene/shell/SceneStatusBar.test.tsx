@@ -19,6 +19,7 @@ import { useSceneFicheStatusStore } from '../../../store/sceneFicheStatusStore'
 import { useSceneSearchStore } from '../../../store/sceneSearchStore'
 import { SCENE_ESTIMATE_DEBOUNCE_MS, countContextFiches } from '../../../hooks/useSceneReplyEstimate'
 import { emptySelection } from '../../../utils/sceneSheet'
+import { SceneHealthPopover } from './SceneHealthPopover'
 import { SceneStatusBar } from './SceneStatusBar'
 import { formatTokensPerReply } from './statusBarStyles'
 import { flushSceneDiagnostics } from '../../../store/sceneDiagnosticsStore'
@@ -282,7 +283,7 @@ describe('SceneStatusBar (story 20.5, lot B)', () => {
 
   it('« écrire » d’une réponse vide reliée ouvre son champ ; « suivante » parcourt les avertissements', () => {
     setScene()
-    setDocument(PROBLEM_NODES)
+    setDocument([...PROBLEM_NODES, { id: 'node-ailleurs', title: 'Ailleurs', line: 'Rien.', choices: [] }])
     render(<SceneStatusBar hasScene />, { wrapper: MemoryRouter })
     fireEvent.click(screen.getByTestId('scene-health-button'))
     fireEvent.click(screen.getByRole('button', { name: /^écrire — Réponse vide reliée/ }))
@@ -290,9 +291,41 @@ describe('SceneStatusBar (story 20.5, lot B)', () => {
     expect(useGraphStore.getState().selectedNodeId).toBe('START')
     fireEvent.click(screen.getByTestId('scene-health-button'))
     fireEvent.click(screen.getByTestId('scene-health-next-unreached'))
-    expect(useGraphStore.getState().selectedNodeId).toBe('node-seule')
-    // Le popover reste ouvert pour la suivante.
+    // Montre le cas que la ligne nomme désormais ; le popover reste ouvert pour la suivante.
+    expect(useGraphStore.getState().selectedNodeId).toBe('node-ailleurs')
     expect(screen.getByRole('dialog', { name: 'Santé de la scène' })).toBeInTheDocument()
+  })
+
+  it('réponse vide sans suite : « écrire » ouvre son champ et « aller à » y mène, popover fermé ; un seul cas, pas de « suivante »', () => {
+    setScene()
+    setDocument(PROBLEM_NODES)
+    render(<SceneStatusBar hasScene />, { wrapper: MemoryRouter })
+    fireEvent.click(screen.getByTestId('scene-health-button'))
+    expect(screen.queryByTestId('scene-health-next-empty')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: /^écrire — Réponses vides/ }))
+    expect(useGraphViewStore.getState().choiceEditRequest).toEqual({ nodeId: 'START', choiceKey: 'c-vide' })
+    expect(screen.queryByRole('dialog', { name: 'Santé de la scène' })).toBeNull()
+
+    fireEvent.click(screen.getByTestId('scene-health-button'))
+    const unreached = screen.getAllByTestId('scene-health-problem').at(-1)!
+    expect(within(unreached).queryByRole('button', { name: /^écrire/ })).toBeNull()
+    fireEvent.click(within(unreached).getByRole('button', { name: /^aller à/ }))
+    expect(useGraphStore.getState().selectedNodeId).toBe('node-seule')
+    expect(screen.queryByRole('dialog', { name: 'Santé de la scène' })).toBeNull()
+  })
+
+  it('téléphone, vue Graphe (en lecture) : une réponse vide sans suite n’offre pas « écrire »', () => {
+    const viewport = mockViewportWidth(375)
+    try {
+      setScene()
+      setDocument(PROBLEM_NODES)
+      render(<SceneHealthPopover open compact view="graphe" onToggle={vi.fn()} onClose={vi.fn()} />, { wrapper: MemoryRouter })
+      const dialog = screen.getByRole('dialog', { name: 'Santé de la scène' })
+      expect(within(dialog).queryByRole('button', { name: /^écrire/ })).toBeNull()
+      expect(within(dialog).getAllByRole('button', { name: /^aller à/ }).length).toBeGreaterThan(0)
+    } finally {
+      viewport.restore()
+    }
   })
 
   it('téléphone (20.18 lot A) : « écrire » seulement pour une réplique que le Script atteint', () => {
@@ -305,6 +338,7 @@ describe('SceneStatusBar (story 20.5, lot B)', () => {
     expect(writes.map((b) => b.getAttribute('aria-label'))).toEqual([
       expect.stringMatching(/^écrire — Réponse vide reliée/),
       expect.stringMatching(/^écrire — Réplique vide, .*Vide/),
+      expect.stringMatching(/^écrire — Réponses vides/),
     ])
     // La réplique jamais atteinte ne s'écrit qu'au graphe, en lecture au téléphone : « aller à » seul.
     const orphan = within(dialog)

@@ -21,7 +21,7 @@ import { useUnityExport } from './useUnityExport'
 
 const initialGraphState = useGraphStore.getState()
 const toast = vi.fn()
-const registerSuccessfulExport = vi.fn()
+const deliverExport = vi.fn()
 const saveDialogue = vi.fn()
 const RENDERED = renderedExport()
 
@@ -44,7 +44,7 @@ function renderSceneExport(scene: string) {
   return renderHook(
     ({ scope }) => {
       const panel = useSchemaValidationPanel(scope)
-      return { panel, ...useUnityExport(toast, panel, { registerSuccessfulExport }) }
+      return { panel, ...useUnityExport(toast, panel, { deliverExport }) }
     },
     { initialProps: { scope: scene } },
   )
@@ -53,13 +53,14 @@ function renderSceneExport(scene: string) {
 function renderExport() {
   return renderHook(() => {
     const panel = useSchemaValidationPanel()
-    return { panel, ...useUnityExport(toast, panel, { registerSuccessfulExport }) }
+    return { panel, ...useUnityExport(toast, panel, { deliverExport }) }
   }).result
 }
 
 beforeEach(() => {
   vi.clearAllMocks()
   vi.mocked(previewUnityDialogueExport).mockResolvedValue(RENDERED)
+  deliverExport.mockResolvedValue('scene_a.json')
   saveDialogue.mockImplementation(async () => {
     useGraphStore.setState({ hasUnsavedChanges: false })
     return { success: true, filename: 'scene_a', json_content: '' }
@@ -89,9 +90,52 @@ describe('useUnityExport — Export Unity', () => {
 
     expect(order).toEqual(['save', 'render'])
     expect(previewUnityDialogueExport).toHaveBeenCalledExactlyOnceWith('scene_a')
-    expect(registerSuccessfulExport).toHaveBeenCalledExactlyOnceWith(RENDERED.json_content, 'scene_a.json')
-    expect(toast).toHaveBeenCalledWith('Dialogue exporté : scene_a.json', 'success', 3000)
-    expect(result.current.panel).toMatchObject({ isOpen: true, isLoading: false, isValid: true })
+    expect(deliverExport).toHaveBeenCalledExactlyOnceWith(RENDERED.json_content, 'scene_a.json')
+    expect(toast).toHaveBeenCalledExactlyOnceWith('Scène exportée : scene_a.json', 'success', 3000)
+    // Conforme : rien à lire, le panneau reste fermé.
+    expect(result.current.panel.isOpen).toBe(false)
+  })
+
+  it('« exportée » attend que le fichier soit parti ; téléchargement refusé : dit, jamais annoncé exporté', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => undefined)
+    openDialogue({ hasUnsavedChanges: false })
+    const result = renderExport()
+    let sent: (filename: string) => void = () => undefined
+    deliverExport.mockReturnValueOnce(new Promise((resolve) => { sent = resolve }))
+    let exporting: Promise<void> = Promise.resolve()
+    await act(async () => { exporting = result.current.handleExportUnity() })
+    expect(deliverExport).toHaveBeenCalledTimes(1)
+    expect(toast).not.toHaveBeenCalled()
+    await act(async () => {
+      sent('scene_a.json')
+      await exporting
+    })
+    expect(toast).toHaveBeenCalledExactlyOnceWith('Scène exportée : scene_a.json', 'success', 3000)
+
+    toast.mockClear()
+    deliverExport.mockRejectedValueOnce(new Error('bloqué'))
+    await act(() => result.current.handleExportUnity())
+    expect(toast).toHaveBeenCalledExactlyOnceWith('Téléchargement impossible. Réessayer.', 'error')
+  })
+
+  it('conforme avec avertissements : le fichier part, le panneau les montre', async () => {
+    const validation = { ...RENDERED.validation, warnings: [{ message: 'titre absent' }] } as typeof RENDERED.validation
+    vi.mocked(previewUnityDialogueExport).mockResolvedValue(renderedExport({ validation }))
+    openDialogue({ hasUnsavedChanges: false })
+    const result = renderExport()
+    await act(() => result.current.handleExportUnity())
+    expect(deliverExport).toHaveBeenCalledTimes(1)
+    expect(result.current.panel).toMatchObject({ isOpen: true, isLoading: false, isValid: true, warnings: [{ message: 'titre absent' }] })
+  })
+
+  it('erreurs d’un essai précédent encore affichées : un export conforme referme le panneau', async () => {
+    vi.mocked(previewUnityDialogueExport).mockResolvedValueOnce(renderedExport({ validation: refusal('id invalide') }))
+    openDialogue({ hasUnsavedChanges: false })
+    const result = renderExport()
+    await act(() => result.current.handleExportUnity())
+    expect(result.current.panel.isOpen).toBe(true)
+    await act(() => result.current.handleExportUnity())
+    expect(result.current.panel).toMatchObject({ isOpen: false, issues: [] })
   })
 
   it('rien en attente : aucun enregistrement, le fichier est déjà à jour', async () => {
@@ -99,7 +143,7 @@ describe('useUnityExport — Export Unity', () => {
     const result = renderExport()
     await act(() => result.current.handleExportUnity())
     expect(saveDialogue).not.toHaveBeenCalled()
-    expect(registerSuccessfulExport).toHaveBeenCalledTimes(1)
+    expect(deliverExport).toHaveBeenCalledTimes(1)
   })
 
   it('refus du schéma sur le fichier : rien n’est livré, les erreurs sont affichées', async () => {
@@ -111,7 +155,7 @@ describe('useUnityExport — Export Unity', () => {
     const result = renderExport()
     await act(() => result.current.handleExportUnity())
 
-    expect(registerSuccessfulExport).not.toHaveBeenCalled()
+    expect(deliverExport).not.toHaveBeenCalled()
     expect(toast).toHaveBeenCalledExactlyOnceWith(exportRefusedMessage(2), 'error')
     expect(result.current.panel).toMatchObject({
       isOpen: true,
@@ -129,7 +173,7 @@ describe('useUnityExport — Export Unity', () => {
     await act(() => result.current.handleExportUnity())
 
     expect(previewUnityDialogueExport).not.toHaveBeenCalled()
-    expect(registerSuccessfulExport).not.toHaveBeenCalled()
+    expect(deliverExport).not.toHaveBeenCalled()
     expect(toast).not.toHaveBeenCalled()
     expect(result.current.panel).toMatchObject({
       isOpen: true,
@@ -159,7 +203,7 @@ describe('useUnityExport — Export Unity', () => {
       await exporting
     })
     expect(result.current.panel.isOpen).toBe(false)
-    expect(registerSuccessfulExport).not.toHaveBeenCalled()
+    expect(deliverExport).not.toHaveBeenCalled()
 
     await act(async () => {
       let verdict: (value: typeof RENDERED.validation) => void = () => undefined
@@ -177,11 +221,11 @@ describe('useUnityExport — Export Unity', () => {
     const result = renderExport()
     await act(() => result.current.handleExportUnity())
     expect(result.current.panel.failure?.message).toBe('Export impossible : serveur injoignable.')
-    expect(registerSuccessfulExport).not.toHaveBeenCalled()
+    expect(deliverExport).not.toHaveBeenCalled()
 
     await act(async () => result.current.panel.failure!.onRetry())
     expect(result.current.panel).toMatchObject({ isValid: true, failure: null })
-    expect(registerSuccessfulExport).toHaveBeenCalledExactlyOnceWith(RENDERED.json_content, 'scene_a.json')
+    expect(deliverExport).toHaveBeenCalledExactlyOnceWith(RENDERED.json_content, 'scene_a.json')
   })
 
   it('graphe vide : dit, sans appel', async () => {
@@ -199,7 +243,7 @@ describe('useUnityExport — lecture seule', () => {
     const result = renderExport()
     await act(() => result.current.handleExportUnity())
     expect(saveDialogue).not.toHaveBeenCalled()
-    expect(registerSuccessfulExport).toHaveBeenCalledTimes(1)
+    expect(deliverExport).toHaveBeenCalledTimes(1)
   })
 })
 
@@ -209,12 +253,12 @@ describe('useUnityExport — aperçu', () => {
     const result = renderExport()
     await act(() => result.current.handlePreviewExport())
     expect(result.current.preview).toBe(RENDERED)
-    expect(registerSuccessfulExport).not.toHaveBeenCalled()
+    expect(deliverExport).not.toHaveBeenCalled()
 
     act(() => result.current.handleExportFromPreview())
 
     expect(previewUnityDialogueExport).toHaveBeenCalledTimes(1)
-    expect(registerSuccessfulExport).toHaveBeenCalledExactlyOnceWith(RENDERED.json_content, 'scene_a.json')
+    expect(deliverExport).toHaveBeenCalledExactlyOnceWith(RENDERED.json_content, 'scene_a.json')
     expect(result.current.preview).toBeNull()
   })
 
@@ -234,6 +278,6 @@ describe('useUnityExport — aperçu', () => {
     await act(() => result.current.handlePreviewExport())
     act(() => result.current.closePreview())
     expect(result.current.preview).toBeNull()
-    expect(registerSuccessfulExport).not.toHaveBeenCalled()
+    expect(deliverExport).not.toHaveBeenCalled()
   })
 })

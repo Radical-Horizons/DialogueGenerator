@@ -75,7 +75,7 @@ const renderBar = (variant: 'script' | 'card' = 'script') =>
   )
 
 const toggle = () => screen.getByRole('button', { name: 'Consigne' })
-const field = () => screen.getByTestId('redo-instructions') as HTMLInputElement
+const field = () => screen.getByTestId('redo-instructions') as HTMLTextAreaElement
 const lastEstimate = () => vi.mocked(estimateCost).mock.calls.at(-1)?.[0]
 
 describe('OptionsActions — consigne de la régénération', () => {

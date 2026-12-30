@@ -34,8 +34,9 @@ vi.mock('@/api/llmUsage', () => ({
   markNodeDeleted: vi.fn().mockResolvedValue(undefined),
 }))
 
-vi.mock('@/store/toastStore', () => ({
-  toastManager: { show: vi.fn() },
+vi.mock('@/store/toastStore', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/store/toastStore')>()),
+  toastManager: { show: vi.fn(), remove: vi.fn() },
 }))
 
 /** Mêmes ids dans les deux dialogues : seul le texte dit lequel est ouvert. */

@@ -143,7 +143,7 @@ test.describe('Graph Node Accept/Reject (Story 1.4)', () => {
     const reject = pendingNode.locator('button:has-text("Rejeter")')
     await expect(reject).toBeVisible({ timeout: E2E_MS.probe })
     await reject.click()
-    await expect(toastText(page, 'Nœud rejeté')).toBeVisible({ timeout: E2E_MS.toast })
+    await expect(toastText(page, 'Réplique rejetée')).toBeVisible({ timeout: E2E_MS.toast })
     await expect(pendingNodes(page)).toHaveCount(0, { timeout: E2E_MS.short })
     await expect(page.locator(`.react-flow__node[data-id="${rejectedId}"]`)).toHaveCount(0)
     await expect.poll(() => canvasNodeCount(page), { timeout: E2E_MS.short }).toBe(countBefore - 1)

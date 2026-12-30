@@ -14,7 +14,7 @@ import { DialogueSpeakerField } from '../../../scene/DialogueSpeakerField'
 import { DialogueTitleField } from '../../../scene/DialogueTitleField'
 import { OptionsNav } from '../../../scene/slot/OptionsBar'
 import { useEditingFields } from '../../../scene/useEditingFields'
-import { HEADER_OUTCOME_COLORS } from '../../outcomeColors'
+import { HEADER_OUTCOME_COLORS, PENDING_ON_HEADER_COLOR } from '../../outcomeColors'
 import { TextCardMedallion } from '../textCardAmbiance'
 import { atMostOneCardSelected } from './cardGestures'
 import type { TextCardData } from './cardModel'
@@ -168,7 +168,7 @@ export function CardHeader({
           EN ÉCRITURE
         </span>
       ) : (
-        data.status === 'pending' && <span style={{ letterSpacing: '0.06em', color: redesignAccent.text }}>À valider</span>
+        data.status === 'pending' && <span style={{ letterSpacing: '0.06em', color: PENDING_ON_HEADER_COLOR }}>À valider</span>
       )}
       {options && <OptionsNav nodeId={nodeId} reply={options} variant="card" />}
       {tier === 'read' && <span>{data.choices?.length ?? 0} RÉP.</span>}

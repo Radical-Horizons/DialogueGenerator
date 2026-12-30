@@ -3,7 +3,7 @@
  * outils en panneaux flottants, vue Jouer. La relecture de la liste des scènes après une écriture
  * est renvoyée à l'enveloppe.
  */
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi, onTestFinished } from 'vitest'
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter } from 'react-router-dom'
@@ -67,10 +67,14 @@ function mountGraphEditor(
     setShowValidationReportForSelection: () => {},
   })
 
+  // La barre de vue de l'enveloppe, où l'éditeur rend ses commandes.
+  const viewBar = document.body.appendChild(document.createElement('div'))
+  onTestFinished(() => viewBar.remove())
+
   render(
     <QueryClientProvider client={new QueryClient()}>
       <MemoryRouter initialEntries={['/scene?scene=forgeron&vue=graphe']}>
-        <GraphEditor onShowGraphView={() => {}} {...props} />
+        <GraphEditor onShowGraphView={() => {}} sceneViewBarSlot={viewBar} {...props} />
       </MemoryRouter>
     </QueryClientProvider>,
   )

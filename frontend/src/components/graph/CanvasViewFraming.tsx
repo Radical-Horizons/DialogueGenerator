@@ -2,6 +2,7 @@ import { memo, useCallback, useEffect, useRef } from 'react'
 import { useReactFlow, type Node as ReactFlowNode, type Viewport } from 'reactflow'
 import { useGraphStore } from '../../store/graphStore'
 import { useGraphViewStore } from '../../store/graphViewStore'
+import { frameWholeGraph } from '../../utils/frameWholeGraph'
 import { cardIdOf } from '../../utils/textCardGraph'
 
 const sameViewport = (a: Viewport, b: Viewport) =>
@@ -48,10 +49,10 @@ export const CanvasViewFraming = memo(function CanvasViewFraming({ hidden }: { h
 
   const runAutoFit = useCallback(() => {
     const guard = autoFitGuardRef.current
-    const { getViewport, fitView: fitWholeGraph } = instanceRef.current
+    const { getViewport } = instanceRef.current
     if (guard.focusServed || !guard.viewport || !sameViewport(getViewport(), guard.viewport)) return
     // Durée 0 : la vue de référence se relève juste après, sans animation en cours.
-    fitWholeGraph({ padding: 0.2, duration: 0 })
+    frameWholeGraph(instanceRef.current, useGraphViewStore.getState().canvasElement)
     guard.viewport = getViewport()
   }, [])
 

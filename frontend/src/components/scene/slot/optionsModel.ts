@@ -2,9 +2,10 @@
  * Options d'une réplique générée (story 20.11 lot C) : libellés, raison d'une Variante éteinte,
  * job de variante du dialogue ouvert, diagnostic pour la comparaison côte à côte.
  */
+import type { KeyboardEvent } from 'react'
 import { useGraphStore } from '../../../store/graphStore'
 import { openDialogueId } from '../../../store/utils/dialogueOrigin'
-import { useWriteSlotGeneration } from '../../../store/writeSlotStore'
+import { useWriteSlotGeneration, useWriteSlotStore } from '../../../store/writeSlotStore'
 import {
   ACTIVE_STATUSES,
   variantKey,
@@ -14,6 +15,7 @@ import {
 } from '../../../store/writeSlot/model'
 import { MAX_REPLY_OPTIONS } from '../../../utils/editJournalModel'
 import { computeOptionDiagnostics, type OptionDiagnostics } from '../../../utils/generationOptionDiagnostics'
+import { isTextEntryElement } from '../../../utils/keyboardTargets'
 import { speakerKey } from '../../../utils/sceneDramatis'
 import { sceneFicheNames, type SceneSheet } from '../../../utils/sceneSheet'
 
@@ -55,6 +57,18 @@ const REASON_NOTES: Record<string, string> = {
 export function variantBlockedNote(...args: Parameters<typeof variantBlockedReason>): string | null {
   const reason = variantBlockedReason(...args)
   return reason && REASON_NOTES[reason]
+}
+
+/** ← → hors d'un champ : l'option voisine s'affiche ; vrai si la touche a servi. */
+export function stepOptionByKey(event: KeyboardEvent<HTMLElement>, { nodeId, options, shown }: ReplyOptions): boolean {
+  if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return false
+  if (event.ctrlKey || event.altKey || event.metaKey || event.shiftKey || isTextEntryElement(event.target)) return false
+  const next = shown + (event.key === 'ArrowLeft' ? -1 : 1)
+  if (options.length < 2) return false
+  event.preventDefault()
+  event.stopPropagation()
+  if (next >= 0 && next < options.length) useWriteSlotStore.getState().showOption(nodeId, next)
+  return true
 }
 
 /** Diagnostic d'une option ; le locuteur n'est pas une fiche à citer : c'est lui qui parle. */

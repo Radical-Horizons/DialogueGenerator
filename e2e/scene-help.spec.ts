@@ -203,11 +203,8 @@ test.describe('Aide', () => {
 
     // Exporter en JSON Unity, sans changer de vue
     await page.getByTestId('btn-actions-dropdown').click()
-    await page.getByRole('menuitem', { name: /^Export Unity/ }).or(page.getByTestId('btn-export-unity')).first().click()
-    const banner = page.getByTestId('export-download-banner')
-    await expect(banner).toBeVisible({ timeout: E2E_MS.graphField })
     const downloading = page.waitForEvent('download', { timeout: E2E_MS.graphField })
-    await banner.getByRole('button', { name: 'Télécharger' }).click()
+    await page.getByRole('menuitem', { name: /^Export Unity/ }).or(page.getByTestId('btn-export-unity')).first().click()
     const exported = JSON.parse(await readFile(await (await downloading).path(), 'utf-8')) as { nodes: Reply[] }
     expect(exported.nodes).toHaveLength(6)
     const start = exported.nodes.find((reply) => reply.id === 'START')!

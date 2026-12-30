@@ -178,7 +178,8 @@ test.describe('Aucun texte payé perdu', () => {
 
     await page.reload()
     await expect(block()).toContainText('Ajout à la main.', { timeout: E2E_MS.documentLoad })
-    await expect(block().getByTestId('reply-options-counter')).toHaveText('OPTION 1 SUR 1')
+    await expect(block().getByText('PROPOSITION')).toBeVisible()
+    await expect(block().getByTestId('reply-options-nav')).toHaveCount(0)
     expect((await options()).map((option) => option.callId)).toEqual([callId])
   })
 

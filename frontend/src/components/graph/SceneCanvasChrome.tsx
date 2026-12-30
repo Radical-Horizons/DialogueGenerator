@@ -9,18 +9,52 @@ import {
   redesignSurface,
   redesignText,
 } from '../../theme/redesignTokens'
+import { useSceneTargetHeight } from '../../hooks/useSceneBinderLayout'
+import { useGraphStore } from '../../store/graphStore'
+import { useGraphViewStore } from '../../store/graphViewStore'
+import { CANVAS_CORNER_CHROME } from '../../utils/frameWholeGraph'
+import { SELECT_LINE_REASON } from '../../utils/inactiveReasons'
+import { InactiveAction } from '../shared/InactiveAction'
 import { UNREACHED_FRAME_NODE_TYPE } from '../../utils/unreachedGroups'
 
 /** Barrette de zoom de la scène (board `Graphe`) : à droite, au-dessus de la carte. */
 const sceneZoomBarButtonStyle: CSSProperties = {
   width: 30,
-  height: 28,
+  height: '100%',
   border: 'none',
   background: 'transparent',
   color: redesignText.body,
   cursor: 'pointer',
   fontFamily: 'inherit',
   fontSize: 'inherit',
+}
+const sceneZoomBarWordStyle: CSSProperties = {
+  ...sceneZoomBarButtonStyle,
+  width: 'auto',
+  padding: '0 9px',
+  letterSpacing: 'inherit',
+}
+
+function ZoomBarRule() {
+  return <span aria-hidden="true" style={{ width: 1, height: 18, background: redesignControl.border }} />
+}
+
+/** Ramène la réplique sélectionnée au milieu du canvas. */
+function RecenterButton() {
+  const selectedNodeId = useGraphStore((s) => s.selectedNodeId)
+  return (
+    <InactiveAction reason={selectedNodeId ? null : SELECT_LINE_REASON}>
+      <button
+        type="button"
+        data-testid="btn-focus-selected-node"
+        title="Recentrer sur la réplique sélectionnée"
+        onClick={() => selectedNodeId && useGraphViewStore.getState().focusNode(selectedNodeId)}
+        style={{ ...sceneZoomBarWordStyle, color: selectedNodeId ? redesignText.body : redesignText.label }}
+      >
+        RECENTRER
+      </button>
+    </InactiveAction>
+  )
 }
 
 /** Carte de la scène : cadre 196 × 118, 9 px de marge, titre mono puis le plan. */
@@ -41,7 +75,7 @@ function sceneMinimapNodeColor(node: ReactFlowNode): string {
 interface SceneCanvasChromeProps {
   zoom: number
   tierLabel: string
-  /** Canvas étroit : compteur seul (le pincement fait le reste, FR119), pas de carte. */
+  /** Canvas étroit : compteur et RECENTRER (le pincement fait le reste, FR119), pas de carte. */
   narrow: boolean
   /** Répliques du document. */
   replyCount: number
@@ -52,15 +86,17 @@ interface SceneCanvasChromeProps {
 
 /**
  * Chrome du canvas de la scène (story 20.7, lot B ; board `Graphe`) : barrette
- * « − 100 % · ÉCRIRE + │ AJUSTER » à droite, au-dessus de la carte « CARTE · n RÉPLIQUES »,
+ * « − 100 % · ÉCRIRE + │ RECENTRER │ AJUSTER » à droite, au-dessus de la carte « CARTE · n RÉPLIQUES »,
  * toujours affichée. Le palier est celui posé à la fin du geste, jamais image par image.
  */
 export function SceneCanvasChrome({ zoom, tierLabel, narrow, replyCount, onZoomOut, onZoomIn, onFit }: SceneCanvasChromeProps) {
   const inner = SCENE_MINIMAP.padding + 1
+  const barHeight = useSceneTargetHeight(30)
   return (
     <>
       <div
         data-testid="graph-zoom-bar"
+        {...CANVAS_CORNER_CHROME}
         data-export-exclude
         aria-label="Zoom"
         style={{
@@ -70,11 +106,11 @@ export function SceneCanvasChrome({ zoom, tierLabel, narrow, replyCount, onZoomO
           zIndex: 5,
           display: 'flex',
           alignItems: 'center',
-          height: 30,
+          height: barHeight,
           boxSizing: 'border-box',
           border: `1px solid ${redesignControl.border}`,
           borderRadius: redesignRadius.control,
-          background: redesignSurface.canvasOverlay,
+          background: redesignSurface.base,
           fontFamily: redesignFont.mono,
           fontSize: '10.5px',
           letterSpacing: '0.05em',
@@ -95,12 +131,14 @@ export function SceneCanvasChrome({ zoom, tierLabel, narrow, replyCount, onZoomO
             <button type="button" aria-label="Zoomer" onClick={onZoomIn} style={sceneZoomBarButtonStyle}>
               +
             </button>
-            <span aria-hidden="true" style={{ width: 1, height: 18, background: redesignControl.border }} />
-            <button
-              type="button"
-              onClick={onFit}
-              style={{ ...sceneZoomBarButtonStyle, width: 'auto', padding: '0 9px', letterSpacing: 'inherit' }}
-            >
+          </>
+        )}
+        <ZoomBarRule />
+        <RecenterButton />
+        {!narrow && (
+          <>
+            <ZoomBarRule />
+            <button type="button" onClick={onFit} style={sceneZoomBarWordStyle}>
               AJUSTER
             </button>
           </>
@@ -110,6 +148,7 @@ export function SceneCanvasChrome({ zoom, tierLabel, narrow, replyCount, onZoomO
         <>
           <div
             data-testid="graph-scene-minimap"
+            {...CANVAS_CORNER_CHROME}
             data-export-exclude
             aria-label="Carte du graphe"
             role="group"
@@ -124,7 +163,7 @@ export function SceneCanvasChrome({ zoom, tierLabel, narrow, replyCount, onZoomO
               padding: SCENE_MINIMAP.padding,
               border: `1px solid ${redesignControl.border}`,
               borderRadius: redesignRadius.control,
-              background: redesignSurface.canvasOverlayStrong,
+              background: redesignSurface.base,
               pointerEvents: 'none',
             }}
           >

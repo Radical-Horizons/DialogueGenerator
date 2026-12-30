@@ -11,6 +11,7 @@ import { useGraphViewStore } from '../store/graphViewStore'
 import { isSceneReadOnly } from '../store/utils/sceneAccess'
 import { useScenePhone } from './useSceneBinderLayout'
 import { useSceneReadOnly } from './useSceneReadOnly'
+import { frameWholeGraph } from '../utils/frameWholeGraph'
 import { exportGraphToPNG, exportGraphToSVG } from '../utils/graphExport'
 import { useKeyboardShortcuts, type KeyboardShortcut } from './useKeyboardShortcuts'
 import { GRAPH_SHORTCUT_KEYS } from '../utils/graphShortcutKeys'
@@ -331,7 +332,7 @@ export function useGraphToolbar(
         key: GRAPH_SHORTCUT_KEYS.fitView,
         handler: (e) => {
           e.preventDefault()
-          if (reactFlowInstance) reactFlowInstance.fitView({ padding: 0.2, duration: 200 })
+          if (reactFlowInstance) frameWholeGraph(reactFlowInstance, useGraphViewStore.getState().canvasElement, 200)
         },
         description: 'Fit View (tout le graphe visible)',
         enabled: !!reactFlowInstance,

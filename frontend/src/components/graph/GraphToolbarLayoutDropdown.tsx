@@ -1,9 +1,9 @@
 /** Menu « Disposer ▾ » : espacement et direction des cartes de texte. */
 import { theme } from '../../theme'
-import { PHONE_GRAPH_REASON } from '../../utils/inactiveReasons'
 import { InactiveAction } from '../shared/InactiveAction'
-import { graphToolbarChevronStyle, graphToolbarTextEntryStyle } from './graphToolbarTextEntry'
-import type { GraphToolbarToolsRowProps } from './graphToolbarTypes'
+import { MenuChevron } from '../shared/MenuChevron'
+import { graphToolbarTextEntryStyle } from './graphToolbarTextEntry'
+import type { GraphToolbarLayoutProps } from './graphToolbarTypes'
 import { redesignShadow } from '../../theme/redesignTokens'
 import { graphToolbarChrome } from '../../theme/responsiveChrome'
 import { layer } from '../../theme/layers'
@@ -15,9 +15,7 @@ const DIRECTIONS = [
 ] as const
 
 export function GraphToolbarLayoutDropdown({
-  sceneBlocked,
-  readOnlyReason,
-  phone,
+  blockedReason,
   showAutoLayoutDropdown,
   setShowAutoLayoutDropdown,
   autoLayoutDropdownRef,
@@ -25,32 +23,19 @@ export function GraphToolbarLayoutDropdown({
   layoutSpacingMode,
   setLayoutSpacingMode,
   handleAutoLayout,
-}: Pick<
-  GraphToolbarToolsRowProps,
-  | 'sceneBlocked'
-  | 'readOnlyReason'
-  | 'phone'
-  | 'showAutoLayoutDropdown'
-  | 'setShowAutoLayoutDropdown'
-  | 'autoLayoutDropdownRef'
-  | 'layoutDirection'
-  | 'layoutSpacingMode'
-  | 'setLayoutSpacingMode'
-  | 'handleAutoLayout'
->) {
-  const reason = sceneBlocked ?? readOnlyReason ?? (phone ? PHONE_GRAPH_REASON : null)
+}: GraphToolbarLayoutProps) {
   return (
     <div ref={autoLayoutDropdownRef} style={{ position: 'relative' }}>
-      <InactiveAction reason={reason}>
+      <InactiveAction reason={blockedReason}>
         <button
           type="button"
           onClick={() => setShowAutoLayoutDropdown((v) => !v)}
-          style={graphToolbarTextEntryStyle({ disabled: reason !== null, active: showAutoLayoutDropdown })}
+          style={graphToolbarTextEntryStyle({ disabled: blockedReason !== null, active: showAutoLayoutDropdown })}
           title="Auto-layout (Dagre) — choisir la direction"
           aria-label="Disposer : choisir la direction"
         >
           <span>Disposer</span>
-          <span style={graphToolbarChevronStyle}>▾</span>
+          <MenuChevron />
         </button>
       </InactiveAction>
       {showAutoLayoutDropdown && (

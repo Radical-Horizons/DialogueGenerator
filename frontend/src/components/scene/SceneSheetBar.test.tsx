@@ -112,7 +112,7 @@ describe('SceneSheetBar', () => {
 
       fireEvent.click(band)
       expect(within(sheet).getByRole('button', { name: /replier la fiche/ })).toHaveStyle({ minHeight: '44px' })
-      expect(within(sheet).getByRole('button', { name: /fiche de scène ▾/ })).toHaveStyle({ minHeight: '44px' })
+      expect(within(sheet).getByRole('button', { name: 'fiche de scène' })).toHaveStyle({ minHeight: '44px' })
       fireEvent.click(within(sheet).getByRole('button', { name: /replier la fiche/ }))
       expect(within(sheet).getByRole('button')).toHaveTextContent('1 à vérifier ▾')
 

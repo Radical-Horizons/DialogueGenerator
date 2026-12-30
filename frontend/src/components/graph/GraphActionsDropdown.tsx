@@ -3,12 +3,13 @@ import { theme } from '../../theme'
 import {
   GRAPH_TOOLBAR_DROPDOWN_MAX_HEIGHT,
 } from './graphToolbarConstants'
-import { graphToolbarChevronStyle, graphToolbarTextEntryStyle } from './graphToolbarTextEntry'
+import { graphToolbarTextEntryStyle } from './graphToolbarTextEntry'
 import { redesignShadow } from '../../theme/redesignTokens'
 import { layer } from '../../theme/layers'
 import { useEscapeLayer } from '../../hooks/useEscapeLayer'
 import { moveMenuFocus } from '../../utils/menuKeyboard'
 import { InactiveAction } from '../shared/InactiveAction'
+import { MenuChevron } from '../shared/MenuChevron'
 
 interface GraphActionsDropdownProps {
   /** Pourquoi le menu ne s'ouvre pas ; `null` : il s'ouvre. */
@@ -106,7 +107,7 @@ export function GraphActionsDropdown({
           title={dropdownTitle}
         >
           {dropdownLabel}
-          <span style={graphToolbarChevronStyle}>▾</span>
+          <MenuChevron />
         </button>
       </InactiveAction>
 

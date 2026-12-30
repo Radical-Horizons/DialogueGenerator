@@ -1,5 +1,6 @@
 /** Réplique reçue À VALIDER : la garder ou la rejeter est un geste local, que l'enregistrement suit. */
 import type { StateCreator } from 'zustand'
+import { showUndoToast } from '../../hooks/useNodeRemovalToast'
 import { toastManager } from '../toastStore'
 import type { GraphState } from '../types/graphState'
 import { captureDialogueOrigin, isOriginStillOpen, openDialogueId } from '../utils/dialogueOrigin'
@@ -58,7 +59,7 @@ export const createPendingReplySlice: StateCreator<GraphState, [], [], PendingRe
           },
         }))
       }
-      toastManager.show('Nœud rejeté', 'info', 3000)
+      showUndoToast('Réplique rejetée')
       try {
         await get().saveDialogue()
       } catch (err) {

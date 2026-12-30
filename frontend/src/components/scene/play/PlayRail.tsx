@@ -61,15 +61,36 @@ export interface PlayRailTraceEntry {
   forced: boolean
 }
 
+/** « RETOUR ARRIÈRE » tient dans la première colonne : les actions s'alignent d'une ligne à l'autre. */
+const helpRowStyle = {
+  display: 'grid',
+  gridTemplateColumns: '92px minmax(0, 1fr)',
+  columnGap: 9,
+  alignItems: 'center',
+  fontSize: '12px',
+  lineHeight: '16px',
+  color: redesignText.secondary,
+}
+
 const helpButtonStyle = {
-  ...monoText(10, '0.05em'),
+  ...helpRowStyle,
   padding: 0,
   border: 'none',
   background: 'transparent',
-  color: redesignText.secondary,
+  fontFamily: 'inherit',
   textAlign: 'left' as const,
   cursor: 'pointer',
 }
+
+const HELP_KEYS = [
+  ['1–9', 'Choisir'],
+  ['ENTRÉE', 'Continuer'],
+  ['RETOUR ARRIÈRE', 'Revenir'],
+  ['R', 'Rejouer'],
+  ['D', 'Replier ce panneau'],
+] as const
+
+const helpKey = { ...monoText(10, '0.05em'), color: redesignText.strong }
 
 /** Échelle des traits : celle des données (`traitRequirements[].minValue`, −100 à +100). */
 export const TRAIT_MIN = -100
@@ -77,21 +98,22 @@ export const TRAIT_MAX = 100
 /** Respect et influence : barre bornée à ±5 (board `Jouer`). */
 const RELATION_BAR_LIMIT = 5
 
-/** Touches de la partie ; J et G se cliquent aussi. */
+/** Touches de la partie, une par ligne ; J et G se cliquent aussi. */
 function RailHelp({ minHeight, onJump, onOpenGraph }: { minHeight: number; onJump: () => void; onOpenGraph: () => void }) {
   return (
-    <div style={sectionStyle}>
-      <span style={{ ...monoText(10, '0.05em'), lineHeight: 1.6, color: redesignText.label }}>
-        1–9 · CHOISIR · ENTRÉE · CONTINUER
-        <br />
-        RETOUR ARRIÈRE · REVENIR · R · REJOUER
-        <br />D · REPLIER CE PANNEAU
-      </span>
+    <div data-testid="play-rail-help" style={{ ...sectionStyle, gap: 0, flex: 'none' }}>
+      {HELP_KEYS.map(([key, action]) => (
+        <span key={key} style={helpRowStyle}>
+          <span style={helpKey}>{key}</span> <span>{action}</span>
+        </span>
+      ))}
       <button type="button" onClick={onJump} aria-keyshortcuts="J" style={{ ...helpButtonStyle, minHeight }}>
-        J · ALLER À UNE RÉPLIQUE
+        <span aria-hidden="true" style={helpKey}>J</span>
+        <span>Aller à une réplique</span>
       </button>
       <button type="button" onClick={onOpenGraph} aria-keyshortcuts="G" style={{ ...helpButtonStyle, minHeight }}>
-        G · OUVRIR DANS LE GRAPHE
+        <span aria-hidden="true" style={helpKey}>G</span>
+        <span>Ouvrir dans le graphe</span>
       </button>
     </div>
   )

@@ -531,7 +531,7 @@ describe('sceneLotStore — revue en série (lot C)', () => {
     expect(useSceneLotStore.getState().reviewRejected.size).toBe(0)
   })
 
-  it('rejectReply : la réplique part avec ses options, la réponse redevient à écrire', async () => {
+  it('rejectReply : la réplique part, la réponse redevient à écrire ; CTRL+Z rend la réplique et ses options', async () => {
     await poseLot()
     expect(useWriteSlotStore.getState().replies[generatedKey(SCENE, 'lot-a')]).toBeDefined()
     await act(async () => {
@@ -539,7 +539,9 @@ describe('sceneLotStore — revue en série (lot C)', () => {
     })
     expect(node('lot-a')).toBeUndefined()
     expect(startChoices()[0].targetNode).toBeUndefined()
-    expect(useWriteSlotStore.getState().replies[generatedKey(SCENE, 'lot-a')]).toBeUndefined()
+    act(() => useGraphStore.getState().undo())
+    expect(startChoices()[0].targetNode).toBe('lot-a')
+    expect(useWriteSlotStore.getState().replies[generatedKey(SCENE, 'lot-a')].options).toHaveLength(1)
   })
 
   it('rejectReply sans pouvoir enregistrer : la réplique part quand même, le rejet reste à enregistrer', async () => {
@@ -550,7 +552,6 @@ describe('sceneLotStore — revue en série (lot C)', () => {
       await useWriteSlotStore.getState().rejectReply('lot-a')
     })
     expect(node('lot-a')).toBeUndefined()
-    expect(useWriteSlotStore.getState().replies[generatedKey(SCENE, 'lot-a')]).toBeUndefined()
     expect(useGraphStore.getState().hasUnsavedChanges).toBe(true)
     error.mockRestore()
   })

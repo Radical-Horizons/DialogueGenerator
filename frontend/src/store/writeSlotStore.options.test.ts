@@ -25,6 +25,7 @@ import { putDocument } from '../api/documents'
 import { commitNodeText } from './utils/nodeTextField'
 import { useEditJournalStore } from './editJournalStore'
 import { useReceivedTextsStore } from './receivedTexts'
+import { toastManager } from './toastStore'
 import { useLLMStore } from './llmStore'
 import { GRAPH_DEFAULT_REPLY_INSTRUCTION } from '../utils/sceneSheet'
 import { FakeEventSource } from '../testFixtures/generationJobs'
@@ -106,6 +107,8 @@ const reply = (gk = GK) => useWriteSlotStore.getState().replies[gk]
 const node = (id: string) => useGraphStore.getState().nodes.find((n) => n.id === id)
 const lineOf = (id: string) => node(id)?.data?.line
 const startChoices = () => node('START')?.data?.choices as Array<{ choiceId: string; targetNode?: string }>
+
+const cancelLastToast = () => act(() => toastManager.getToasts().at(-1)!.actions![0].action())
 
 let jobCount = 0
 async function complete(line: string, callId: string, cost = 0.02, intention?: string) {
@@ -303,7 +306,7 @@ describe('writeSlotStore — options sur place (story 20.11 lot C)', () => {
         useAnnouncerStore.setState({ announcements: [] })
         await useWriteSlotStore.getState().rejectOption('gen-1')
       })
-      expect(useAnnouncerStore.getState().announcements.map(({ message }) => message)).toEqual(['Option 1 sur 1'])
+      expect(useAnnouncerStore.getState().announcements.map(({ message }) => message)).toContain('Option 1 sur 1')
       expect(reply().options).toHaveLength(1)
       expect(lineOf('gen-1')).toBe('Je pars donc.')
       expect(rejectNode).not.toHaveBeenCalled()
@@ -311,10 +314,50 @@ describe('writeSlotStore — options sur place (story 20.11 lot C)', () => {
         await useWriteSlotStore.getState().rejectOption('gen-1')
       })
       expect(rejectNode).toHaveBeenCalledWith('gen-1')
-      expect(reply()).toBeUndefined()
     } finally {
       useGraphStore.setState({ rejectNode: realReject })
     }
+  })
+
+  it('Rejeter une option puis « Annuler » : elle revient à son rang avec sa consigne, les autres intactes', async () => {
+    await firstReply()
+    await variant('Deux.', 'call-2')
+    await variant('Trois.', 'call-3')
+    act(() => useWriteSlotStore.getState().showOption('gen-1', 1))
+    act(() => commitNodeText('gen-1', 'line', 'Deux, retouché.'))
+    const before = reply().options
+    await act(async () => useWriteSlotStore.getState().rejectOption('gen-1'))
+    expect(reply().options.map((o) => o.line)).toEqual(['Je pars donc.', 'Trois.'])
+    // Pas une étape d'annulation : CTRL+Z ferait autre chose.
+    expect(toastManager.getToasts().at(-1)).toMatchObject({ message: 'Option rejetée' })
+    expect(toastManager.getToasts().at(-1)!.actions![0].hint).toBeUndefined()
+    cancelLastToast()
+    expect(reply().options).toEqual(before.map((o, i) => (i === 1 ? { ...o, line: 'Deux, retouché.' } : o)))
+    expect(reply().shown).toBe(1)
+    expect(lineOf('gen-1')).toBe('Deux, retouché.')
+  })
+
+  it('Rejeter l’option que Réessayer remplace, puis « Annuler » : le texte reçu la remplace bien', async () => {
+    await firstReply()
+    await variant('Deux.', 'call-2')
+    await act(async () => void (await useWriteSlotStore.getState().retryOption('gen-1')))
+    await act(async () => useWriteSlotStore.getState().rejectOption('gen-1'))
+    expect(useWriteSlotStore.getState().generations[VK]?.replaceIndex).toBeNull()
+    cancelLastToast()
+    await complete('Nouvelle.', 'call-3')
+    await vi.waitFor(() => expect(useWriteSlotStore.getState().generations[VK]).toBeUndefined())
+    expect(reply().options.map((o) => o.line)).toEqual(['Je pars donc.', 'Nouvelle.'])
+  })
+
+  it('Rejeter la réplique puis « Annuler » : elle revient reliée, avec ses options, sa teinte et son coût', async () => {
+    await firstReply()
+    await act(async () => useWriteSlotStore.getState().rejectOption('gen-1'))
+    expect(node('gen-1')).toBeUndefined()
+    expect(toastManager.getToasts().at(-1)?.message).toBe('Réplique rejetée')
+    cancelLastToast()
+    expect(startChoices()[1].targetNode).toBe('gen-1')
+    expect(reply().options[0]).toMatchObject({ line: 'Je pars donc.', callId: 'call-1' })
+    expect(useWriteSlotStore.getState().generated[GK]).toMatchObject({ line: 'Je pars donc.', costUsd: 0.02 })
   })
 
   it('Garder l’option 2 sur 3 : réplique validée, autres écartées, rang inscrit au suivi d’usage', async () => {

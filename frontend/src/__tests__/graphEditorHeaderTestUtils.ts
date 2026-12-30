@@ -27,16 +27,18 @@ export function signInAs(role: 'writer' | 'guest') {
 
 /**
  * Rend l'en-tête, pour un auteur sauf `signInAs('guest')` avant, et l'emplacement de la barre de vue
- * où il pose ↶ ↷ et Actions ▾ (`slot`, retiré à la fin du test).
+ * où il pose ses commandes (`slot`, retiré à la fin du test). `barWidth` : largeur de cette barre.
  */
 export function renderGraphEditorHeader(
   options: Partial<ComponentProps<typeof GraphEditorHeader>> = {},
+  barWidth = 1400,
 ) {
   if (!useAuthStore.getState().user) signInAs('writer')
-  const slot = document.createElement('div')
-  document.body.appendChild(slot)
+  const bar = document.body.appendChild(document.createElement('div'))
+  Object.defineProperty(bar, 'clientWidth', { value: barWidth })
+  const slot = bar.appendChild(document.createElement('div'))
   onTestFinished(() => {
-    slot.remove()
+    bar.remove()
     useAuthStore.setState({ isAuthenticated: false, user: null })
   })
   const utils = render(
@@ -51,6 +53,7 @@ export function renderGraphEditorHeader(
       canEditGraph: true,
       onOpenPlayView: () => {},
       viewBarSlot: slot,
+      crumbSlot: null,
       canvasHidden: false,
       revealCanvas: () => {},
       ...options,

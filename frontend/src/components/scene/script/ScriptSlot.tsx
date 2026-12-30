@@ -6,7 +6,7 @@
  * Atteint par TAB (lot B, board `Gestes` 07) : bandeau « TAB → SUITE VIDE SUIVANTE ··· k / N »
  * et halo.
  */
-import type { Ref } from 'react'
+import type { RefObject } from 'react'
 import { redesignNodeBorder, redesignText } from '../../../theme/redesignTokens'
 import type { WriteSlotTarget } from '../../../store/writeSlot/model'
 import { WriteSlot } from '../slot/WriteSlot'
@@ -76,7 +76,7 @@ export function ScriptSlot({
   onWrite: () => void
   /** Suite atteinte par TAB : rang parmi les suites atteignables. */
   highlight?: ScriptSlotHighlight | null
-  sectionRef?: Ref<HTMLElement>
+  sectionRef?: RefObject<HTMLElement>
 }) {
   return (
     <WriteSlot

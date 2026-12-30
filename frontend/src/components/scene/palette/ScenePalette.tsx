@@ -4,7 +4,7 @@
  * question est tapée (story 20.22) : ↵ ouvre le tiroir « Demander », sans aucun appel au modèle.
  */
 import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import type { Node } from 'reactflow'
 import type { UiHelpScreen } from '../../../api/aiConversations'
@@ -16,6 +16,7 @@ import { useCommandPaletteStore, type PaletteCommand } from '../../../store/comm
 import { useDrawerStore } from '../../../store/drawerStore'
 import { useGraphStore } from '../../../store/graphStore'
 import { useGraphViewStore } from '../../../store/graphViewStore'
+import { revealSceneNode } from '../../../store/utils/revealSceneNode'
 import {
   redesignAccent,
   redesignControl,
@@ -27,6 +28,7 @@ import {
   redesignText,
 } from '../../../theme/redesignTokens'
 import { layer } from '../../../theme/layers'
+import { useKeyboardShortcuts } from '../../../hooks/useKeyboardShortcuts'
 import { useMediaQuery } from '../../../hooks/useMediaQuery'
 import { useOpenHelp } from '../../../hooks/useOpenHelp'
 import { useVisualViewportBottomInsetPx } from '../../../hooks/useVisualViewportBottomInsetPx'
@@ -34,7 +36,9 @@ import { fichesHref } from '../../fiches/gddFichesModel'
 import { ASK_LABELS } from '../discussion/askLabels'
 import { SCENE_TOUCH_TARGET_PX } from '../shell/binderStyles'
 import { SCENE_BINDER_QUERY_KEY } from '../../../utils/sceneBinderQuery'
-import { buildSceneHref } from '../../../utils/sceneRoute'
+import { GRAPH_SHORTCUT_KEYS } from '../../../utils/graphShortcutKeys'
+import { lazyWithReload } from '../../../utils/lazyWithReload'
+import { buildSceneHref, readSceneLocation } from '../../../utils/sceneRoute'
 import { SCENE_MEDIUM_QUERY } from '../../../hooks/useSceneBinderLayout'
 import { HighlightSegments } from './HighlightSegments'
 import { GRAPH_JUMP_PALETTE_ID } from './paletteCommands'
@@ -55,20 +59,38 @@ export interface ScenePaletteProps {
   askScreen?: UiHelpScreen | null
 }
 
+/** Chargée avec le graphe, donc déjà là dans une scène ; l'Accueil ne la télécharge pas. */
+const ScriptJumpWindow = lazyWithReload(
+  'aller-a-replique',
+  () => import('./ScriptJumpWindow').then((m) => m.ScriptJumpWindow),
+  null,
+)
+
+/** Réplique du chemin lu : le Script y défile ; sinon le Graphe s'ouvre sur sa carte, le chemin reste. */
+function goToLine(nodeId: string, inScript: boolean): void {
+  const stays = revealSceneNode(nodeId, null, inScript ? 'script' : undefined)
+  // Referme la revue en série, posée sur le Script, qui cacherait la réplique.
+  if (stays) useGraphViewStore.getState().requestScriptView()
+}
+
 const NO_COMMANDS: readonly PaletteCommand[] = []
 const NO_LINES: readonly PaletteLine[] = []
+
+const textOf = (value: unknown): string => (typeof value === 'string' ? value.trim() : '')
 
 function graphLines(nodes: readonly Node[]): PaletteLine[] {
   const lines: PaletteLine[] = []
   for (const node of nodes) {
     if (node.type !== 'dialogueNode') continue
-    const data = (node.data ?? {}) as { line?: unknown; title?: unknown; speaker?: unknown }
-    if (typeof data.line !== 'string' || !data.line.trim()) continue
-    const title =
-      (typeof data.title === 'string' && data.title.trim()) ||
-      (typeof data.speaker === 'string' && data.speaker.trim()) ||
-      ''
-    lines.push({ id: node.id, line: data.line, title })
+    const data = (node.data ?? {}) as { line?: unknown; title?: unknown; speaker?: unknown; choices?: unknown }
+    const choices = Array.isArray(data.choices) ? (data.choices as { text?: unknown }[]) : []
+    lines.push({
+      id: node.id,
+      line: textOf(data.line),
+      title: textOf(data.title),
+      speaker: textOf(data.speaker),
+      responses: choices.map((choice) => textOf(choice?.text)),
+    })
   }
   return lines
 }
@@ -86,6 +108,20 @@ export function ScenePalette({
   askScreen = null,
 }: ScenePaletteProps) {
   const isOpen = useCommandPaletteStore((s) => s.isOpen)
+  const [searchParams] = useSearchParams()
+  const inScript = openSceneId !== null && readSceneLocation(searchParams).view === 'script'
+  // CTRL+J en Script ; dans le Graphe, sa barre le sert.
+  const [jumpOpen, setJumpOpen] = useState(false)
+  const openJump = useCallback(() => setJumpOpen(true), [])
+  const closeJump = useCallback(() => setJumpOpen(false), [])
+  useKeyboardShortcuts([
+    {
+      key: GRAPH_SHORTCUT_KEYS.jumpToNode,
+      handler: openJump,
+      description: 'Aller à une réplique',
+      enabled: inScript && !isOpen,
+    },
+  ])
   // L'état ouvert est commun à tous les écrans : un démontage sans fermeture (retour arrière)
   // la ferait surgir sur le suivant.
   useEffect(
@@ -94,14 +130,27 @@ export function ScenePalette({
     },
     [],
   )
-  return isOpen ? (
-    <ScenePaletteDialog
-      openSceneId={openSceneId}
-      commands={commands}
-      trailingCommands={trailingCommands}
-      askScreen={askScreen}
-    />
-  ) : null
+  return (
+    <>
+      {isOpen && (
+        <ScenePaletteDialog
+          openSceneId={openSceneId}
+          commands={commands}
+          trailingCommands={trailingCommands}
+          askScreen={askScreen}
+          inScript={inScript}
+          openScriptJump={openJump}
+        />
+      )}
+      {jumpOpen && inScript && <ScriptJumpWindow onClose={closeJump} onPick={(nodeId) => goToLine(nodeId, true)} />}
+    </>
+  )
+}
+
+interface ScenePaletteDialogProps extends Required<ScenePaletteProps> {
+  inScript: boolean
+  /** « Aller à une réplique » du Script : la commande du graphe montrerait le Graphe d'abord. */
+  openScriptJump: () => void
 }
 
 function ScenePaletteDialog({
@@ -109,7 +158,9 @@ function ScenePaletteDialog({
   commands,
   trailingCommands,
   askScreen,
-}: Required<ScenePaletteProps>) {
+  inScript,
+  openScriptJump,
+}: ScenePaletteDialogProps) {
   const navigate = useNavigate()
   const { openHelp } = useOpenHelp()
   const close = useCommandPaletteStore((s) => s.close)
@@ -153,11 +204,13 @@ function ScenePaletteDialog({
 
   const allCommands = useMemo(() => {
     const published = Object.values(sources).flat()
-    const jump = published.filter((c) => c.id === GRAPH_JUMP_PALETTE_ID)
+    const jump = published
+      .filter((c) => c.id === GRAPH_JUMP_PALETTE_ID)
+      .map((c) => (inScript ? { ...c, run: openScriptJump } : c))
     const rest = published.filter((c) => c.id !== GRAPH_JUMP_PALETTE_ID)
     const help: PaletteCommand = { id: 'nav.help', label: "Ouvrir l'aide", sub: 'Guides et recherche', run: () => openHelp() }
     return [...jump, ...commands, ...rest, ...trailingCommands, ...(guest ? [] : [help])]
-  }, [sources, commands, trailingCommands, openHelp, guest])
+  }, [sources, commands, trailingCommands, openHelp, guest, inScript, openScriptJump])
 
   // DEMANDER : compte, tiroir possible (hôte monté, hors téléphone).
   const askDrawerAllowed = useDrawerStore((s) => s.allowed.ask)
@@ -202,8 +255,7 @@ function ScenePaletteDialog({
           navigate(buildSceneHref(target.sceneId))
           break
         case 'line':
-          useGraphStore.getState().jumpToNode(target.nodeId)
-          useGraphViewStore.getState().requestRevealGraph()
+          goToLine(target.nodeId, inScript)
           break
         case 'fiche':
           navigate(fichesHref(target.category, target.id))
@@ -216,7 +268,7 @@ function ScenePaletteDialog({
           break
       }
     },
-    [close, navigate, restoreFocus, askScreen],
+    [close, navigate, restoreFocus, askScreen, inScript],
   )
 
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
@@ -500,7 +552,11 @@ function PaletteOption({ id, index, row, on, touch, onHover, onPick }: PaletteOp
         </span>
       )}
       <span style={{ flex: 'none', display: 'flex', alignItems: 'baseline', gap: 9, whiteSpace: 'nowrap' }}>
-        {row.sub && row.kind !== 'ask' && <span style={{ fontSize: '12px', color: redesignText.secondary }}>{row.sub}</span>}
+        {row.sub && row.kind !== 'ask' && (
+          <span style={{ fontSize: '12px', color: redesignText.secondary }}>
+            {row.subSegments ? <HighlightSegments segments={row.subSegments} /> : row.sub}
+          </span>
+        )}
         <span style={{ ...monoMeta, color: row.kind === 'command' ? redesignText.secondary : redesignText.muted }}>{row.meta}</span>
         {on && <span style={{ fontFamily: redesignFont.mono, fontSize: '10px', color: redesignAccent.text }}>↵</span>}
       </span>

@@ -48,3 +48,6 @@ export const cardActionButton = (touch: boolean): CSSProperties => ({
 })
 
 export const keyHint: CSSProperties = { ...monoText(10, '0.05em'), color: redesignText.label }
+
+/** Hauteur d'une consigne d'une ligne (`InstructionsField`), et de son libellé. */
+export const instructionsRowPx = (tall: boolean) => (tall ? SCENE_TOUCH_TARGET_PX : 30)

@@ -8,7 +8,7 @@
  * verrouillée par un trait s'ouvre quand on monte le trait dans le rail, se joue, et les deltas
  * de respect vont au PJ possédé de la fiche, quel que soit le locuteur (story 11.3) ; le trait survit à l'aller-retour Script, le document non.
  *
- * Lot C : P depuis le Script, « Jouer » de la barre du graphe et « Preview scénario » de
+ * Lot C : P depuis le Script, l'onglet JOUER et « Preview scénario » de
  * Qualités ▾ ouvrent la vue Jouer ; l'issue imposée aux tests à venir donne la branche Échec ;
  * J va à une réplique (plus court chemin), G l'ouvre dans le graphe ; à 375 px, ni rail ni
  * outils, choix au bas de l'écran de 44 px au moins. Le document ne bouge pas.
@@ -310,11 +310,11 @@ test.describe('Vue Jouer (story 20.24)', () => {
     await expect(page).toHaveURL(/vue=jouer/)
     await expect(page.getByTestId('play-view')).toBeVisible()
 
-    // « Jouer » de la barre du graphe, puis « Preview scénario » de Qualités ▾.
+    // Onglet JOUER depuis le graphe, puis « Preview scénario » de Qualités ▾.
     await page.keyboard.press('Alt+2')
     await expect(page).toHaveURL(/vue=graphe/)
     await expect(page.getByTestId('play-view')).toBeHidden()
-    await page.getByTestId('btn-scenario-playthrough').click()
+    await page.getByTestId('scene-view-bar').getByRole('button', { name: /^JOUER/ }).click()
     await expect(page).toHaveURL(/vue=jouer/)
     await expect(page.getByTestId('play-view')).toBeVisible()
     await page.keyboard.press('Alt+2')

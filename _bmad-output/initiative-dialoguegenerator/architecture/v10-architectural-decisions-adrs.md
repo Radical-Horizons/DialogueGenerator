@@ -478,6 +478,8 @@ async def select_context_auto(
 ### ADR-006: Autosave immédiat, zéro perte, seq + atomique (Graph Editor)
 
 > **État (2026-12-23)** : le journal local décrit ci-dessous (snapshot + file de mutations, écrit à chaque frappe) a été remplacé par la story 20.28 puis 20.27 lot B : une entrée par document, écrite par `buildSavePayload` au départ de chaque enregistrement et au plus 150 ms après une frappe non acquittée (`store/graphJournalWriter.ts`), relue à l'ouverture (`JournalRecoveryBanner`), effacée à l'acquittement.
+>
+> **Amendement (2026-12-30)** : la borne de 100 ms ne vaut plus pour l'envoi au serveur, qui faisait un PUT de la scène entière par lettre (66 en 12 s mesurés). La frappe part après 700 ms de pause, 3 s au plus en frappe continue, et aussitôt à la sortie du champ, au masquage ou à la fermeture de l'onglet et au changement de scène. Un geste (supprimer, relier, texte généré) part toujours après 50 ms. La garantie « zéro perte » est portée par le journal local, qui copie toute saisie en 150 ms au plus. L'écriture au store reste immédiate, à chaque frappe.
 
 **Context:**  
 Auto-save actuel : debounce 1,2 s, pas de journal local, écriture fichier directe. Risques : perte à la fermeture d’onglet/crash, fichier JSON tronqué si crash pendant write, requêtes réordonnées peuvent écraser un état plus récent. Contrainte UX : délai max 0,1 s acceptable, 1,2 s non.
@@ -501,7 +503,7 @@ Store = document (une seule source de vérité en mémoire). Pas de mode draft/s
 - Persistance fichier : écrire dans **file.tmp**, fsync, rename atomique **file.tmp** → **file.json**. Optionnel : **file.prev.json** (N-1) pour recovery.
 
 **Constraints:**
-- **DOIT** garantir délai perçu ≤ 0,1 s (micro-batch 100 ms max).
+- **DOIT** garantir délai perçu ≤ 0,1 s (micro-batch 100 ms max). *Amendé le 2026-12-30 : la frappe attend une pause avant de partir au serveur, voir l'état en tête.*
 - **DOIT** éviter perte à fermeture onglet/crash/navigation (journal IndexedDB).
 - **DOIT** éviter fichier tronqué (écriture atomique serveur).
 - **DOIT** éviter qu’un envoi ancien écrase un récent (seq / last_seq).

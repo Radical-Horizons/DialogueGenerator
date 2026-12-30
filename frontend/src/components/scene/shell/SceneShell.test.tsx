@@ -423,21 +423,24 @@ describe('SceneShell (story 20.5, lot A)', () => {
     expect(screen.getByTestId('graph-editor-stub')).toHaveAttribute('data-route', 'plis')
   })
 
-  it('ALT+2 tire hors d’un champ, jamais depuis un champ ; ALT+3 ouvre la vue Jouer', async () => {
+  it('ALT+2 et ALT+3 changent de vue, depuis un champ aussi, mais pas sous une fenêtre ouverte', async () => {
     renderShell('/scene?scene=forgeron&vue=graphe')
     await screen.findByTestId('graph-editor-stub')
 
-    // Hors champ, le raccourci de la vue Graphe est pris (événement consommé).
+    // Le raccourci de la vue Graphe est pris (événement consommé).
     expect(fireEvent.keyDown(window, { key: 'é', code: 'Digit2', altKey: true })).toBe(false)
 
-    const field = document.createElement('textarea')
-    document.body.appendChild(field)
+    const host = document.createElement('div')
+    const field = host.appendChild(document.createElement('textarea'))
+    document.body.appendChild(host)
     field.focus()
-    expect(fireEvent.keyDown(field, { key: 'é', code: 'Digit2', altKey: true })).toBe(true)
-    field.remove()
+    host.setAttribute('aria-modal', 'true')
+    expect(fireEvent.keyDown(field, { key: '"', code: 'Digit3', altKey: true })).toBe(true)
+    host.removeAttribute('aria-modal')
 
     // Story 20.24 : ALT+3 ouvre la vue Jouer, la partie à l'ouverture.
-    expect(fireEvent.keyDown(window, { key: '"', code: 'Digit3', altKey: true })).toBe(false)
+    expect(fireEvent.keyDown(field, { key: '"', code: 'Digit3', altKey: true })).toBe(false)
+    host.remove()
     await waitFor(() => expect(location()).toBe('/scene?scene=forgeron&vue=jouer'))
     expect(screen.getByRole('button', { name: 'JOUER' })).toHaveAttribute('aria-current', 'page')
   })

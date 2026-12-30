@@ -44,6 +44,7 @@ function params(overrides: Partial<GraphToolbarMenuItemsParams> = {}): GraphTool
     setShowContextDroppingPanel: setter(),
     handleToggleSchemaValidation: vi.fn(),
     setShowCostBreakdown: setter(),
+    foldQuality: false,
     ...overrides,
   }
 }

@@ -1,9 +1,11 @@
 /**
  * Gestes de l'auteur sur les options d'une réplique : variante, Réessayer, Régénérer, changer
- * d'option, garder, retirer. L'option affichée est le contenu du nœud ; les autres sont des
+ * d'option, garder, rejeter. Une réplique rejetée garde ses options ici : « Annuler » et CTRL+Z la
+ * rendent entière. L'option affichée est le contenu du nœud ; les autres sont des
  * instantanés hors du document. Changer d'option recopie d'abord le nœud dans l'option quittée
  * (retouches et liens gardés), puis écrit l'autre sans étape d'annulation.
  */
+import { showCancelToast } from '../../hooks/useNodeRemovalToast'
 import { postOptionKept } from '../../api/llmUsage'
 import { MAX_REPLY_OPTIONS } from '../../utils/editJournalModel'
 import { GRAPH_DEFAULT_REPLY_INSTRUCTION } from '../../utils/sceneSheet'
@@ -11,6 +13,7 @@ import { announce } from '../announcerStore'
 import { useDetachWarningStore } from '../detachWarningStore'
 import { useEditJournalStore } from '../editJournalStore'
 import { useGraphStore } from '../graphStore'
+import { keepDisplacedOptions } from '../receivedTexts'
 import type { GraphState } from '../types/graphState'
 import { openDialogueId } from '../utils/dialogueOrigin'
 import type { Jobs } from './jobs'
@@ -27,7 +30,7 @@ import {
   type ReplyOptions,
 } from './model'
 import type { ReplyOptionsModule } from './replyOptions'
-import { dropKey, patchReply, withShownOption, type SlotStore, type WriteSlotActions } from './state'
+import { dropKey, patchGeneration, patchReply, withShownOption, type SlotStore, type WriteSlotActions } from './state'
 import { lastInstructionsOf, linkedContinuations, nodeContentOf, restorableContent, sourceOfNode } from './targets'
 
 /** Réplique du dialogue ouvert, et ses options avec le nœud recopié dans celle qui est affichée. */
@@ -137,6 +140,29 @@ export function createOptionGestures(store: SlotStore, received: ReplyOptionsMod
     if (keys) patchReply(store, keys.gk, { folded })
   }
 
+  /** « Annuler » : l'option rejetée revient à son rang, affichée. Les autres ont pu changer depuis. */
+  const restoreOption = (gk: string, option: ReplyOption, rank: number, retryRunId: number | null): void => {
+    const reply = store.getState().replies[gk]
+    const opened = reply ? openReply(reply.nodeId) : null
+    if (!reply || opened?.gk !== gk) return
+    if (reply.options.length >= MAX_REPLY_OPTIONS) {
+      keepDisplacedOptions(reply.dialogueId, [{ nodeId: reply.nodeId, speaker: reply.source.speaker, option }])
+      return
+    }
+    const options = [...opened.options]
+    options.splice(rank, 0, option)
+    showIndex({ ...opened, options }, rank)
+    announceOption(rank, options.length)
+    // Un Réessayer encore en cours retrouve l'option qu'il remplace.
+    const vk = variantKey(reply.dialogueId, reply.nodeId)
+    const generation = store.getState().generations[vk]
+    if (!generation) return
+    const { runId, replaceIndex } = generation
+    if (replaceIndex === null ? runId === retryRunId : replaceIndex >= rank) {
+      patchGeneration(store, vk, runId, { replaceIndex: replaceIndex === null ? rank : replaceIndex + 1 })
+    }
+  }
+
   const forgetReply = (nodeId: string): void => {
     const keys = keysOf(nodeId)
     if (!keys) return
@@ -240,12 +266,13 @@ export function createOptionGestures(store: SlotStore, received: ReplyOptionsMod
         showIndex({ ...opened, options }, next)
         announceOption(next, options.length)
         // Réessayer en cours : sa cible suit le retrait (retirée → ajout, après → un rang plus tôt).
-        store.setState((state) => {
-          const generation = state.generations[keys.vk]
-          if (!generation || generation.replaceIndex === null || generation.replaceIndex < removed) return state
-          const replaceIndex = generation.replaceIndex === removed ? null : generation.replaceIndex - 1
-          return { generations: { ...state.generations, [keys.vk]: { ...generation, replaceIndex } } }
-        })
+        const retry = store.getState().generations[keys.vk]
+        const replaced = retry?.replaceIndex ?? null
+        if (retry && replaced !== null && replaced >= removed) {
+          patchGeneration(store, keys.vk, retry.runId, { replaceIndex: replaced === removed ? null : replaced - 1 })
+        }
+        const retryRunId = replaced === removed ? retry.runId : null
+        showCancelToast('Option rejetée', () => restoreOption(keys.gk, opened.options[removed], removed, retryRunId))
         return
       }
       const graph = useGraphStore.getState()
@@ -253,18 +280,19 @@ export function createOptionGestures(store: SlotStore, received: ReplyOptionsMod
       if (keys) {
         jobs.discard(keys.vk)
         dropKey(store, 'instructions', keys.vk)
-        dropKey(store, 'replies', keys.gk)
-        // Réplique déjà validée : elle reste ; seule la teinte posée par une variante s'en va.
-        if (pending || !opened?.options[opened.reply.shown]?.seed) dropKey(store, 'generated', keys.gk)
       }
-      if (pending) await graph.rejectNode(nodeId)
+      if (pending) return graph.rejectNode(nodeId)
+      if (!keys) return
+      dropKey(store, 'replies', keys.gk)
+      // Réplique déjà validée : elle reste ; seule la teinte posée par une variante s'en va.
+      if (!opened?.options[opened.reply.shown]?.seed) dropKey(store, 'generated', keys.gk)
     },
 
     rejectReply: async (nodeId) => {
       const keys = keysOf(nodeId)
       if (keys) {
         jobs.discard(keys.vk)
-        forgetReply(nodeId)
+        dropKey(store, 'instructions', keys.vk)
       }
       await useGraphStore.getState().rejectNode(nodeId)
     },

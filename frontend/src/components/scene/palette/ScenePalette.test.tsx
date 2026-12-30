@@ -12,6 +12,8 @@ import * as gddFichesAPI from '../../../api/gddFiches'
 import { useAuthStore } from '../../../store/authStore'
 import { useCommandPaletteStore, type PaletteCommand } from '../../../store/commandPaletteStore'
 import { useGraphStore } from '../../../store/graphStore'
+import { useGraphViewStore } from '../../../store/graphViewStore'
+import { useScriptPathStore } from '../../../store/scriptPathStore'
 import type { UnityDialogueListResponse, UnityDialogueMetadata } from '../../../types/api'
 import type { GddFichesSearchResponse } from '../../../types/gddFiches'
 import { GENERAL_SHORTCUTS } from '../../../utils/generalShortcuts'
@@ -37,11 +39,11 @@ const SCENES = [
   scene('cicatrices.json', 'Les Cicatrices du col', 4, '2026-10-01T09:00:00'),
 ]
 
-const dialogueNode = (id: string, line: string, title = ''): Node => ({
+const dialogueNode = (id: string, line: string, title = '', responses: string[] = []): Node => ({
   id,
   type: 'dialogueNode',
   position: { x: 0, y: 0 },
-  data: { id, line, title, speaker: 'Grish' },
+  data: { id, line, title, speaker: 'Grish', choices: responses.map((text) => ({ text })) },
 })
 
 const NODES: Node[] = [
@@ -82,11 +84,11 @@ function LocationProbe() {
   return <output data-testid="location">{`${location.pathname}${location.search}`}</output>
 }
 
-function renderPalette(openSceneId: string | null = 'forgeron', trailingCommands?: PaletteCommand[]) {
+function renderPalette(openSceneId: string | null = 'forgeron', trailingCommands?: PaletteCommand[], view = 'graphe') {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   return render(
     <QueryClientProvider client={client}>
-      <MemoryRouter initialEntries={['/scene?scene=forgeron&vue=graphe']}>
+      <MemoryRouter initialEntries={[`/scene?scene=forgeron&vue=${view}`]}>
         <button type="button">avant</button>
         <ScenePalette openSceneId={openSceneId} commands={openSceneId ? COMMANDS : []} trailingCommands={trailingCommands} />
         <LocationProbe />
@@ -178,6 +180,81 @@ describe('ScenePalette (story 20.25, lot C)', () => {
     expect(gddFichesAPI.searchGddFiches).toHaveBeenCalledTimes(1)
     expect(vi.mocked(gddFichesAPI.searchGddFiches).mock.calls[0].slice(0, 2)).toEqual(['cicat', 3])
     expect(screen.getByTestId('scene-palette-total')).toHaveTextContent('7 RÉSULTATS · 5 COMMANDES')
+  })
+
+  it('une réplique se trouve aussi par une de ses réponses et par son titre, une rangée chacune', () => {
+    useGraphStore.setState({
+      nodes: [
+        dialogueNode('START', 'Montrez-moi la pièce.', 'Ouverture', ['Devinez.', 'Voici la lame.', 'La lame ?']),
+        dialogueNode('node-b', 'Belle pièce.', 'La lame'),
+        dialogueNode('node-c', 'Non.'),
+      ],
+    })
+    renderPalette()
+    openWithFocusOn('avant')
+    type('lame')
+
+    const rows = within(group('RÉPLIQUES DE CETTE SCÈNE')).getAllByRole('option')
+    expect(rows.map((o) => o.textContent)).toEqual([
+      'Voici la lame.Ouverture · réponse 02START↵',
+      'Belle pièce.La lameDE-B',
+    ])
+    expect(rows.map((o) => o.querySelector('mark')?.textContent)).toEqual(['lame', 'lame'])
+    // Le locuteur n'est pas cherché : il est sur toutes ses répliques.
+    type('grish')
+    expect(groupLabels()).not.toContain('RÉPLIQUES DE CETTE SCÈNE')
+  })
+
+  describe('en vue Script', () => {
+    const lineOf = (id: string, line: string, targetNode?: string) => ({
+      id,
+      line,
+      title: id,
+      speaker: 'Grish',
+      choices: targetNode ? [{ choiceId: `c-${id}`, text: 'Suite', targetNode }] : [],
+    })
+    beforeEach(async () => {
+      await import('./ScriptJumpWindow')
+      useGraphStore.setState({
+        documentId: 'forgeron',
+        document: { nodes: [lineOf('START', 'Entrez.', 'lue'), lineOf('lue', 'Sur le chemin.'), lineOf('hors', 'Hors du chemin.')] },
+        nodes: [dialogueNode('START', 'Entrez.', 'Ouverture'), dialogueNode('lue', 'Sur le chemin.', 'Lue'), dialogueNode('hors', 'Hors du chemin.', 'Hors')],
+      } as never)
+      useScriptPathStore.setState({ scrollRequest: null })
+    })
+    const reveals = () => useGraphViewStore.getState().revealGraphRequests
+
+    it('une réplique du chemin lu : le Script y défile et reste ; une autre ouvre le Graphe', () => {
+      renderPalette('forgeron', undefined, 'script')
+      const before = reveals()
+      openWithFocusOn('avant')
+      type('sur le chemin')
+      fireEvent.click(screen.getByText('Sur le chemin'))
+      expect(useScriptPathStore.getState().scrollRequest?.nodeId).toBe('lue')
+      expect(reveals()).toBe(before)
+
+      openWithFocusOn('avant')
+      type('hors du')
+      fireEvent.click(screen.getByText('Hors du'))
+      expect(reveals()).toBe(before + 1)
+      expect(useGraphStore.getState().selectedNodeId).toBe('hors')
+    })
+
+    it.each(['CTRL+J', 'la commande « Aller à une réplique »'])('%s ouvre la fenêtre sans quitter le Script', async (how) => {
+      renderPalette('forgeron', undefined, 'script')
+      const before = reveals()
+      if (how === 'CTRL+J') fireEvent.keyDown(window, { key: 'j', ctrlKey: true })
+      else {
+        openWithFocusOn('avant')
+        fireEvent.click(screen.getByText('Aller à une réplique'))
+      }
+      expect(run.jump).not.toHaveBeenCalled()
+      fireEvent.change(await screen.findByLabelText('ID ou nom du nœud'), { target: { value: 'lue' } })
+      fireEvent.click(await screen.findByRole('option', { name: /lue/i }))
+      expect(useScriptPathStore.getState().scrollRequest?.nodeId).toBe('lue')
+      expect(reveals()).toBe(before)
+      expect(screen.queryByLabelText('ID ou nom du nœud')).toBeNull()
+    })
   })
 
   it('recherche GDD en échec : pas de groupe FICHES, le reste marche', async () => {

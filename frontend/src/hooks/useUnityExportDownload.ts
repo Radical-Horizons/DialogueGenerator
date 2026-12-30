@@ -1,19 +1,22 @@
 /**
- * Dernier export prêt à télécharger, montré par le bandeau de l'éditeur (Story 5.4 / FR52).
+ * Fichier d'export Unity : téléchargé dès que le rendu est conforme, puis gardé par le bandeau de
+ * l'éditeur pour le télécharger à nouveau (Story 5.4 / FR52).
  */
 import { useCallback, useState } from 'react'
 import { downloadUnityExport } from '../utils/unityExportFile'
-import { loadDownloadExportOptions } from '../utils/downloadExportOptions'
+import { loadDownloadExportOptions, resolveDownloadExportFilename } from '../utils/downloadExportOptions'
 
 export interface LastExportDownload {
   jsonContent: string
+  /** Nom du fichier téléchargé, stratégie de nommage appliquée. */
   filename: string
 }
 
 export interface UseUnityExportDownloadResult {
   lastExportDownload: LastExportDownload | null
   isDownloading: boolean
-  registerSuccessfulExport: (jsonContent: string, filename: string) => void
+  /** Télécharge le fichier, puis le garde pour le bandeau ; rend le nom du fichier parti. */
+  deliverExport: (jsonContent: string, filename: string) => Promise<string>
   dismissDownload: () => void
   handleDownloadLastExport: () => void
 }
@@ -23,34 +26,42 @@ export function useUnityExportDownload(): UseUnityExportDownloadResult {
   const [lastExportDownload, setLastExportDownload] = useState<LastExportDownload | null>(null)
   const [isDownloading, setIsDownloading] = useState(false)
 
-  const registerSuccessfulExport = useCallback((jsonContent: string, filename: string) => {
-    setLastExportDownload({ jsonContent, filename })
-  }, [])
+  const download = useCallback(
+    ({ jsonContent, filename }: LastExportDownload) =>
+      downloadUnityExport(jsonContent, filename, {
+        onDownloadStart: () => setIsDownloading(true),
+        onDownloadEnd: () => setIsDownloading(false),
+      }),
+    [],
+  )
+
+  const deliverExport = useCallback(
+    async (jsonContent: string, sourceFilename: string) => {
+      const filename = resolveDownloadExportFilename({
+        strategy: loadDownloadExportOptions().filenameStrategy,
+        sourceFilename,
+        jsonContent,
+      })
+      const file = { jsonContent, filename }
+      await download(file)
+      setLastExportDownload(file)
+      return filename
+    },
+    [download],
+  )
 
   const dismissDownload = useCallback(() => {
     setLastExportDownload(null)
   }, [])
 
   const handleDownloadLastExport = useCallback(() => {
-    if (!lastExportDownload) {
-      return
-    }
-    const { filenameStrategy } = loadDownloadExportOptions()
-    void downloadUnityExport(
-      lastExportDownload.jsonContent,
-      lastExportDownload.filename,
-      {
-        onDownloadStart: () => setIsDownloading(true),
-        onDownloadEnd: () => setIsDownloading(false),
-      },
-      filenameStrategy,
-    )
-  }, [lastExportDownload])
+    if (lastExportDownload) void download(lastExportDownload)
+  }, [lastExportDownload, download])
 
   return {
     lastExportDownload,
     isDownloading,
-    registerSuccessfulExport,
+    deliverExport,
     dismissDownload,
     handleDownloadLastExport,
   }

@@ -79,6 +79,10 @@ export interface GraphToolbarMenuItemsParams
   onRenameMechanic?: () => void
   /** Tiroir « Versions de la scène » (story 10.5) ; absent au téléphone. */
   onSceneVersions?: () => void
+  /** Outils que la barre de vue n'a pas la place de montrer : ils finissent le menu Actions ▾. */
+  foldQuality: boolean
+  /** Ouvre ou ferme la recherche ; absent quand la barre a son bouton. */
+  foldedSearch?: () => void
 }
 
 export function useGraphToolbarMenuItems(params: GraphToolbarMenuItemsParams) {
@@ -90,7 +94,10 @@ export function useGraphToolbarMenuItems(params: GraphToolbarMenuItemsParams) {
 
   return {
     renderActionsMenuItems: () => (
-      <GraphMenuItems items={actions} closeMenu={() => params.setShowActionsDropdown(false)} />
+      <GraphMenuItems
+        items={[...actions, ...foldedTools(params)]}
+        closeMenu={() => params.setShowActionsDropdown(false)}
+      />
     ),
     renderQualityMenuItems: () => (
       <GraphMenuItems
@@ -99,6 +106,13 @@ export function useGraphToolbarMenuItems(params: GraphToolbarMenuItemsParams) {
       />
     ),
   }
+}
+
+function foldedTools(p: GraphToolbarMenuItemsParams): GraphMenuItem[] {
+  const search: GraphMenuItem[] = p.foldedSearch
+    ? [{ id: 'search', label: 'Rechercher', testId: 'btn-search-graph', disabledReason: p.hasActiveDialogue ? null : NO_SCENE_REASON, run: p.foldedSearch }]
+    : []
+  return p.foldQuality ? [...search, ...qualityTools(p)] : search
 }
 
 function paletteCommands(actions: readonly SceneAction[]): PaletteCommand[] {
@@ -253,7 +267,7 @@ function sceneActions(p: GraphToolbarMenuItemsParams): SceneAction[] {
 }
 
 function qualityTools(p: GraphToolbarMenuItemsParams): GraphMenuItem[] {
-  const disabledReason = p.hasActiveDialogue ? null : NO_SCENE_REASON
+  const disabledReason = p.hasActiveDialogue ? (p.phone ? PHONE_REASON : null) : NO_SCENE_REASON
   return [
     {
       id: 'quality-llm',

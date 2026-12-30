@@ -141,7 +141,7 @@ describe('GraphEditor autosave (ADR-006)', () => {
       useGraphStore.setState({ hasUnsavedChanges: true })
     })
 
-    // Effet autosave : setTimeout ~50 ms (ADR-006).
+    // Hors frappe, l'autosave part après 50 ms (ADR-006).
     await act(async () => {
       await vi.advanceTimersByTimeAsync(250)
     })

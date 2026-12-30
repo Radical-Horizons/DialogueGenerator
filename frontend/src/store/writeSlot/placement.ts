@@ -301,6 +301,11 @@ export function createPlacement(store: SlotStore, runtime: SlotRuntime, options:
     return { outcome: 'applied', nodeId }
   }
 
+  /** Demandée depuis son emplacement ou ses options (jamais par un lot) : la réplique peut prendre le focus. */
+  const markArrived = ({ dialogueId }: WriteSlotGeneration, nodeId: string | null): void => {
+    if (nodeId) store.setState({ arrivedReply: { key: generatedKey(dialogueId, nodeId), at: Date.now() } })
+  }
+
   /** Un texte que sa pose fait échouer va aux sans place, il ne disparaît pas avec l'erreur. */
   const notPlaced = (error: unknown): Placed => {
     console.error('Résultat de la génération non posé :', error)
@@ -310,7 +315,8 @@ export function createPlacement(store: SlotStore, runtime: SlotRuntime, options:
   /** Fin d'un job : posé, sans place, ou en attente si sa scène est fermée ou rechargée. */
   const receiveResult = async (key: string, finished: FinishedGeneration, origin: DialogueOrigin): Promise<void> => {
     const { runId, draft, result } = finished
-    const { outcome } = await placeResult(key, finished, origin).catch(notPlaced)
+    const { outcome, nodeId } = await placeResult(key, finished, origin).catch(notPlaced)
+    if (outcome === 'applied') markArrived(finished, nodeId)
     // Posé, ou retiré par l'auteur pendant la pose.
     if (outcome === 'applied' || !generationOf(store, key, runId)) return
     if (outcome !== 'closed') return unplace(key, finished, outcome)
@@ -332,7 +338,10 @@ export function createPlacement(store: SlotStore, runtime: SlotRuntime, options:
     } finally {
       runtime.placing.delete(key)
     }
-    if (placed.outcome === 'applied') return placed.nodeId
+    if (placed.outcome === 'applied') {
+      markArrived(generation, placed.nodeId)
+      return placed.nodeId
+    }
     if (placed.outcome !== 'closed') unplace(key, generation, placed.outcome)
     return null
   }

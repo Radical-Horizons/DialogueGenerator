@@ -12,6 +12,7 @@ import { remSize } from '../../theme/uiTypography'
 import { StyledSelect } from '../shared/StyledSelect'
 import { redesignShadow } from '../../theme/redesignTokens'
 import { layer } from '../../theme/layers'
+import { GRAPH_SELECTION_ROW_PX } from './graphToolbarConstants'
 
 const SEARCH_DEBOUNCE_MS = 200
 
@@ -23,6 +24,7 @@ export interface GraphSearchBarProps {
 export function GraphSearchBar({ onClose }: GraphSearchBarProps) {
   const searchNodes = useGraphStore((s) => s.searchNodes)
   const setHighlightedNodes = useGraphStore((s) => s.setHighlightedNodes)
+  const selectionRowShown = useGraphStore((s) => s.selectedNodeIds.length > 1)
   const speakers = useGraphStore(useShallow((s) => s.getUniqueSpeakers()))
 
   const [query, setQuery] = useState('')
@@ -111,7 +113,7 @@ export function GraphSearchBar({ onClose }: GraphSearchBarProps) {
       role="search"
       style={{
         position: 'absolute',
-        top: 8,
+        top: selectionRowShown ? GRAPH_SELECTION_ROW_PX + 9 : 9,
         left: 12,
         right: 12,
         zIndex: layer.canvasControl,
