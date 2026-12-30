@@ -32,7 +32,7 @@ export function UserManagementPanel() {
         </div>
       )}
 
-      {budgetsFailed && <p role="status">Les quotas des comptes n’ont pas pu être lus. Rechargez la page.</p>}
+      {budgetsFailed && <p role="status">Quotas des comptes illisibles. Recharger la page.</p>}
 
       {isLoading ? (
         <p role="status">Chargement des utilisateurs…</p>

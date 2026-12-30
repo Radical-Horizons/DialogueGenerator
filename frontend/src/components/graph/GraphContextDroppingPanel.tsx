@@ -1,5 +1,5 @@
 /**
- * Panneau « Context dropping » : absence ou usage trop indirect du contexte GDD (FR44 / 4.10).
+ * Panneau « Fiches non utilisées » : absence ou usage trop indirect du contexte GDD (FR44 / 4.10).
  */
 import { useCallback, useMemo, useState } from 'react'
 import { useGraphStore } from '../../store/graphStore'
@@ -71,7 +71,7 @@ export function GraphContextDroppingPanel({ onClose }: GraphContextDroppingPanel
 
   return (
     <GraphToolFloatingShell
-      title={<strong id="context-dropping-title">Contexte tronqué</strong>}
+      title={<strong id="context-dropping-title">Fiches non utilisées</strong>}
       onClose={onClose}
       dataTestId="graph-context-dropping-panel"
       storageKey="context-dropping"
@@ -84,7 +84,7 @@ export function GraphContextDroppingPanel({ onClose }: GraphContextDroppingPanel
           type="button"
           data-testid="graph-context-dropping-settings"
           onClick={() => setShowRulesEditor((v) => !v)}
-          title="Configurer les règles anti-context-dropping"
+          title="Régler les règles des fiches non utilisées"
           style={{
             border: `1px solid ${theme.border.primary}`,
             borderRadius: 6,
@@ -115,13 +115,11 @@ export function GraphContextDroppingPanel({ onClose }: GraphContextDroppingPanel
           backgroundColor: theme.background.tertiary,
         }}
       >
-        <p style={{ fontWeight: 600, fontSize: '0.82rem', margin: '0 0 0.35rem' }}>Entrant analysé</p>
+        <p style={{ fontWeight: 600, fontSize: '0.82rem', margin: '0 0 0.35rem' }}>Fiches comparées</p>
         <p style={{ fontSize: '0.74rem', color: theme.text.secondary, margin: '0 0 0.45rem' }}>
-          Comparaison entre <strong>vos sélections dans le sélecteur de contexte</strong> (comme pour la
-          génération) et le texte des <strong>lignes</strong> plus les <strong>libellés de choix</strong>{' '}
-          des nœuds dialogue. Les locuteurs, titres de nœuds et alias non écrits dans ces champs ne comptent
-          pas. Tout nom encore coché alors qu&apos;il ne participe pas à cette scène peut produire une
-          alerte.
+          Compare les <strong>fiches sélectionnées pour la génération</strong> au texte des{' '}
+          <strong>répliques</strong> et des <strong>réponses</strong> (ni les locuteurs, ni les titres, ni
+          les alias). Une fiche sélectionnée sans rapport avec la scène peut être signalée.
         </p>
         <ul
           style={{
@@ -146,7 +144,7 @@ export function GraphContextDroppingPanel({ onClose }: GraphContextDroppingPanel
           className="dg-btn-primary"
           style={{ padding: '0.5rem 1rem', borderRadius: 6, marginBottom: '0.75rem' }}
         >
-          {loading ? 'Analyse…' : 'Détecter context dropping'}
+          {loading ? 'Recherche…' : 'Chercher'}
         </button>
       </InactiveAction>
 

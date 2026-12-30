@@ -7,7 +7,7 @@
  * - AC#3: Reject supprime le nœud et affiche toast
  * - AC#5: Session recovery pour nœuds pending
  *
- * Le nœud pending vient de l'emplacement à écrire (Actions ▾ › « Générer nœud », CTRL+↵) : le job
+ * Le nœud pending vient de l'emplacement à écrire (Actions ▾ › « Générer une réplique », CTRL+↵) : le job
  * diffusé est simulé (`helpers/writeSlotJob.ts`), aucun appel LLM ne part.
  */
 import { test, expect, type APIRequestContext, type Page } from '@playwright/test'
@@ -91,12 +91,12 @@ test.describe('Graph Node Accept/Reject (Story 1.4)', () => {
     await expect(page.locator('.react-flow__node').first()).toBeVisible({ timeout: E2E_MS.graphFlow })
   }
 
-  /** Actions ▾ › « Générer nœud » sur START, CTRL+↵ dans l'emplacement : un nœud pending arrive. */
+  /** Actions ▾ › « Générer une réplique » sur START, CTRL+↵ dans l'emplacement : un nœud pending arrive. */
   const generatePendingNode = async (page: Page) => {
     const card = await showCardAtFullZoom(page, 'START')
     await card.getByTestId('text-card-header').click()
     await page.getByTestId('btn-actions-dropdown').click()
-    await page.getByRole('menuitem', { name: /Générer nœud/i }).click()
+    await page.getByRole('menuitem', { name: /Générer une réplique/i }).click()
     const slot = card.getByTestId('card-write-slot')
     await expect(slot).toBeVisible({ timeout: E2E_MS.control })
     await slot.getByTestId('write-slot-instructions').fill('Réponds brièvement pour ce test E2E.')

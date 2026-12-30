@@ -188,7 +188,7 @@ export function GenerationOptionsColumns({
 
         {row('choices', 'RÉPONSES', (diag) =>
           diag.choices.length === 0 ? (
-            <span style={{ fontSize: '12.5px', color: redesignText.label }}>Aucune réponse : le dialogue se termine ici.</span>
+            <span style={{ fontSize: '12.5px', color: redesignText.label }}>Aucune réponse : la scène se termine ici.</span>
           ) : (
             <span style={{ display: 'flex', flexDirection: 'column', gap: 7 }}>
               {diag.choices.map((choice) => (

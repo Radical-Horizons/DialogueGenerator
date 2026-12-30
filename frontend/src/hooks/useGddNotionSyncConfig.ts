@@ -73,7 +73,7 @@ export function useGddNotionSyncConfig(phase: string): UseGddNotionSyncConfigSta
     } catch (e) {
       setConfig(null)
       setConfigLoadError(
-        getErrorMessage(e, 'Impossible de charger la configuration Notion sync'),
+        getErrorMessage(e, 'Impossible de charger les réglages de synchronisation Notion'),
       )
     }
   }, [])
@@ -111,9 +111,9 @@ export function useGddNotionSyncConfig(phase: string): UseGddNotionSyncConfigSta
         const r = await putGddNotionSyncConfig({ included_categories: payload })
         setConfig(r.config)
         setIncludedDbFiles(deriveIncludedDbFilesFromConfig(r.config))
-        setSaveMessage('Périmètre des bases enregistré.')
+        setSaveMessage('Bases cochées enregistrées.')
       } catch (e) {
-        const text = getErrorMessage(e, 'Échec enregistrement du périmètre')
+        const text = getErrorMessage(e, 'Échec de l’enregistrement des bases cochées')
         setSaveError(text)
       } finally {
         setPerimeterSaving(false)
@@ -144,7 +144,7 @@ export function useGddNotionSyncConfig(phase: string): UseGddNotionSyncConfigSta
       setConfig(r.config)
       setIncludedDbFiles(deriveIncludedDbFilesFromConfig(r.config))
       setTokenInput('')
-      setSaveMessage('Réglages sauvegardés sur le serveur.')
+      setSaveMessage('Réglages enregistrés.')
     } catch (e) {
       const text = getErrorMessage(e, 'Échec de l’enregistrement')
       setSaveError(text)

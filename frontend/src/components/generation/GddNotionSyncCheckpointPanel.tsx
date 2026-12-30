@@ -5,6 +5,7 @@ import type { UseGddNotionSyncRunState } from '../../hooks/useGddNotionSyncRun'
 import { theme } from '../../theme'
 import { getErrorMessage } from '../../types/errors'
 import { InactiveAction } from '../shared/InactiveAction'
+import { GddNotionSyncDetails } from './GddNotionSyncDetails'
 import { buttonStyle } from './gddNotionSyncStyles'
 
 export function GddNotionSyncCheckpointPanel({
@@ -56,7 +57,7 @@ export function GddNotionSyncCheckpointPanel({
           letterSpacing: '0.06em',
         }}
       >
-        État reprise (sync complète)
+        Reprise d’une synchronisation complète
       </p>
       {checkpointBannerError ? (
         <p style={{ margin: '0 0 0.5rem 0', color: theme.state.error.color, fontSize: '0.88rem' }}>
@@ -68,11 +69,10 @@ export function GddNotionSyncCheckpointPanel({
         </p>
       )}
       {checkpoint && checkpoint.orphan_staging_runs > 0 ? (
-        <p style={{ margin: '0 0 0.5rem 0', color: theme.text.secondary, fontSize: '0.8rem' }}>
-          Dossiers sous <code style={{ fontSize: '0.85em' }}>.staging/</code> :{' '}
-          {checkpoint.orphan_staging_runs} — au plus un run incomplet est conservé ; le serveur supprime
-          les orphelins à l’abandon ou au démarrage d’une nouvelle sync complète.
-        </p>
+        <GddNotionSyncDetails>
+          Copies en attente dans <code>.staging/</code> : {checkpoint.orphan_staging_runs} (une seule sert à la reprise ;
+          les autres sont supprimées à l’abandon ou à la prochaine synchronisation complète).
+        </GddNotionSyncDetails>
       ) : null}
       {!checkpointBannerError && checkpoint?.resumable && !busy ? (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '0.65rem' }}>
@@ -93,11 +93,11 @@ export function GddNotionSyncCheckpointPanel({
                   fontWeight: 600,
                 }}
               >
-                Miroir prêt mais non appliqué (erreurs Notion sur certaines bases)
+                Copie en attente, non appliquée au GDD local (erreurs Notion sur certaines bases)
               </p>
               <p style={{ margin: '0 0 0.45rem 0', color: theme.text.secondary, fontSize: '0.82rem' }}>
-                Vous pouvez appliquer le contenu déjà récupéré : les bases absentes du staging restent
-                inchangées sur disque. Ou reprendre pour retenter les appels Notion.
+                Appliquer : les bases en erreur gardent leurs fiches actuelles. Reprendre : nouvel essai de lecture de
+                Notion.
               </p>
               {partialErrors.length ? (
                 <ul
@@ -125,7 +125,7 @@ export function GddNotionSyncCheckpointPanel({
                     onClick={() => runGddSync(true, { applyStagingDespiteErrors: true })}
                     style={buttonStyle(syncDisabled)}
                   >
-                    Appliquer le miroir malgré tout
+                    Appliquer malgré les erreurs
                   </button>
                 </InactiveAction>
               </div>
@@ -139,7 +139,7 @@ export function GddNotionSyncCheckpointPanel({
                 onClick={() => runGddSync(true, { resume: true })}
                 style={buttonStyle(syncDisabled)}
               >
-                Reprendre la sync
+                Reprendre la synchronisation
               </button>
             </InactiveAction>
             <InactiveAction reason={syncReason}>
@@ -155,10 +155,10 @@ export function GddNotionSyncCheckpointPanel({
             <button
               type="button"
               disabled={busy}
-              onClick={() => void dropCheckpoint('Abandon du checkpoint impossible')}
+              onClick={() => void dropCheckpoint('Abandon impossible')}
               style={buttonStyle(busy)}
             >
-              Abandonner (checkpoint + staging)
+              Abandonner cette synchronisation
             </button>
           </div>
         </div>
@@ -182,10 +182,10 @@ export function GddNotionSyncCheckpointPanel({
           <button
             type="button"
             disabled={busy}
-            onClick={() => void dropCheckpoint('Nettoyage impossible')}
+            onClick={() => void dropCheckpoint('Suppression impossible')}
             style={buttonStyle(busy)}
           >
-            Nettoyer checkpoint / staging
+            Supprimer la synchronisation interrompue
           </button>
         </div>
       ) : null}
@@ -199,10 +199,10 @@ export function GddNotionSyncCheckpointPanel({
           <button
             type="button"
             disabled={busy}
-            onClick={() => void dropCheckpoint('Nettoyage impossible')}
+            onClick={() => void dropCheckpoint('Suppression impossible')}
             style={buttonStyle(busy)}
           >
-            Supprimer les dossiers .staging orphelins
+            Supprimer les copies en attente
           </button>
         </div>
       ) : null}

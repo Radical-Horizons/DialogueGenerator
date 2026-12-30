@@ -1,5 +1,5 @@
 /**
- * État du panneau « Validation schéma Unity » (FR48, FR51), le même dans l'éditeur et à l'Accueil.
+ * État du panneau « Vérifier l'export Unity » (FR48, FR51), le même dans l'éditeur et à l'Accueil.
  * Un verdict (conforme, ou ses erreurs) et une panne sont deux états : une panne ne compte aucune erreur.
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'

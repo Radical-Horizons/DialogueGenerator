@@ -116,7 +116,7 @@ export const GraphEditor = memo(function GraphEditor({
   const graphReady = hasActiveDialogue && !isLoading
   const canEditGraph = graphReady && !isGuest
 
-  // P et « Preview scénario » ouvrent la vue Jouer : l'enveloppe sert la demande. Invité compris.
+  // P et « Jouer » ouvrent la vue Jouer : l'enveloppe sert la demande. Invité compris.
   const openPlayView = useCallback(() => useGraphViewStore.getState().requestPlayView(), [])
 
   // Un résultat posé change le coût du dialogue et la liste des scènes.

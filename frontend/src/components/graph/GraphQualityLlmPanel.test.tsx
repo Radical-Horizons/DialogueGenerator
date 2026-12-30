@@ -110,7 +110,7 @@ describe('GraphQualityLlmPanel', () => {
     await user.click(screen.getByTestId('graph-quality-llm-evaluate'))
     expect(screen.getByRole('button', { name: /Évaluation/i })).toBeDisabled()
     resolveEvaluation(makeResponse(7))
-    expect(await screen.findByText(/Score global : 7/)).toBeInTheDocument()
+    expect(await screen.findByText(/Note globale : 7/)).toBeInTheDocument()
     expect(screen.getByTestId('quality-criterion-narrative_coherence')).toBeInTheDocument()
   })
 
@@ -133,7 +133,7 @@ describe('GraphQualityLlmPanel', () => {
     await user.click(screen.getByTestId('graph-quality-llm-evaluate'))
     expect(await screen.findByTestId('graph-quality-llm-warning-low')).toBeInTheDocument()
     await user.click(screen.getByTestId('graph-quality-llm-evaluate'))
-    expect(screen.getByText(/Historique session \(2\)/)).toBeInTheDocument()
+    expect(screen.getByText(/Notes de la session \(2\)/)).toBeInTheDocument()
   })
 
   it('score 9 → message positif', async () => {

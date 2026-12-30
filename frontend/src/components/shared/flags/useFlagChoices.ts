@@ -31,7 +31,7 @@ export interface FlagChoices {
   idsByNature: Record<FlagNature, string[]>
 }
 
-/** Flags admis : catalogue et flags du dialogue ; catalogue injoignable ou vide : saisie libre. */
+/** Flags admis : catalogue et flags de la scène ; catalogue injoignable ou vide : saisie libre. */
 export function useFlagChoices(): FlagChoices {
   const { flags, status } = useFlagCatalog()
   const bindings = useGraphStore((s) => s.dialogueFlagBindings)

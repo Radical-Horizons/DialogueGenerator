@@ -36,7 +36,7 @@ export async function buildGenerateNodeRequest(
   const state = get()
   const parentNode = state.nodes.find((n) => n.id === parentNodeId)
   if (!parentNode) {
-    throw new Error(`Nœud parent ${parentNodeId} introuvable`)
+    throw new Error(`Réplique parente ${parentNodeId} introuvable`)
   }
 
   // Variante (story 20.11 lot C) : la réponse qui mène à la réplique est remise ouverte, et la

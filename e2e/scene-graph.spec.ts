@@ -383,7 +383,7 @@ test.describe('Graphe de la scène — cartes de texte (story 20.7)', () => {
 
     // Menu de la carte : aucune question, le toast propose d'annuler, barre de décompte comprise.
     await card.getByTestId('text-card-header').click({ button: 'right' })
-    await page.getByRole('menu', { name: 'Actions sur le nœud' }).getByRole('menuitem', { name: 'Supprimer' }).click()
+    await page.getByRole('menu', { name: 'Actions sur la réplique' }).getByRole('menuitem', { name: 'Supprimer' }).click()
     await expect(card).toHaveCount(0)
     await expect(page.getByRole('dialog')).toHaveCount(0)
     const toast = page.getByTestId('scene-toast-region').getByTestId('scene-toast')
@@ -857,7 +857,7 @@ test.describe('Graphe de la scène — cartes de texte (story 20.7)', () => {
       .toBe(true)
 
     await page.getByRole('button', { name: 'Disposer : choisir la direction' }).click()
-    const listbox = page.getByRole('listbox', { name: 'Direction du layout' })
+    const listbox = page.getByRole('listbox', { name: 'Direction de la disposition' })
     await expect(listbox.getByRole('option', { name: 'De gauche à droite' })).toBeVisible()
     await expect(listbox.getByRole('option', { name: /^(TB|BT|RL) / })).toHaveCount(0)
     await listbox.getByRole('option', { name: "De haut en bas (ordre d'avant)" }).click()
@@ -883,7 +883,7 @@ test.describe('Graphe de la scène — cartes de texte (story 20.7)', () => {
     await page.getByRole('button', { name: 'Disposer : choisir la direction' }).click()
     await expect(
       page
-        .getByRole('listbox', { name: 'Direction du layout' })
+        .getByRole('listbox', { name: 'Direction de la disposition' })
         .getByRole('option', { name: "De haut en bas (ordre d'avant)" })
     ).toHaveAttribute('aria-selected', 'true', { timeout: E2E_MS.graphLoad })
   })

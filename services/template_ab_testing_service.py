@@ -128,7 +128,7 @@ class TemplateABTestingService:
         """Valide IDs distincts, N et profondeur (sans I/O)."""
         if (template_a_id or "").strip() == (template_b_id or "").strip():
             raise TemplateABTestValidationError(
-                "Les deux templates doivent être distincts"
+                "Choisir deux templates différents."
             )
         if not MIN_GENERATIONS <= generations_per_template <= MAX_GENERATIONS:
             raise TemplateABTestValidationError(
@@ -230,10 +230,7 @@ class TemplateABTestingService:
             "ownerKey": owner_key,
             "winnerMode": winner_mode if winner_mode in WINNER_MODES else "score",
             "winnerTemplateId": None,
-            "scoreVarianceNote": (
-                "Variance attendue ±1 point sur le score global entre deux "
-                "évaluations successives (le juge LLM n'est pas déterministe)."
-            ),
+            "scoreVarianceNote": "±1 point d'écart possible sur la note globale d'une évaluation à l'autre.",
             "generations": [],
             "totals": {},
             "error": None,
@@ -284,9 +281,7 @@ class TemplateABTestingService:
     ) -> None:
         """404 si le test n'appartient pas à l'acteur (sauf admin)."""
         if not self._is_visible(payload, owner_key=owner_key, is_admin=is_admin):
-            raise TemplateABTestNotFoundError(
-                f"Test {payload.get('testId')} introuvable"
-            )
+            raise TemplateABTestNotFoundError("Essai introuvable.")
 
     @staticmethod
     def _is_visible(
@@ -333,7 +328,7 @@ class TemplateABTestingService:
         payload = self._read_results(test_id)
         if payload.get("status") in ACTIVE_STATUSES:
             raise TemplateABTestValidationError(
-                "Le pouce n'est disponible qu'une fois le test terminé"
+                "Attendre la fin de l'essai pour donner un avis."
             )
         found = False
         for generation in payload.get("generations") or []:
@@ -342,7 +337,7 @@ class TemplateABTestingService:
                 found = True
                 break
         if not found:
-            raise TemplateABTestNotFoundError(f"Génération {generation_id} introuvable")
+            raise TemplateABTestNotFoundError("Génération introuvable.")
         payload["totals"] = self._compute_totals(payload)
         payload["winnerTemplateId"] = self._winner_id(payload)
         self._write_results(test_id, payload)
@@ -570,7 +565,7 @@ class TemplateABTestingService:
         try:
             canonical = str(UUID(test_id))
         except ValueError as exc:
-            raise TemplateABTestNotFoundError(f"Test {test_id} introuvable") from exc
+            raise TemplateABTestNotFoundError("Essai introuvable.") from exc
         return self._storage_dir / canonical / "results.json"
 
     def _write_results(self, test_id: str, payload: Dict[str, Any]) -> None:
@@ -593,13 +588,13 @@ class TemplateABTestingService:
         """
         path = self._results_path(test_id)
         if not path.exists():
-            raise TemplateABTestNotFoundError(f"Test {test_id} introuvable")
+            raise TemplateABTestNotFoundError("Essai introuvable.")
         try:
             payload = json.loads(path.read_text(encoding="utf-8"))
         except (OSError, json.JSONDecodeError) as exc:
-            raise TemplateABTestNotFoundError(f"Test {test_id} introuvable") from exc
+            raise TemplateABTestNotFoundError("Essai introuvable.") from exc
         if not isinstance(payload, dict):
-            raise TemplateABTestNotFoundError(f"Test {test_id} introuvable")
+            raise TemplateABTestNotFoundError("Essai introuvable.")
         return payload
 
     def _history_item(self, payload: Dict[str, Any]) -> Dict[str, Any]:

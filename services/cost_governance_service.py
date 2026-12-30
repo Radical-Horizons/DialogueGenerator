@@ -82,7 +82,7 @@ class CostGovernanceService:
             return {
                 "allowed": False,
                 "percentage": percentage,
-                "warning": f"Budget dépassé ({percentage:.1f}%) : attendez le mois prochain ou demandez à l'administrateur de relever votre quota"
+                "warning": f"Budget dépassé ({percentage:.1f}%) : attendre le mois prochain ou demander à l'administrateur de relever le quota"
             }
         
         # Soft warning à 90%

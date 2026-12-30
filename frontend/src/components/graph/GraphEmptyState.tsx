@@ -37,11 +37,11 @@ export function GraphEmptyState() {
           color: redesignText.secondary,
         }}
       >
-        Choisissez une scène dans la liste à gauche, ou ouvrez-en une depuis{' '}
+        Choisir une scène dans la liste à gauche ou depuis{' '}
         <Link to={SCENE_PATH} style={{ color: redesignAccent.text }}>
           l'Accueil
         </Link>
-        {' '}: son graphe s'affichera ici, prêt à lire et à modifier.
+        {' '}pour afficher son graphe.
       </p>
     </div>
   )

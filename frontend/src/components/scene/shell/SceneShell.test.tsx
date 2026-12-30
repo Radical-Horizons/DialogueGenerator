@@ -1435,7 +1435,7 @@ describe('SceneShell — un seul chemin entre Script et Graphe (story 20.7, lot 
     usePlayStore.getState().reset()
   })
 
-  it('P, « Jouer » ou « Preview scénario » (requestPlayView) ouvrent la vue Jouer depuis le Script', async () => {
+  it('P ou « Jouer » (requestPlayView) ouvrent la vue Jouer depuis le Script', async () => {
     renderShell('/scene?scene=forgeron&vue=script')
     await screen.findByTestId('script-view')
     act(() => useGraphViewStore.getState().requestPlayView())
@@ -1740,7 +1740,7 @@ describe('SceneShell — fonctions de la liste dans l’Accueil (story 20.26, lo
     fireEvent.click(
       await within(home).findByRole('checkbox', { name: "Sélectionner « Rencontre initiale avec Korga l'Effritée »" }),
     )
-    fireEvent.click(within(home).getByRole('button', { name: 'Valider' }))
+    fireEvent.click(within(home).getByRole('button', { name: "Vérifier l'export Unity" }))
     fireEvent.click(await screen.findByRole('button', { name: /— à corriger$/ }))
     await waitFor(() => expect(location()).toBe('/scene?scene=korga&vue=graphe'))
     expect(setPendingValidationFocusSpy).toHaveBeenCalledWith('node-7')

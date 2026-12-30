@@ -1,5 +1,5 @@
 /**
- * Panneau « Détails contexte » : sections GDD injectées / détectées (Story 3.7, FR17).
+ * Panneau « Sections envoyées » : sections du GDD envoyées, et part reprise dans la réplique (Story 3.7, FR17).
  */
 import { useEffect, useMemo, useState } from 'react'
 import axios from 'axios'
@@ -10,9 +10,13 @@ import { getErrorMessage } from '../../types/errors'
 import { theme } from '../../theme'
 import { remSize } from '../../theme/uiTypography'
 import { StyledSelect } from '../shared/StyledSelect'
-import { labelForEntityType } from '../../utils/contextUsageLabels'
+import { redesignFont } from '../../theme/redesignTokens'
+import { labelForEntityType, replyTitleOf } from '../../utils/contextUsageLabels'
+import { listTargetPickerOptions } from '../../utils/targetPickerOptions'
 import { ContextSectionUsageModal } from './ContextSectionUsageModal'
 import { ContextComparisonView } from './ContextComparisonView'
+
+const figure = { fontFamily: redesignFont.mono }
 
 export function ContextUsagePanel() {
   const dialogueId = useGraphStore((s) => s.documentId ?? s.dialogueMetadata.filename ?? null)
@@ -20,11 +24,8 @@ export function ContextUsagePanel() {
   const selectedNodeIds = useGraphStore((s) => s.selectedNodeIds)
   const nodes = useGraphStore((s) => s.nodes)
 
-  const otherNodeIds = useMemo(
-    () =>
-      nodes
-        .map((n) => String(n.id))
-        .filter((id) => id && id !== nodeId),
+  const otherReplies = useMemo(
+    () => listTargetPickerOptions(nodes).filter(({ value }) => value !== nodeId),
     [nodes, nodeId]
   )
 
@@ -90,9 +91,11 @@ export function ContextUsagePanel() {
     if (ids.length < 2 || ids[0] !== nodeId) return
     const second = ids[1]
     if (!second || second === nodeId) return
-    if (!otherNodeIds.includes(second)) return
+    if (!otherReplies.some(({ value }) => value === second)) return
     setCompareNodeId((prev) => (prev ? prev : second))
-  }, [nodeId, selectedNodeIds, otherNodeIds])
+  }, [nodeId, selectedNodeIds, otherReplies])
+
+  const groupedInOne = detail?.entity_groups.every((group) => group.entity_type === 'other') ?? false
 
   const openModal = (entityLabel: string, sec: ContextSectionUsageItem) => {
     setModal({
@@ -113,7 +116,7 @@ export function ContextUsagePanel() {
           borderTop: `1px solid ${theme.border.primary}`,
         }}
       >
-        Chargez ou enregistrez un dialogue pour afficher le détail d’usage du contexte GDD.
+        Ouvrir une scène pour voir les sections envoyées au modèle.
       </div>
     )
   }
@@ -129,7 +132,7 @@ export function ContextUsagePanel() {
           borderTop: `1px solid ${theme.border.primary}`,
         }}
       >
-        Sélectionnez un nœud pour voir les sections GDD utilisées.
+        Sélectionner une réplique pour voir les sections envoyées au modèle.
       </div>
     )
   }
@@ -143,7 +146,7 @@ export function ContextUsagePanel() {
         fontSize: remSize('body'),
       }}
     >
-      <div style={{ fontWeight: 600, marginBottom: '0.35rem' }}>Détails contexte (sections)</div>
+      <div style={{ fontWeight: 600, marginBottom: '0.35rem' }}>Sections envoyées</div>
       {loading && <div data-testid="context-usage-loading">Chargement…</div>}
       {error && (
         <div style={{ color: theme.state.error.color }} data-testid="context-usage-error">
@@ -152,12 +155,12 @@ export function ContextUsagePanel() {
       )}
       {missing && !loading && !error && (
         <div data-testid="context-usage-missing" style={{ color: theme.text.secondary }}>
-          Aucune donnée d’usage pour ce nœud (générez avec contexte GDD pour remplir).
+          Aucune section enregistrée : réplique générée sans fiche, ou écrite à la main.
         </div>
       )}
       {detail && !loading && !error && (
         <>
-          {detail.parser_note ? (
+          {detail.parser_note && groupedInOne ? (
             <div
               data-testid="context-usage-parser-note"
               style={{
@@ -167,15 +170,16 @@ export function ContextUsagePanel() {
                 lineHeight: 1.35,
               }}
             >
-              {detail.parser_note}
+              Détail par fiche indisponible : les sections sont réunies sous « Contexte ».
             </div>
           ) : null}
           <div
             data-testid="context-usage-counts"
             style={{ marginBottom: '0.5rem', color: theme.text.secondary }}
           >
-            Reflétées : {detail.reflected_section_count} · Peu ou pas détectées :{' '}
-            {detail.weak_section_count} (seuil {detail.reflected_threshold_percent}%)
+            Reprises : <span style={figure}>{detail.reflected_section_count}</span> · Peu ou pas reprises :{' '}
+            <span style={figure}>{detail.weak_section_count}</span> (moins de{' '}
+            <span style={figure}>{detail.reflected_threshold_percent} %</span>)
           </div>
           {detail.weak_section_count > 0 && (
             <div
@@ -187,14 +191,14 @@ export function ContextUsagePanel() {
                 borderRadius: 4,
               }}
             >
-              <div style={{ fontWeight: 600, marginBottom: '0.25rem' }}>Peu ou pas détectées</div>
+              <div style={{ fontWeight: 600, marginBottom: '0.25rem' }}>Peu ou pas reprises</div>
               <ul style={{ margin: 0, paddingLeft: '1.1rem' }}>
                 {detail.weak_sections.map((w) => (
                   <li key={w.section_key}>
                     <span style={{ color: theme.text.secondary }}>
                       {labelForEntityType(w.entity_type)} · {w.entity_label} ·{' '}
                     </span>
-                    {w.section_title} ({w.overlap_percent}%)
+                    {w.section_title} <span style={figure}>({w.overlap_percent} %)</span>
                   </li>
                 ))}
               </ul>
@@ -230,6 +234,7 @@ export function ContextUsagePanel() {
                     </button>
                     <span
                       style={{
+                        ...figure,
                         marginLeft: '0.35rem',
                         color:
                           sec.status === 'reflected'
@@ -237,7 +242,7 @@ export function ContextUsagePanel() {
                             : theme.text.secondary,
                       }}
                     >
-                      ({sec.overlap_percent}%)
+                      ({sec.overlap_percent} %)
                     </span>
                   </li>
                 ))}
@@ -246,11 +251,11 @@ export function ContextUsagePanel() {
           ))}
           <details style={{ marginTop: '0.75rem' }}>
             <summary style={{ cursor: 'pointer', fontWeight: 500 }}>
-              Comparer avec un autre nœud
+              Comparer avec une autre réplique
             </summary>
             <div style={{ marginTop: '0.5rem' }}>
               <label htmlFor="context-usage-compare-select" style={{ display: 'block', marginBottom: '0.25rem' }}>
-                Second nœud
+                Autre réplique
               </label>
               <StyledSelect
                 id="context-usage-compare-select"
@@ -265,9 +270,9 @@ export function ContextUsagePanel() {
                 }}
               >
                 <option value="">—</option>
-                {otherNodeIds.map((id) => (
-                  <option key={id} value={id}>
-                    {id}
+                {otherReplies.map(({ value, label }) => (
+                  <option key={value} value={value}>
+                    {label}
                   </option>
                 ))}
               </StyledSelect>
@@ -276,6 +281,8 @@ export function ContextUsagePanel() {
                   dialogueId={dialogueId}
                   nodeIdA={nodeId}
                   nodeIdB={compareNodeId}
+                  titleA={replyTitleOf(nodes, nodeId)}
+                  titleB={replyTitleOf(nodes, compareNodeId)}
                 />
               ) : null}
             </div>

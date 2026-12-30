@@ -6,7 +6,7 @@ Liste des scènes : ouverture, recherche, tri, export et collections.
 
 - Cliquer sur une scène (vue Graphe).
 - **Reprendre** (↵) : dernière scène ouverte dans ce navigateur, même vue, même endroit du chemin lu. Masqué quand un filtre est actif.
-- Clic droit ou « ⋯ » sur une scène : **Ouvrir la scène**, **Valider le schéma Unity**, **Télécharger**, **Dupliquer la scène**, **Supprimer la scène**.
+- Clic droit ou « ⋯ » sur une scène : **Ouvrir la scène**, **Vérifier l'export Unity**, **Télécharger**, **Dupliquer la scène**, **Supprimer la scène**.
 
 ## Scène d'exemple
 
@@ -42,16 +42,16 @@ Image de la couverture, par ordre de priorité : fiche Scène liée, lieu, premi
 ## Sélection et collections
 
 1. Cocher une ou plusieurs scènes. **Tout sélectionner** : toutes les scènes affichées.
-2. Choisir **Valider**, **Aperçu de l'export**, **Exporter** ou **Ajouter à une collection ▾**.
+2. Choisir **Vérifier l'export Unity**, **Aperçu de l'export**, **Exporter** ou **Ajouter à une collection ▾**.
 
 Créer une collection : menu **Collection** de la barre de filtres. La renommer ou la supprimer : même menu, collection choisie. Les scènes d'une collection supprimée restent à l'Accueil.
 
 ## Exporter plusieurs scènes
 
 1. Cocher les scènes, puis cliquer sur **Exporter**.
-2. Cliquer sur **Télécharger tous**. **Réexporter les échecs** : scènes non conformes au schéma Unity, après correction.
+2. Cliquer sur **Tout télécharger**. **Réexporter les échecs** : scènes non conformes au schéma Unity, après correction.
 
-**Exports ▾** : **Journal d'export**, **Options de téléchargement** (ZIP ou JSON individuels, nom des fichiers).
+**Exports ▾** : **Journal d'export**, **Options de téléchargement** (archive ZIP ou un fichier JSON par scène, nom des fichiers).
 
 ## Supprimer une scène
 

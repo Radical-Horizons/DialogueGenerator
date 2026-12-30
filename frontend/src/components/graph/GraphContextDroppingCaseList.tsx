@@ -1,9 +1,10 @@
 /**
- * Liste détaillée des cas context dropping (FR44).
+ * Liste détaillée des fiches non utilisées (FR44).
  */
 import { theme } from '../../theme'
 import type { ContextDroppingCaseItem } from '../../types/graph'
 import { InactiveAction } from '../shared/InactiveAction'
+import { CASE_KIND_LABEL } from './contextDroppingLabels'
 
 export function GraphContextDroppingCaseList({
   cases,
@@ -38,7 +39,7 @@ export function GraphContextDroppingCaseList({
                 fontSize: '0.82rem',
               }}
             >
-              [{c.kind}] {c.node_display_id ?? c.node_id ?? '—'} — {c.context_label}
+              [{CASE_KIND_LABEL[c.kind] ?? c.kind}] {c.node_display_id ?? c.node_id ?? '—'} — {c.context_label}
             </button>
           </InactiveAction>
           <span style={{ color: theme.text.secondary }}>{c.suggestion}</span>

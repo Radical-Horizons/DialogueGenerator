@@ -43,7 +43,7 @@ def test_detect_ai_slop_graph_returns_gpt_ism(client: TestClient):
     assert r.status_code == 200, r.text
     data = r.json()
     assert "summary_gpt_isms" in data
-    assert "GPT-isms" in data["summary_gpt_isms"]
+    assert data["summary_gpt_isms"] == "Tournures d'IA : 1 dans 1 réplique"
     assert data["gpt_ism_occurrence_count"] >= 1
 
 

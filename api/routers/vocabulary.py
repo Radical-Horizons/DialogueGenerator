@@ -81,7 +81,7 @@ async def sync_vocabulary(
             success=False,
             terms_count=0,
             last_sync=None,
-            error=f"Configuration Notion manquante: {str(e)}. Configurez NOTION_API_KEY dans les variables d'environnement."
+            error="Token Notion absent du serveur (NOTION_API_KEY). Prévenir l'administrateur."
         )
     except Exception as e:
         logger.exception(f"Erreur lors de la synchronisation du vocabulaire (request_id: {request_id}): {e}")

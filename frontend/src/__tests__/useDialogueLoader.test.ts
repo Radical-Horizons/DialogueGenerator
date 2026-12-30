@@ -158,7 +158,7 @@ describe('useDialogueLoader', () => {
 
     expect(saveDialogueMock).toHaveBeenCalledTimes(1)
     expect(useGraphViewStore.getState().saveRequested).toBe(false)
-    expect(toastMock).toHaveBeenCalledWith(expect.stringContaining('Dialogue sauvegardé'), 'success', 3000)
+    expect(toastMock).toHaveBeenCalledWith(expect.stringContaining('Scène enregistrée'), 'success', 3000)
   })
 
   it('dialogue supprimé : la liste est relue ; le graphe ne se vide que si c’était le sien', () => {

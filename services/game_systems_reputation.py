@@ -17,7 +17,7 @@ def validate_dialogue_flags_do_not_store_rep_palier(
                 {
                     "code": "reputation_palier_runtime_only",
                     "path": f"dialogueFlags[{index}]",
-                    "message": "RepPalier est calculé par le jeu : le retirer des flags du dialogue.",
+                    "message": "RepPalier est calculé par le jeu : le retirer des flags de la scène.",
                 }
             )
     return errors

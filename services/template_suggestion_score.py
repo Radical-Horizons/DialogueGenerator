@@ -9,7 +9,7 @@ from typing import Sequence
 from utils.text_folding import comparable_name
 
 REASON_KW = "Correspond aux mots-clés du brief"
-REASON_GDD = "Même personnages ou lieux que votre contexte"
+REASON_GDD = "Mêmes personnages ou lieux que le contexte"
 REASON_RENCONTRE = "Première rencontre (fiche ou flag catalogue)"
 
 _TOKEN_RE = re.compile(r"[^a-z0-9]+")

@@ -1,5 +1,5 @@
 /**
- * État de départ d'une partie de la vue Jouer : flags du dialogue à leur valeur initiale, flags
+ * État de départ d'une partie de la vue Jouer : flags de la scène à leur valeur initiale, flags
  * et réputations lus dans le graphe à zéro.
  */
 import type { Node } from 'reactflow'

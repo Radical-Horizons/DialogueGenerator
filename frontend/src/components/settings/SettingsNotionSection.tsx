@@ -31,7 +31,7 @@ const ELEMENT_TYPES = [
 function LoadError({ what }: { what: string }) {
   return (
     <p role="alert" style={{ margin: 0, fontSize: '13px', color: redesignText.secondary }}>
-      Une erreur s&apos;est produite lors du chargement {what}. Rechargez la page pour réessayer.
+      L&apos;affichage {what} s&apos;est arrêté. Recharger la page.
     </p>
   )
 }
@@ -76,11 +76,10 @@ export function SettingsNotionSection({ notionResumeAvailable }: { notionResumeA
               color: redesignText.body,
             }}
           >
-            Synchronisation Notion complète en pause sur le serveur. Reprenez-la ici, même après avoir
-            fermé le navigateur : <strong>Reprendre la sync</strong>.
+            Synchronisation Notion complète interrompue. Cliquer sur <strong>Reprendre la synchronisation</strong>.
           </p>
         )}
-        <ErrorBoundary fallback={<LoadError what="de la synchronisation GDD Notion" />}>
+        <ErrorBoundary fallback={<LoadError what="de la synchronisation du GDD" />}>
           <GddNotionSyncSection
             onCheckpointDiskChanged={() => {
               void queryClient.invalidateQueries({ queryKey: GDD_FULL_SYNC_CHECKPOINT_QUERY_KEY })
@@ -174,7 +173,7 @@ function ContextFields({ onDetectAll, showOnlyEssential }: { onDetectAll: () => 
           }
           style={buttonStyle}
         >
-          Sélectionner essentiels
+          Sélectionner les essentiels
         </button>
         <button type="button" onClick={() => selectAllFields(selectedElementType)} style={buttonStyle}>
           Tout sélectionner

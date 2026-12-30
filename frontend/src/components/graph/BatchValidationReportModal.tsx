@@ -67,8 +67,8 @@ export function BatchValidationReportModal({ onClose }: { onClose: () => void })
               color: theme.text.primary,
             }}
           >
-            Rapport de validation ({selectedNodeIds.length} nœud
-            {selectedNodeIds.length > 1 ? 's' : ''} sélectionné
+            Rapport de validation ({selectedNodeIds.length} réplique
+            {selectedNodeIds.length > 1 ? 's' : ''} sélectionnée
             {selectedNodeIds.length > 1 ? 's' : ''})
           </div>
           <div
@@ -81,7 +81,7 @@ export function BatchValidationReportModal({ onClose }: { onClose: () => void })
           >
             {filtered.length === 0 ? (
               <p style={{ margin: 0, color: theme.state.success.color, fontSize: `${typo.bodyFontRem}rem` }}>
-                Aucune erreur ni avertissement pour les nœuds sélectionnés.
+                Aucune erreur ni avertissement pour les répliques sélectionnées.
               </p>
             ) : (
               <>

@@ -8,6 +8,15 @@ import { useBatchNodeGenerationJobStore } from '../../store/batchNodeGenerationJ
 import { redesignBackdrop, redesignShadow } from '../../theme/redesignTokens'
 import { ModalFocusTrap } from '../shared/ModalFocusTrap'
 import { layer } from '../../theme/layers'
+import { generatedLotSummary } from '../../utils/batchReportLabels'
+import { countLabel } from '../../utils/countLabel'
+
+const ITEM_STATUS_LABEL: Record<BatchGenerateReport['items'][number]['status'], string> = {
+  ok: 'générée',
+  error: 'échec',
+  skipped: 'ignorée',
+  cancelled: 'annulée',
+}
 
 export interface BatchGenerateFromNodesModalProps {
   open: boolean
@@ -37,7 +46,7 @@ export function BatchGenerateFromNodesModal({
   const pendingCount = report ? report.items.length - report.ok_count : 0
   const summary =
     report &&
-    `${report.total_nodes_generated} nœuds générés depuis ${report.ok_count} nœuds de départ`
+    generatedLotSummary(report)
 
   return (
     <ModalFocusTrap onClose={onClose} initialFocus="panel">
@@ -46,7 +55,7 @@ export function BatchGenerateFromNodesModal({
         tabIndex={-1}
         className="dg-focus-panel"
         aria-modal="true"
-        aria-label="Génération batch"
+        aria-label="Génération en lot"
         data-testid="batch-generate-modal"
         style={{
           position: 'fixed',
@@ -76,13 +85,13 @@ export function BatchGenerateFromNodesModal({
           onClick={(e) => e.stopPropagation()}
         >
           <h3 style={{ margin: '0 0 0.75rem', fontSize: '1.05rem' }}>
-            Génération batch
+            Génération en lot
           </h3>
 
           {isGenerating && progress && (
             <div data-testid="batch-generate-progress" style={{ marginBottom: '0.75rem' }}>
               <div style={{ fontSize: '0.9rem', marginBottom: 6 }}>
-                {progress.detail || `Nœud ${progress.current}/${progress.total}`}
+                {progress.detail || `Réplique ${progress.current}/${progress.total}`}
               </div>
               <div
                 style={{
@@ -131,15 +140,15 @@ export function BatchGenerateFromNodesModal({
                   data-testid="batch-generate-interrupted"
                   style={{ margin: '0 0 0.5rem', color: theme.state.warning.color }}
                 >
-                  Lot interrompu par un redémarrage du serveur : {report.ok_count} nœud(s) de
-                  départ déjà générés, {pendingCount} restant(s). Rien n’a encore été ajouté au
-                  graphe ; « Reprendre » ne relance que les restants.
+                  Lot interrompu par un redémarrage du serveur : {countLabel(report.ok_count, 'réplique')} de
+                  départ {report.ok_count > 1 ? 'déjà traitées' : 'déjà traitée'}, {countLabel(pendingCount, 'restante')}. Rien n’a encore été ajouté au
+                  graphe. « Reprendre » relance seulement les restantes.
                 </p>
               ) : (
                 <p style={{ margin: '0 0 0.5rem', fontWeight: 600 }}>{summary}</p>
               )}
               {report.cancelled && (
-                <p style={{ margin: '0 0 0.5rem', color: theme.state.warning.color }}>Lot annulé (partiel conservé).</p>
+                <p style={{ margin: '0 0 0.5rem', color: theme.state.warning.color }}>Lot annulé (les répliques déjà générées sont conservées).</p>
               )}
               <ul
                 style={{
@@ -159,14 +168,14 @@ export function BatchGenerateFromNodesModal({
                       borderBottom: `1px solid ${theme.border.primary}`,
                     }}
                   >
-                    <strong>{item.parent_node_id}</strong> — {item.status}
+                    <strong>{item.parent_node_id}</strong> — {ITEM_STATUS_LABEL[item.status]}
                     {item.error ? ` : ${item.error}` : ''}
                     {item.warning ? ` : ${item.warning}` : ''}
                     {item.status === 'ok'
-                      ? ` (${item.nodes?.length || 0} nœud(s))`
+                      ? ` (${countLabel(item.nodes?.length || 0, 'réplique')})`
                       : ''}
                     {item.status === 'ok' && item.failed_choices_count
-                      ? ` — ${item.failed_choices_count} réponse(s) à compléter : relancez la génération depuis ce nœud`
+                      ? ` — ${countLabel(item.failed_choices_count, 'réponse')} à compléter : relancer la génération depuis cette réplique`
                       : ''}
                   </li>
                 ))}

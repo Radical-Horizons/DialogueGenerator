@@ -249,7 +249,7 @@ export function useDialogueBatchActions({
       try {
         await collectionsAPI.addDialoguesToCollection(collectionId, Array.from(checkedDocumentIds))
         await refreshCollections()
-        toast('Dialogues ajoutés à la collection', 'success')
+        toast(checkedDocumentIds.size > 1 ? 'Scènes ajoutées à la collection' : 'Scène ajoutée à la collection', 'success')
         return true
       } catch (err) {
         toast(getErrorMessage(err), 'error')
@@ -272,7 +272,7 @@ export function useDialogueBatchActions({
       }
       await refreshCollections()
       toast(
-        checkedIds.length > 0 ? `Collection créée avec ${plural(checkedIds.length, 'dialogue')}` : 'Collection créée',
+        checkedIds.length > 0 ? `Collection créée avec ${plural(checkedIds.length, 'scène')}` : 'Collection créée',
         'success',
       )
     },
@@ -295,7 +295,7 @@ export function useDialogueBatchActions({
       await refreshCollections()
       const removed = result.removed_dialogue_count
       toast(
-        `Collection « ${collection.name} » supprimée — ${removed} dialogue${removed !== 1 ? 's' : ''} retiré${removed !== 1 ? 's' : ''}`,
+        `Collection « ${collection.name} » supprimée — ${plural(removed, 'scène')} ${removed > 1 ? 'retirées' : 'retirée'}`,
         'success',
       )
     },

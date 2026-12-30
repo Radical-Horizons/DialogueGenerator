@@ -1,4 +1,4 @@
-/** Modal de progression / rapport validation batch FR87. */
+/** « Vérifier l'export Unity » sur plusieurs scènes : progression, puis rapport (FR87). */
 import type { CSSProperties } from 'react'
 import { theme } from '../../theme'
 import { remSize } from '../../theme/uiTypography'
@@ -158,8 +158,8 @@ export function BatchValidationModal({
         >
           <h2 id="batch-validation-title" style={{ marginTop: 0, fontSize: '1.1rem' }}>
             {isValidating
-              ? `Validation batch : ${progress?.current ?? 0}/${progress?.total ?? 0} dialogues`
-              : 'Rapport de validation batch'}
+              ? `Vérifier l'export Unity : ${progress?.current ?? 0} / ${progress?.total ?? 0} ${(progress?.total ?? 0) > 1 ? 'scènes' : 'scène'}`
+              : "Vérifier l'export Unity : rapport"}
           </h2>
 
           {isValidating && (
@@ -173,9 +173,9 @@ export function BatchValidationModal({
           {report && (
             <>
               <p style={{ color: theme.text.secondary, fontSize: remSize('small') }}>
-                {report.valid_count} valide(s) · {report.invalid_count} avec erreurs ·{' '}
-                {report.skipped_count} ignoré(s)
-                {report.cancelled ? ' · annulé' : ''}
+                {report.valid_count} {report.valid_count > 1 ? 'conformes' : 'conforme'} · {report.invalid_count} à corriger ·{' '}
+                {report.skipped_count} {report.skipped_count > 1 ? 'ignorées' : 'ignorée'}
+                {report.cancelled ? ' · vérification interrompue' : ''}
               </p>
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.4rem', marginBottom: '0.75rem' }}>
                 <button
@@ -262,7 +262,7 @@ export function BatchValidationModal({
                         ))}
                         {item.issues.length > 8 && (
                           <li style={{ fontSize: remSize('small'), color: theme.text.tertiary }}>
-                            +{item.issues.length - 8} autre(s)…
+                            + {item.issues.length - 8} {item.issues.length - 8 > 1 ? 'autres' : 'autre'}…
                           </li>
                         )}
                       </ul>

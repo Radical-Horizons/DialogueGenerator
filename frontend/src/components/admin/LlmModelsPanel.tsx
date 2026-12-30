@@ -135,7 +135,7 @@ export function LlmModelsPanel() {
         Modèles LLM
       </h2>
       <p style={{ color: theme.text.secondary, marginBottom: '1.5rem' }}>
-        Ajoutez ou modifiez des modèles OpenRouter (ex. Aion 2.0) pour la génération de dialogues.
+        Ajouter ou modifier des modèles OpenRouter (exemple : Aion 2.0) pour la génération.
       </p>
 
       {error && (
@@ -188,7 +188,7 @@ export function LlmModelsPanel() {
           />
         </label>
         <label style={{ color: theme.text.secondary }}>
-          Max tokens
+          Longueur maximale (tokens)
           <input
             style={fieldStyle}
             type="number"
@@ -199,7 +199,7 @@ export function LlmModelsPanel() {
         </label>
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem' }}>
           <label style={{ color: theme.text.secondary }}>
-            Prix input $/1M
+            Prix d’entrée ($ par million de tokens)
             <input
               style={fieldStyle}
               type="number"
@@ -210,7 +210,7 @@ export function LlmModelsPanel() {
             />
           </label>
           <label style={{ color: theme.text.secondary }}>
-            Prix output $/1M
+            Prix de sortie ($ par million de tokens)
             <input
               style={fieldStyle}
               type="number"
@@ -255,7 +255,7 @@ export function LlmModelsPanel() {
                     type="number"
                     min={0}
                     step={0.01}
-                    placeholder="Prix input $/1M (optionnel)"
+                    placeholder="Prix d’entrée, $ par million (facultatif)"
                     value={editInputPrice || ''}
                     onChange={(e) => setEditInputPrice(Number(e.target.value))}
                   />
@@ -264,7 +264,7 @@ export function LlmModelsPanel() {
                     type="number"
                     min={0}
                     step={0.01}
-                    placeholder="Prix output $/1M (optionnel)"
+                    placeholder="Prix de sortie, $ par million (facultatif)"
                     value={editOutputPrice || ''}
                     onChange={(e) => setEditOutputPrice(Number(e.target.value))}
                   />

@@ -23,6 +23,7 @@ from models.dialogue_structure.unity_dialogue_node import UnityDialogueChoiceCon
 from constants import Defaults, PlayableCharacters
 from services.graph_choice_slots import (
     ALL_OUTCOMES_WRITTEN,
+    NO_REPLY_TO_CONTINUE,
     TARGET_OUTCOME_WITHOUT_TEST,
     NothingToGenerateError,
     choice_has_test,
@@ -458,9 +459,7 @@ class GraphNodeOrchestrator:
                 )
 
             if target_choice_index is not None and not parent_choices:
-                raise NothingToGenerateError(
-                    "Aucun choix disponible pour la génération d'un choix spécifique."
-                )
+                raise NothingToGenerateError(NO_REPLY_TO_CONTINUE)
 
             return await self._generate_normal(
                 llm_client=llm_client,
@@ -541,7 +540,7 @@ class GraphNodeOrchestrator:
         allow_partial: bool = True,
     ) -> GenerationResult:
         if not parent_choices:
-            raise NothingToGenerateError("Aucun choix disponible pour la génération batch.")
+            raise NothingToGenerateError(NO_REPLY_TO_CONTINUE)
 
         graph_gen = GraphGenerationService(self._generation_service)
         parent_node = {**parent_node_content, "id": parent_node_id}
@@ -564,8 +563,8 @@ class GraphNodeOrchestrator:
 
         if not generated_nodes:
             if failed_choices:
-                raise ValueError(f"Aucun nœud généré. {failed_choices[0]['error']}")
-            raise NothingToGenerateError("Tous les choix sont déjà connectés. Aucun nœud à générer.")
+                raise ValueError(f"Aucune réplique générée. {failed_choices[0]['error']}")
+            raise NothingToGenerateError("Toutes les réponses ont déjà une suite : rien à générer.")
 
         return GenerationResult(
             nodes=generated_nodes,

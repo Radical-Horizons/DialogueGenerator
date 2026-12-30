@@ -602,7 +602,7 @@ export const initialState = {
   nodes: [] as Node[],
   edges: [] as Edge[],
   dialogueMetadata: {
-    title: 'Nouveau Dialogue',
+    title: 'Nouvelle scène',
     node_count: 0,
     edge_count: 0,
   } as GraphMetadata,

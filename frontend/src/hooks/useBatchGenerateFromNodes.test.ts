@@ -165,7 +165,7 @@ describe('useBatchGenerateFromNodes', () => {
     await act(async () => {
       await result.current.startBatchGenerate(['only-one'])
     })
-    expect(toast).toHaveBeenCalledWith('Sélectionnez au moins 2 nœuds', 'warning')
+    expect(toast).toHaveBeenCalledWith('Sélectionner au moins 2 répliques.', 'warning')
     expect(generateFromNode).not.toHaveBeenCalled()
   })
 
@@ -261,7 +261,7 @@ describe('useBatchGenerateFromNodes', () => {
     })
   })
 
-  it('met à jour le detail Nœud i/N — j/k via onBatchProgress', async () => {
+  it('met à jour le detail Réplique i/N — j/k via onBatchProgress', async () => {
     let releaseFirst!: (value: {
       nodeId: string
       batchInfo: Record<string, number>
@@ -292,7 +292,7 @@ describe('useBatchGenerateFromNodes', () => {
     })
 
     await waitFor(() => {
-      expect(result.current.progress?.detail).toMatch(/Nœud 1\/2 — 1\/2/)
+      expect(result.current.progress?.detail).toMatch(/Réplique 1\/2 — 1\/2/)
     })
 
     await act(async () => {

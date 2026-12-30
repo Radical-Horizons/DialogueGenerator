@@ -1,5 +1,5 @@
 /**
- * Infobulle native (`title`) pour le déplacement des nœuds dans le graphe.
+ * Infobulle native (`title`) pour le déplacement des cartes dans le graphe.
  */
 export const NODE_DRAG_TOOLTIP =
-  'Glisser : ce nœud et toutes ses suites se déplacent ensemble. Ctrl+glisser : ce nœud seul.'
+  'GLISSER : déplacer la carte et toutes ses suites. CTRL+GLISSER : déplacer la carte seule.'

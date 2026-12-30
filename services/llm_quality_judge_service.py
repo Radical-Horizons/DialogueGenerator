@@ -35,10 +35,7 @@ _CRITERION_LABELS_FR: Dict[DialogueQualityCriterionId, str] = {
 
 _EXPECTED_IDS: Set[DialogueQualityCriterionId] = set(_CRITERION_LABELS_FR.keys())
 
-_VARIANCE_NOTE_FR = (
-    "Variance attendue ±1 point sur le score global entre deux évaluations successives "
-    "(le juge LLM n'est pas déterministe)."
-)
+_VARIANCE_NOTE_FR = "±1 point d'écart possible sur la note globale d'une évaluation à l'autre."
 
 
 class LLMQualityJudgeService:

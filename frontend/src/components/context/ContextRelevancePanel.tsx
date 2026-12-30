@@ -1,5 +1,5 @@
 /**
- * Panneau Pertinence contexte GDD (Story 3.6) — score, breakdown, historique dialogue.
+ * Panneau Pertinence contexte GDD (Story 3.6) — part reprise, détail par type, historique de la scène.
  */
 import { useEffect, useState } from 'react'
 import axios from 'axios'
@@ -9,9 +9,12 @@ import { useGraphStore } from '../../store/graphStore'
 import { getErrorMessage } from '../../types/errors'
 import { theme } from '../../theme'
 import { remSize } from '../../theme/uiTypography'
-import { redesignMonoLabelStyle } from '../../theme/redesignTokens'
+import { redesignFont, redesignMonoLabelStyle } from '../../theme/redesignTokens'
 import { FieldHelp } from '../help/FieldHelp'
 import { formatContextScorePercent } from '../../utils/contextRelevanceFormat'
+import { formatUsageDate, replyTitleOf } from '../../utils/contextUsageLabels'
+
+const figure = { fontFamily: redesignFont.mono }
 
 const TYPE_LABELS: Record<string, string> = {
   characters: 'Personnages',
@@ -35,6 +38,7 @@ function historyRowKey(row: ContextRelevanceHistoryEntry, index: number): string
 export function ContextRelevancePanel() {
   const dialogueId = useGraphStore((s) => s.documentId ?? s.dialogueMetadata.filename ?? null)
   const nodeId = useGraphStore((s) => s.selectedNodeId)
+  const nodes = useGraphStore((s) => s.nodes)
 
   const [detail, setDetail] = useState<ContextRelevanceReport | null>(null)
   const [history, setHistory] = useState<ContextRelevanceHistoryEntry[]>([])
@@ -108,7 +112,7 @@ export function ContextRelevancePanel() {
           color: theme.text.secondary,
         }}
       >
-        Chargez ou enregistrez un dialogue pour afficher la pertinence contexte.
+        Ouvrir une scène pour voir la pertinence du contexte.
       </div>
     )
   }
@@ -123,7 +127,7 @@ export function ContextRelevancePanel() {
           color: theme.text.secondary,
         }}
       >
-        Sélectionnez un nœud du graphe pour voir la pertinence du contexte GDD.
+        Sélectionner une réplique pour voir la pertinence du contexte.
       </div>
     )
   }
@@ -150,7 +154,7 @@ export function ContextRelevancePanel() {
       )}
       {!loading && detailMissing && (
         <div style={{ fontSize: remSize('body'), color: theme.text.secondary }}>
-          Aucune mesure pour ce nœud (pas encore de génération LLM enregistrée).
+          Aucune mesure : réplique sans génération enregistrée.
         </div>
       )}
       {!loading && detail && (
@@ -159,7 +163,7 @@ export function ContextRelevancePanel() {
             data-testid="context-relevance-score"
             style={{ fontSize: remSize('section'), fontWeight: 600, color: theme.text.primary }}
           >
-            Score : {formatContextScorePercent(detail.score_percent)}
+            Contexte repris : <span style={figure}>{formatContextScorePercent(detail.score_percent)}</span>
             {detail.low_context_warning && (
               <span
                 data-testid="context-relevance-warning"
@@ -170,7 +174,7 @@ export function ContextRelevancePanel() {
                   color: theme.state.warning.color,
                 }}
               >
-                Faible utilisation du contexte (seuil {detail.low_threshold_percent} %)
+                Contexte peu repris (moins de <span style={figure}>{detail.low_threshold_percent} %</span>)
               </span>
             )}
           </div>
@@ -185,7 +189,7 @@ export function ContextRelevancePanel() {
             Par type :
             {Object.entries(detail.breakdown_by_type).map(([k, v]) => (
               <span key={k} style={{ marginLeft: '0.5rem' }}>
-                {labelForType(k)} {formatContextScorePercent(v)}
+                {labelForType(k)} <span style={figure}>{formatContextScorePercent(v)}</span>
               </span>
             ))}
           </div>
@@ -194,7 +198,7 @@ export function ContextRelevancePanel() {
               data-testid="context-relevance-reflected"
               style={{ marginTop: '0.35rem', fontSize: remSize('caption'), color: theme.text.secondary }}
             >
-              <span style={{ fontWeight: 600, color: theme.text.primary }}>Bien reflétés : </span>
+              <span style={{ fontWeight: 600, color: theme.text.primary }}>Bien repris : </span>
               {detail.reflected_types.map((k) => labelForType(k)).join(', ')}
             </div>
           )}
@@ -204,14 +208,11 @@ export function ContextRelevancePanel() {
               style={{ marginTop: '0.2rem', fontSize: remSize('caption'), color: theme.text.secondary }}
             >
               <span style={{ fontWeight: 600, color: theme.text.primary }}>
-                Peu ou pas détectés :{' '}
+                Peu ou pas repris :{' '}
               </span>
               {detail.weak_types.map((k) => labelForType(k)).join(', ')}
             </div>
           )}
-          <div style={{ marginTop: '0.25rem', fontSize: remSize('caption'), color: theme.text.secondary }}>
-            Méthode : {detail.method} · calcul {detail.computation_ms} ms
-          </div>
         </>
       )}
       {history.length > 0 && (
@@ -228,7 +229,7 @@ export function ContextRelevancePanel() {
               listStyle: 'none',
             }}
           >
-            Historique ({history.length})
+            Historique (<span style={figure}>{history.length}</span>)
           </summary>
           <ul
             data-testid="context-relevance-history"
@@ -242,12 +243,9 @@ export function ContextRelevancePanel() {
             }}
           >
             {history.map((row, index) => (
-              <li
-                key={historyRowKey(row, index)}
-                title={`request_id: ${row.request_id}`}
-              >
-                {row.timestamp.slice(0, 19)} — nœud {row.node_id ?? '?'} — req {row.request_id} —{' '}
-                {formatContextScorePercent(row.score_percent)}
+              <li key={historyRowKey(row, index)}>
+                <span style={figure}>{formatUsageDate(row.timestamp)}</span> · {replyTitleOf(nodes, row.node_id)} ·{' '}
+                <span style={figure}>{formatContextScorePercent(row.score_percent)}</span>
                 {row.low_context_warning && (
                   <span
                     style={{

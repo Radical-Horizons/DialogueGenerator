@@ -1,5 +1,5 @@
 /**
- * Panneau simulation de flux : dead ends, cul-de-sacs et couverture (FR46 + FR47).
+ * Panneau « Vérifier les chemins » : répliques jamais atteintes, sans suite, et part atteinte (FR46 + FR47).
  */
 import { useCallback, useState } from 'react'
 import { useGraphStore } from '../../store/graphStore'
@@ -110,7 +110,7 @@ export function FlowSimulationPanel({ onClose }: FlowSimulationPanelProps) {
 
   return (
     <GraphToolFloatingShell
-      title={<strong>Simulation de flux</strong>}
+      title={<strong>Vérifier les chemins</strong>}
       onClose={onClose}
       dataTestId="flow-simulation-panel"
       storageKey="flow-simulation"
@@ -121,7 +121,7 @@ export function FlowSimulationPanel({ onClose }: FlowSimulationPanelProps) {
     >
 
       <p style={{ fontSize: '0.8rem', color: theme.text.secondary, marginBottom: '0.5rem' }}>
-        Détecte les répliques jamais atteintes depuis l'ouverture (dead ends) et celles sans suite (cul-de-sacs).
+        Cherche les répliques jamais atteintes depuis l'ouverture et les répliques sans suite.
       </p>
 
       <InactiveAction reason={!loading && nodes.length === 0 ? EMPTY_SCENE_REASON : null}>
@@ -133,7 +133,7 @@ export function FlowSimulationPanel({ onClose }: FlowSimulationPanelProps) {
           className="dg-btn-primary"
           style={{ padding: '0.5rem 1rem', borderRadius: 6, marginBottom: '0.75rem' }}
         >
-          {loading ? 'Simulation…' : 'Simuler le flux'}
+          {loading ? 'Vérification…' : 'Vérifier les chemins'}
         </button>
       </InactiveAction>
 
@@ -165,23 +165,23 @@ export function FlowSimulationPanel({ onClose }: FlowSimulationPanelProps) {
               data-testid="flow-simulation-ok"
               style={{ color: theme.text.secondary, fontSize: '0.85rem' }}
             >
-              Aucun problème détecté
+              Aucun problème trouvé.
             </p>
           ) : (
             <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
               <SimulationItemList
                 items={last.dead_ends}
                 titleId="flow-dead-ends-title"
-                singular="dead end"
-                plural="dead ends"
+                singular="réplique jamais atteinte"
+                plural="répliques jamais atteintes"
                 itemTestId="flow-simulation-dead-end-item"
                 color={theme.state.error.color}
               />
               <SimulationItemList
                 items={last.cul_de_sacs}
                 titleId="flow-cul-de-sacs-title"
-                singular="cul-de-sac"
-                plural="cul-de-sacs"
+                singular="réplique sans suite"
+                plural="répliques sans suite"
                 itemTestId="flow-simulation-cul-de-sac-item"
                 color={theme.state.warning.color}
               />

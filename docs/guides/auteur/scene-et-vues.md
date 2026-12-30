@@ -33,7 +33,7 @@ Co-éditeur : lecture et écriture, sans suppression ni partage. **Révoquer** :
 
 - **SCRIPT** (ALT+1) : dialogue le long d'un chemin.
 - **GRAPHE** (ALT+2) : toutes les répliques en cartes reliées.
-- **JOUER** (ALT+3) : [partie choix par choix](jouer.md).
+- **JOUER** (ALT+3) : [partie réponse par réponse](jouer.md).
 
 Script vers Graphe : dernière réplique lue sélectionnée. Graphe vers Script : défilement jusqu'à la carte sélectionnée.
 
@@ -56,7 +56,7 @@ Une carte par réplique. Issues d'un test : à droite de la réponse.
 
 - Sélectionner ou déplacer une carte : cliquer sur l'en-tête, ou le glisser.
 - Clavier : ENTRÉE entre dans la carte, TAB passe à la suivante, ÉCHAP désélectionne.
-- **TEXTE · TECHNIQUE** (L) : identifiants, tags, conditions et effets, à partir de 75 % de zoom.
+- **TEXTE · TECHNIQUE** (L) : identifiants, étiquettes, conditions et effets, à partir de 75 % de zoom.
 - **Disposer ▾** : de gauche à droite ou de haut en bas, espacement.
 
 Au téléphone : lecture seule.

@@ -58,7 +58,7 @@ export function SceneModelPopover({ open, onToggle, onClose, compact = false }: 
       <div style={{ padding: '0 0 9px', maxHeight: '60vh', overflowY: 'auto' }}>
         {availableModels.length === 0 && (
           <p style={{ margin: 0, padding: '5px 20px', fontSize: '12.5px', color: redesignText.muted }}>
-            Aucun modèle disponible — vérifier la configuration LLM.
+            Aucun modèle disponible — vérifier la configuration des modèles.
           </p>
         )}
         {availableModels.map((m) => {

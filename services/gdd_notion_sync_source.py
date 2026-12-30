@@ -14,6 +14,7 @@ from services.gdd_notion_sync_errors import (
 )
 from services.gdd_notion_sync_log import log_sync_event
 from services.gdd_notion_sync_mapper import is_record_empty_for_sync
+from services.gdd_notion_sync_mirror import READ_FAILED_MARK, WRITE_FAILED_MARK
 from services.gdd_notion_sync_progress import GddNotionSyncProgress
 from services.gdd_notion_sync_reader import (
     fetch_pages,
@@ -31,6 +32,13 @@ from services.gdd_notion_sync_workspace import (
     write_category_records,
 )
 from services.notion_api_client import NotionAPIClient
+from utils.french_text import counted
+
+
+
+def base_name(category_file: str) -> str:
+    """Nom de la base dit à l'écran : le fichier sans son extension."""
+    return category_file.removesuffix(".json")
 
 
 @dataclass
@@ -89,7 +97,7 @@ class SourceSync:
             current_source_index=index,
             current_category_file=cat_file,
             sources_completed=index - 1,
-            message=f"Source {index}/{len(self.scope.eligible)} — {cat_file}",
+            message=f"Base {index}/{len(self.scope.eligible)} : {base_name(cat_file)}",
         )
         if cat_file in self.state.completed_membership:
             log_sync_event(
@@ -105,7 +113,7 @@ class SourceSync:
             pages = await read_notion_with_retries(_load_pages, retry_policy=self.retry_policy)
         except SYNC_RECOVERABLE_ERRORS as exc:
             stop_if_token_refused(exc)
-            self.scope.partial.append(f"{cat_file}: fetch — {format_partial_error_detail(exc)}")
+            self.scope.partial.append(f"{base_name(cat_file)}{READ_FAILED_MARK}{format_partial_error_detail(exc)}")
             self.progress.update(sources_completed=index)
             return
 
@@ -125,7 +133,7 @@ class SourceSync:
             pages_in_current_source=len(stale_pages),
             current_page_in_source=0,
             current_page_id_short="",
-            message=f"Pages — {cat_file} ({len(stale_pages)} à traiter)",
+            message=f"{base_name(cat_file)} : {counted(len(stale_pages), 'fiche')} à lire",
         )
         compact_table = kind == "database" and is_compact_table_database(notion_id)
         body_cache: Dict[str, str] = {}
@@ -196,7 +204,7 @@ class SourceSync:
                     read.dates_noted = True
                 if is_record_empty_for_sync(fetched.record):
                     self.scope.partial.append(
-                        f"{cat_file} page {page_id}: ignorée (corps et colonnes vides)"
+                        f"{base_name(cat_file)} page {page_id} : ignorée (corps et colonnes vides)"
                     )
                     continue
                 read.records.append((page_id, fetched.record))
@@ -207,7 +215,7 @@ class SourceSync:
                 stop_if_token_refused(exc)
                 self.state.manifest.forget(page_id)
                 self.scope.partial.append(
-                    f"{cat_file} page {page_id}: {format_partial_error_detail(exc)}"
+                    f"{base_name(cat_file)} page {page_id} : {format_partial_error_detail(exc)}"
                 )
             finally:
                 self.state.pages_processed_count += 1
@@ -230,7 +238,7 @@ class SourceSync:
         except SYNC_RECOVERABLE_ERRORS as exc:
             for page_id, _record in read.records:
                 manifest.forget(page_id)
-            self.scope.partial.append(f"{cat_file}: écriture — {format_partial_error_detail(exc)}")
+            self.scope.partial.append(f"{base_name(cat_file)}{WRITE_FAILED_MARK}{format_partial_error_detail(exc)}")
             self.progress.update(sources_completed=index)
             return
 

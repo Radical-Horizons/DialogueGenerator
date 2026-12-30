@@ -1,5 +1,5 @@
 /**
- * Gestes de génération du graphe (story 20.11 lot D) : « Générer nœud », CTRL+G, « Générer » d'un
+ * Gestes de génération du graphe (story 20.11 lot D) : « Générer une réplique », CTRL+G, « Générer » d'un
  * menu de carte ou de lâcher. Ils ouvrent l'emplacement à écrire de la carte.
  */
 import { useSceneLotStore } from '../../store/sceneLotStore'

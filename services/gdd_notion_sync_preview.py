@@ -59,7 +59,7 @@ async def preview_first_row(
         )
         return {
             "ok": False,
-            "message": f"Échec requête Notion (liste des lignes) — {detail}",
+            "message": f"Lecture de la base impossible : {detail}",
             "category_file": cat,
             "notion_database_id": nid,
             "data_sources_count": data_sources_count,
@@ -68,7 +68,7 @@ async def preview_first_row(
     if not pages:
         return {
             "ok": True,
-            "message": "Base accessible mais 0 ligne retournée par Notion.",
+            "message": "Base accessible, mais vide.",
             "category_file": cat,
             "notion_database_id": nid,
             "data_sources_count": data_sources_count,
@@ -85,7 +85,7 @@ async def preview_first_row(
     if not pid:
         return {
             "ok": False,
-            "message": "Première entrée sans id de page",
+            "message": "Première ligne sans identifiant Notion.",
             "category_file": cat,
             "notion_database_id": nid,
         }
@@ -102,7 +102,7 @@ async def preview_first_row(
         rec = notion_page_to_gdd_record_merge_body_and_properties(full_page, body)
     return {
         "ok": True,
-        "message": "OK — première ligne mappée comme en sync.",
+        "message": "Première ligne lue comme à la synchronisation.",
         "category_file": cat,
         "notion_database_id": nid,
         "data_sources_count": data_sources_count,

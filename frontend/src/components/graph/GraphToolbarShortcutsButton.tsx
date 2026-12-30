@@ -1,98 +1,91 @@
-/** « ? » de la barre du graphe : infobulle portée des raccourcis clavier. */
-import { useCallback, useLayoutEffect, useRef, useState } from 'react'
-import { createPortal } from 'react-dom'
+/**
+ * « ? » de la barre du graphe : la feuille commune des raccourcis (`ShortcutsSheet`), comme le
+ * « ? RACCOURCIS » de la barre d'état. Aucune liste à part : un geste s'ajoute à `GENERAL_SHORTCUTS`.
+ */
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { theme } from '../../theme'
-import { NODE_DRAG_TOOLTIP } from './nodeDragTooltip'
-import { formatShortcut } from '../../hooks/useKeyboardShortcuts'
-import { GRAPH_SHORTCUT_KEYS } from '../../utils/graphShortcutKeys'
-import {
-  GRAPH_SHORTCUTS_TOOLTIP_ESTIMATE_WIDTH_PX,
-  GRAPH_SHORTCUTS_TOOLTIP_GAP_PX,
-} from './graphToolbarConstants'
-import type { GraphToolbarToolsRowProps } from './graphToolbarTypes'
-import { redesignShadow } from '../../theme/redesignTokens'
-import { graphToolbarChrome } from '../../theme/responsiveChrome'
-import { lastInteractionWasKeyboard } from '../../utils/inputModality'
 import { layer } from '../../theme/layers'
+import {
+  redesignFont,
+  redesignHairline,
+  redesignRadius,
+  redesignSurface,
+  redesignText,
+} from '../../theme/redesignTokens'
+import { graphToolbarChrome } from '../../theme/responsiveChrome'
+import { useEscapeLayer } from '../../hooks/useEscapeLayer'
+import { StatusPopoverHeader } from '../scene/shell/StatusBarPopover'
+import { STATUS_POPOVER_SHADOW } from '../scene/shell/statusBarStyles'
+import { ShortcutsSheet } from '../shared/ShortcutsSheet'
+import type { GraphToolbarToolsRowProps } from './graphToolbarTypes'
+
+const GRAPH_SHORTCUTS_POPOVER_ID = 'graph-shortcuts-popover'
+const POPOVER_WIDTH_PX = 380
+const WINDOW_MARGIN_PX = 9
 
 export function GraphToolbarShortcutsButton({
-  showShortcutsTooltip,
-  setShowShortcutsTooltip,
+  showShortcutsTooltip: open,
+  setShowShortcutsTooltip: setOpen,
 }: Pick<GraphToolbarToolsRowProps, 'showShortcutsTooltip' | 'setShowShortcutsTooltip'>) {
-  const shortcutsButtonRef = useRef<HTMLButtonElement>(null)
-  const hideShortcutsTooltipTimeoutRef = useRef<number | null>(null)
-  const [shortcutsTooltipPos, setShortcutsTooltipPos] = useState<{
-    top: number
-    left: number
-  } | null>(null)
+  const buttonRef = useRef<HTMLButtonElement>(null)
+  const popoverRef = useRef<HTMLElement>(null)
+  // Position fixe : la barre de vue défile sous 768 px et couperait un popover en position absolue.
+  const [anchor, setAnchor] = useState<{ top: number; right: number } | null>(null)
 
-  const clearHideShortcutsTooltip = useCallback(() => {
-    if (hideShortcutsTooltipTimeoutRef.current != null) {
-      window.clearTimeout(hideShortcutsTooltipTimeoutRef.current)
-      hideShortcutsTooltipTimeoutRef.current = null
-    }
-  }, [])
-
-  const scheduleHideShortcutsTooltip = useCallback(() => {
-    clearHideShortcutsTooltip()
-    hideShortcutsTooltipTimeoutRef.current = window.setTimeout(() => {
-      setShowShortcutsTooltip(false)
-      hideShortcutsTooltipTimeoutRef.current = null
-    }, 200)
-  }, [clearHideShortcutsTooltip, setShowShortcutsTooltip])
-
-  const updateShortcutsTooltipPos = useCallback(() => {
-    const el = shortcutsButtonRef.current
-    if (!el) return
-    const r = el.getBoundingClientRect()
-    const vw = window.innerWidth
-    let left = r.right + GRAPH_SHORTCUTS_TOOLTIP_GAP_PX
-    if (left + GRAPH_SHORTCUTS_TOOLTIP_ESTIMATE_WIDTH_PX > vw - 8) {
-      left = Math.max(
-        8,
-        r.left - GRAPH_SHORTCUTS_TOOLTIP_ESTIMATE_WIDTH_PX - GRAPH_SHORTCUTS_TOOLTIP_GAP_PX
-      )
-    }
-    setShortcutsTooltipPos({ top: r.top, left })
+  const place = useCallback(() => {
+    const rect = buttonRef.current?.getBoundingClientRect()
+    if (!rect) return
+    const widest = window.innerWidth - POPOVER_WIDTH_PX - WINDOW_MARGIN_PX
+    setAnchor({
+      top: rect.bottom + 4,
+      right: Math.max(WINDOW_MARGIN_PX, Math.min(window.innerWidth - rect.right, widest)),
+    })
   }, [])
 
   useLayoutEffect(() => {
-    if (!showShortcutsTooltip) {
-      setShortcutsTooltipPos(null)
-      return
+    if (open) place()
+    else setAnchor(null)
+  }, [open, place])
+
+  const close = () => {
+    setOpen(false)
+    buttonRef.current?.focus()
+  }
+  useEscapeLayer(open, close)
+
+  useEffect(() => {
+    if (!open) return
+    const onPointerDown = (event: PointerEvent) => {
+      const target = event.target as Node
+      if (buttonRef.current?.contains(target) || popoverRef.current?.contains(target)) return
+      setOpen(false)
     }
-    updateShortcutsTooltipPos()
-    const onReposition = () => {
-      updateShortcutsTooltipPos()
+    const onScroll = (event: Event) => {
+      if (popoverRef.current?.contains(event.target as Node)) return
+      setOpen(false)
     }
-    window.addEventListener('scroll', onReposition, true)
-    window.addEventListener('resize', onReposition)
+    // Phase de capture : React Flow (d3-zoom) arrête la propagation des clics du graphe.
+    document.addEventListener('pointerdown', onPointerDown, true)
+    window.addEventListener('scroll', onScroll, true)
+    // Au téléphone, le clavier du champ de recherche redimensionne la fenêtre : replacer, ne pas fermer.
+    window.addEventListener('resize', place)
     return () => {
-      window.removeEventListener('scroll', onReposition, true)
-      window.removeEventListener('resize', onReposition)
+      document.removeEventListener('pointerdown', onPointerDown, true)
+      window.removeEventListener('scroll', onScroll, true)
+      window.removeEventListener('resize', place)
     }
-  }, [showShortcutsTooltip, updateShortcutsTooltipPos])
-
-  useLayoutEffect(() => {
-    return () => clearHideShortcutsTooltip()
-  }, [clearHideShortcutsTooltip])
+  }, [open, place, setOpen])
 
   return (
     <div style={{ position: 'relative' }}>
       <button
-        ref={shortcutsButtonRef}
+        ref={buttonRef}
         type="button"
-        onMouseEnter={() => {
-          clearHideShortcutsTooltip()
-          setShowShortcutsTooltip(true)
-        }}
-        onMouseLeave={() => scheduleHideShortcutsTooltip()}
-        onFocus={() => {
-          if (!lastInteractionWasKeyboard()) return
-          clearHideShortcutsTooltip()
-          setShowShortcutsTooltip(true)
-        }}
-        onBlur={() => scheduleHideShortcutsTooltip()}
+        aria-label="Raccourcis du graphe"
+        aria-haspopup="dialog"
+        aria-expanded={open}
+        aria-controls={open ? GRAPH_SHORTCUTS_POPOVER_ID : undefined}
+        onClick={() => setOpen(!open)}
         style={{
           minWidth: graphToolbarChrome.touchMinPx,
           minHeight: graphToolbarChrome.touchMinPx,
@@ -109,113 +102,44 @@ export function GraphToolbarShortcutsButton({
           alignItems: 'center',
           justifyContent: 'center',
         }}
-        aria-label="Raccourcis du graphe"
-        // Sa bulle liste les raccourcis : pas de seconde bulle avec le nom.
-        data-own-bubble=""
-        aria-describedby={showShortcutsTooltip ? 'graph-shortcuts-tooltip' : undefined}
       >
         ?
       </button>
-      {showShortcutsTooltip &&
-        shortcutsTooltipPos &&
-        createPortal(
-          <div
-            id="graph-shortcuts-tooltip"
-            role="tooltip"
-            style={{
-              position: 'fixed',
-              top: shortcutsTooltipPos.top,
-              left: shortcutsTooltipPos.left,
-              padding: '0.75rem 1rem',
-              minWidth: '240px',
-              maxWidth: 'min(320px, 90vw)',
-              backgroundColor: theme.background.tertiary,
-              border: `1px solid ${theme.border.primary}`,
-              borderRadius: '8px',
-              boxShadow: `0 4px 16px ${redesignShadow.a30}`,
-              fontSize: '0.8rem',
-              color: theme.text.primary,
-              zIndex: layer.contextMenu,
-              lineHeight: 1.6,
-              pointerEvents: 'auto',
-            }}
-            onMouseEnter={() => {
-              clearHideShortcutsTooltip()
-              setShowShortcutsTooltip(true)
-            }}
-            onMouseLeave={() => scheduleHideShortcutsTooltip()}
-          >
-            <div style={{ fontWeight: 600, marginBottom: '0.5rem' }}>Raccourcis graphe</div>
-            <ul style={{ margin: 0, paddingLeft: '1.2rem' }}>
-              <li>
-                <kbd
-                  style={{
-                    padding: '0.1rem 0.35rem',
-                    background: theme.background.panel,
-                    borderRadius: 4,
-                  }}
-                >
-                  Clic droit
-                </kbd>{' '}
-                sur un nœud : menu (Générer, Voir le prompt, Dupliquer, Supprimer)
-              </li>
-              <li style={{ whiteSpace: 'normal' }}>{NODE_DRAG_TOOLTIP}</li>
-              <li>
-                <kbd style={{ padding: '0.1rem 0.35rem', background: theme.background.panel, borderRadius: 4 }}>
-                  {formatShortcut(GRAPH_SHORTCUT_KEYS.search)}
-                </kbd>{' '}
-                : rechercher dans le graphe
-              </li>
-              <li>
-                <kbd style={{ padding: '0.1rem 0.35rem', background: theme.background.panel, borderRadius: 4 }}>
-                  {formatShortcut(GRAPH_SHORTCUT_KEYS.filters)}
-                </kbd>{' '}
-                : filtres du graphe (types, speakers)
-              </li>
-              <li>
-                <kbd style={{ padding: '0.1rem 0.35rem', background: theme.background.panel, borderRadius: 4 }}>
-                  {formatShortcut(GRAPH_SHORTCUT_KEYS.jumpToNode)}
-                </kbd>{' '}
-                : aller à un nœud (Jump to Node)
-              </li>
-              <li>
-                <kbd style={{ padding: '0.1rem 0.35rem', background: theme.background.panel, borderRadius: 4 }}>
-                  {formatShortcut(GRAPH_SHORTCUT_KEYS.aiGeneration)}
-                </kbd>{' '}
-                : ouvrir la génération IA
-              </li>
-              <li>
-                <kbd style={{ padding: '0.1rem 0.35rem', background: theme.background.panel, borderRadius: 4 }}>
-                  Suppr
-                </kbd>{' '}
-                : supprimer le nœud sélectionné ; sur une connexion (edge) : confirmation puis suppression
-              </li>
-              <li>
-                <kbd style={{ padding: '0.1rem 0.35rem', background: theme.background.panel, borderRadius: 4 }}>
-                  {formatShortcut(GRAPH_SHORTCUT_KEYS.fitView)}
-                </kbd>{' '}
-                : Fit View (tout le graphe visible)
-              </li>
-              <li>
-                <kbd style={{ padding: '0.1rem 0.35rem', background: theme.background.panel, borderRadius: 4 }}>
-                  Flèches
-                </kbd>{' '}
-                ou{' '}
-                <kbd style={{ padding: '0.1rem 0.35rem', background: theme.background.panel, borderRadius: 4 }}>
-                  WASD
-                </kbd>{' '}
-                : pan du graphe
-              </li>
-              <li>
-                <kbd style={{ padding: '0.1rem 0.35rem', background: theme.background.panel, borderRadius: 4 }}>
-                  Double-clic
-                </kbd>{' '}
-                sur un nœud : focus (centrage + zoom)
-              </li>
-            </ul>
-          </div>,
-          document.body
-        )}
+      {open && anchor && (
+        <section
+          ref={popoverRef}
+          id={GRAPH_SHORTCUTS_POPOVER_ID}
+          role="dialog"
+          aria-label="Raccourcis"
+          tabIndex={-1}
+          className="dg-focus-panel"
+          style={{
+            position: 'fixed',
+            top: anchor.top,
+            right: anchor.right,
+            width: POPOVER_WIDTH_PX,
+            maxWidth: `calc(100vw - ${2 * WINDOW_MARGIN_PX}px)`,
+            boxSizing: 'border-box',
+            padding: '11px 14px',
+            display: 'flex',
+            flexDirection: 'column',
+            gap: 7,
+            borderRadius: redesignRadius.frame,
+            border: `1px solid ${redesignHairline.strong}`,
+            background: redesignSurface.node,
+            boxShadow: STATUS_POPOVER_SHADOW,
+            fontFamily: redesignFont.sans,
+            letterSpacing: 'normal',
+            whiteSpace: 'normal',
+            textAlign: 'left',
+            color: redesignText.body,
+            zIndex: layer.toolMenu,
+          }}
+        >
+          <StatusPopoverHeader title="RACCOURCIS" onClose={close} />
+          <ShortcutsSheet autoFocus />
+        </section>
+      )}
     </div>
   )
 }

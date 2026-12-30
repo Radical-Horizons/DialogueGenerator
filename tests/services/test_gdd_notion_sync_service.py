@@ -949,7 +949,7 @@ async def test_included_categories_no_match_returns_error(tmp_path: Path) -> Non
     )
     res = await svc.run_sync(force_full=False, request_id="unit-nomatch")
     assert res.success is False
-    assert "included_categories" in res.message
+    assert "Aucune base cochée" in res.message
 
 
 @pytest.mark.asyncio
@@ -1097,7 +1097,7 @@ async def test_run_sync_mirror_rebuild_rollback_on_fetch_error(tmp_path: Path) -
         request_id="mirror-apply",
     )
     assert res_apply.success is True
-    assert "reliquats" in res_apply.message.lower()
+    assert "Les bases non lues restent inchangées" in res_apply.message
     assert not checkpoint_json_path(tmp_path).is_file()
 
 
@@ -1237,7 +1237,7 @@ async def test_run_sync_mirror_preserves_staging_on_persistent_502(
     )
     res = await svc.run_sync(force_full=True, request_id="mirror-preserve-502")
     assert res.success is False
-    assert "retenter" in res.message.lower() or "miroir" in res.message.lower()
+    assert "reprendre pour relire Notion" in res.message
     assert res.partial_errors
     staging_root = gdd_dir / ".staging"
     assert staging_root.is_dir()
@@ -1621,7 +1621,7 @@ async def test_a_refused_token_stops_the_run_at_the_first_answer(
     result = await svc.run_sync(request_id="unit-401")
 
     assert not result.success
-    assert "jeton Notion refusé" in result.message
+    assert "token Notion refusé" in result.message
     assert [call for call in calls if call.startswith("query")] == ["query db-1"]
     assert len([call for call in calls if call.startswith("content")]) == body_reads
     assert not list(gdd_dir.rglob("*.json"))

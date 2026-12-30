@@ -90,7 +90,7 @@ describe('DialogueMetadataPanel', () => {
     render(<DialogueMetadataPanel documentId="scene" open onClose={() => {}} />)
     await screen.findByText('Rencontre')
 
-    await user.click(screen.getByRole('button', { name: 'Voir le détail des coûts' }))
+    await user.click(screen.getByRole('button', { name: 'Voir le détail' }))
     expect(screen.getByTestId('cost-breakdown')).toHaveTextContent('scene')
 
     await user.click(screen.getByRole('button', { name: 'Voir les permissions' }))

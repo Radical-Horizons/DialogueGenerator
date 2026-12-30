@@ -79,7 +79,7 @@ describe('GenerationLogsPanel', () => {
 
   it('affiche un message quand dialogueId est vide', () => {
     renderPanel('')
-    expect(screen.getByText(/Sélectionnez un dialogue/)).toBeInTheDocument()
+    expect(screen.getByText(/Choisir une scène/)).toBeInTheDocument()
   })
 
   it('affiche liste vide quand aucun log', async () => {
@@ -89,7 +89,7 @@ describe('GenerationLogsPanel', () => {
       expect(mockGetGenerationLogs).toHaveBeenCalledWith('my_dialogue', expect.any(Object))
     })
     await waitFor(() => {
-      expect(screen.getByText(/Aucun log pour cette période/)).toBeInTheDocument()
+      expect(screen.getByText(/Aucune génération dans cette scène sur cette période/)).toBeInTheDocument()
     })
   })
 
@@ -138,5 +138,32 @@ describe('GenerationLogsPanel', () => {
     })
     expect(screen.getByText('Exporter JSON')).not.toBeDisabled()
     expect(screen.getByText('Exporter CSV')).not.toBeDisabled()
+  })
+
+  it('filtre par les modèles des données chargées ; absent de la nouvelle période, retour à « Tous les modèles »', async () => {
+    const [first, second] = twoEntriesResponse.entries
+    mockGetGenerationLogs.mockResolvedValueOnce({
+      ...twoEntriesResponse,
+      entries: [...twoEntriesResponse.entries, { ...first, request_id: 'req_3', node_id: 'NODE_3' }],
+    })
+    renderPanel('diag_1')
+    const filter = await screen.findByRole<HTMLSelectElement>('combobox', { name: /^Modèle/ })
+    expect([...filter.options].map((option) => option.text)).toEqual(['Tous les modèles', 'gpt-5.6-terra', 'mistral-small'])
+
+    fireEvent.change(filter, { target: { value: 'mistral-small' } })
+    expect(screen.getByText('NODE_2')).toBeInTheDocument()
+    expect(screen.queryByText('NODE_1')).not.toBeInTheDocument()
+    expect(screen.queryByText('NODE_3')).not.toBeInTheDocument()
+
+    mockGetGenerationLogs.mockResolvedValueOnce({
+      ...twoEntriesResponse,
+      entries: [first, { ...second, model_name: 'gpt-6-luna' }],
+    })
+    fireEvent.change(screen.getByRole('combobox', { name: /^Période/ }), { target: { value: 'month' } })
+    expect(await screen.findByText('NODE_1')).toBeInTheDocument()
+    expect(screen.getByText('NODE_2')).toBeInTheDocument()
+    const reloaded = screen.getByRole<HTMLSelectElement>('combobox', { name: /^Modèle/ })
+    expect(reloaded).toHaveValue('')
+    expect([...reloaded.options].map((option) => option.text)).toEqual(['Tous les modèles', 'gpt-5.6-terra', 'gpt-6-luna'])
   })
 })

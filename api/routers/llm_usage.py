@@ -372,7 +372,7 @@ def get_dialogue_costs(
             f"request_id: {request_id})"
         )
         raise InternalServerException(
-            message="Erreur lors de la récupération des coûts du dialogue",
+            message="Erreur lors de la lecture des coûts de la scène",
             details={"error": str(e), "dialogue_id": dialogue_id},
             request_id=request_id,
         )
@@ -414,7 +414,7 @@ def get_generation_logs(
             f"request_id: {request_id})"
         )
         raise InternalServerException(
-            message="Erreur lors de la récupération des logs de génération",
+            message="Erreur lors de la lecture des logs de génération",
             details={"error": str(e), "dialogue_id": dialogue_id},
             request_id=request_id,
         )
@@ -475,7 +475,7 @@ def get_node_context_relevance(
             request_id,
         )
         raise InternalServerException(
-            message="Erreur lors de la récupération de la pertinence contexte",
+            message="Erreur lors de la lecture de la pertinence du contexte",
             details={"error": str(e), "dialogue_id": dialogue_id, "node_id": node_id},
             request_id=request_id,
         )
@@ -528,7 +528,7 @@ def get_node_context_section_usage(
             request_id,
         )
         raise InternalServerException(
-            message="Erreur lors de la récupération de l’usage contexte par section",
+            message="Erreur lors de la lecture de l’usage du contexte par section",
             details={"error": str(e), "dialogue_id": dialogue_id, "node_id": node_id},
             request_id=request_id,
         )
@@ -618,7 +618,7 @@ def get_all_dialogues_costs(
             f"Erreur lors de la récupération des coûts multi-dialogues (request_id: {request_id})"
         )
         raise InternalServerException(
-            message="Erreur lors de la récupération des coûts de tous les dialogues",
+            message="Erreur lors de la lecture des coûts de toutes les scènes",
             details={"error": str(e)},
             request_id=request_id,
         )
@@ -640,7 +640,7 @@ def _editable_dialogue_id(
         persistence_service.access.require_edit(document_id, current_user)
     except (ValueError, DialogueAccessDeniedError) as exc:
         raise AuthorizationException(
-            message="Dialogue non modifiable par cet utilisateur", request_id=request_id
+            message="Droits insuffisants sur cette scène.", request_id=request_id
         ) from exc
     return document_id
 
@@ -695,7 +695,7 @@ def mark_node_deleted(
             f"request_id: {request_id})"
         )
         raise InternalServerException(
-            message="Erreur lors du marquage du nœud comme supprimé",
+            message="Erreur lors de la suppression de la réplique dans le suivi des coûts",
             details={"error": str(e), "node_id": node_id},
             request_id=request_id,
         )

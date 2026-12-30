@@ -197,7 +197,7 @@ test.describe('ADR-008 E2E (Story 16.6)', () => {
     expect(before.sort()).toEqual(['START', 'node-fin'])
 
     await start.getByTestId('text-card-header').click({ button: 'right' })
-    await page.getByRole('menu', { name: 'Actions sur le nœud' }).getByRole('menuitem', { name: 'Dupliquer' }).click()
+    await page.getByRole('menu', { name: 'Actions sur la réplique' }).getByRole('menuitem', { name: 'Dupliquer' }).click()
 
     await expect.poll(() => storeDialogueNodeIds(page)).toHaveLength(3)
     await expect

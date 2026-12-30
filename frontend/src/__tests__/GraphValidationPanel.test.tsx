@@ -113,13 +113,13 @@ describe('GraphValidationPanel (FR36)', () => {
       expect(screen.getByText(/Répliques sans titre \(1\)/)).toBeTruthy()
       expect(screen.queryByRole('button', { name: /Titrer toutes/ })).toBeNull()
       expect(screen.queryByRole('button', { name: /Réparer l'identifiant/ })).toBeNull()
-      expect(screen.getByRole('button', { name: /Éditer le nœud/i })).toBeTruthy()
+      expect(screen.getByRole('button', { name: /Éditer la réplique/i })).toBeTruthy()
     } finally {
       useAuthStore.setState({ user: before })
     }
   })
 
-  it('réplique vide : titre du groupe, phrase sans identifiant, bouton Éditer le nœud', () => {
+  it('réplique vide : titre du groupe, phrase sans identifiant, bouton Éditer la réplique', () => {
     const errors = [
       {
         type: 'missing_dialogue_text',
@@ -137,7 +137,7 @@ describe('GraphValidationPanel (FR36)', () => {
     expect(screen.getByText(/Répliques vides \(1\)/)).toBeTruthy()
     expect(screen.getByText('« La rive » : ni texte ni réponse.')).toBeTruthy()
     expect(screen.queryByText(/n1/)).toBeNull()
-    fireEvent.click(screen.getByRole('button', { name: /Éditer le nœud/i }))
+    fireEvent.click(screen.getByRole('button', { name: /Éditer la réplique/i }))
     expect(setSelectedNodeMock).toHaveBeenCalledWith('n1')
     expect(focusNodeMock).toHaveBeenCalledWith('n1')
   })
@@ -268,7 +268,7 @@ describe('GraphValidationPanel (FR36)', () => {
     ]
     render(<GraphValidationPanel validationErrors={warnings} onClose={noopClose} />)
     expect(screen.getByTestId('structural-cycles-summary')).toHaveTextContent(/1 cycle détecté/)
-    fireEvent.click(screen.getByTitle('Cliquer pour zoomer sur les nœuds du cycle'))
+    fireEvent.click(screen.getByTitle('Voir les répliques du cycle'))
     expect(setSelectedNodeMock).toHaveBeenCalledWith('A')
     expect(requestFitViewOnNodeIdsMock).toHaveBeenCalledWith(['A'])
   })
@@ -294,10 +294,10 @@ describe('GraphValidationPanel (FR36)', () => {
         onClose={noopClose}
       />
     )
-    expect(screen.getByTestId('structural-topology-summary').textContent).toMatch(/orphelin/)
+    expect(screen.getByTestId('structural-topology-summary').textContent).toMatch(/1 réplique sans lien entrant/)
   })
 
-  it('FR40 : résumé orphelin + inaccessible et focus sur avertissement orphelin', () => {
+  it('FR40 : résumé sans lien entrant + jamais atteinte, et focus sur l’avertissement', () => {
     const errors = [
       {
         type: 'orphan_node',
@@ -319,8 +319,8 @@ describe('GraphValidationPanel (FR36)', () => {
       />
     )
     const summary = screen.getByTestId('structural-topology-summary')
-    expect(summary.textContent).toMatch(/orphelin/)
-    expect(summary.textContent).toMatch(/inaccessible/)
+    expect(summary.textContent).toMatch(/1 réplique sans lien entrant/)
+    expect(summary.textContent).toMatch(/1 réplique jamais atteinte depuis l’ouverture/)
     fireEvent.click(screen.getByText(/Orphelin test/))
     expect(setSelectedNodeMock).toHaveBeenCalledWith('O1')
     expect(focusNodeMock).toHaveBeenCalledWith('O1')

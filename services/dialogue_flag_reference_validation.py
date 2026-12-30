@@ -30,6 +30,7 @@ from models.visibility_conditions import (
 )
 from services.edit_distance import levenshtein_bounded
 from services.unity_export_normalizer import normalize_unity_flag_token, split_legacy_condition
+from utils.french_text import counted
 
 logger = logging.getLogger(__name__)
 
@@ -296,7 +297,7 @@ def analyze_dialogue_flag_references(
         sug = _best_flag_suggestion(flag_id, declared, catalog_flag_ids)
         where = f" dans la réponse {choice_idx + 1}" if choice_idx is not None else ""
         msg = (
-            f"Flag « {flag_id} » utilisé{where}, mais non déclaré : l'ajouter dans « Flags du dialogue »."
+            f"Flag « {flag_id} » utilisé{where}, mais non déclaré : l'ajouter dans « Flags de la scène »."
         )
         errors.append(
             FlagReferenceErrorDetail(
@@ -315,7 +316,7 @@ def analyze_dialogue_flag_references(
             FlagReferenceWarningDetail(
                 flag_id=fid,
                 message=(
-                    f"Flag « {fid} » déclaré dans « Flags du dialogue », mais aucune condition ni aucun "
+                    f"Flag « {fid} » déclaré dans « Flags de la scène », mais aucune condition ni aucun "
                     "effet ne l'utilise."
                 ),
             )
@@ -336,8 +337,9 @@ def analyze_dialogue_flag_references(
     n_err = len(errors)
     n_used = len(used)
     summary = (
-        f"{n_err} erreur(s), {len(warnings)} avertissement(s) non bloquant(s), "
-        f"{n_used} flag(s) référencé(s) dans les conditions et effets."
+        f"{counted(n_err, 'erreur')}, "
+        f"{counted(len(warnings), 'avertissement non bloquant', 'avertissements non bloquants')}, "
+        f"{counted(n_used, 'flag utilisé', 'flags utilisés')} dans les conditions et effets."
     )
     return FlagReferenceAnalysisResult(
         errors=errors,

@@ -55,7 +55,7 @@ def simulate_flow(
             request_id,
         )
         raise InternalServerException(
-            message="Erreur lors de la simulation de flux",
+            message="Erreur lors de la vérification des chemins",
             details={"error": str(e)},
             request_id=request_id,
         ) from e

@@ -1,7 +1,7 @@
 /**
  * Menus de la toolbar : les outils du menu Qualités ouvrent leur panneau flottant, un nouveau
  * nœud apparaît dans la zone visible, et « Actions ▾ » ouvre les trois fenêtres ponctuelles
- * (Simulation flow, Systèmes de jeu, Règles de contexte — story 20.15).
+ * (Vérifier les chemins, Systèmes de jeu, Règles de contexte — story 20.15).
  */
 import { expectInactive } from '../testFixtures/inactiveAction'
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
@@ -48,7 +48,7 @@ describe('GraphEditorHeader — menus', () => {
     expect([next(false), next(true)]).toEqual([true, false])
   })
 
-  it('« Nouveau nœud » pose le nœud au centre de la vue et n’empile qu’un snapshot', async () => {
+  it('« Nouvelle réplique » pose le nœud au centre de la vue et n’empile qu’un snapshot', async () => {
     const user = userEvent.setup()
     const canvas = document.createElement('div')
     vi.spyOn(canvas, 'getBoundingClientRect').mockReturnValue({
@@ -77,7 +77,7 @@ describe('GraphEditorHeader — menus', () => {
   })
 
   it.each([false, true])(
-    'canvas masqué : %s, Actions ▾ ouvre Simulation flow, Systèmes de jeu et Règles de contexte',
+    'canvas masqué : %s, Actions ▾ ouvre Vérifier les chemins, Systèmes de jeu et Règles de contexte',
     async (canvasHidden) => {
       const user = userEvent.setup()
       const setShowFlowSimulationPanel = vi.fn()
@@ -100,10 +100,10 @@ describe('GraphEditorHeader — menus', () => {
       })
       const menu = within(slot).getByRole('menu')
       const labels = within(menu).getAllByRole('menuitem').map((item) => item.textContent)
-      expect(labels).toEqual(expect.arrayContaining(['Simulation flow', 'Systèmes de jeu', 'Règles de contexte']))
+      expect(labels).toEqual(expect.arrayContaining(['Vérifier les chemins', 'Systèmes de jeu', 'Règles de contexte']))
       expect(labels.indexOf('Règles de contexte')).toBe(labels.indexOf('Systèmes de jeu') + 1)
 
-      await user.click(within(menu).getByRole('menuitem', { name: 'Simulation flow' }))
+      await user.click(within(menu).getByRole('menuitem', { name: 'Vérifier les chemins' }))
       expect(setShowFlowSimulationPanel).toHaveBeenCalledTimes(1)
       await user.click(within(menu).getByTestId('btn-game-systems-integration-panel'))
       expect(setShowGameSystemsIntegrationPanel).toHaveBeenCalledTimes(1)

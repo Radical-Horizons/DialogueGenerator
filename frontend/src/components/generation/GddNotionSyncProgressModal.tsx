@@ -7,6 +7,7 @@ import { theme } from '../../theme'
 import { remSize } from '../../theme/uiTypography'
 import { redesignBackdrop, redesignShadow, redesignText } from '../../theme/redesignTokens'
 import { ModalFocusTrap } from '../shared/ModalFocusTrap'
+import { GddNotionSyncDetails } from './GddNotionSyncDetails'
 import { useNarrowInlineSize } from '../../hooks/useNarrowInlineSize'
 import { modalTypography } from '../../theme/responsiveChrome'
 import { layer } from '../../theme/layers'
@@ -21,6 +22,15 @@ export interface GddNotionSyncProgressModalProps {
   onPause: () => void
   onUnpause: () => void
   onCancel: () => void
+}
+
+/** Étapes du serveur (`gdd_notion_sync_*`), en clair. */
+const PHASE_LABELS: Record<string, string> = {
+  archiving: 'Sauvegarde du GDD local',
+  running: 'Lecture de Notion',
+  paused: 'En pause',
+  promoting: 'Remplacement des fiches du GDD local',
+  finalizing: 'Fin de la synchronisation',
 }
 
 function formatMmSs(totalSeconds: number): string {
@@ -78,7 +88,7 @@ export function GddNotionSyncProgressModal({
               fontSize: `${typo.titleFontRem}rem`,
             }}
           >
-            Synchronisation GDD en cours
+            Synchronisation du GDD en cours
           </h3>
           <p
             style={{
@@ -87,50 +97,38 @@ export function GddNotionSyncProgressModal({
               fontSize: `${typo.bodyFontRem}rem`,
             }}
           >
-            Mode :{' '}
             <strong style={{ color: theme.text.primary }}>
-              {modeFull
-                ? 'Sync complète (sauvegarde automatique puis remplacement des cibles par Notion)'
-                : 'Synchroniser (incrémental)'}
+              {modeFull ? 'Synchronisation complète' : 'Changements seulement'}
             </strong>
-            . Ne fermez pas l’onglet.
+            . Ne pas fermer l’onglet.
           </p>
 
           <dl style={dlStyle}>
             <dt>Temps écoulé</dt>
             <dd style={ddStyle}>{formatMmSs(elapsedSeconds)}</dd>
-            <dt>Phase</dt>
-            <dd style={{ ...ddStyle, textTransform: 'capitalize' }}>{p?.phase ?? '—'}</dd>
-            <dt>Sources</dt>
+            <dt>Étape</dt>
+            <dd style={ddStyle}>{(p && PHASE_LABELS[p.phase]) ?? '—'}</dd>
+            <dt>Bases et pages isolées</dt>
             <dd style={ddStyle}>
               {sourcesTotal > 0
-                ? `${sourcesDone} / ${sourcesTotal} terminée(s)`
+                ? `${sourcesDone} / ${sourcesTotal}`
                 : p?.active
-                  ? 'Calcul du périmètre…'
+                  ? 'Calcul en cours…'
                   : '—'}
             </dd>
-            <dt>Pages Notion</dt>
+            <dt>Pages lues</dt>
             <dd style={ddStyle}>
               {pagesTotal > 0
-                ? `${pagesDone} / ${pagesTotal} traitée(s)`
+                ? `${pagesDone} / ${pagesTotal} (total provisoire)`
                 : p?.active
-                  ? 'Volume en cours de découverte (augmente à chaque nouvelle source)'
+                  ? 'Calcul en cours…'
                   : 'En attente du serveur…'}
             </dd>
-            {p?.current_category_file ? (
-              <>
-                <dt>Fichier cible</dt>
-                <dd style={{ ...ddStyle, fontFamily: 'monospace', fontSize: `${typo.bodyFontRem}rem` }}>
-                  {p.current_category_file}
-                </dd>
-              </>
-            ) : null}
             {p && p.pages_in_current_source > 0 ? (
               <>
-                <dt>Page dans cette source</dt>
+                <dt>Page dans cette base</dt>
                 <dd style={ddStyle}>
                   {p.current_page_in_source} / {p.pages_in_current_source}
-                  {p.current_page_id_short ? ` (…${p.current_page_id_short})` : ''}
                 </dd>
               </>
             ) : null}
@@ -156,20 +154,22 @@ export function GddNotionSyncProgressModal({
                 />
               )}
             </div>
-            <p
-              style={{
-                margin: '0.35rem 0 0 0',
-                fontSize: `${typo.smallFontRem}rem`,
-                color: theme.text.secondary,
-              }}
-            >
+            <p style={{ margin: '0.35rem 0 0 0', fontSize: `${typo.smallFontRem}rem`, color: theme.text.secondary }}>
               {p?.message || 'Connexion au serveur…'}
             </p>
           </div>
 
-          <p style={{ margin: 0, fontSize: `${typo.smallFontRem}rem`, color: theme.text.secondary }}>
-            Le total « pages » augmente au fil des sources : ce n’est pas un bug.
-          </p>
+          {p?.current_category_file ? (
+            <GddNotionSyncDetails>
+              Fichier : <code>{p.current_category_file}</code>.
+              {p.current_page_id_short ? (
+                <>
+                  {' '}
+                  Page Notion : <code>…{p.current_page_id_short}</code>.
+                </>
+              ) : null}
+            </GddNotionSyncDetails>
+          ) : null}
 
           {syncActive ? (
             <div
@@ -205,7 +205,7 @@ export function GddNotionSyncProgressModal({
                 onClick={onCancel}
                 style={modalButtonStyleDanger}
               >
-                Annuler la sync
+                Annuler la synchronisation
               </button>
             </div>
           ) : null}

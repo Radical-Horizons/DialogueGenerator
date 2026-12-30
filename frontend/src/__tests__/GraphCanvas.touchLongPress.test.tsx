@@ -69,7 +69,7 @@ describe('GraphCanvas — long press context menu (17.2)', () => {
     vi.unstubAllGlobals()
   })
 
-  it('long press sur le pane ouvre le menu (Nouveau nœud)', async () => {
+  it('long press sur le pane ouvre le menu (Nouvelle réplique)', async () => {
     const { container } = render(
       React.createElement(ReactFlowProvider, null, React.createElement(GraphCanvas))
     )
@@ -93,7 +93,7 @@ describe('GraphCanvas — long press context menu (17.2)', () => {
       await delay(CONTEXT_MENU_LONG_PRESS_MS + 80)
     })
 
-    expect(screen.getByRole('menuitem', { name: /nouveau nœud/i })).toBeTruthy()
+    expect(screen.getByRole('menuitem', { name: /nouvelle réplique/i })).toBeTruthy()
   })
 
   it('long press sur un nœud dialogue expose Éditer et Générer', async () => {
@@ -159,6 +159,6 @@ describe('GraphCanvas — long press context menu (17.2)', () => {
       await delay(CONTEXT_MENU_LONG_PRESS_MS + 80)
     })
 
-    expect(screen.queryByRole('menuitem', { name: /nouveau nœud/i })).toBeNull()
+    expect(screen.queryByRole('menuitem', { name: /nouvelle réplique/i })).toBeNull()
   })
 })

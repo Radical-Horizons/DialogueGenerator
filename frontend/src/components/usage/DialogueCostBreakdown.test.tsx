@@ -115,20 +115,20 @@ describe('DialogueCostBreakdown', () => {
     expect(screen.getByText(/chargement/i)).toBeInTheDocument()
   })
 
-  it('affiche le message "Aucun nœud" quand breakdown vide', async () => {
+  it('affiche le message « Aucune réplique générée » quand breakdown vide', async () => {
     mockGetDialogueCosts.mockResolvedValue(emptyResponse)
     renderComponent('diag_empty')
     await waitFor(() => {
-      expect(screen.getByText(/aucun nœud/i)).toBeInTheDocument()
+      expect(screen.getByText(/aucune réplique générée/i)).toBeInTheDocument()
     })
   })
 
-  it('affiche les stats de résumé (coût total, nœuds, coût moyen)', async () => {
+  it('affiche les stats de résumé (coût total, répliques, coût moyen)', async () => {
     mockGetDialogueCosts.mockResolvedValue(fullResponse)
     renderComponent('diag_full')
     await waitFor(() => {
       expect(screen.getByText(/coût total/i)).toBeInTheDocument()
-      expect(screen.getByText(/nœuds générés/i)).toBeInTheDocument()
+      expect(screen.getByText(/répliques générées/i)).toBeInTheDocument()
       expect(screen.getByText(/coût moyen/i)).toBeInTheDocument()
       expect(screen.getByText('3')).toBeInTheDocument()
     })
@@ -188,7 +188,7 @@ describe('DialogueCostBreakdown', () => {
     })
   })
 
-  it('affiche "Nœud supprimé" pour un nœud deleted=true', async () => {
+  it('affiche « Réplique supprimée » pour une réplique deleted=true', async () => {
     mockGetDialogueCosts.mockResolvedValue(fullResponse)
     renderComponent('diag_full')
     await waitFor(() => screen.getAllByTestId(/^dcb-bar-/))
@@ -197,7 +197,7 @@ describe('DialogueCostBreakdown', () => {
     fireEvent.click(deletedBar)
     await waitFor(() => {
       expect(screen.getByTestId('dcb-tooltip')).toBeInTheDocument()
-      expect(screen.getByText(/nœud supprimé/i)).toBeInTheDocument()
+      expect(screen.getByText(/réplique supprimée/i)).toBeInTheDocument()
     })
   })
 
@@ -247,7 +247,7 @@ describe('DialogueCostBreakdown', () => {
     expect(container.textContent).not.toMatch(/📊|✅|❌|€\d/)
   })
 
-  it('affiche le statut du nœud en pastille + libellé', async () => {
+  it('affiche le statut de la réplique en pastille + libellé', async () => {
     mockGetDialogueCosts.mockResolvedValue(fullResponse)
     renderComponent('diag_full')
     await waitFor(() => screen.getAllByTestId(/^dcb-bar-/))

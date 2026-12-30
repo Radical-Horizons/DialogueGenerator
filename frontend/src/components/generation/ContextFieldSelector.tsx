@@ -86,7 +86,7 @@ export function ContextFieldSelector({
   if (isLoading) {
     return (
       <div style={{ padding: '1rem', textAlign: 'center', color: theme.text.secondary }}>
-        Détection des champs en cours...
+        Détection des champs en cours…
       </div>
     )
   }
@@ -104,7 +104,7 @@ export function ContextFieldSelector({
         <div style={{ display: 'flex', alignItems: 'center', marginBottom: '0.5rem' }}>
           <input
             type="text"
-            placeholder="Rechercher un champ..."
+            placeholder="Rechercher un champ…"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             style={{
@@ -142,7 +142,7 @@ export function ContextFieldSelector({
         {filteredTree.length === 0 ? (
           <div style={{ padding: '1rem', textAlign: 'center', color: theme.text.secondary }}>
             {visiblePaths.length === 0
-              ? 'Aucun champ détecté. Cliquez sur "Détecter automatiquement".'
+              ? 'Aucun champ détecté. Cliquer sur « Détecter automatiquement tous les champs ».'
               : 'Aucun champ ne correspond à la recherche.'}
           </div>
         ) : (

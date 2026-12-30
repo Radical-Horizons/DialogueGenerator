@@ -182,7 +182,7 @@ test.describe('Réglages (story 20.27)', () => {
     )
     await page.setViewportSize({ width: 1440, height: 860 })
     await page.goto('/reglages?section=notion')
-    const full = page.getByRole('button', { name: 'Sync complète', exact: true })
+    const full = page.getByRole('button', { name: 'Synchronisation complète', exact: true })
     await expect(full).toBeEnabled({ timeout: E2E_MS.graphLoad })
     await full.click()
     await expect(page.getByText('Synchronisation échouée : Notion ne répond pas. Réessayer.')).toBeInViewport({ timeout: E2E_MS.ui })

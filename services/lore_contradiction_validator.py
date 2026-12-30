@@ -26,6 +26,7 @@ if TYPE_CHECKING:
 from services.graph_dialogue_text import build_node_id_to_lore_text, iter_dialogue_like_nodes
 from services.scene_dramatis import enrich_context_selections_for_scene, resolve_scene_dramatis
 from services.scene_search_context import build_scene_context, merge_scene_search
+from utils.french_text import counted
 from utils.text_folding import comparable_name, fold_search_text
 from services.lore_vague_reference import (
     LoreGddEntityCandidate,
@@ -354,11 +355,10 @@ def build_lore_summary_explicit_only(
     n = max(0, nodes_with_contradictions)
     analyzed = max(0, dialogue_nodes_analyzed)
     if c == 0:
-        w_an = "nœud dialogue analysé" if analyzed == 1 else "nœuds dialogues analysés"
-        return f"Aucune contradiction lore explicite ({analyzed} {w_an})"
+        w_an = counted(analyzed, "réplique analysée", "répliques analysées")
+        return f"Aucune contradiction lore explicite ({w_an})"
     w_contra = "contradiction" if c == 1 else "contradictions"
-    w_node = "nœud" if n == 1 else "nœuds"
-    return f"{c} {w_contra} explicite{'s' if c != 1 else ''} dans {n} {w_node}"
+    return f"{c} {w_contra} explicite{'s' if c != 1 else ''} dans {counted(n, 'réplique')}"
 
 
 def build_lore_summary(
@@ -383,13 +383,11 @@ def build_lore_summary(
 
     if p > 0:
         w_p = "avertissement lore potentiel" if p == 1 else "avertissements lore potentiels"
-        w_np = "nœud" if np == 1 else "nœuds"
-        parts.append(f"{p} {w_p} dans {np} {w_np}")
+        parts.append(f"{p} {w_p} dans {counted(np, 'réplique')}")
 
     if a > 0:
         w_a = "ambiguïté référentielle" if a == 1 else "ambiguïtés référentielles"
-        w_na = "nœud" if na == 1 else "nœuds"
-        parts.append(f"{a} {w_a} potentielle{'s' if a != 1 else ''} dans {na} {w_na}")
+        parts.append(f"{a} {w_a} potentielle{'s' if a != 1 else ''} dans {counted(na, 'réplique')}")
 
     return " — ".join(parts)
 

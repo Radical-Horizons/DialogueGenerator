@@ -1,5 +1,5 @@
 /**
- * Panneau « AI slop » : détection heuristique GPT-isms, répétitions, génériques (FR43).
+ * Panneau « Tics d'écriture IA » : tournures d'IA, répétitions, phrases génériques (FR43).
  */
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useGraphStore } from '../../store/graphStore'
@@ -26,11 +26,11 @@ interface GraphAiSlopPanelProps {
 function kindLabel(k: AiSlopOccurrenceItem['kind']): string {
   switch (k) {
     case 'gpt_ism':
-      return 'GPT-ism'
+      return "Tournure d'IA"
     case 'repetition':
       return 'Répétition'
     case 'generic_phrase':
-      return 'Générique'
+      return 'Phrase générique'
     default:
       return k
   }
@@ -101,7 +101,7 @@ export function GraphAiSlopPanel({ onClose }: GraphAiSlopPanelProps) {
 
   return (
     <GraphToolFloatingShell
-      title={<strong>AI slop</strong>}
+      title={<strong>Tics d&apos;écriture IA</strong>}
       onClose={onClose}
       dataTestId="graph-ai-slop-panel"
       storageKey="ai-slop"
@@ -113,7 +113,7 @@ export function GraphAiSlopPanel({ onClose }: GraphAiSlopPanelProps) {
 
       <section style={{ marginBottom: '0.65rem' }} aria-labelledby="slop-settings-title">
         <div id="slop-settings-title" style={{ fontWeight: 600, marginBottom: 6 }}>
-          Paramètres détection
+          À chercher
         </div>
         <label style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 4 }}>
           <input
@@ -122,7 +122,7 @@ export function GraphAiSlopPanel({ onClose }: GraphAiSlopPanelProps) {
             checked={opts.include_gpt_isms}
             onChange={(e) => setOpts((o) => ({ ...o, include_gpt_isms: e.target.checked }))}
           />
-          GPT-isms
+          Tournures d&apos;IA
         </label>
         <label style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 4 }}>
           <input
@@ -143,7 +143,7 @@ export function GraphAiSlopPanel({ onClose }: GraphAiSlopPanelProps) {
           Phrases génériques
         </label>
         <label style={{ fontSize: '0.78rem', color: theme.text.secondary, display: 'block' }}>
-          Mots-clés / lignes (séparés par virgule ou ligne)
+          Autres mots à chercher (séparés par une virgule ou un retour à la ligne)
         </label>
         <textarea
           data-testid="slop-keywords-draft"
@@ -173,7 +173,7 @@ export function GraphAiSlopPanel({ onClose }: GraphAiSlopPanelProps) {
             cursor: 'pointer',
           }}
         >
-          Appliquer mots-clés
+          Appliquer les mots
         </button>
       </section>
 
@@ -186,7 +186,7 @@ export function GraphAiSlopPanel({ onClose }: GraphAiSlopPanelProps) {
           className="dg-btn-primary"
           style={{ padding: '0.5rem 1rem', borderRadius: 6, marginBottom: '0.75rem' }}
         >
-          {loading ? 'Détection…' : 'Détecter slop'}
+          {loading ? 'Recherche…' : 'Chercher'}
         </button>
       </InactiveAction>
 

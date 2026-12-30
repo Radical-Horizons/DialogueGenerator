@@ -1,5 +1,5 @@
 /**
- * Persistance locale des options « détection AI slop » (FR43, MVP client).
+ * Persistance locale des options « Tics d'écriture IA » (FR43, MVP client).
  */
 import type { AiSlopDetectionOptionsState } from '../types/graph'
 import { safeStorage } from './safeStorage'

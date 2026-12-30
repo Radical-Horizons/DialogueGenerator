@@ -871,7 +871,7 @@ describe('ScriptView — écrire dans le bloc (story 18.5b)', () => {
     expect(blockTextbox()).toBeNull()
   })
 
-  it('une demande d’édition (« Nouveau nœud », « Éditer ») ouvre le champ du bloc, curseur en fin', async () => {
+  it('une demande d’édition (« Nouvelle réplique », « Éditer ») ouvre le champ du bloc, curseur en fin', async () => {
     await loadDoc()
     renderScript()
     act(() => useGraphViewStore.getState().requestNodeEdit('node-a'))

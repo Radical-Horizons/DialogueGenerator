@@ -44,7 +44,7 @@ export function OptimizationProposal({
         </div>
       )}
       <p style={{ fontSize: remSize('body'), margin: '0 0 0.5rem' }}>
-        Tokens sélection : {proposal.selection_tokens_before.toLocaleString()} →{' '}
+        Tokens envoyés : {proposal.selection_tokens_before.toLocaleString()} →{' '}
         {proposal.selection_tokens_after.toLocaleString()} (plafond :{' '}
         {maxTokens.toLocaleString()})
       </p>
@@ -57,11 +57,11 @@ export function OptimizationProposal({
         Tokens gardés : {proposal.pre_generation_context_fidelity_proxy_percent} %
       </p>
       <div style={{ fontSize: remSize('small'), margin: '0 0 0.75rem' }}>
-        <strong>Rapport des effets</strong>
+        <strong>Changements</strong>
         <ul style={{ margin: '0.25rem 0 0', paddingLeft: '1.1rem' }}>
           {Object.entries(reduced).map(([type, count]) => (
             <li key={type}>
-              {ENTITY_LABELS[type] ?? type} : {count} fiche(s) passées en extrait
+              {ENTITY_LABELS[type] ?? type} : {count} {count > 1 ? 'fiches passées' : 'fiche passée'} en extrait
             </li>
           ))}
           {pinned.length > 0 && <li>Épinglées : {pinned.join(', ')}</li>}
@@ -72,12 +72,12 @@ export function OptimizationProposal({
       ) : (
         <>
           <p style={{ fontSize: remSize('body'), margin: '0 0 0.25rem' }}>
-            {proposal.changes.length} passage(s) Complet → Extrait
+            {proposal.changes.length} {proposal.changes.length > 1 ? 'fiches' : 'fiche'} de COMPLET à EXTRAIT
           </p>
           <ul style={{ fontSize: remSize('small'), maxHeight: 140, overflowY: 'auto', margin: '0 0 0.75rem' }}>
             {proposal.changes.slice(0, MAX_LISTED_CHANGES).map((c, i) => (
               <li key={`${c.entity_type}-${c.entity_name}-${i}`}>
-                {c.entity_type} — {c.entity_name}
+                {ENTITY_LABELS[c.entity_type] ?? c.entity_type} — {c.entity_name}
               </li>
             ))}
           </ul>

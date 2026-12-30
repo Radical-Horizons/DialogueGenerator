@@ -97,7 +97,7 @@ function AppErrorScreen() {
   )
 }
 
-const NOT_DOWNLOADED = "Une partie de l'application n'a pas pu être téléchargée. Vérifiez la connexion, puis réessayez."
+const NOT_DOWNLOADED = "Une partie de l'application n'a pas pu être téléchargée. Vérifier la connexion, puis réessayer."
 
 /** Oublie l'échec d'un téléchargement : la prochaine ouverture le retente. */
 function releaseChunk(error: Error | null): void {
@@ -191,7 +191,7 @@ export function DrawerErrorBoundary({ onClose, children }: { onClose: () => void
         onClose()
         toastManager.show(
           error instanceof ChunkLoadError
-            ? "Ce panneau n'a pas pu être téléchargé. Vérifiez la connexion, puis rouvrez-le ou rechargez la page."
+            ? "Ce panneau n'a pas pu être téléchargé. Vérifier la connexion, puis le rouvrir ou recharger la page."
             : "Une erreur a fermé ce panneau. La scène continue de s'enregistrer.",
           'error',
         )

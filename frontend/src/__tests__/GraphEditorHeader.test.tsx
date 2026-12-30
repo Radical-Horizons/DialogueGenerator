@@ -68,7 +68,7 @@ describe('GraphEditorHeader', () => {
     const bar = within(slot)
     expect(bar.queryByRole('button', { name: /^(Rechercher|Qualités|TEXTE)$/ })).toBeNull()
     const menu = within(bar.getByRole('menu'))
-    for (const name of ['Qualité LLM', 'Validation schéma', 'Coûts']) {
+    for (const name of ['Note de qualité', "Vérifier l'export Unity", 'Coût de chaque réplique générée']) {
       expect(menu.getByRole('menuitem', { name })).not.toHaveAttribute('aria-disabled')
     }
     fireEvent.click(menu.getByRole('menuitem', { name: 'Rechercher' }))
@@ -86,7 +86,7 @@ describe('GraphEditorHeader', () => {
     const { slot } = renderGraphEditorHeader()
     expect(screen.queryByTestId('graph-selection-row')).toBeNull()
     act(() => useGraphStore.setState({ selectedNodeIds: ['a', 'b'] }))
-    expect(within(screen.getByTestId('graph-selection-row')).getByText('2 nœuds sélectionnés')).toBeInTheDocument()
+    expect(within(screen.getByTestId('graph-selection-row')).getByText('2 répliques sélectionnées')).toBeInTheDocument()
     expect(within(slot).queryByTestId('graph-selection-row')).toBeNull()
   })
 
@@ -107,7 +107,7 @@ describe('GraphEditorHeader', () => {
     crumbSlot.remove()
   })
 
-  it('« Preview scénario » ouvre la vue Jouer', () => {
+  it('« Jouer » ouvre la vue Jouer', () => {
     const onOpenPlayView = vi.fn()
     renderGraphEditorHeader({ onOpenPlayView, toolbar: makeMockToolbar({ showValidationToolsDropdown: true }) })
     fireEvent.click(screen.getByTestId('btn-dialogue-preview'))
@@ -151,7 +151,7 @@ describe('GraphEditorHeader', () => {
       for (const canvasHidden of [true, false]) {
         const { slot, unmount } = renderGraphEditorHeader({ toolbar, canvasHidden }, 375)
         const menu = within(slot).getByRole('menu')
-        for (const name of ['Nouveau nœud', 'Générer nœud']) {
+        for (const name of ['Nouvelle réplique', 'Générer une réplique']) {
           expectInactive(
             within(menu).getByRole('menuitem', { name }),
             'Le graphe se lit seulement sur téléphone. Écrire depuis le Script.',
@@ -161,14 +161,14 @@ describe('GraphEditorHeader', () => {
         expect(within(slot).queryByRole('button', { name: /^(Disposer|Qualités)/ })).toBeNull()
         if (!canvasHidden) {
           expect(within(menu).getByRole('menuitem', { name: 'Rechercher' })).not.toHaveAttribute('aria-disabled')
-          expectInactive(within(menu).getByRole('menuitem', { name: 'Qualité LLM' }), 'Indisponible sur téléphone.')
+          expectInactive(within(menu).getByRole('menuitem', { name: 'Note de qualité' }), 'Indisponible sur téléphone.')
         }
         expect(within(slot).getByRole('button', { name: 'Annuler CTRL+Z' })).toBeInTheDocument()
         unmount()
       }
       viewport.setWidth(900)
       const { slot } = renderGraphEditorHeader({ toolbar, canvasHidden: true })
-      expect(within(within(slot).getByRole('menu')).getByRole('menuitem', { name: 'Nouveau nœud' })).not.toHaveAttribute('aria-disabled')
+      expect(within(within(slot).getByRole('menu')).getByRole('menuitem', { name: 'Nouvelle réplique' })).not.toHaveAttribute('aria-disabled')
     } finally {
       viewport.restore()
     }
@@ -188,7 +188,7 @@ describe('GraphEditorHeader', () => {
     const { slot } = renderGraphEditorHeader({ canEditGraph: false }, 770)
     expect(within(slot).queryByTestId('btn-undo')).toBeNull()
     expect(names(slot)).toEqual(['Rechercher', 'Raccourcis du graphe', 'TEXTE', 'TECHNIQUE'])
-    expect(screen.queryByRole('button', { name: /^(Actions|Qualités|Disposer|Auto-layout|Sélection)/ })).toBeNull()
+    expect(screen.queryByRole('button', { name: /^(Actions|Qualités|Disposer|Sélection)/ })).toBeNull()
     expect(screen.queryByTestId('graph-health-badge')).toBeNull()
   })
 })

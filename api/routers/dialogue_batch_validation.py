@@ -188,7 +188,7 @@ async def start_batch_validate_job(
         resume_job_id=request_data.resume_job_id,
         item_ids=document_ids,
         current_user=current_user,
-        resource_type="Validation par lot",
+        resource_type="Vérification de l'export Unity",
         request_id=request_id,
     )
     done: dict[str, BatchValidationItemResponse] = {}
@@ -271,14 +271,14 @@ async def get_batch_validate_job(
     job = job_manager.get_job(job_id)
     if job is None:
         raise NotFoundException(
-            resource_type="Validation par lot",
+            resource_type="Vérification de l'export Unity",
             resource_id=job_id,
             request_id=request_id,
         )
     owner = job_owner_key(current_user)
     if job.get("owner_username") != owner and current_user.get("role") != "admin":
         raise NotFoundException(
-            resource_type="Validation par lot",
+            resource_type="Vérification de l'export Unity",
             resource_id=job_id,
             request_id=request_id,
         )
@@ -328,14 +328,14 @@ async def cancel_batch_validate_job(
     job = job_manager.get_job(job_id)
     if job is None:
         raise NotFoundException(
-            resource_type="Validation par lot",
+            resource_type="Vérification de l'export Unity",
             resource_id=job_id,
             request_id=request_id,
         )
     owner = job_owner_key(current_user)
     if job.get("owner_username") != owner and current_user.get("role") != "admin":
         raise NotFoundException(
-            resource_type="Validation par lot",
+            resource_type="Vérification de l'export Unity",
             resource_id=job_id,
             request_id=request_id,
         )

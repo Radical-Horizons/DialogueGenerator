@@ -28,7 +28,7 @@ export function useGddNotionSyncCheckpoint(): UseGddNotionSyncCheckpointState {
     } catch (e) {
       setCheckpoint(null)
       setCheckpointBannerError(
-        getErrorMessage(e, 'Impossible de lire le checkpoint de sync complète'),
+        getErrorMessage(e, 'Impossible de lire la synchronisation interrompue'),
       )
     }
   }, [])

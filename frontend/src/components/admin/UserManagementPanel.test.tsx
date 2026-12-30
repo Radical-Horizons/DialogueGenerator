@@ -115,7 +115,7 @@ describe('UserManagementPanel', () => {
     vi.mocked(costsApi.listAccountBudgets).mockRejectedValueOnce(networkFailure())
     render(<UserManagementPanel />)
 
-    expect(await screen.findByText(/quotas des comptes n’ont pas pu être lus/)).toBeInTheDocument()
+    expect(await screen.findByText(/Quotas des comptes illisibles/)).toBeInTheDocument()
     expect(screen.getByLabelText('Rôle de writer')).toBeEnabled()
     expect(screen.queryByLabelText(/Quota mensuel/)).toBeNull()
   })

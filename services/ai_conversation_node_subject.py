@@ -105,7 +105,7 @@ def _node_title(output_text: str, node_id: str) -> str:
         for candidate in candidates:
             if isinstance(candidate, str) and candidate.strip():
                 return candidate.strip()[:_TITLE_MAX_LENGTH]
-    return f"Nœud {node_id}"[:_TITLE_MAX_LENGTH]
+    return f"Réplique {node_id}"[:_TITLE_MAX_LENGTH]
 
 
 def _aware(moment: datetime) -> datetime:
@@ -145,7 +145,7 @@ class DialogueNodeSubjectResolver:
             raise InvalidSubjectError(str(exc)) from exc
         node_id = str(subject.get("node_id") or "").strip()
         if not node_id:
-            raise InvalidSubjectError("L'identifiant du nœud est vide.")
+            raise InvalidSubjectError("L'identifiant de la réplique est vide.")
         return dialogue_id, node_id
 
     def _require_access(self, dialogue_id: str, current_user: Mapping[str, object]) -> None:
@@ -219,12 +219,12 @@ class DialogueNodeSubjectResolver:
         )
         if lookup.record is None:
             raise GenerationTraceUnavailableError(
-                "Aucune génération IA n'est enregistrée pour ce nœud."
+                "Aucune génération IA n'est enregistrée pour cette réplique."
             )
         if lookup.legacy_ambiguous:
             raise GenerationTraceUnavailableError(
-                "La génération de ce nœud date d'avant le suivi par appel et sa requête en a "
-                "produit d'autres : le lien nœud → génération n'est pas fiable."
+                "La génération de cette réplique est trop ancienne : "
+                "son appel au modèle ne se distingue pas des autres du même lot."
             )
         record = lookup.record
         trace: GenerationTrace = parse_generation_trace(record)

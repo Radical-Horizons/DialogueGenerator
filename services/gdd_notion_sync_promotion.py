@@ -29,6 +29,7 @@ from services.gdd_notion_sync_run_state import SyncRunState
 from services.gdd_notion_sync_scope import SyncRunScope
 from services.gdd_notion_sync_status import GddNotionSyncResult
 from services.gdd_notion_sync_workspace import GddSyncWorkspace
+from utils.french_text import counted
 
 
 def promote_and_finalize(
@@ -72,11 +73,10 @@ def promote_and_finalize(
                 request_id=request_id,
             )
             msg = (
-                f"Miroir non appliqué automatiquement : {len(scope.partial)} erreur(s) "
-                f"partielle(s). Le disque live GDD n'a pas été modifié. "
-                f"Snapshot : {state.archive_rel or '?'}. "
-                "Vous pouvez appliquer le miroir malgré tout (bases absentes du staging "
-                "restent inchangées), ou reprendre pour retenter Notion."
+                f"Synchronisation non appliquée : {counted(len(scope.partial), 'erreur')}. "
+                f"Le GDD local n'a pas changé (sauvegarde : {state.archive_rel or 'aucune'}). "
+                "Appliquer malgré tout (les bases non lues restent inchangées), "
+                "ou reprendre pour relire Notion."
             )
             scope.partial.extend(workspace.refresh_gdd_context())
             return GddNotionSyncResult(
@@ -90,7 +90,7 @@ def promote_and_finalize(
             )
         progress.update(
             phase="promoting",
-            message="Promotion du miroir vers GDD_categories…",
+            message="Application au GDD local…",
         )
         promote_staging_to_live(
             workspace.gdd_root,
@@ -126,14 +126,14 @@ def promote_and_finalize(
 
     success = state.updated > 0 or not scope.partial
     msg = (
-        f"{state.updated} entité(s) mise(s) à jour"
+        counted(state.updated, "fiche mise à jour", "fiches mises à jour")
         if state.updated
         else "Aucune mise à jour"
     )
     if scope.partial:
-        msg += f" — {len(scope.partial)} avertissement(s)"
+        msg += f" — {counted(len(scope.partial), 'avertissement')}"
     if state.mirror_ok and success:
-        msg += f" — miroir appliqué (archive : {state.archive_rel})"
+        msg += f" — GDD local remplacé (sauvegarde : {state.archive_rel})"
     for warning in workspace.refresh_gdd_context():
         scope.partial.append(warning)
         msg += f" — {warning}"
@@ -203,16 +203,15 @@ def apply_pending_staging(
     if not ok_resume:
         return GddNotionSyncResult(
             success=False,
-            message=f"Application du miroir impossible — {vmsg}",
+            message=f"Application au GDD local impossible. {vmsg}",
         )
     st_chk = load_checkpoint_state(workspace.checkpoint_dir)
     if st_chk is None or not st_chk.mirror_promotion_pending:
         return GddNotionSyncResult(
             success=False,
             message=(
-                "Aucune promotion miroir en attente. Si une sync complète s'est arrêtée "
-                "sur des erreurs, son checkpoint doit encore être valide ; sinon relancez "
-                "une sync complète ou utilisez « Reprendre » pour une sync inachevée."
+                "Aucune copie en attente à appliquer. Reprendre la synchronisation "
+                "interrompue ou en relancer une complète."
             ),
         )
     staging_apply = staging_run_path(
@@ -221,7 +220,7 @@ def apply_pending_staging(
     if not staging_apply.is_dir():
         return GddNotionSyncResult(
             success=False,
-            message="Application du miroir impossible — dossier staging introuvable.",
+            message="Application au GDD local impossible. Copie en attente introuvable.",
         )
     _, manifest_sidecar = checkpoint_paths(workspace.checkpoint_dir)
     manifest_run = load_run_manifest(manifest_sidecar)
@@ -243,7 +242,7 @@ def apply_pending_staging(
         pages_in_current_source=0,
         current_page_in_source=0,
         current_page_id_short="",
-        message="Promotion du staging (confirmation erreurs partielles)…",
+        message="Application au GDD local, malgré les erreurs…",
         paused=False,
     )
     promoted_cf = [
@@ -285,9 +284,8 @@ def apply_pending_staging(
         success=True,
         message=" ".join(
             [
-                "Miroir appliqué avec reliquats : les bases sans artefact dans le staging "
-                "n'ont pas été modifiées sur disque. Vérifiez les erreurs du dernier run "
-                "dans le statut ou les logs.",
+                "Synchronisation appliquée au GDD local. "
+                "Les bases non lues restent inchangées : voir les erreurs.",
                 *warnings,
             ]
         ),

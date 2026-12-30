@@ -50,7 +50,7 @@ export function useGddNotionSyncUi(): UseGddNotionSyncUiState {
         if (okFlag === false && res.softFailure) {
           setPhase('success')
           setOutcomeTone('warning')
-          setUserMessage(msg || 'Sync terminée — une action est possible ci-dessous')
+          setUserMessage(msg || 'Synchronisation terminée : action possible ci-dessous')
           return
         }
         if (okFlag === false) {

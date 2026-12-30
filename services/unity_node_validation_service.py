@@ -119,21 +119,21 @@ def find_off_catalog_tests(
         attribute_ids = default_attributes if attribute_ids is None else attribute_ids
         skill_ids = default_skills if skill_ids is None else skill_ids
 
-    label = str(node.get("id", "?"))
+    label = str(node.get("title") or node.get("id") or "?")
     warnings: List[str] = []
-    for index, choice in enumerate(node.get("choices") or []):
+    for index, choice in enumerate(node.get("choices") or [], start=1):
         test = str((choice or {}).get("test") or "").strip()
         if not test:
             continue
         attribute, _, skill = test.split(":", 1)[0].partition("+")
         if attribute not in attribute_ids:
             warnings.append(
-                f"Nœud '{label}', choix {index} : caractéristique « {attribute} » "
+                f"« {label} », réponse {index} : caractéristique « {attribute} » "
                 f"hors catalogue (test « {test} »)."
             )
         if skill and skill_ids and skill not in skill_ids:
             warnings.append(
-                f"Nœud '{label}', choix {index} : compétence « {skill} » "
+                f"« {label} », réponse {index} : compétence « {skill} » "
                 f"hors catalogue (test « {test} »)."
             )
     return warnings

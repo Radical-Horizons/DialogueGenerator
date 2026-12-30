@@ -29,7 +29,7 @@ import { VoiceEditor } from './VoiceEditor'
 import { duplicatedVoiceName, groupVoices, type VoiceSelection } from './profilesModel'
 
 export const NEW_VOICE_NAME = 'Nouvelle voix'
-export const VOICES_EMPTY_TEXT = 'Choisissez une voix pour la lire ou la modifier.'
+export const VOICES_EMPTY_TEXT = 'Choisir une voix pour la lire ou la modifier.'
 
 export interface VoicesSectionProps {
   stacked: boolean

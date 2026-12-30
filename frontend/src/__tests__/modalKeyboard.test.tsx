@@ -205,10 +205,10 @@ const WINDOWS: [string, Win][] = [
     (onClose) => <GraphExportFormatDialog onExportPNG={async () => {}} onExportSVG={async () => {}} onClose={onClose} />,
   ],
   ['Issue à relier', (onClose) => <OutcomePickerModal isOpen writtenOutcomes={[]} onPick={noop} onClose={onClose} />],
-  ['Lien relâché dans le vide', (onClose) => <DropChoiceModal isOpen onClose={onClose} onCreateEmpty={noop} onGenerate={noop} />],
+  ['Fil lâché dans le vide', (onClose) => <DropChoiceModal isOpen onClose={onClose} onCreateEmpty={noop} onGenerate={noop} />],
   ['Rapport de validation de la sélection', (onClose) => <BatchValidationReportModal onClose={onClose} />],
   [
-    'Génération batch',
+    'Génération en lot',
     (onClose) => (
       <BatchGenerateFromNodesModal
         open
@@ -326,7 +326,7 @@ describe('clavier des fenêtres', () => {
     expect(items[0]).toHaveFocus()
   })
 
-  it('Génération batch en cours : le focus va à la fenêtre, jamais à « Annuler »', async () => {
+  it('Génération en lot en cours : le focus va à la fenêtre, jamais à « Annuler »', async () => {
     const { opener } = await openWindow(generatingBatch)
     expect(modal()).toHaveFocus()
     press('Escape')
@@ -377,7 +377,7 @@ describe('clavier des fenêtres', () => {
     const opener = screen.getByRole('button', { name: 'Ouvrir' })
     opener.focus()
     fireEvent.click(opener)
-    const bar = await screen.findByRole('button', { name: /^Nœud / })
+    const bar = await screen.findByRole('button', { name: /^Réplique / })
     act(() => bar.focus())
     fireEvent.click(bar)
     await waitFor(() => expect(screen.getByTestId('dcb-tooltip')).toBeInTheDocument())

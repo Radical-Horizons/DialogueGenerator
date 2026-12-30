@@ -20,7 +20,7 @@ const OTHER_CHECKS: { kind: SceneCheckKind | 'flags'; label: string }[] = [
   { kind: 'cycles', label: 'Cycles' },
   { kind: 'flags', label: 'Flags' },
   { kind: 'lore', label: 'Lore' },
-  { kind: 'context', label: 'Contexte tronqué' },
+  { kind: 'context', label: 'Fiches non utilisées' },
   { kind: 'quality', label: 'Note de qualité' },
 ]
 

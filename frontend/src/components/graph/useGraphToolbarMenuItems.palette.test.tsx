@@ -68,26 +68,26 @@ describe('useGraphToolbarMenuItems — palette', () => {
       .filter((item) => !(item as HTMLButtonElement).disabled)
       .map((item) => item.textContent)
     expect(enabledMenu).toEqual([
-      'Nouveau nœud',
-      'Générer nœud',
+      'Nouvelle réplique',
+      'Générer une réplique',
       'Aller à une réplique (CTRL+J)',
       'Exporter en image (PNG/SVG)',
       'Export Unity',
-      'Prévisualiser export',
+      "Aperçu de l'export",
       'Filtres',
-      'Simulation flow',
+      'Vérifier les chemins',
       'Systèmes de jeu',
       'Règles de contexte',
     ])
     expect(published().map((c) => c.label)).toEqual([
-      'Nouveau nœud',
-      'Générer nœud',
+      'Nouvelle réplique',
+      'Générer une réplique',
       'Aller à une réplique',
       'Exporter en image (PNG/SVG)',
       'Export Unity',
-      'Prévisualiser export',
+      "Aperçu de l'export",
       'Filtres',
-      'Simulation flow',
+      'Vérifier les chemins',
       'Systèmes de jeu',
       'Règles de contexte',
     ])
@@ -112,7 +112,7 @@ describe('useGraphToolbarMenuItems — palette', () => {
     expect(p.setShowJumpToNodeModal).toHaveBeenNthCalledWith(2, true)
   })
 
-  it('« Nouveau nœud » : la carte seule sélectionnée, sa réplique demandée à la carte (story 18.9)', () => {
+  it('« Nouvelle réplique » : la carte seule sélectionnée, sa réplique demandée à la carte (story 18.9)', () => {
     useGraphViewStore.getState().clearNodeEditRequest()
     useGraphStore.getState().resetGraph()
     try {
@@ -128,7 +128,7 @@ describe('useGraphToolbarMenuItems — palette', () => {
     }
   })
 
-  it('sans écriture ou sans sélection : les commandes d’écriture et « Générer nœud » ne sont pas listées', () => {
+  it('sans écriture ou sans sélection : les commandes d’écriture et « Générer une réplique » ne sont pas listées', () => {
     renderHook(() => useGraphToolbarMenuItems(params({ sceneBlocked: 'La scène se charge.' })))
     expect(published().map((c) => c.id)).not.toContain('graph.new-node')
     expect(published().map((c) => c.id)).not.toContain('graph.generate-node')

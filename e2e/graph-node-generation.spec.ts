@@ -3,7 +3,7 @@
  *
  * Tout geste « générer » du graphe ouvre l'emplacement à écrire de la carte (consigne, CTRL+↵, job
  * diffusé) :
- * - AC#1 : Actions ▾ › « Générer nœud » → emplacement de la 1re réponse libre → nœud relié au choix
+ * - AC#1 : Actions ▾ › « Générer une réplique » → emplacement de la 1re réponse libre → nœud relié au choix
  * - AC#3 : réponses libres écrites l'une après l'autre
  * - AC#5 : nextNode (réplique sans réponse) par l'emplacement « SUITE »
  * - AC#7 : targetNode et nextNode pointent vers des nœuds existants
@@ -105,12 +105,12 @@ async function mockGenerationJobs(page: Page): Promise<WriteSlotJobMock> {
   })
 }
 
-/** Actions ▾ › « Générer nœud » : ouvre l'emplacement à écrire de la carte sélectionnée. */
+/** Actions ▾ › « Générer une réplique » : ouvre l'emplacement à écrire de la carte sélectionnée. */
 async function openSlotFromActions(page: Page, nodeId: string): Promise<Locator> {
   const actions = page.getByTestId('btn-actions-dropdown')
   await expect(actions).toBeEnabled({ timeout: E2E_MS.graphCanvas })
   await actions.click()
-  await page.getByRole('menuitem', { name: /Générer nœud/i }).click()
+  await page.getByRole('menuitem', { name: /Générer une réplique/i }).click()
   const slot = graphNode(page, nodeId).getByTestId('card-write-slot')
   await expect(slot).toBeVisible({ timeout: E2E_MS.control })
   return slot
@@ -188,7 +188,7 @@ test.describe('Graph Node Generation (Story 0.5.5)', () => {
     }
   }
 
-  test('AC#1: « Générer nœud » ouvre l’emplacement de la première réponse libre, le nœud généré y est relié', async ({
+  test('AC#1: « Générer une réplique » ouvre l’emplacement de la première réponse libre, le nœud généré y est relié', async ({
     page,
     request,
   }) => {
@@ -320,7 +320,7 @@ test.describe('Graph Node Generation (Story 0.5.5)', () => {
     for (const id of [ROOT_ID, FULL_ID]) {
       await selectSceneCard(page, id)
       await page.getByTestId('btn-actions-dropdown').click()
-      await page.getByRole('menuitem', { name: /Générer nœud/i }).click()
+      await page.getByRole('menuitem', { name: /Générer une réplique/i }).click()
       await expect(page.getByText('Toutes les réponses ont déjà une suite.').last()).toBeVisible({ timeout: E2E_MS.toastUi })
       await expect(page.getByTestId('card-write-slot')).toHaveCount(0)
     }

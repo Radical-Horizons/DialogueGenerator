@@ -221,7 +221,7 @@ def parse_generation_trace(record: LLMUsageRecord) -> GenerationTrace:
         GenerationTraceUnavailableError: Appel en échec, prompt ou réponse absents, sortie vide.
     """
     if not record.success:
-        raise GenerationTraceUnavailableError("La génération de ce nœud a échoué.")
+        raise GenerationTraceUnavailableError("La génération de cette réplique a échoué.")
     if not record.prompt or not record.response:
         raise GenerationTraceUnavailableError(
             "Le prompt ou la réponse de cette génération n'ont pas été conservés."

@@ -77,7 +77,7 @@ export function PlayStory({
       <div style={compact ? compactColumnStyle : columnStyle}>
         {tail.kind === 'empty' ? (
           <p data-testid="play-empty" style={{ ...endTextStyle, fontSize: '17px' }}>
-            Cette scène n'a encore aucune réplique : rien à jouer. Écrivez l'ouverture dans le script.
+            Cette scène n'a encore aucune réplique : rien à jouer. Écrire l'ouverture dans le script.
           </p>
         ) : (
           <>
@@ -88,7 +88,7 @@ export function PlayStory({
             {game.startLost && (
               <p data-testid="play-start-lost" style={startLostStyle}>
                 La réplique choisie comme début de la partie a été supprimée : la partie repart de l'ouverture.
-                {compact ? ' Choisissez une réponse pour continuer.' : " Pour partir d'une autre réplique : J."}
+                {compact ? ' Choisir une réponse pour continuer.' : " Pour partir d'une autre réplique : J."}
               </p>
             )}
             {replay.steps.map((step) => (

@@ -38,7 +38,7 @@ export interface GraphEditorHeaderProps {
   isBatchGenerating: boolean
   handleBatchDeleteSelection: () => void
   canEditGraph: boolean
-  /** « Preview scénario » de Qualités ▾. */
+  /** « Jouer » de Qualités ▾. */
   onOpenPlayView: () => void
   /** Emplacement de la barre de vue ; `null` tant que l'enveloppe ne l'a pas monté. */
   viewBarSlot: HTMLElement | null

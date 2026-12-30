@@ -86,7 +86,7 @@ def list_unity_dialogues(
     except Exception as e:
         logger.exception("Erreur lors du listing des dialogues Unity (request_id: %s)", request_id)
         raise InternalServerException(
-            message="Erreur lors de la récupération de la liste des dialogues Unity",
+            message="Erreur lors de la lecture de la liste des scènes",
             details={"error": str(e)},
             request_id=request_id,
         ) from e

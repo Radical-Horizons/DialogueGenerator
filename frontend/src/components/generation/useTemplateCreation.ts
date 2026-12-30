@@ -55,7 +55,7 @@ export function useTemplateCreation(snapshot: TemplateConfiguration, onClose: ()
       if (warnings.length > 0) {
         toast(warnings.join(' · '), 'warning')
       } else {
-        toast('Template créé avec succès', 'success')
+        toast('Template créé', 'success')
       }
       onClose()
     } catch (error) {

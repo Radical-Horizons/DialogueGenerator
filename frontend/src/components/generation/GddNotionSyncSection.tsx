@@ -26,6 +26,7 @@ import { GddNotebooklmExportBlock } from './GddNotebooklmExportBlock'
 import { GddNotionSyncArchivesTable } from './GddNotionSyncArchivesTable'
 import { GddNotionSyncCheckpointPanel } from './GddNotionSyncCheckpointPanel'
 import { GddNotionSyncConfigSummary } from './GddNotionSyncConfigSummary'
+import { GddNotionSyncDetails } from './GddNotionSyncDetails'
 import { GddNotionSyncOutcomeBanner } from './GddNotionSyncOutcomeBanner'
 import { GddNotionSyncPreviewModal } from './GddNotionSyncPreviewModal'
 import { GddNotionSyncProgressModal } from './GddNotionSyncProgressModal'
@@ -101,15 +102,18 @@ export function GddNotionSyncSection({ onCheckpointDiskChanged }: GddNotionSyncS
         ) : null}
         <p
           style={{
-            margin: '0 0 1rem 0',
+            margin: '0 0 0.5rem 0',
             color: theme.text.secondary,
             fontSize: '0.9rem',
           }}
         >
-          Met à jour les fichiers JSON sous <code style={{ fontSize: '0.85em' }}>data/GDD_categories/</code>{' '}
-          selon <code style={{ fontSize: '0.85em' }}>settings.json</code>. Le token n&apos;est jamais
-          renvoyé par l&apos;API.
+          Met à jour les fiches du GDD local depuis Notion.
         </p>
+        <GddNotionSyncDetails>
+          Fiches écrites dans <code>data/GDD_categories/</code>, selon <code>settings.json</code>. Token Notion jamais
+          renvoyé par l&apos;API. Synchronisation complète interrompue : ce qui est déjà lu reste sur le serveur (
+          <code>.staging/</code>) jusqu&apos;à la reprise ou l&apos;abandon.
+        </GddNotionSyncDetails>
         {canSync ? (
           <p
             style={{
@@ -119,11 +123,8 @@ export function GddNotionSyncSection({ onCheckpointDiskChanged }: GddNotionSyncS
               lineHeight: 1.45,
             }}
           >
-            <strong style={{ color: theme.text.primary }}>Sync complète</strong> interrompue (onglet fermé,
-            navigateur quitté, erreur réseau) : rouvrez <strong style={{ color: theme.text.primary }}>Réglages</strong>{' '}
-            → <strong style={{ color: theme.text.primary }}>Notion et GDD</strong>, puis{' '}
-            <strong style={{ color: theme.text.primary }}>Reprendre la sync</strong> — le serveur conserve le
-            checkpoint et le staging tant que vous n&apos;annulez pas.
+            Synchronisation complète interrompue (onglet fermé, erreur réseau) : cliquer sur{' '}
+            <strong style={{ color: theme.text.primary }}>Reprendre la synchronisation</strong>.
           </p>
         ) : (
           <div style={{ marginBottom: '1rem' }}>

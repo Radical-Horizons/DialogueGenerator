@@ -32,7 +32,7 @@ ImageCopier = Callable[[str, str], Dict[str, Any]]
 
 
 #: Début de l'avertissement d'un rechargement raté, tel que l'opérateur le lit.
-CONTEXT_NOT_RELOADED = "Contexte GDD non rechargé, relancez une synchro"
+CONTEXT_NOT_RELOADED = "Contexte GDD non rechargé, relancer une synchronisation"
 
 
 def default_image_copier(page_id: str, url: str) -> Dict[str, Any]:
@@ -143,7 +143,7 @@ def _records_on_disk(path: Path) -> List[Dict[str, Any]]:
     except json.JSONDecodeError as exc:
         raise GddCategoryFileUnreadableError(
             f"{path.name} est illisible (marques de conflit git ?). "
-            "Lancez une synchronisation complète : elle relit toute la base."
+            "Lancer une synchronisation complète : elle relit toute la base."
         ) from exc
     return records if isinstance(records, list) else []
 

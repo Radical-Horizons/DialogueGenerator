@@ -238,7 +238,7 @@ test.describe('Relier et délier dans la scène', () => {
     await page.getByRole('button', { name: 'Relier à…', exact: true }).click()
     await expect(linkSearch(page)).toBeFocused()
     await page.getByRole('option', { name: /Le marteau/ }).click()
-    await expect(page.getByRole('dialog', { name: 'Lien relâché dans le vide' })).toHaveCount(0)
+    await expect(page.getByRole('dialog', { name: 'Fil lâché dans le vide' })).toHaveCount(0)
     await expect.poll(() => savedTarget(request, id, 1), { timeout: E2E_MS.graphLoad }).toBe('node-b')
   })
 })

@@ -24,7 +24,7 @@ function gddSyncOutcomeBannerPalette(tone: GddNotionSyncOutcomeTone): {
       border: theme.state.warning.border,
       background: theme.state.warning.background,
       accent: theme.state.warning.color,
-      title: 'Synchronisation terminée — action requise',
+      title: 'Synchronisation terminée, à compléter',
     }
   }
   return {

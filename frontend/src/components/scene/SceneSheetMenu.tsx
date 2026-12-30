@@ -185,7 +185,7 @@ export function SceneSheetMenu({
           },
         ]
       : []),
-    { label: 'Flags du dialogue', onSelect: () => setOpenWindow('flags') },
+    { label: 'Flags de la scène', onSelect: () => setOpenWindow('flags') },
     { label: 'Enregistrer comme template', onSelect: () => void saveAsTemplate() },
     ...(!readOnly
       ? [{ label: 'Appliquer un template…', onSelect: () => setOpenWindow('apply') }]

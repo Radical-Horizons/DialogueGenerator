@@ -17,6 +17,6 @@ def test_get_systems_integration_catalog_non_blocking_runtime_absent(client: Tes
         "Réputation",
     ]
     assert payload["runtime_source"]["status"] == "disconnected"
-    assert payload["runtime_source"]["label"] == "Source runtime externe (Unity/API/fichier config)"
+    assert payload["runtime_source"]["label"] == "Données du jeu (Unity, API ou fichier)"
     assert payload["runtime_source"]["editing_blocked"] is False
-    assert "preview simulée" in payload["runtime_source"]["message"]
+    assert "valeurs simulées" in payload["runtime_source"]["message"]

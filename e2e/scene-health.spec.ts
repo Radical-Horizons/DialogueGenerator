@@ -90,7 +90,7 @@ test.describe('Santé de la scène et aide clavier', () => {
     const popover = page.getByRole('dialog', { name: 'Santé de la scène' })
     await expect(popover).toBeVisible()
     await expect(popover.getByTestId('scene-health-summary')).toContainText(
-      "2 erreurs ; seule la validation du schéma bloque l'export Unity.",
+      "2 erreurs ; seul « Vérifier l'export Unity » dit si l'export est bloqué.",
     )
     await expect(popover.getByTestId('scene-health-problem')).toHaveCount(2)
     await expect(popover).toContainText('AUTRES VÉRIFICATIONS')

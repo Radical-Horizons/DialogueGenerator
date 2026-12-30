@@ -235,7 +235,7 @@ afterEach(() => {
 
 describe('entrées et droits', () => {
   const ALL = [
-    'Flags du dialogue',
+    'Flags de la scène',
     'Enregistrer comme template',
     'Appliquer un template…',
     'Dupliquer la scène',
@@ -257,7 +257,7 @@ describe('entrées et droits', () => {
       'writer sans droit d’écriture',
       'writer',
       { can_edit: false, can_delete: false, is_owner: false },
-      ['Flags du dialogue', 'Enregistrer comme template', 'Métadonnées', 'Permissions'],
+      ['Flags de la scène', 'Enregistrer comme template', 'Métadonnées', 'Permissions'],
     ],
     [
       'admin non propriétaire',
@@ -277,7 +277,7 @@ describe('entrées et droits', () => {
     signIn('admin')
     render(<Harness />)
     await open({ can_edit: false, can_delete: false, is_owner: false }, { documentId: SAMPLE_SCENE_ID })
-    expect(entryLabels()).toEqual(['Flags du dialogue', 'Enregistrer comme template'])
+    expect(entryLabels()).toEqual(['Flags de la scène', 'Enregistrer comme template'])
   })
 
   it('« Dupliquer la scène » : la saisie en attente part d’abord, puis la copie', async () => {
@@ -312,7 +312,7 @@ describe('entrées et droits', () => {
       await open({ can_edit: false, can_delete: false, is_owner: false })
       expect(entryLabels()).toEqual([
         'Versions de la scène',
-        'Flags du dialogue',
+        'Flags de la scène',
         'Enregistrer comme template',
         'Métadonnées',
         'Permissions',
@@ -341,13 +341,13 @@ describe('clavier', () => {
     trigger().focus()
     press('ArrowDown')
 
-    expect(document.activeElement).toHaveTextContent('Flags du dialogue')
+    expect(document.activeElement).toHaveTextContent('Flags de la scène')
     press('ArrowDown')
     expect(document.activeElement).toHaveTextContent('Enregistrer comme template')
     press('End')
     expect(document.activeElement).toHaveTextContent('Supprimer')
     press('ArrowDown')
-    expect(document.activeElement).toHaveTextContent('Flags du dialogue')
+    expect(document.activeElement).toHaveTextContent('Flags de la scène')
     press('Escape')
 
     expect(screen.queryByRole('menu')).not.toBeInTheDocument()
@@ -355,9 +355,9 @@ describe('clavier', () => {
   })
 
   it.each([
-    ['Flags du dialogue', 'Flags du dialogue'],
+    ['Flags de la scène', 'Flags de la scène'],
     ['Appliquer un template…', 'Appliquer un template'],
-    ['Métadonnées', 'Métadonnées dialogue'],
+    ['Métadonnées', 'Métadonnées de la scène'],
     ['Partager', 'Partager'],
     ['Permissions', 'Permissions'],
   ])('« %s » ouvre une fenêtre nommée, que ÉCHAP ferme en rendant le focus', async (entry, name) => {
@@ -383,7 +383,7 @@ describe('clavier', () => {
     press('Escape')
 
     expect(screen.queryByRole('dialog', { name: 'Permissions' })).not.toBeInTheDocument()
-    expect(screen.getByRole('dialog', { name: 'Métadonnées dialogue' })).toBeInTheDocument()
+    expect(screen.getByRole('dialog', { name: 'Métadonnées de la scène' })).toBeInTheDocument()
   })
 
   it('une frappe dans une fenêtre n’atteint pas les raccourcis de la page', async () => {
@@ -391,8 +391,8 @@ describe('clavier', () => {
     window.addEventListener('keydown', listener)
     render(<Harness />)
     await open()
-    choose('Flags du dialogue')
-    await screen.findByRole('dialog', { name: 'Flags du dialogue' })
+    choose('Flags de la scène')
+    await screen.findByRole('dialog', { name: 'Flags de la scène' })
 
     press('Delete')
     press('p')
@@ -402,8 +402,8 @@ describe('clavier', () => {
   })
 
   it.each([
-    ['Flags du dialogue', 'Flags du dialogue'],
-    ['Métadonnées', 'Métadonnées dialogue'],
+    ['Flags de la scène', 'Flags de la scène'],
+    ['Métadonnées', 'Métadonnées de la scène'],
   ])('« %s », focus retombé sur la page : rien n’atteint le graphe', async (entry, name) => {
     const listener = vi.fn()
     window.addEventListener('keydown', listener)
@@ -426,8 +426,8 @@ describe('clavier', () => {
   it('autre dialogue ouvert : la fenêtre se ferme', async () => {
     render(<Harness />)
     await open()
-    choose('Flags du dialogue')
-    await screen.findByRole('dialog', { name: 'Flags du dialogue' })
+    choose('Flags de la scène')
+    await screen.findByRole('dialog', { name: 'Flags de la scène' })
 
     await open(OWNER, { documentId: 'autre' })
 
@@ -439,7 +439,7 @@ describe('flags', () => {
   it('un flag ajouté s’enregistre seul puis se relit', async () => {
     render(<Harness />)
     await open()
-    choose('Flags du dialogue')
+    choose('Flags de la scène')
 
     fireEvent.click(await screen.findByRole('button', { name: 'Ajouter' }))
 
@@ -467,7 +467,7 @@ describe('flags', () => {
   it('s’enregistre aussi sur une scène sans réplique', async () => {
     render(<Harness />)
     await open(OWNER, { nodes: [] })
-    choose('Flags du dialogue')
+    choose('Flags de la scène')
 
     fireEvent.click(await screen.findByRole('button', { name: 'Ajouter' }))
 
@@ -478,11 +478,11 @@ describe('flags', () => {
     vi.mocked(documentsAPI.putDocument).mockRejectedValue(new Error('disque plein'))
     render(<Harness />)
     await open()
-    choose('Flags du dialogue')
+    choose('Flags de la scène')
 
     fireEvent.click(await screen.findByRole('button', { name: 'Ajouter' }))
 
-    const dialog = screen.getByRole('dialog', { name: 'Flags du dialogue' })
+    const dialog = screen.getByRole('dialog', { name: 'Flags de la scène' })
     await waitFor(() =>
       expect(within(dialog).getByText("ÉCHEC D'ENREGISTREMENT")).toBeInTheDocument(),
     )
@@ -491,8 +491,8 @@ describe('flags', () => {
   it('hors ligne : la fenêtre le dit, comme la barre d’état', async () => {
     render(<Harness />)
     await open()
-    choose('Flags du dialogue')
-    const dialog = await screen.findByRole('dialog', { name: 'Flags du dialogue' })
+    choose('Flags de la scène')
+    const dialog = await screen.findByRole('dialog', { name: 'Flags de la scène' })
     act(() => useGraphStore.setState({ syncStatus: 'offline' }))
 
     expect(within(dialog).getByTestId('graph-save-status-mono')).toHaveTextContent(/^HORS LIGNE/)
@@ -506,8 +506,8 @@ describe('flags', () => {
         dialogueFlagBindings: [{ flagId: 'forge_ouverte', type: 'bool', initialValue: true }],
       })
     })
-    choose('Flags du dialogue')
-    const dialog = await screen.findByRole('dialog', { name: 'Flags du dialogue' })
+    choose('Flags de la scène')
+    const dialog = await screen.findByRole('dialog', { name: 'Flags de la scène' })
 
     await waitFor(() => expect(within(dialog).getByText('Forge ouverte')).toBeInTheDocument())
     expect(within(dialog).queryByRole('button', { name: 'Ajouter' })).not.toBeInTheDocument()
@@ -574,7 +574,7 @@ describe('suppression', () => {
     press('End')
     expect(document.activeElement).toHaveTextContent('Permissions')
     press('ArrowDown')
-    expect(document.activeElement).toHaveTextContent('Flags du dialogue')
+    expect(document.activeElement).toHaveTextContent('Flags de la scène')
     press('ArrowUp')
     expect(document.activeElement).toHaveTextContent('Permissions')
   })
@@ -729,7 +729,7 @@ describe('templates', () => {
       }))
     })
     choose('Enregistrer comme template')
-    const dialog = await screen.findByRole('dialog', { name: 'Sauvegarder comme template' })
+    const dialog = await screen.findByRole('dialog', { name: 'Enregistrer comme template' })
     fireEvent.change(within(dialog).getByTestId('template-form-name'), {
       target: { value: 'Marché' },
     })
@@ -797,7 +797,7 @@ describe('templates', () => {
 
     choose('Enregistrer comme template')
 
-    const dialog = await screen.findByRole('dialog', { name: 'Sauvegarder comme template' })
+    const dialog = await screen.findByRole('dialog', { name: 'Enregistrer comme template' })
     expect(dialog).toHaveTextContent('Instructions : Un marché.')
     expect(dialog).toHaveTextContent("Grish T'vok")
     expect(dialog).not.toHaveTextContent('tension')

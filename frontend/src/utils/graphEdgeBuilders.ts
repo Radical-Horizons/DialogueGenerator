@@ -192,14 +192,14 @@ export function markSelectedEdge(edges: Edge[], selectedEdgeId: string | null): 
 
 /**
  * Tronque le texte du choix pour l'affichage sur l'edge (max 30 caractères).
- * Fallback : "Choix {choiceIndex + 1}".
+ * Fallback : "Réponse {choiceIndex + 1}".
  */
 export function truncateChoiceLabel(
   choiceText: string | undefined,
   choiceIndex: number
 ): string {
   // Les astérisques de narration sont du balisage : l'étiquette ne montre que le texte.
-  const text = (choiceText ?? `Choix ${choiceIndex + 1}`)
+  const text = (choiceText ?? `Réponse ${choiceIndex + 1}`)
     .replace(/(?<!\*)\*(?!\*)/g, '')
     .replace(/\s+/g, ' ')
     .trim()

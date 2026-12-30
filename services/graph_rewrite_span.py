@@ -36,7 +36,7 @@ SPAN_CLOSE = "⟧"
 REWRITE_USAGE_ENDPOINT = REWRITE_SPAN_ENDPOINT
 """Libellé d'usage des appels de réécriture."""
 
-NO_VARIANT_MESSAGE = "Le modèle n'a rien proposé d'autre que le texte d'origine. Réessayez ou précisez la consigne."
+NO_VARIANT_MESSAGE = "Le modèle n'a rien proposé d'autre que le texte d'origine. Réessayer ou préciser la consigne."
 
 _WRAPPING_QUOTES = (("«", "»"), ('"', '"'), ("“", "”"), ("'", "'"))
 

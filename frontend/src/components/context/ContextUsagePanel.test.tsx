@@ -20,8 +20,9 @@ const storeState = {
   selectedNodeId: 'NODE_1' as string | null,
   selectedNodeIds: ['NODE_1'] as string[],
   nodes: [
-    { id: 'NODE_1', type: 'default', position: { x: 0, y: 0 }, data: {} },
-    { id: 'NODE_2', type: 'default', position: { x: 0, y: 0 }, data: {} },
+    { id: 'NODE_1', type: 'default', position: { x: 0, y: 0 }, data: { title: 'Sous l’étal' } },
+    { id: 'NODE_2', type: 'default', position: { x: 0, y: 0 }, data: { title: 'Le pont' } },
+    { id: 'test-node-NODE_1-choice-0', type: 'testNode', position: { x: 0, y: 0 }, data: {} },
   ],
 }
 
@@ -83,7 +84,7 @@ describe('ContextUsagePanel', () => {
     await waitFor(() => {
       expect(screen.getByTestId('context-usage-counts')).toBeInTheDocument()
     })
-    expect(screen.getByTestId('context-usage-weak-zone')).toHaveTextContent(/Peu ou pas détectées/)
+    expect(screen.getByTestId('context-usage-weak-zone')).toHaveTextContent(/Peu ou pas reprises/)
     expect(screen.getByTestId('context-usage-group-characters')).toBeInTheDocument()
 
     await userEvent.click(
@@ -93,6 +94,30 @@ describe('ContextUsagePanel', () => {
     expect(screen.getByTestId('context-section-usage-modal-excerpt')).toHaveTextContent('TokenPanelZZZ')
     const gen = screen.getByTestId('context-section-usage-modal-generated')
     expect(within(gen).getAllByTestId('context-usage-highlight-mark').length).toBeGreaterThan(0)
+  })
+
+  it('compare avec une autre réplique, choisie par son titre', async () => {
+    mockGetUsage.mockResolvedValue(sampleReport)
+    render(<ContextUsagePanel />)
+    const select = await screen.findByLabelText('Autre réplique')
+    expect(Array.from(select.querySelectorAll('option'), (option) => option.textContent)).toEqual(['—', 'Le pont'])
+
+    await userEvent.selectOptions(select, 'NODE_2')
+    expect(await screen.findByTestId('context-comparison-common')).toHaveTextContent('Personnages · Contenu')
+    expect(mockGetUsage).toHaveBeenCalledWith('d.json', 'NODE_2')
+    expect(screen.getByTestId('context-usage-panel')).not.toHaveTextContent(/NODE_|characters\|/)
+  })
+
+  it('note technique du serveur : dite en clair, seulement quand les fiches sont réunies', async () => {
+    mockGetUsage.mockResolvedValue({
+      ...sampleReport,
+      parser_note: 'prompt_system_xml: découpeur markdown',
+      entity_groups: [{ ...sampleReport.entity_groups[0], entity_type: 'other', entity_label: 'Contexte' }],
+    })
+    render(<ContextUsagePanel />)
+    const note = await screen.findByTestId('context-usage-parser-note')
+    expect(note).toHaveTextContent('Détail par fiche indisponible : les sections sont réunies sous « Contexte ».')
+    expect(screen.getByTestId('context-usage-panel')).not.toHaveTextContent('prompt_system_xml')
   })
 
   it('traite record_present false comme absence de rapport (200)', async () => {

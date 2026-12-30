@@ -103,7 +103,7 @@ describe('useBatchOperations', () => {
     const n2 = nodes.find((n) => n.id === 'n2')
     expect((n1?.data as Record<string, unknown>).tag).toBe('À réviser')
     expect((n2?.data as Record<string, unknown>).tag).toBe('À réviser')
-    expect(toastMock).toHaveBeenCalledWith('Opération appliquée à 2 nœuds', 'success', 3000)
+    expect(toastMock).toHaveBeenCalledWith('Étiquette « À réviser » ajoutée à 2 répliques', 'success', 3000)
   })
 
   it('handleBatchValidateSelection shows success toast when no issues on selected nodes', async () => {
@@ -117,7 +117,7 @@ describe('useBatchOperations', () => {
     })
 
     expect(validateGraphMock).toHaveBeenCalled()
-    expect(toastMock).toHaveBeenCalledWith('Opération appliquée à 2 nœuds', 'success', 3000)
+    expect(toastMock).toHaveBeenCalledWith('Validation de 2 répliques : aucun problème', 'success', 3000)
   })
 
   it('handleBatchValidateSelection shows warning toast when selected nodes have issues', async () => {
@@ -137,7 +137,7 @@ describe('useBatchOperations', () => {
     })
 
     expect(toastMock).toHaveBeenCalledWith(
-      'Opération appliquée à 2 nœuds (1 signalement)',
+      'Validation de 2 répliques : 1 signalement',
       'warning',
       3000
     )
@@ -158,7 +158,7 @@ describe('useBatchOperations', () => {
 
     act(() => result.current.handleBatchTagSelection('À réviser'))
 
-    expect(toastMock).toHaveBeenLastCalledWith('Tag « À réviser » déjà posé sur la sélection', 'info', 3000)
+    expect(toastMock).toHaveBeenLastCalledWith('Étiquette « À réviser » déjà posée sur la sélection', 'info', 3000)
     const state = useGraphStore.getState()
     expect(state.undoStack).toHaveLength(0)
     expect(state.redoStack).toHaveLength(1)

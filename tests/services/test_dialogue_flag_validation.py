@@ -92,7 +92,7 @@ def test_threshold_warnings_counters():
         {"flagId": "W", "type": "compteur", "initialValue": 0},
     ]
     warnings = threshold_warnings_for_bindings(bindings, defs)
-    assert any("Compteurs liés : 4" in w for w in warnings)
+    assert any("Compteurs : 4" in w for w in warnings)
 
 
 def test_normalize_duplicate_flag_raises(catalog_player_bool):
@@ -135,17 +135,17 @@ def test_initial_value_takes_the_type_of_the_catalog(binding, normalized):
 @pytest.mark.parametrize(
     ("raw", "message"),
     [
-        ({"flagId": "BOOL"}, "Flags du dialogue illisibles : les choisir à nouveau dans « Flags du dialogue »."),
+        ({"flagId": "BOOL"}, "Flags de la scène illisibles : les choisir à nouveau dans « Flags de la scène »."),
         (["BOOL"], "Un flag de la scène n'est pas choisi : le choisir ou le retirer."),
         ([{"flagId": " "}], "Un flag de la scène n'est pas choisi : le choisir ou le retirer."),
-        ([{"flagId": "AUTRE"}], "Flag « AUTRE » absent du catalogue : le remplacer dans « Flags du dialogue »."),
+        ([{"flagId": "AUTRE"}], "Flag « AUTRE » absent du catalogue : le remplacer dans « Flags de la scène »."),
         (
             [{"flagId": "TEXT", "initialValue": "x"}],
-            "Flag « TEXT » inutilisable dans une scène : le remplacer dans « Flags du dialogue ».",
+            "Flag « TEXT » inutilisable dans une scène : le remplacer dans « Flags de la scène ».",
         ),
         (
             [{"flagId": "BOOL", "type": "enum", "initialValue": True}],
-            "Flag « BOOL » : son type a changé au catalogue. Le retirer de « Flags du dialogue », puis l'y remettre.",
+            "Flag « BOOL » : son type a changé au catalogue. Le retirer de « Flags de la scène », puis l'y remettre.",
         ),
         ([{"flagId": "BOOL", "initialValue": 1}], "Flag « BOOL » : choisir une valeur initiale, vrai ou faux."),
         ([{"flagId": "INT", "initialValue": True}], NUMBER_EXPECTED),

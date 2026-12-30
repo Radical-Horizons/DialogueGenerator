@@ -110,7 +110,7 @@ describe('GraphEditor', () => {
     const empty = screen.getByTestId('graph-empty-state')
     expect(empty).toHaveTextContent(/^Graphe/)
     expect(empty).toHaveTextContent(
-      "Choisissez une scène dans la liste à gauche, ou ouvrez-en une depuis l'Accueil : son graphe s'affichera ici",
+      "Choisir une scène dans la liste à gauche ou depuis l'Accueil pour afficher son graphe.",
     )
     expect(within(empty).getByRole('link', { name: "l'Accueil" })).toHaveAttribute('href', '/scene')
     expect(empty.textContent ?? '').not.toMatch(/\p{Extended_Pictographic}/u)
@@ -156,7 +156,7 @@ describe('GraphEditor', () => {
     mountGraphEditor({}, { realToolbar: true })
 
     // Le menu porte aussi l'espacement (Compact / Normal / Large) avant les directions.
-    const options = within(screen.getByRole('listbox', { name: 'Direction du layout' })).getAllByRole('option')
+    const options = within(screen.getByRole('listbox', { name: 'Direction de la disposition' })).getAllByRole('option')
     const directions = options.slice(3)
     expect(directions.map((option) => option.textContent?.trim())).toEqual([
       'De gauche à droite',
@@ -213,7 +213,7 @@ describe('GraphEditor', () => {
       vi.restoreAllMocks()
     })
 
-    it('« Générer nœud » sans réponse visée : emplacement sur la première cible ouverte', () => {
+    it('« Générer une réplique » sans réponse visée : emplacement sur la première cible ouverte', () => {
       testedStart([
         { choiceId: 'c0', text: 'Forcer', test: 'Force:12' },
         { choiceId: 'c1', text: 'Saluer' },
@@ -328,9 +328,9 @@ describe('GraphEditor', () => {
       {},
       { realToolbar: true, realToolbarOverrides: { showValidationToolsDropdown: true } },
     )
-    expect(screen.queryByRole('dialog', { name: 'Breakdown des coûts du dialogue' })).toBeNull()
+    expect(screen.queryByRole('dialog', { name: 'Coût de chaque réplique générée' })).toBeNull()
     fireEvent.click(screen.getByTestId('btn-cost-breakdown'))
-    expect(screen.getByRole('dialog', { name: 'Breakdown des coûts du dialogue' })).toBeInTheDocument()
+    expect(screen.getByRole('dialog', { name: 'Coût de chaque réplique générée' })).toBeInTheDocument()
   })
 
   it.each([
@@ -433,7 +433,7 @@ describe('GraphEditor', () => {
     expect(useGraphViewStore.getState().nodeEditRequest).toBe('START')
   })
 
-  describe('P, « Jouer » et « Preview scénario » ouvrent la vue Jouer (20.24 lot C)', () => {
+  describe('P et « Jouer » (Qualités ▾) ouvrent la vue Jouer (20.24 lot C)', () => {
     const pressP = () => fireEvent.keyDown(window, { key: 'p', code: 'KeyP' })
 
     it('scène, vue Script : P demande la vue Jouer, invité compris', () => {

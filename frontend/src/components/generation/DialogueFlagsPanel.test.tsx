@@ -95,7 +95,7 @@ describe('DialogueFlagsPanel', () => {
       expect(flagsAPI.listFlags).toHaveBeenCalled()
     })
 
-    expect(await screen.findByText(/Liaisons « conversationnelles »/)).toBeInTheDocument()
+    expect(await screen.findByText(/Flags conversationnels : /)).toBeInTheDocument()
   })
 
   it('n’affiche qu’une tranche d’un grand catalogue, la recherche mène au reste sans accent', async () => {
@@ -118,7 +118,7 @@ describe('DialogueFlagsPanel', () => {
     expect(await screen.findByText(/60 flags affichés sur 200/)).toBeInTheDocument()
     expect(screen.queryByText('Zone Éthérée')).not.toBeInTheDocument()
 
-    await user.type(screen.getByLabelText('Recherche catalogue flags'), 'etheree')
+    await user.type(screen.getByLabelText('Rechercher un flag'), 'etheree')
 
     expect(screen.getByText('Zone Éthérée')).toBeInTheDocument()
     expect(screen.queryByText(/flags affichés sur/)).not.toBeInTheDocument()
@@ -147,11 +147,11 @@ describe('DialogueFlagsPanel', () => {
       ],
     })
     render(<DialogueFlagsPanel />)
-    expect(await screen.findByText('(bornes catalogue [0, 10])')).toBeInTheDocument()
+    expect(await screen.findByText('(de 0 à 10)')).toBeInTheDocument()
 
-    await user.click(screen.getByLabelText('Valeur initiale bool pour X_BOOL'))
-    fireEvent.change(screen.getByLabelText('Valeur initiale compteur pour Y_CNT'), { target: { value: '7' } })
-    await user.selectOptions(screen.getByLabelText('Valeur enum pour Z_ENUM'), 'Guerre')
+    await user.click(screen.getByLabelText('Valeur initiale de X_BOOL'))
+    fireEvent.change(screen.getByLabelText('Valeur initiale de Y_CNT'), { target: { value: '7' } })
+    await user.selectOptions(screen.getByLabelText('Valeur initiale de Z_ENUM'), 'Guerre')
     expect(useGraphStore.getState().dialogueFlagBindings.map((b) => b.initialValue)).toEqual([true, 7, 'Guerre'])
 
     await user.click(screen.getAllByRole('button', { name: 'Retirer' })[1])

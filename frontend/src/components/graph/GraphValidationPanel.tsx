@@ -248,8 +248,7 @@ export function GraphValidationPanel({
                 opacity: selectedOrphanIdsToDelete.length > 0 ? 1 : 0.55,
               }}
             >
-              Supprimer la sélection (orphelins uniquement — {selectedOrphanIdsToDelete.length} nœud
-              {selectedOrphanIdsToDelete.length > 1 ? 's' : ''})
+              Supprimer les répliques sélectionnées sans lien entrant ({selectedOrphanIdsToDelete.length})
             </button>
           </InactiveAction>
         </div>

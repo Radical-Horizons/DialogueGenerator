@@ -40,11 +40,11 @@ PJ possédé : Uresaïr, Vethraak ou Eonundé. Le PNJ qui parle n'y change rien.
 ## Conditions, effets et flags
 
 - **Condition** d'une réponse : Flag ou réputation exigé pour choisir la réponse. Vide : toujours disponible.
-- **Effets** d'une réponse : flags et réputation modifiés par le choix.
+- **Effets** d'une réponse : flags et réputation modifiés quand la réponse est choisie.
 - **Condition d'entrée** d'une réplique (**ENTRÉE**) : Flag ou réputation exigé pour afficher la réplique en jeu. Vide : toujours atteignable. Vue Jouer : condition signalée, réplique jouée quand même.
 - **Flag posé** d'une réplique (**POSE**) : Flag mis à vrai quand la réplique est jouée. Pour un compteur ou un flag à états, utiliser un effet de réponse.
 
-Flag posé, au catalogue mais refusé (compteur, flag à états, ou nom que le jeu refuse) : passer par un effet de réponse, après ajout dans **Flags du dialogue** (**fiche de scène ▾**).
+Flag posé, au catalogue mais refusé (compteur, flag à états, ou nom que le jeu refuse) : passer par un effet de réponse, après ajout dans **Flags de la scène** (**fiche de scène ▾**).
 
 « Condition (ancien format) » : lecture et retrait seulement.
 

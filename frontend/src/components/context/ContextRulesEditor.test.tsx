@@ -147,7 +147,7 @@ describe('ContextRulesEditor', () => {
     mockStore.mockReturnValue(makeStoreMock([]) as ReturnType<typeof useContextRulesStore>)
 
     render(<ContextRulesEditor />)
-    await user.click(screen.getByRole('button', { name: /ajouter r.gle/i }))
+    await user.click(screen.getByRole('button', { name: /ajouter une règle/i }))
 
     expect(screen.getByRole('textbox', { name: /nom de la r.gle/i })).toBeInTheDocument()
   })
@@ -161,7 +161,7 @@ describe('ContextRulesEditor', () => {
     } as ReturnType<typeof useContextRulesStore>)
 
     render(<ContextRulesEditor />)
-    await user.click(screen.getByRole('button', { name: /ajouter r.gle/i }))
+    await user.click(screen.getByRole('button', { name: /ajouter une règle/i }))
 
     await user.type(screen.getByRole('textbox', { name: /nom de la r.gle/i }), 'Ma règle')
     // Le premier combobox est le type de dialogue, le second est le type de condition.
@@ -189,7 +189,7 @@ describe('ContextRulesEditor', () => {
     } as ReturnType<typeof useContextRulesStore>)
 
     render(<ContextRulesEditor />)
-    await user.click(screen.getByRole('button', { name: /ajouter r.gle/i }))
+    await user.click(screen.getByRole('button', { name: /ajouter une règle/i }))
     expectInactive(screen.getByRole('button', { name: /sauvegarder/i }), 'Nommer la règle et choisir au moins un type suggéré.')
 
     expect(createRule).not.toHaveBeenCalled()
@@ -204,7 +204,7 @@ describe('ContextRulesEditor', () => {
     } as ReturnType<typeof useContextRulesStore>)
 
     render(<ContextRulesEditor />)
-    await user.click(screen.getByRole('button', { name: /ajouter r.gle/i }))
+    await user.click(screen.getByRole('button', { name: /ajouter une règle/i }))
     await user.type(screen.getByRole('textbox', { name: /nom de la r.gle/i }), 'Ma règle')
     // Aucune checkbox cochée
     expectInactive(screen.getByRole('button', { name: /sauvegarder/i }), 'Nommer la règle et choisir au moins un type suggéré.')
@@ -217,7 +217,7 @@ describe('ContextRulesEditor', () => {
     mockStore.mockReturnValue(makeStoreMock([]) as ReturnType<typeof useContextRulesStore>)
 
     render(<ContextRulesEditor />)
-    await user.click(screen.getByRole('button', { name: /ajouter r.gle/i }))
+    await user.click(screen.getByRole('button', { name: /ajouter une règle/i }))
 
     // Par défaut : 1 select type dialogue + 1 select type condition
     expect(screen.getAllByRole('combobox')).toHaveLength(2)

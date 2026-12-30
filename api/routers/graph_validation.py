@@ -180,7 +180,7 @@ async def validate_lore_explicit(
             request_id,
         )
         raise InternalServerException(
-            message="Erreur lors de la validation lore explicite",
+            message="Erreur lors de la recherche des contradictions avec le GDD",
             details={"error": str(e)},
             request_id=request_id,
         )

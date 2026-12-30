@@ -30,6 +30,8 @@ import {
   type DialogueRef,
 } from '../store/utils/dialogueOrigin'
 import { getErrorMessage } from '../types/errors'
+import { generatedLotSummary } from '../utils/batchReportLabels'
+import { countLabel } from '../utils/countLabel'
 import { NOTHING_TO_GENERATE, hasErrorCode } from '../utils/errorCodes'
 import { choiceHasOpenSlot, type SlotChoice } from '../utils/graphChoiceLabels'
 import {
@@ -120,7 +122,7 @@ export function useBatchGenerateFromNodes(
       setProgress({
         current: jobCurrent,
         total: jobTotal,
-        detail: jobDetail || `Nœud ${jobCurrent}/${jobTotal}`,
+        detail: jobDetail || `Réplique ${jobCurrent}/${jobTotal}`,
       })
     }
   }, [jobIsPolling, jobCurrent, jobTotal, jobDetail])
@@ -154,7 +156,7 @@ export function useBatchGenerateFromNodes(
         heldNoticeRef.current = pendingApplyReport
         setProgress(null)
         toast(
-          `Lot terminé pour « ${target.label} » : rouvrez ce dialogue pour y ajouter les nœuds.`,
+          `Lot terminé pour « ${target.label} » : rouvrir cette scène pour y ajouter les répliques.`,
           'warning',
           8000
         )
@@ -224,7 +226,7 @@ export function useBatchGenerateFromNodes(
   const requireDialogue = useCallback(
     (target: DialogueRef | null | undefined): boolean => {
       if (!target || isDialogueOpen(target, useGraphStore.getState())) return true
-      toast(`Ce lot appartient à « ${target.label} » : rouvrez ce dialogue pour le relancer.`, 'warning')
+      toast(`Ce lot appartient à « ${target.label} » : rouvrir cette scène pour le relancer.`, 'warning')
       return false
     },
     [toast]
@@ -245,7 +247,7 @@ export function useBatchGenerateFromNodes(
       abortRef.current = false
       setIsGeneratingLocal(true)
       setReport(null)
-      setProgress({ current: 0, total: parentIds.length, detail: 'Nœud 0/' + parentIds.length })
+      setProgress({ current: 0, total: parentIds.length, detail: 'Réplique 0/' + parentIds.length })
       setShowModal(true)
 
       const generateFromNode = useGraphStore.getState().generateFromNode
@@ -267,7 +269,7 @@ export function useBatchGenerateFromNodes(
               status: 'cancelled',
               nodes: [],
               suggested_connections: [],
-              warning: switched ? 'Dialogue quitté' : 'Annulé',
+              warning: switched ? 'Scène quittée' : 'Lot annulé',
             })
           }
           break
@@ -278,7 +280,7 @@ export function useBatchGenerateFromNodes(
         setProgress({
           current: index,
           total: nParents,
-          detail: `Nœud ${index + 1}/${nParents}`,
+          detail: `Réplique ${index + 1}/${nParents}`,
         })
 
         const node = shownParent(parentId)
@@ -288,7 +290,7 @@ export function useBatchGenerateFromNodes(
             status: 'error',
             nodes: [],
             suggested_connections: [],
-            error: 'Nœud introuvable',
+            error: 'Réplique introuvable',
           })
           continue
         }
@@ -298,7 +300,7 @@ export function useBatchGenerateFromNodes(
             status: 'skipped',
             nodes: [],
             suggested_connections: [],
-            warning: 'Aucun choix libre à générer',
+            warning: 'Aucune réponse libre à générer',
           })
           continue
         }
@@ -341,7 +343,7 @@ export function useBatchGenerateFromNodes(
               setProgress({
                 current: index,
                 total: nParents,
-                detail: `Nœud ${index + 1}/${nParents} — ${j}/${k}`,
+                detail: `Réplique ${index + 1}/${nParents} — ${j}/${k}`,
               })
             },
           })
@@ -375,7 +377,7 @@ export function useBatchGenerateFromNodes(
         setProgress({
           current: index + 1,
           total: nParents,
-          detail: `Nœud ${index + 1}/${nParents} terminé`,
+          detail: `Réplique ${index + 1}/${nParents} terminée`,
         })
       }
 
@@ -383,15 +385,15 @@ export function useBatchGenerateFromNodes(
       setReport(result)
       if (leftDialogue()) {
         toast(
-          `Lot arrêté : vous avez quitté le dialogue. ${result.total_nodes_generated} nœuds générés dans « ${origin.label} ».`,
+          `Lot arrêté : scène quittée. ${countLabel(result.total_nodes_generated, 'réplique générée', 'répliques générées')} dans « ${origin.label} ».`,
           'warning',
           8000
         )
       } else {
         toast(
           abortRef.current
-            ? 'Génération batch annulée'
-            : `${result.total_nodes_generated} nœuds générés depuis ${result.ok_count} nœuds de départ`,
+            ? 'Génération en lot annulée'
+            : generatedLotSummary(result),
           abortRef.current || result.error_count > 0 ? 'warning' : 'success',
           4000
         )
@@ -408,7 +410,7 @@ export function useBatchGenerateFromNodes(
       if (held.pendingApplyReport && held.dialogue) {
         // Un nouveau job effacerait ce rapport, déjà payé.
         toast(
-          `Le lot de « ${held.dialogue.label} » attend d’être ajouté : rouvrez ce dialogue avant d’en lancer un autre.`,
+          `Le lot de « ${held.dialogue.label} » attend d’être ajouté : rouvrir cette scène avant d’en lancer un autre.`,
           'warning',
           8000
         )
@@ -462,14 +464,14 @@ export function useBatchGenerateFromNodes(
       setProgress({
         current: 0,
         total: created.total,
-        detail: resumeJobId ? 'Reprise du lot' : 'Job démarré',
+        detail: resumeJobId ? 'Reprise du lot' : 'Lot démarré',
       })
       startPolling(created.job_id, dialogue, choiceKeys, contexts)
       // Relais vers `jobIsPolling` : ce hook n'est plus "local" une fois le
       // job accepté par le serveur — évite que `isGenerating` reste bloqué
       // à `true` une fois le job (et le polling) terminés.
       setIsGeneratingLocal(false)
-      toast('Génération batch lancée en arrière-plan', 'info', 3000)
+      toast('Génération en lot lancée en arrière-plan', 'info', 3000)
     },
     [resumeKeptLot, startPolling, runSequential, toast]
   )
@@ -482,7 +484,7 @@ export function useBatchGenerateFromNodes(
           ? [...parentIds]
           : [...useGraphStore.getState().selectedNodeIds]
       if (ids.length < 2) {
-        toast('Sélectionnez au moins 2 nœuds', 'warning')
+        toast('Sélectionner au moins 2 répliques.', 'warning')
         return
       }
       lastParentIdsRef.current = ids

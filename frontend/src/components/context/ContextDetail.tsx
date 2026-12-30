@@ -250,7 +250,7 @@ export function ContextDetail({ item }: ContextDetailProps) {
   if (!item) {
     return (
       <div style={{ padding: '1rem', color: theme.text.secondary, textAlign: 'center' }}>
-        Sélectionnez un élément pour voir ses détails
+        Sélectionner un élément pour voir son détail
       </div>
     )
   }

@@ -116,7 +116,7 @@ export interface GraphViewState {
    * d'enregistrement, validation) ne change jamais la vue.
    */
   revealGraphRequests: number
-  /** Demandes d'ouvrir la vue Jouer de la scène (P, « Jouer », « Preview scénario »). */
+  /** Demandes d'ouvrir la vue Jouer de la scène (P, « Jouer »). */
   playViewRequests: number
   /** Demandes d'ouvrir le Script (relecture : passage sans champ ouvert dans le graphe). */
   scriptViewRequests: number
@@ -160,7 +160,7 @@ export interface GraphViewState {
 
   // --- Emplacement à écrire ---
   /**
-   * « Générer nœud », CTRL+G, « Générer » d'un menu (story 20.11 lot D) : emplacement demandé.
+   * « Générer une réplique », CTRL+G, « Générer » d'un menu (story 20.11 lot D) : emplacement demandé.
    * Servi par `GraphEditor` : l'emplacement s'ouvre sur la carte.
    */
   writeSlotRequest: WriteSlotRequest | null

@@ -390,12 +390,12 @@ describe('GraphCanvas — cartes de texte de la scène (stories 20.2, 20.7)', ()
       }
     })
 
-    it('port unique lâché dans le vide : l’issue, puis le menu ; nœud vide relié en une étape', () => {
+    it('port unique lâché dans le vide : l’issue, puis le menu ; réplique vide reliée en une étape', () => {
       renderCanvas()
       const count = useGraphStore.getState().nodes.length
       drop('choice:c1')
       fireEvent.click(screen.getByRole('button', { name: 'Échec' }))
-      fireEvent.click(screen.getByRole('button', { name: /nœud vide/i }))
+      fireEvent.click(screen.getByRole('button', { name: /réplique vide/i }))
       const target = choice(1).testFailureNode as string
       expect(useGraphStore.getState().nodes.some((n) => n.id === target)).toBe(true)
       act(() => useGraphStore.getState().undo())
@@ -430,13 +430,13 @@ describe('GraphCanvas — cartes de texte de la scène (stories 20.2, 20.7)', ()
       expect(screen.queryByRole('dialog')).toBeNull()
     })
 
-    it('lâché dans le vide, « Nœud vide » : la carte créée seule sélectionnée, curseur dans sa réplique (story 18.9)', () => {
+    it('lâché dans le vide, « Créer une réplique vide » : la carte créée seule sélectionnée, curseur dans sa réplique (story 18.9)', () => {
       useAuthStore.setState({ user: { id: '1', username: 'admin', role: 'admin' } as never })
       useGraphStore.setState({ canEditDocument: true, selectedNodeId: 'START', selectedNodeIds: ['START', 'a'] })
       renderCanvas()
       drop('choice:c1')
       fireEvent.click(screen.getByRole('button', { name: 'Échec' }))
-      fireEvent.click(screen.getByRole('button', { name: /nœud vide/i }))
+      fireEvent.click(screen.getByRole('button', { name: /réplique vide/i }))
       const target = choice(1).testFailureNode as string
       expect(useGraphStore.getState().selectedNodeIds).toEqual([target])
       const field = window.document.querySelector('textarea[aria-label^="Réplique"]') as HTMLTextAreaElement
@@ -463,7 +463,7 @@ describe('GraphCanvas — cartes de texte de la scène (stories 20.2, 20.7)', ()
     it('tout écrit : le menu ne propose pas de générer', () => {
       renderCanvas()
       drop('choice:c0:failure')
-      expect(screen.getByRole('button', { name: /nœud vide/i })).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: /réplique vide/i })).toBeInTheDocument()
       expect(screen.queryByRole('button', { name: /Générer/ })).toBeNull()
     })
 
@@ -776,12 +776,12 @@ describe('GraphCanvas — cartes de texte de la scène (stories 20.2, 20.7)', ()
       expect(openLine()).toHaveFocus()
     })
 
-    it('menu du fond, « Nouveau nœud » : la carte créée seule sélectionnée, curseur dans sa réplique', () => {
+    it('menu du fond, « Nouvelle réplique » : la carte créée seule sélectionnée, curseur dans sa réplique', () => {
       renderCanvas()
       const before = new Set(useGraphStore.getState().nodes.map((n) => n.id))
       const onPaneContextMenu = (captured as unknown as { onPaneContextMenu: (e: unknown) => void }).onPaneContextMenu
       act(() => onPaneContextMenu({ preventDefault: () => {}, clientX: 40, clientY: 40 }))
-      fireEvent.click(screen.getByRole('menuitem', { name: 'Nouveau nœud' }))
+      fireEvent.click(screen.getByRole('menuitem', { name: 'Nouvelle réplique' }))
       const created = useGraphStore.getState().nodes.find((n) => !before.has(n.id))!
       expect(useGraphStore.getState().selectedNodeIds).toEqual([created.id])
       expect(openLine()).toHaveFocus()

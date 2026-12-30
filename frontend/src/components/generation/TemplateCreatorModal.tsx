@@ -55,7 +55,7 @@ export function TemplateCreatorModal({ snapshot, onClose }: TemplateCreatorModal
       data-testid="template-creator-modal"
       role="dialog"
       aria-modal="true"
-      aria-label="Sauvegarder comme template"
+      aria-label="Enregistrer comme template"
       style={{
         position: 'fixed',
         inset: 0,
@@ -82,7 +82,7 @@ export function TemplateCreatorModal({ snapshot, onClose }: TemplateCreatorModal
         }}
       >
         <h3 style={{ marginTop: 0, color: theme.text.primary, fontSize: `${type.titleFontRem}rem` }}>
-          Sauvegarder comme template
+          Enregistrer comme template
         </h3>
 
         <TemplateLabelledField htmlFor="template-name" label="Nom">
@@ -113,7 +113,7 @@ export function TemplateCreatorModal({ snapshot, onClose }: TemplateCreatorModal
 
         <div data-testid="template-form-context-dropping-rules" style={sectionStyle}>
           <div style={{ fontSize: `${type.smallFontRem}rem`, color: theme.text.secondary, marginBottom: '0.5rem' }}>
-            Règles anti-context-dropping (copie locale, pas le fichier global)
+            Règles des fiches non utilisées, pour ce template (sans effet sur les règles générales)
           </div>
           <ContextDroppingRulesEditor persist={false} value={rules} onChange={changeRules} />
         </div>
@@ -144,7 +144,7 @@ export function TemplateCreatorModal({ snapshot, onClose }: TemplateCreatorModal
             className="dg-btn-primary"
             style={buttonStyle}
           >
-            {isCreating ? 'Sauvegarde…' : 'Créer'}
+            {isCreating ? 'Création…' : 'Créer'}
           </button>
         </div>
       </div>

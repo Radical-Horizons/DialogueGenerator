@@ -25,7 +25,7 @@ export function TemplateRulesBlock({
             marginBottom: '0.5rem',
           }}
         >
-          Règles anti-context-dropping (copie locale, pas le fichier global)
+          Règles des fiches non utilisées, pour ce template (sans effet sur les règles générales)
         </div>
         <ContextDroppingRulesEditor
           persist={false}
@@ -44,7 +44,7 @@ export function TemplateRulesBlock({
           marginBottom: `${chrome.controlGapRem}rem`,
         }}
       >
-        Hérite des règles anti-drop globales (4.10). Personnaliser enregistre une copie dans ce template.
+        Règles générales des fiches non utilisées. Personnaliser : règles propres à ce template.
       </div>
       <button
         type="button"

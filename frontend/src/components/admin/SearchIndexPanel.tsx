@@ -1,5 +1,5 @@
 /**
- * Panneau admin — index FTS dialogues (Story 8.6 / FR85).
+ * Panneau admin : index de recherche des scènes (Story 8.6 / FR85).
  */
 import { useCallback, useEffect, useState } from 'react'
 import * as dialogueSearchAPI from '../../api/dialogueSearch'
@@ -7,6 +7,9 @@ import type { DialogueSearchStats } from '../../api/dialogueSearch'
 import { theme } from '../../theme'
 import { remSize } from '../../theme/uiTypography'
 import { getErrorMessage } from '../../types/errors'
+import { formatArchiveLabel, formatArchiveSizeBytes } from '../generation/gddNotionSyncStyles'
+
+const STATUS_LABELS: Record<string, string> = { idle: 'Prêt', running: 'Réindexation en cours', error: 'En échec' }
 
 /**
  * Affiche les stats d'index et permet de lancer une réindexation.
@@ -60,7 +63,7 @@ export function SearchIndexPanel() {
         Index de recherche
       </h2>
       <p style={{ color: theme.text.secondary, fontSize: remSize('body') }}>
-        Index FTS5 des dialogues (FR85). Réindexation en arrière-plan.
+        Sert à chercher dans le texte des scènes. Réindexation en arrière-plan.
       </p>
       {error && (
         <div
@@ -83,12 +86,12 @@ export function SearchIndexPanel() {
             fontSize: remSize('body'),
           }}
         >
-          <dt>Documents indexés</dt>
+          <dt>Scènes indexées</dt>
           <dd>{stats.indexed_count}</dd>
           <dt>Dernière réindexation</dt>
-          <dd>{stats.last_rebuild_at ?? '—'}</dd>
-          <dt>Taille approx.</dt>
-          <dd>{stats.index_bytes} octets</dd>
+          <dd>{stats.last_rebuild_at ? formatArchiveLabel(stats.last_rebuild_at) : '—'}</dd>
+          <dt>Taille approximative</dt>
+          <dd>{formatArchiveSizeBytes(stats.index_bytes)}</dd>
           <dt>Dernière recherche</dt>
           <dd>
             {stats.last_search_ms != null
@@ -96,7 +99,7 @@ export function SearchIndexPanel() {
               : '—'}
           </dd>
           <dt>Statut</dt>
-          <dd data-testid="search-index-status">{stats.rebuild_status}</dd>
+          <dd data-testid="search-index-status">{STATUS_LABELS[stats.rebuild_status] ?? stats.rebuild_status}</dd>
           {stats.rebuild_error && (
             <>
               <dt>Erreur</dt>

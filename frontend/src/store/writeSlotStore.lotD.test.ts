@@ -305,7 +305,7 @@ describe('writeSlotStore — 20.11 lot D', () => {
     })
   })
 
-  describe('première cible ouverte (« Générer nœud », CTRL+G, menu de la carte)', () => {
+  describe('première cible ouverte (« Générer une réplique », CTRL+G, menu de la carte)', () => {
     const doc = (choices: unknown[], extra: Record<string, unknown> = {}) => ({
       schemaVersion: '1.1.0',
       nodes: [{ id: 'START', speaker: 'Grish', line: 'Bonjour.', choices, ...extra }, { id: 'node-ok', speaker: 'Grish', line: 'x' }],

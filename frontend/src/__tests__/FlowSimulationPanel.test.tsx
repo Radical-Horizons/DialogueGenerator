@@ -64,7 +64,7 @@ describe('FlowSimulationPanel (FR46)', () => {
     vi.clearAllMocks()
   })
 
-  it('renders dead end count and cul-de-sac count after simulation', async () => {
+  it('compte les répliques jamais atteintes et sans suite', async () => {
     simulateFlowMock.mockResolvedValueOnce(DEAD_END_RESPONSE)
 
     render(<FlowSimulationPanel onClose={vi.fn()} />)
@@ -73,8 +73,8 @@ describe('FlowSimulationPanel (FR46)', () => {
       fireEvent.click(btn)
     })
 
-    expect(screen.getByText(/2.*dead end/i)).toBeTruthy()
-    expect(screen.getByText(/1.*cul.de.sac/i)).toBeTruthy()
+    expect(screen.getByText(/2 répliques jamais atteintes/i)).toBeTruthy()
+    expect(screen.getByText(/1 réplique sans suite/i)).toBeTruthy()
   })
 
   it('renders dead end messages', async () => {
@@ -123,7 +123,7 @@ describe('FlowSimulationPanel (FR46)', () => {
       fireEvent.click(screen.getByTestId('flow-simulation-run'))
     })
 
-    expect(screen.getByText(/aucun problème détecté/i)).toBeTruthy()
+    expect(screen.getByText(/aucun problème trouvé/i)).toBeTruthy()
   })
 
   it('calls onClose when close button is clicked', () => {

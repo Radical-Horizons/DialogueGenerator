@@ -70,7 +70,7 @@ describe('GraphCanvas — pane context menu (Story 2.12)', () => {
     expect(capturedOnPaneContextMenu).toBeDefined()
   })
 
-  it('AC #3 : onPaneContextMenu affiche le PaneContextMenu avec "Nouveau nœud"', async () => {
+  it('AC #3 : onPaneContextMenu affiche le PaneContextMenu avec "Nouvelle réplique"', async () => {
     renderGraphCanvas()
     await act(async () => {
       const fakeEvent = {
@@ -80,7 +80,7 @@ describe('GraphCanvas — pane context menu (Story 2.12)', () => {
       }
       capturedOnPaneContextMenu?.(fakeEvent as unknown as ReactMouseEvent<Element>)
     })
-    expect(screen.getByText('Nouveau nœud')).toBeTruthy()
+    expect(screen.getByText('Nouvelle réplique')).toBeTruthy()
   })
 
   it('AC #6 : onPaneClick ferme le menu pane', async () => {
@@ -93,11 +93,11 @@ describe('GraphCanvas — pane context menu (Story 2.12)', () => {
       }
       capturedOnPaneContextMenu?.(fakeEvent as unknown as ReactMouseEvent<Element>)
     })
-    expect(screen.getByText('Nouveau nœud')).toBeTruthy()
+    expect(screen.getByText('Nouvelle réplique')).toBeTruthy()
     await act(async () => {
       capturedOnPaneClick?.()
     })
-    expect(screen.queryByText('Nouveau nœud')).toBeNull()
+    expect(screen.queryByText('Nouvelle réplique')).toBeNull()
   })
 
   it('AC #6 : Escape ferme le menu pane', async () => {
@@ -110,14 +110,14 @@ describe('GraphCanvas — pane context menu (Story 2.12)', () => {
       }
       capturedOnPaneContextMenu?.(fakeEvent as unknown as ReactMouseEvent<Element>)
     })
-    expect(screen.getByText('Nouveau nœud')).toBeTruthy()
+    expect(screen.getByText('Nouvelle réplique')).toBeTruthy()
     await act(async () => {
       window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
     })
-    expect(screen.queryByText('Nouveau nœud')).toBeNull()
+    expect(screen.queryByText('Nouvelle réplique')).toBeNull()
   })
 
-  it('AC #4 : clic "Nouveau nœud" appelle createEmptyNode avec une position (x, y)', async () => {
+  it('AC #4 : clic "Nouvelle réplique" appelle createEmptyNode avec une position (x, y)', async () => {
     renderGraphCanvas()
     const initialCount = useGraphStore.getState().nodes.length
     await act(async () => {
@@ -128,7 +128,7 @@ describe('GraphCanvas — pane context menu (Story 2.12)', () => {
       }
       capturedOnPaneContextMenu?.(fakeEvent as unknown as ReactMouseEvent<Element>)
     })
-    const createNodeBtn = screen.getByText('Nouveau nœud').closest('button')!
+    const createNodeBtn = screen.getByText('Nouvelle réplique').closest('button')!
     await act(async () => {
       createNodeBtn.click()
     })
@@ -145,7 +145,7 @@ describe('GraphCanvas — pane context menu (Story 2.12)', () => {
     expect(capturedOnNodeContextMenu).toBeDefined()
   })
 
-  it('Story 2.13 AC #1 #5 : clic "Auto-layout" dans PaneContextMenu dispose dans la direction enregistrée des cartes', async () => {
+  it('Story 2.13 AC #1 #5 : clic « Disposer les répliques » dans PaneContextMenu dispose dans la direction enregistrée des cartes', async () => {
     const store = useGraphStore.getState()
     const applySpy = vi.spyOn(store, 'applyAutoLayout').mockReturnValue(undefined)
     useGraphStore.setState({ layout: { nodes: {}, nodesLRDirection: 'TB' } })
@@ -158,7 +158,7 @@ describe('GraphCanvas — pane context menu (Story 2.12)', () => {
       }
       capturedOnPaneContextMenu?.(fakeEvent as unknown as ReactMouseEvent<Element>)
     })
-    const autoLayoutItem = screen.getByText('Auto-layout').closest('button')
+    const autoLayoutItem = screen.getByText('Disposer les répliques').closest('button')
     expect(autoLayoutItem).toBeTruthy()
     await act(async () => {
       autoLayoutItem!.click()

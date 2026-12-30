@@ -280,7 +280,7 @@ describe('PlayView (story 20.24, lot A)', () => {
 
   it('RETOUR ARRIÈRE revient, R rejoue ; au début, « Revenir » est désactivé', () => {
     const { tools } = renderPlay()
-    const backButton = within(tools).getByRole('button', { name: /Revenir d'un choix/ })
+    const backButton = within(tools).getByRole('button', { name: /Revenir à la réponse précédente/ })
     expect(backButton).toHaveAttribute('aria-disabled', 'true')
     press('1', 'Digit1')
     press('1', 'Digit1')
@@ -788,10 +788,10 @@ describe('PlayView — parité avec l’aperçu, J/G, téléphone (story 20.24, 
     expect(screen.queryByTestId('play-rail')).toBeNull()
     expect(tools).toBeEmptyDOMElement()
     const pinned = screen.getByTestId('play-pinned')
-    expect(within(pinned).getByText('RÉPONDRE — 4 CHOIX')).toBeInTheDocument()
+    expect(within(pinned).getByText('CHOISIR UNE RÉPONSE · 4')).toBeInTheDocument()
     expect(within(screen.getByTestId('play-scroller')).queryAllByTestId('play-choice')).toHaveLength(0)
     expect(screen.getByRole('button', { name: 'Rejouer la partie' })).toHaveStyle({ width: '44px', height: '44px' })
-    expect(screen.getByRole('button', { name: "Revenir d'un choix" })).toHaveStyle({ height: '44px' })
+    expect(screen.getByRole('button', { name: "Revenir à la réponse précédente" })).toHaveStyle({ height: '44px' })
     press('1', 'Digit1')
     press('2', 'Digit2')
     expect(screen.getByTestId('play-chips')).toHaveTextContent('RESPECT 0')
@@ -864,7 +864,7 @@ describe('PlayView — parité avec l’aperçu, J/G, téléphone (story 20.24, 
     usePlayStore.getState().jumpTo(SCENE, [{ kind: 'choice', choiceIndex: 0 }], 'n-disparue')
     renderPlay({ width: 375 })
     expect(screen.getByTestId('play-start-lost')).toHaveTextContent(
-      "La réplique choisie comme début de la partie a été supprimée : la partie repart de l'ouverture. Choisissez une réponse pour continuer.",
+      "La réplique choisie comme début de la partie a été supprimée : la partie repart de l'ouverture. Choisir une réponse pour continuer.",
     )
   })
 

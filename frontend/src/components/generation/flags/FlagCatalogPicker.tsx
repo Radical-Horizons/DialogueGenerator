@@ -6,11 +6,12 @@ import type { FlagDefinition } from '../../../types/flags'
 import { bindingForFlag } from '../../../utils/dialogueFlagBindings'
 import { comparableText } from '../../../utils/textFolding'
 import { InactiveAction } from '../../shared/InactiveAction'
+import { flagTypeLabel } from './flagTypeLabel'
 
 /** Le catalogue compte un millier de flags : la recherche mène aux autres. */
 const MAX_ROWS = 60
 
-/** Recherche dans le catalogue des flags ; « Ajouter » lie le flag au dialogue. */
+/** Recherche dans le catalogue des flags ; « Ajouter » lie le flag à la scène. */
 export function FlagCatalogPicker({
   flags,
   onAdd,
@@ -41,10 +42,10 @@ export function FlagCatalogPicker({
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem', marginBottom: '0.75rem' }}>
         <input
           type="search"
-          placeholder="Recherche id, label, tags…"
+          placeholder="Rechercher un flag…"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          aria-label="Recherche catalogue flags"
+          aria-label="Rechercher un flag"
           style={{ flex: '1 1 160px', minWidth: 140, padding: '0.35rem 0.5rem' }}
         />
         <CatalogFilter
@@ -93,10 +94,10 @@ export function FlagCatalogPicker({
                       {flag.id}
                     </div>
                   </td>
-                  <td style={{ padding: '0.35rem' }}>{flag.semanticType ?? flag.type}</td>
+                  <td style={{ padding: '0.35rem' }}>{flagTypeLabel(flag.semanticType ?? flag.type)}</td>
                   <td style={{ padding: '0.35rem', textAlign: 'right' }}>
                     <InactiveAction
-                      reason={binding ? null : 'Type de flag non pris en charge : bool, compteur ou enum seulement.'}
+                      reason={binding ? null : 'Type de flag non pris en charge (vrai/faux, compteur ou états seulement).'}
                     >
                       <button type="button" onClick={() => binding && onAdd(binding)}>
                         Ajouter
@@ -110,7 +111,7 @@ export function FlagCatalogPicker({
         </table>
         {found.length > MAX_ROWS && (
           <p style={{ margin: 0, padding: '0.35rem', color: theme.text.secondary }}>
-            {MAX_ROWS} flags affichés sur {found.length} : affinez la recherche.
+            {MAX_ROWS} flags affichés sur {found.length} : affiner la recherche.
           </p>
         )}
       </div>
@@ -145,7 +146,7 @@ function CatalogFilter({
         <option value="">{allLabel}</option>
         {options.map((option) => (
           <option key={option} value={option}>
-            {option}
+            {flagTypeLabel(option)}
           </option>
         ))}
       </select>

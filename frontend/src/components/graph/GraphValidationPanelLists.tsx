@@ -171,7 +171,7 @@ export function ValidationErrorsByType({
               {err.node_id ? (
                 <button
                   type="button"
-                  aria-label="Éditer le nœud"
+                  aria-label="Éditer la réplique"
                   onClick={(e) => {
                     e.stopPropagation()
                     setSelectedNode(err.node_id as string)
@@ -188,7 +188,7 @@ export function ValidationErrorsByType({
                     flexShrink: 0,
                   }}
                 >
-                  Éditer le nœud
+                  Éditer la réplique
                 </button>
               ) : null}
               {!readOnly && isDocumentIdRepairable(err) && err.node_id ? (
@@ -303,7 +303,7 @@ export function ValidationWarningsByType({
                   borderRadius: '4px',
                   marginLeft: '1.5rem',
                 }}
-                title={isCycle ? 'Cliquer pour zoomer sur les nœuds du cycle' : undefined}
+                title={isCycle ? 'Voir les répliques du cycle' : undefined}
               >
                 {isCycle ? (
                   <div

@@ -32,6 +32,22 @@ const ACTION_OPTIONS = [
 ] as const
 
 
+/** Actions en clair ; le code du serveur reste la valeur du filtre, et s'affiche s'il est inconnu. */
+const ACTION_LABELS: Record<string, string> = {
+  'user.created': 'Compte créé',
+  'user.role_status.updated': 'Rôle ou activation modifiés',
+  'user.password.changed': 'Mot de passe changé',
+  'user.tokens.revoked': 'Sessions fermées',
+  'dialogue.saved': 'Scène enregistrée',
+  'dialogue.deleted': 'Scène supprimée',
+  'dialogue.copied': 'Scène copiée',
+  'dialogue.recovered': 'Scène récupérée',
+  'dialogue.share.granted': 'Partage ajouté',
+  'dialogue.share.revoked': 'Partage retiré',
+  'dialogue.guests.opened': 'Scène ouverte aux invités',
+  'dialogue.guests.closed': 'Scène fermée aux invités',
+}
+
 function downloadBlob(blob: Blob, filename: string): void {
   const url = URL.createObjectURL(blob)
   const anchor = document.createElement('a')
@@ -168,7 +184,7 @@ export function AuditLogsPanel() {
           >
             {ACTION_OPTIONS.map((option) => (
               <option key={option || 'all'} value={option}>
-                {option || 'Toutes'}
+                {option ? ACTION_LABELS[option] : 'Toutes'}
               </option>
             ))}
           </select>
@@ -272,7 +288,7 @@ export function AuditLogsPanel() {
                     {entry.actor_username}
                   </td>
                   <td style={{ padding: '0.5rem', borderBottom: `1px solid ${theme.border.primary}` }}>
-                    {entry.action}
+                    {ACTION_LABELS[entry.action] ?? entry.action}
                   </td>
                   <td style={{ padding: '0.5rem', borderBottom: `1px solid ${theme.border.primary}` }}>
                     {entry.target_type}/{entry.target_id}

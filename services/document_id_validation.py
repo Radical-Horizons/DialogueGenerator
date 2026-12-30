@@ -25,9 +25,9 @@ def validate_document_id(document_id: str) -> str:
     while normalized.endswith(".json"):
         normalized = normalized.removesuffix(".json").strip()
     if not normalized:
-        raise ValueError("L'identifiant du document est vide.")
+        raise ValueError("L'identifiant de la scène est vide.")
     if len(normalized) > 200:
-        raise ValueError("L'identifiant du document dépasse 200 caractères.")
+        raise ValueError("L'identifiant de la scène dépasse 200 caractères.")
     if normalized.endswith((".", " ")):
         raise ValueError("Un nom Windows ne peut pas finir par un point ou un espace.")
     if _INVALID_WINDOWS_CHARACTERS.search(normalized):

@@ -12,7 +12,7 @@ export function ABTestResultPanel({
   tests: AbTests
 }) {
   const { buttonStyle } = useAbTestChrome()
-  if (!result) return <p>Lancez un test ou ouvrez un run dans l’historique.</p>
+  if (!result) return <p>Lancer un essai ou en ouvrir un dans l’historique.</p>
   const costs = costBarPercents(result.totals.templateA, result.totals.templateB)
 
   return (
@@ -32,23 +32,23 @@ export function ABTestResultPanel({
       </p>
       <ABTestBar
         percent={scoreBarPercent(result.totals.templateA?.meanOverall ?? null)}
-        label={`${result.templateAName} — score ${result.totals.templateA?.meanOverall ?? '—'}`}
+        label={`${result.templateAName} : note ${result.totals.templateA?.meanOverall ?? '—'}`}
       />
       <ABTestBar
         percent={scoreBarPercent(result.totals.templateB?.meanOverall ?? null)}
-        label={`${result.templateBName} — score ${result.totals.templateB?.meanOverall ?? '—'}`}
+        label={`${result.templateBName} : note ${result.totals.templateB?.meanOverall ?? '—'}`}
       />
       <ABTestBar
         percent={costs.a}
-        label={`${result.templateAName} — coût ${result.totals.templateA?.totalCostEur ?? 0} €`}
+        label={`${result.templateAName} : coût ${result.totals.templateA?.totalCostEur ?? 0} €`}
       />
       <ABTestBar
         percent={costs.b}
-        label={`${result.templateBName} — coût ${result.totals.templateB?.totalCostEur ?? 0} €`}
+        label={`${result.templateBName} : coût ${result.totals.templateB?.totalCostEur ?? 0} €`}
       />
       {parentResult ? (
         <div data-testid="ab-test-overlay" style={{ marginTop: 16 }}>
-          <h3>Comparaison vs run parent</h3>
+          <h3>Comparaison avec l’essai d’origine</h3>
           <p>
             Avant : {winnerLabel(parentResult)} (
             {parentResult.totals.templateA?.meanOverall ?? '—'} /{' '}

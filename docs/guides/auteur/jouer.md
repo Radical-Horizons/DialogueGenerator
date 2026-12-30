@@ -1,6 +1,6 @@
 # Jouer une scène
 
-Parcours de la scène choix par choix. Aucun changement dans la scène.
+Parcours de la scène, réponse par réponse. Aucun changement dans la scène.
 
 ## Ouvrir la vue Jouer
 
@@ -13,7 +13,7 @@ Partie gardée jusqu'au rechargement de la page. **Rejouer depuis le début** : 
 
 - Réponse : clic, ou touches 1 à 9.
 - Réplique sans réponse : **Continuer** (ENTRÉE).
-- Choix précédent : RETOUR ARRIÈRE.
+- **Revenir à la réponse précédente** : RETOUR ARRIÈRE.
 
 Réponse verrouillée, avec sa raison : trait insuffisant, effort insuffisant ou condition non remplie. Réponse sans texte : ouverture dans le Script.
 

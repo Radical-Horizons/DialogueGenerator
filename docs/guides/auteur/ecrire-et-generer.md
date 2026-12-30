@@ -21,7 +21,7 @@
 ## Relier une réponse à une réplique
 
 - À la souris, dans le Graphe : tirer le port de la réponse (rond à droite) jusqu'à une carte.
-- Port lâché dans le vide : **Créer un nœud vide**, **Relier à…** ou **Générer un nœud (IA)**.
+- Port lâché dans le vide : **Créer une réplique vide**, **Relier à…** ou **Générer une réplique (IA)**.
 - Ligne « Suite » des mécaniques de la réponse (une par issue pour un test) : cliquer sur **Relier à…**, puis chercher la réplique.
 - Réplique sans réponse : cliquer sur **SUITE →**.
 
@@ -106,7 +106,7 @@ Barre d'état : **n ERREURS**, **n AVERTISSEMENTS** ou **AUCUN PROBLÈME**. Cliq
 
 - Erreurs : réponse vide reliée, lien vers une réplique absente, réplique vide. Actions : **aller à**, **écrire**, **délier**.
 - Avertissements : réponse vide (**écrire**), réplique jamais atteinte. **suivante** : passer à la suivante.
-- **Vérifier l'export Unity** : validation du schéma, sans export.
+- **Vérifier l'export Unity** : contrôle du fichier Unity, sans téléchargement.
 - **Relire la scène** (coût affiché sur le bouton) : notes de l'IA dans la Santé de la scène, et en marge du Script à partir de 1280 px de large. Notes effacées au rechargement.
 
 ## Export Unity

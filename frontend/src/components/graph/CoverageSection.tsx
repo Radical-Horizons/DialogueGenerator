@@ -1,12 +1,13 @@
 /**
  * Section couverture de simulation de flux (FR47 / Story 4.12).
  *
- * Affiche le pourcentage de nœuds accessibles avec un badge coloré :
+ * Affiche le pourcentage de répliques atteintes avec un badge coloré :
  *   ≥ 90 % → vert, 70–89 % → orange, < 70 % → rouge.
  * La section est masquée quand `coverage` est absent ou que `total_nodes == 0`.
  */
 import type { FlowCoverageStats } from '../../types/graph'
 import { theme } from '../../theme'
+import { countLabel } from '../../utils/countLabel'
 
 /** Seuils et couleurs du badge de couverture : ≥90% vert, 70–89% orange, <70% rouge. */
 const COVERAGE_COLOR_THRESHOLDS = [
@@ -34,9 +35,9 @@ export function CoverageSection({ coverage }: CoverageSectionProps) {
   const { color, tone } = getCoverageColor(coverage.coverage_percentage)
 
   return (
-    <section data-testid="coverage-section" aria-label="Couverture du dialogue">
+    <section data-testid="coverage-section" aria-label="Répliques atteintes">
       <div style={{ fontWeight: 600, marginBottom: 6, fontSize: '0.85rem' }}>
-        Couverture
+        Répliques atteintes
       </div>
       <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
         <span
@@ -56,17 +57,17 @@ export function CoverageSection({ coverage }: CoverageSectionProps) {
           {coverage.coverage_percentage}%
         </span>
         <span style={{ fontSize: '0.82rem' }}>
-          {coverage.accessible_count} / {coverage.total_nodes} nœuds accessibles
+          {coverage.accessible_count} / {coverage.total_nodes} {coverage.total_nodes > 1 ? 'répliques atteintes' : 'réplique atteinte'}
         </span>
       </div>
       {(coverage.dead_end_count > 0 || coverage.cul_de_sac_count > 0) && (
         <div style={{ fontSize: '0.78rem', marginTop: 4, opacity: 0.8 }}>
-          {coverage.dead_end_count > 0 && (
-            <span>{coverage.dead_end_count} dead end{coverage.dead_end_count > 1 ? 's' : ''} </span>
-          )}
-          {coverage.cul_de_sac_count > 0 && (
-            <span>· {coverage.cul_de_sac_count} cul-de-sac{coverage.cul_de_sac_count > 1 ? 's' : ''}</span>
-          )}
+          {[
+            coverage.dead_end_count > 0 && countLabel(coverage.dead_end_count, 'jamais atteinte', 'jamais atteintes'),
+            coverage.cul_de_sac_count > 0 && `${coverage.cul_de_sac_count} sans suite`,
+          ]
+            .filter(Boolean)
+            .join(' · ')}
         </div>
       )}
     </section>

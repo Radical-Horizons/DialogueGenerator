@@ -51,10 +51,10 @@ export function GraphExportFormatDialog({
           onClick={(e) => e.stopPropagation()}
         >
           <h2 id="export-format-title" style={{ marginTop: 0, marginBottom: '1rem', color: theme.text.primary }}>
-            Choisir le format d'export
+            Exporter en image
           </h2>
           <p style={{ marginBottom: '1.5rem', color: theme.text.secondary, lineHeight: 1.6 }}>
-            Sélectionnez le format dans lequel vous souhaitez exporter le graphe :
+            Choisir le format de l&apos;image du graphe.
           </p>
           <div style={{ display: 'flex', gap: '0.75rem', flexDirection: 'column' }}>
             <button
@@ -73,7 +73,7 @@ export function GraphExportFormatDialog({
                 justifyContent: 'center',
               }}
             >
-              <span>PNG (Image raster)</span>
+              <span>PNG (image en pixels)</span>
             </button>
             <button
               onClick={() => void onExportSVG()}
@@ -91,7 +91,7 @@ export function GraphExportFormatDialog({
                 justifyContent: 'center',
               }}
             >
-              <span>SVG (Vectoriel)</span>
+              <span>SVG (image vectorielle)</span>
             </button>
           </div>
           <div

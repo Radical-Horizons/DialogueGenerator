@@ -8,11 +8,14 @@
  * l'ÉCHAP du mode focus : `useSceneFocus` ;
  * TAB du Script : `useScriptJumps`, son CTRL+CLIC : `ScriptBlock` ; 1–9, RETOUR ARRIÈRE, R, D, J, G, ENTRÉE : `PlayView`
  * (hors d'un champ) ; J, K, G, R, TAB, ÉCHAP de la revue : `SceneLotReview` ; P, SUPPR, W / A / S / D :
- * le graphe ; CTRL+J : le graphe et, en Script, `ScenePalette` ; CTRL+K, TAB, CTRL+→, ÉCHAP de la réécriture : `useRewriteKeys`.
+ * le graphe ; CTRL+MAJ+F, CTRL+ALT+F, CTRL+G, CTRL+0 et les flèches : `useGraphToolbar` ; molette, double-clic,
+ * ESPACE + glisser, MAJ + clic ou glisser : React Flow (`GraphCanvas`) ; clic droit : `NodeContextMenu`,
+ * `PaneContextMenu` ; CTRL + glisser : `useReactFlowHandlers` ; CTRL+J : le graphe et, en Script, `ScenePalette` ; CTRL+K, TAB, CTRL+→, ÉCHAP de la réécriture : `useRewriteKeys`.
  *
  * Une touche seule ne part jamais d'un champ de saisie (`utils/keyboardTargets.ts`) : l'inventaire
  * `singleKeyShortcuts.textarea.test.tsx` échoue si une touche seule est ajoutée ici sans son cas.
  */
+import { GRAPH_SHORTCUT_KEYS } from './graphShortcutKeys'
 import { comparableText } from './textFolding'
 
 export type ShortcutContext =
@@ -46,6 +49,8 @@ export interface ShortcutHelpEntry {
   context: ShortcutContext | typeof SCREEN_SHORTCUTS_CONTEXT
   /** Geste ou écran fermé à l'invité : son aide « ? » ne le dit pas. */
   account?: true
+  /** Geste `account` qui n'écrit rien : gardé pour un compte dans une scène en lecture seule. */
+  readers?: true
 }
 
 /** Gestes réservés aux comptes d'un bout à l'autre. */
@@ -111,17 +116,32 @@ export const GENERAL_SHORTCUTS: readonly ShortcutHelpEntry[] = [
     context: 'Graphe',
     keys: ['tab', 'shift+tab'],
     description:
-      'Carte suivante ou précédente dans l’ordre du flux (rang depuis l’ouverture, puis par position), amenée en vue, puis sortie du canvas',
+      'Carte suivante ou précédente, depuis l’ouverture ; après la dernière, sortir du graphe',
   },
   { context: 'Graphe', keys: ['clic'], description: 'Dans le texte d’une carte : écrire', account: true },
-  { context: 'Graphe', keys: ['glisser'], description: 'Par l’en-tête d’une carte : la déplacer', account: true },
+  { context: 'Graphe', keys: ['glisser'], description: 'Par l’en-tête d’une carte : la déplacer avec toutes ses suites', account: true },
+  { context: 'Graphe', keys: ['ctrl+glisser'], description: 'Par l’en-tête d’une carte : la déplacer seule', account: true },
+  { context: 'Graphe', keys: ['shift+clic'], description: 'Sélection multiple : ajouter ou retirer une carte', account: true, readers: true },
+  { context: 'Graphe', keys: ['shift+glisser'], description: 'Sélection multiple : encadrer les cartes, depuis le fond', account: true, readers: true },
+  { context: 'Graphe', keys: ['clic droit'], description: 'Ouvrir le menu de la carte ou du fond', account: true, readers: true },
+  { context: 'Graphe', keys: ['double-clic'], description: 'Sur une carte : la centrer ; sur le fond : zoomer' },
+  { context: 'Graphe', keys: ['molette'], description: 'Zoomer ou dézoomer' },
+  { context: 'Graphe', keys: ['space+glisser'], description: 'Déplacer la vue (sur le fond, glisser suffit)' },
   { context: 'Graphe', keys: ['l'], description: 'Lentille Technique (bascule TEXTE / TECHNIQUE)' },
   { context: 'Graphe', keys: ['delete'], description: 'Supprimer la réplique sélectionnée, délier le fil sélectionné', account: true },
-  { context: 'Graphe', keys: ['w', 'a', 's', 'd'], description: 'Déplacer la vue (comme les flèches)' },
+  {
+    context: 'Graphe',
+    keys: ['arrowup', 'arrowdown', 'arrowleft', 'arrowright', 'w', 'a', 's', 'd'],
+    description: 'Déplacer la vue',
+  },
+  { context: 'Graphe', keys: [GRAPH_SHORTCUT_KEYS.fitView], description: 'Tout afficher' },
+  { context: 'Graphe', keys: [GRAPH_SHORTCUT_KEYS.search], description: 'Rechercher dans le graphe' },
+  { context: 'Graphe', keys: [GRAPH_SHORTCUT_KEYS.filters], description: 'Filtres du graphe (répliques, fins, locuteurs)' },
+  { context: 'Graphe', keys: [GRAPH_SHORTCUT_KEYS.aiGeneration], description: 'Générer une réplique à la suite de la carte sélectionnée', account: true },
   // Jouer
   { context: 'Jouer', keys: ['1'], description: 'Choisir une réponse (touches 1 à 9)' },
   { context: 'Jouer', keys: ['enter'], description: 'Continuer' },
-  { context: 'Jouer', keys: ['backspace'], description: 'Revenir d’un choix' },
+  { context: 'Jouer', keys: ['backspace'], description: 'Revenir à la réponse précédente' },
   { context: 'Jouer', keys: ['r'], description: 'Rejouer depuis le début' },
   { context: 'Jouer', keys: ['d'], description: 'Replier ou déplier l’état de la partie' },
   { context: 'Jouer', keys: ['j'], description: 'Aller à une réplique (la partie suit le plus court chemin)' },
@@ -181,7 +201,7 @@ export function openToGuests(entry: ShortcutHelpEntry): boolean {
 
 /** Ce que l'aide montre à un compte dans une scène en lecture seule : ni écriture, ni génération. */
 export function openToReaders(entry: ShortcutHelpEntry): boolean {
-  return openToGuests(entry) || entry.context === 'Partout' || entry.context === 'Discussion'
+  return openToGuests(entry) || entry.readers === true || entry.context === 'Partout' || entry.context === 'Discussion'
 }
 
 /** Groupes de l'aide, dans l'ordre des contextes, filtrés par la recherche (touche, action ou contexte). */

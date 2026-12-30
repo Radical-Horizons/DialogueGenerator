@@ -31,10 +31,10 @@ export function PromptsTab() {
     // On copie le chemin dans le presse-papiers pour que l'utilisateur puisse l'utiliser
     navigator.clipboard.writeText(path).then(() => {
       // Afficher un toast temporaire
-      toast(`Chemin copié dans le presse-papiers: ${path}`, 'success', 5000)
+      toast(`Chemin copié : ${path}`, 'success', 5000)
     }).catch(() => {
       // Fallback si clipboard API n'est pas disponible
-      const copied = prompt('Copiez ce chemin:', path)
+      const copied = prompt('Copier ce chemin :', path)
       if (copied) {
         // L'utilisateur a copié manuellement
         toast('Chemin copié manuellement', 'info')
@@ -44,9 +44,9 @@ export function PromptsTab() {
 
   return (
     <div>
-      <h3 style={{ marginTop: 0, color: theme.text.primary }}>Fichiers de Prompts</h3>
+      <h3 style={{ marginTop: 0, color: theme.text.primary }}>Fichiers de prompt</h3>
       <p style={{ color: theme.text.secondary, marginBottom: '1.5rem' }}>
-        Cliquez sur un chemin pour le copier dans le presse-papiers et l'ouvrir dans votre explorateur de fichiers.
+        Cliquer sur un chemin pour le copier.
       </p>
 
       {error && (
@@ -63,9 +63,9 @@ export function PromptsTab() {
 
       {paths && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
-          <CopyablePath label="System Prompt (défaut)" path={paths.system_prompt_path} onCopy={openPath} />
-          <CopyablePath label="Répertoire de Configuration" path={paths.config_dir} onCopy={openPath}>
-            Répertoire principal contenant tous les fichiers de configuration
+          <CopyablePath label="Prompt système (par défaut)" path={paths.system_prompt_path} onCopy={openPath} />
+          <CopyablePath label="Dossier de configuration" path={paths.config_dir} onCopy={openPath}>
+            Tous les fichiers de configuration
           </CopyablePath>
         </div>
       )}

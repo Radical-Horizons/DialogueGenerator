@@ -31,7 +31,7 @@ export function GraphToolbarLayoutDropdown({
           type="button"
           onClick={() => setShowAutoLayoutDropdown((v) => !v)}
           style={graphToolbarTextEntryStyle({ disabled: blockedReason !== null, active: showAutoLayoutDropdown })}
-          title="Auto-layout (Dagre) — choisir la direction"
+          title="Disposer les répliques (choisir la direction)"
           aria-label="Disposer : choisir la direction"
         >
           <span>Disposer</span>
@@ -41,7 +41,7 @@ export function GraphToolbarLayoutDropdown({
       {showAutoLayoutDropdown && (
         <div
           role="listbox"
-          aria-label="Direction du layout"
+          aria-label="Direction de la disposition"
           style={{
             position: 'absolute',
             top: '100%',

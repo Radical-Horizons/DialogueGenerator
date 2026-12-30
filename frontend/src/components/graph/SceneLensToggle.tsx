@@ -25,7 +25,7 @@ const lensButtonStyle = (pressed: boolean, height: number, divided: boolean): CS
 
 const LENSES: Array<{ lens: SceneLens; label: string; title?: string }> = [
   { lens: 'texte', label: 'TEXTE' },
-  { lens: 'technique', label: 'TECHNIQUE', title: 'Affiche identifiants, tags, conditions et effets.' },
+  { lens: 'technique', label: 'TECHNIQUE', title: 'Affiche identifiants, étiquettes, conditions et effets.' },
 ]
 
 /** Le rappel de la touche cède le premier ; à l'étroit, TECHNIQUE reste seule et se referme d'un second clic. */

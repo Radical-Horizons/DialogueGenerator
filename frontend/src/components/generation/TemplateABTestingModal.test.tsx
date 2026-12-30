@@ -147,7 +147,7 @@ describe('TemplateABTestingModal', () => {
         prebuiltTemplates={[]}
       />,
     )
-    expect(await screen.findByTestId('ab-test-history-empty')).toHaveTextContent('Aucun test A/B')
+    expect(await screen.findByTestId('ab-test-history-empty')).toHaveTextContent('Aucun essai A/B')
   })
 
   it('historique illisible : cause dite, « Réessayer » le relit', async () => {

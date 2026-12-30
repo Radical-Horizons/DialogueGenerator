@@ -19,8 +19,8 @@ export function OptimizationRules({ selections, fontSize }: { selections: Contex
           onChange={(e) => setStrategy(e.target.value === 'aggressive' ? 'aggressive' : 'conservative')}
           style={{ width: '100%', ...ruleField }}
         >
-          <option value="conservative">Conservatrice (réduit d’abord types périphériques)</option>
-          <option value="aggressive">Agressive (réduit d’abord personnages / lieux)</option>
+          <option value="conservative">Prudente (réduit d’abord objets, espèces et communautés)</option>
+          <option value="aggressive">Forte (réduit d’abord personnages et lieux)</option>
         </StyledSelect>
       </div>
       <div style={{ marginBottom: 6 }}>
