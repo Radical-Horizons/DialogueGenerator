@@ -5,7 +5,8 @@ Sans répartition, le contexte sérialisé était coupé depuis la fin : la prem
 l'exemple de dialogue n'arrivaient jamais au LLM. Ici, chaque fiche prioritaire reçoit sa
 part avant les autres (partage max-min : une fiche courte garde tout, le reste se partage
 entre les longues), puis chaque fiche trop longue est raccourcie champ par champ : ce qui sert à
-écrire la réplique est servi d'abord, les notes de production en dernier.
+écrire la réplique est servi d'abord, les notes de production en dernier. Les passages choisis par la
+recherche de fiches sont réservés avant tout partage.
 """
 from __future__ import annotations
 
@@ -15,6 +16,7 @@ import re
 from dataclasses import dataclass, field
 from typing import Any, Callable, Dict, Iterable, List, Mapping, Optional, Sequence, Tuple
 
+from models.prompt_structure import CHOSEN_PASSAGES
 from services.context_serializer.text_serializer import TextSerializer
 from utils.text_folding import comparable_name
 
@@ -29,6 +31,7 @@ _EXCERPT_MARK = " … (extrait)"
 # En deçà, couper un champ au milieu ne laisse qu'un fragment sans valeur : on s'arrête avant.
 _MIN_PARTIAL_FIELD_TOKENS = 20
 _ONE_LINE_FIELD_TOKENS = 40
+_CHOSEN_RANK = -1
 
 # Les rubriques changent de nom d'une fiche à l'autre (« Ce qu'il ou elle sait », « Ce qu'elle sait »,
 # slug « ce_qu_elle_sait ») : elles se reconnaissent à un motif, sur un libellé sans accents ni ponctuation.
@@ -37,10 +40,14 @@ _PRODUCTION_FIELD = re.compile(
     r"|repre ?sentations? visuelles?|builds?|gameplay|flags?|maps?|collisions?|syste ?mes? de jeu"
     r"|synergies|spe ?cialisations possibles|capacite ?s uniques|note d arbitrage)\b"
 )
+# Reconnu depuis le début du libellé : cherché n'importe où, « espèce » servait d'abord « Histoire de
+# l'Espèce », qui prenait toute la part de la fiche (2026-12-30).
 _FIRST_FIELD = re.compile(
-    r"\b(nom|alias|pronoms?|occupation|espe ?ce|e ?pithe ?te|identite|re ?sume|voix|registre|langage"
-    r"|style de dialogue|expressions? courantes?|exemples? de dialogues?|champs? lexica(l|ux)"
-    r"|sait|savent|ignore|ignorent|de ?sirs?|motivations?|rencontre initiale|relations?|enjeux)\b"
+    r"(?:(?:nom|alias|pronoms?|occupation|e ?pithe ?te|re ?sume|voix|apparence et voix|registre|langage"
+    r"|style de dialogue|expressions? courantes?|exemples? de dialogues?|champs? lexica(?:l|ux)"
+    r"|ce qu(?!e le joueur).*\b(?:sait|savent|ignore|ignorent)|de ?sirs?|motivations?|rencontre initiale"
+    r"|relations? (?:au de ?but du jeu|de son vivant|principales?|secondaires?|cle ?s)|enjeux)\b"
+    r"|(?:espe ?ce|relations?)(?: (?:extrait|complet|\d+))*$)"
 )
 
 
@@ -57,7 +64,7 @@ def _keep_rank(label: str, tokens: int) -> int:
     name = plain_label(label)
     if _PRODUCTION_FIELD.search(name):
         return 2
-    return 0 if tokens <= _ONE_LINE_FIELD_TOKENS or _FIRST_FIELD.search(name) else 1
+    return 0 if tokens <= _ONE_LINE_FIELD_TOKENS or _FIRST_FIELD.match(name) else 1
 
 
 def _normalize(name: str) -> str:
@@ -139,16 +146,53 @@ def _shared_out(fields: Dict[int, Tuple[int, int]], headers: Mapping[int, int], 
     return {}
 
 
+def _chosen_labels(item: Any) -> frozenset[str]:
+    """Libellés des rubriques réduites aux passages choisis (recherche de fiches)."""
+    return frozenset((getattr(item, "metadata", None) or {}).get(CHOSEN_PASSAGES) or ())
+
+
+def _reserved_tokens(item: Any, count_tokens: TokenCounter) -> int:
+    """Place que prennent les passages choisis d'une fiche, en-têtes et marque d'extrait compris ; 0 sans eux."""
+    chosen = _chosen_labels(item)
+    kept = [
+        (item_section.title, [text for label, text in section_lines(item_section) if label in chosen])
+        for item_section in item.sections
+    ]
+    if not any(texts for _, texts in kept):
+        return 0
+    return count_tokens(f"--- {item.name} ---") + count_tokens(_EXCERPT_MARK) + sum(
+        count_tokens(f"--- {title} ---") + sum(map(count_tokens, texts)) for title, texts in kept if texts
+    )
+
+
+def _shares_above(sizes: Sequence[int], floors: Sequence[int], budget: int) -> List[int]:
+    """Partage max-min où aucune fiche ne descend sous son plancher (somme des planchers ≤ ``budget``)."""
+    shares = list(floors)
+    free = list(range(len(sizes)))
+    while free:
+        held = sum(shares[index] for index in range(len(sizes)) if index not in free)
+        offered = dict(zip(free, fair_shares([sizes[index] for index in free], budget - held)))
+        short = [index for index, share in offered.items() if share < floors[index]]
+        if not short:
+            for index, share in offered.items():
+                shares[index] = share
+            break
+        free = [index for index in free if index not in short]
+    return shares
+
+
 def _trim_item(item: Any, allowance: int, count_tokens: TokenCounter) -> Any:
     """Copie de la fiche réduite à ``allowance`` tokens.
 
-    Les champs sont servis par rang (:func:`_keep_rank`) et affichés dans l'ordre de la fiche : coupée
-    par la fin, Valkazer perdait ce qu'il sait et sa rencontre avec le PJ, et gardait sa biographie.
+    Les passages choisis passent avant tout, puis les champs par rang (:func:`_keep_rank`),
+    et s'affichent dans l'ordre de la fiche : coupée par la fin, Valkazer perdait ce qu'il sait et sa
+    rencontre avec le PJ, et gardait sa biographie.
     """
     from models.prompt_structure import ItemSection
 
+    chosen = _chosen_labels(item)
     rows = [
-        (position, _keep_rank(label, tokens), text, tokens)
+        (position, _CHOSEN_RANK if label in chosen else _keep_rank(label, tokens), text, tokens)
         for position, item_section in enumerate(item.sections)
         for label, text in section_lines(item_section)
         for tokens in [count_tokens(text)]
@@ -266,13 +310,15 @@ def allocate_context_budget_with_cuts(
 
     first = [i for i, (category, item) in enumerate(entries) if is_priority(category, item)]
     rest = [i for i in range(len(entries)) if i not in first]
-    allowances = [0] * len(entries)
-    first_shares = fair_shares([sizes[i] for i in first], available)
-    for index, share in zip(first, first_shares):
-        allowances[index] = share
-    leftover = available - sum(first_shares)
-    for index, share in zip(rest, fair_shares([sizes[i] for i in rest], leftover)):
-        allowances[index] = share
+    # Les passages choisis d'abord, partout ; ils ne se partagent que s'ils dépassent seuls le budget.
+    allowances = fair_shares(
+        [min(size, _reserved_tokens(item, count_tokens)) for size, (_, item) in zip(sizes, entries)], available
+    )
+    for group in (first, rest):
+        others = sum(allowances) - sum(allowances[i] for i in group)
+        shares = _shares_above([sizes[i] for i in group], [allowances[i] for i in group], available - others)
+        for index, share in zip(group, shares):
+            allowances[index] = share
 
     allocated = copy.deepcopy(structured_context)
     cuts = BudgetAllocation(allocated)

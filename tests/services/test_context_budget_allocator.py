@@ -1,9 +1,12 @@
 """Répartition du budget de contexte entre fiches (PNJ, PJ, lieu, exemple d'abord)."""
 from __future__ import annotations
 
-from typing import Dict, List
+from typing import Any, Dict, List
+
+import pytest
 
 from models.prompt_structure import (
+    CHOSEN_PASSAGES,
     ContextCategory,
     ContextItem,
     ItemSection,
@@ -11,7 +14,7 @@ from models.prompt_structure import (
     PromptSection,
     PromptStructure,
 )
-from services.context_budget_allocator import fair_shares, allocate_context_budget
+from services.context_budget_allocator import _keep_rank, allocate_context_budget, fair_shares
 from services.context_serializer.text_serializer import TextSerializer
 
 
@@ -133,6 +136,103 @@ def test_a_long_sheet_keeps_what_the_line_needs_and_drops_production_notes_first
     assert count_words(text) <= 700
 
 
+def numbered(prefix: str, count: int) -> str:
+    """``count`` mots distincts : le dernier présent dit que le champ est entier."""
+    return " ".join(f"{prefix}{i}" for i in range(count))
+
+
+def test_the_history_of_a_species_does_not_take_the_whole_sheet() -> None:
+    """« Espèce » reconnaissait « Histoire de l'Espèce », servie avant Physiologie (Vaideccans, 2026-12-30)."""
+    raw: Dict[str, Any] = {
+        "Espèce (extrait)": numbered("type", 60),
+        "Histoire de l'Espèce": numbered("histoire", 2000),
+        "Physiologie": numbered("physio", 100),
+        "Reproduction": numbered("repro", 100),
+    }
+    sheet = ContextItem(
+        id="s", name="Vaideccans", sections=[ItemSection(title="IDENTITÉ", content="", raw_content=raw)]
+    )
+
+    allocated = allocate_context_budget(
+        make_context({"species": [sheet]}), 600, priority_names=[], count_tokens=count_words
+    )
+
+    text = TextSerializer().serialize(allocated)
+    assert "type59" in text and "physio99" in text and "repro99" in text
+    assert "histoire50" in text and "histoire1999" not in text
+
+
+@pytest.mark.parametrize(
+    ("label", "first"),
+    [
+        ("Espèce", True),
+        ("Relations au début du jeu", True),
+        ("Ce que les autres savent, ignorent ou racontent sur ce personnage", True),
+        ("Apparence et voix", True),
+        ("Traits d'espèce", False),
+        ("Relations avec l'écosystème", False),
+        ("Systèmes de genre et relations", False),
+        ("Identité visuelle & Ambiance", False),
+        ("Ce que le joueur sait à ce moment", False),
+        ("Note de registre : la faim est une joie", False),
+    ],
+)
+def test_a_first_field_is_not_a_word_inside_a_longer_title(label: str, first: bool) -> None:
+    """Un titre long qui contient un mot de l'essentiel ne passe pas devant."""
+    assert (_keep_rank(label, 500) == 0) is first
+
+
+def sheet_with_passage(name: str, passage: str, others: int) -> ContextItem:
+    """Fiche dont une rubrique de production est un passage choisi, face à une voix de ``others`` mots."""
+    raw: Dict[str, Any] = {"Voix": numbered("voix", others), "Remarques de conception": passage}
+    return ContextItem(
+        id=name,
+        name=name,
+        sections=[ItemSection(title="IDENTITÉ", content="", raw_content=raw)],
+        metadata={"real_name": name, CHOSEN_PASSAGES: ["Remarques de conception"]},
+    )
+
+
+def test_a_chosen_passage_stays_whole_whatever_its_heading() -> None:
+    """Un passage choisi dans une rubrique servie en dernier part entier, avant la voix elle-même."""
+    context = make_context({"characters": [sheet_with_passage("Korga", numbered("choisi", 150), 900)]})
+
+    text = TextSerializer().serialize(
+        allocate_context_budget(context, 250, priority_names=["Korga"], count_tokens=count_words)
+    )
+
+    assert numbered("choisi", 150) in text
+    assert "voix0" in text and "voix899" not in text
+    assert count_words(text) <= 250
+
+
+def test_chosen_passages_are_reserved_before_the_sheets_share_the_budget() -> None:
+    """Le PNJ servi en premier ne prend pas la place des passages choisis d'une fiche secondaire."""
+    context = make_context(
+        {"characters": [make_item("Pnj Parle", 2000), sheet_with_passage("Korga", numbered("choisi", 150), 900)]}
+    )
+
+    text = TextSerializer().serialize(
+        allocate_context_budget(context, 600, priority_names=["Pnj Parle"], count_tokens=count_words)
+    )
+
+    assert numbered("choisi", 150) in text
+    assert "pnj3_50" in text
+    assert count_words(text) <= 600
+
+
+def test_chosen_passages_shrink_only_when_they_exceed_the_budget_alone() -> None:
+    """Plus longs que tout le budget, les passages se le partagent, et rien d'autre ne part."""
+    context = make_context({"characters": [sheet_with_passage("Korga", numbered("choisi", 900), 900)]})
+
+    text = TextSerializer().serialize(
+        allocate_context_budget(context, 200, priority_names=["Korga"], count_tokens=count_words)
+    )
+
+    assert "choisi100" in text and "choisi899" not in text and "voix0" not in text
+    assert count_words(text) <= 200
+
+
 def test_original_context_is_not_mutated() -> None:
     """La répartition travaille sur une copie : le contexte source reste intact."""
     context = make_context({"characters": [make_item("Pnj Parle", 400), make_item("Autre Pnj", 400)]})
@@ -143,7 +243,7 @@ def test_original_context_is_not_mutated() -> None:
     assert context.model_dump() == before
 
 
-def testfair_shares_give_short_sheets_everything_and_split_the_rest() -> None:
+def test_fair_shares_give_short_sheets_everything_and_split_the_rest() -> None:
     """Partage max-min : la fiche courte garde tout, les longues se partagent le reste."""
     assert fair_shares([100, 3000, 1500], 1000) == [100, 450, 450]
     assert fair_shares([10, 20], 1000) == [10, 20]

@@ -1,6 +1,6 @@
 """Service de construction du contexte GDD pour les prompts."""
 import logging
-from typing import Any, Dict, Iterator, List, Mapping, Optional, Tuple, TypeVar, TYPE_CHECKING
+from typing import Any, Collection, Dict, Iterator, List, Mapping, Optional, Tuple, TypeVar, TYPE_CHECKING
 from dataclasses import dataclass
 from datetime import datetime
 
@@ -139,6 +139,7 @@ class ContextConstructionService:
         element_mode: str,
         organizer: 'ContextOrganizer',
         chosen_sections: bool = False,
+        chosen_passages: Collection[str] = (),
     ) -> Optional[Any]:
         """Construit le ``ContextItem`` d'une fiche.
         
@@ -155,6 +156,7 @@ class ContextConstructionService:
             organizer: Instance de ContextOrganizer.
             chosen_sections: Champs choisis un à un (recherche de fiches, auteur) : jamais raccourcis,
                 même en extrait.
+            chosen_passages: Champs réduits à des passages choisis : jamais coupés par le budget non plus.
             
         Returns:
             ContextItem ou None si contenu vide.
@@ -180,6 +182,7 @@ class ContextConstructionService:
                 if element_mode == "excerpt" and not chosen_sections
                 else None
             ),
+            chosen_passages=chosen_passages,
         )
 
         if context_item:
@@ -271,6 +274,7 @@ class ContextConstructionService:
         element_label = resolver.get_element_label(category_key)
         element_mode = _setting_for_element(settings.element_modes, category_key, name, canonical_name) or "full"
         filters = _setting_for_element(settings.section_filters, category_key, name, canonical_name)
+        whole_record = record
         record = self._get_field_manager().chosen_record(record, filters, self.relation_index)
         fields, field_labels_map = self.resolve_render_fields(
             element_type,
@@ -311,6 +315,8 @@ class ContextConstructionService:
             element_mode=element_mode,
             organizer=settings.organizer,
             chosen_sections=chosen_sections,
+            # Des passages tous disparus rendent la fiche entière : plus rien n'y est choisi.
+            chosen_passages=filters.passages if filters is not None and record is not whole_record else (),
         )
         if item is not None and precompiled and self._context_builder is not None:
             from services.gdd_context_precompile import persist_context_item_variant

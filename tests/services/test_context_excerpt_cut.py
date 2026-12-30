@@ -9,6 +9,7 @@ import pytest
 
 from core.context.context_builder import ContextBuilder
 from models.context_selection import SectionFilters
+from models.prompt_structure import CHOSEN_PASSAGES
 
 CONFIG_PATH = Path(__file__).parents[2] / "context_config.json"
 VOICE_LIMIT = 1200
@@ -70,3 +71,22 @@ def test_a_removed_section_leaves_the_others_at_their_limit(builder: ContextBuil
     rendered = fields(builder, "excerpt", section_filters={"characters": {"Korga": filters}})
 
     assert len(rendered["Voix et présence (extrait)"]) <= VOICE_LIMIT
+
+
+def test_only_chosen_passages_are_marked_for_the_budget(builder: ContextBuilder) -> None:
+    """Le partage du budget reconnaît les passages choisis ; une fiche rendue entière n'en porte plus."""
+
+    def marked(passage: str) -> Any:
+        path = "sections.biographie"
+        filters = SectionFilters(include=["Nom", path], passages={path: [passage]})
+        structure = builder.build_context_json(
+            {"characters": ["Korga"]},
+            "",
+            element_modes={"characters": {"Korga": "excerpt"}},
+            section_filters={"characters": {"Korga": filters}},
+        )
+        item = (structure.sections[0].categories or [])[0].items[0]
+        return (item.metadata or {}).get(CHOSEN_PASSAGES)
+
+    assert marked("Née sur la côte.") == ["Biographie (extrait)"]
+    assert marked("Un texte que la fiche ne contient plus.") is None

@@ -4,6 +4,10 @@ from pydantic import BaseModel, Field, ConfigDict
 from datetime import datetime
 
 
+CHOSEN_PASSAGES = "chosen_passages"
+"""Clé de ``ContextItem.metadata`` : libellés des rubriques réduites aux passages choisis, jamais coupées."""
+
+
 class ItemSection(BaseModel):
     """Section d'une fiche individuelle (IDENTITÉ, CARACTÉRISATION, etc.)."""
     title: str = Field(..., description="Titre de la section (ex: 'IDENTITÉ', 'CARACTÉRISATION')")

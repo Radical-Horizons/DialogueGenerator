@@ -6,9 +6,9 @@ import logging
 import re
 import threading
 from collections import OrderedDict, defaultdict
-from typing import Any, List, Dict, Mapping, Optional
+from typing import Any, Collection, List, Dict, Mapping, Optional
 
-from models.prompt_structure import ContextItem, ItemSection
+from models.prompt_structure import CHOSEN_PASSAGES, ContextItem, ItemSection
 from services.context_budget_allocator import cut_text
 from services.context_serializer.deduplicator import FieldDeduplicator
 from services.gdd_sections_split import VIRTUAL_SECTION_PREFIX
@@ -227,6 +227,7 @@ class ContextOrganizer:
         field_labels_map: Optional[Dict[str, str]] = None,
         element_mode: Optional[str] = None,
         max_chars: Optional[Mapping[str, int]] = None,
+        chosen_passages: Collection[str] = (),
     ) -> Optional['ContextItem']:
         """Organise les champs d'un élément selon le mode d'organisation et retourne une structure JSON.
         
@@ -238,6 +239,8 @@ class ContextOrganizer:
             field_labels_map: Dictionnaire {field_path: label} depuis context_config.json (optionnel)
             element_mode: Mode de sélection ("full" ou "excerpt") pour adapter les labels (optionnel)
             max_chars: Longueur maximale d'un champ, par chemin ; un champ plus long est coupé sur un mot.
+            chosen_passages: Chemins des champs réduits à des passages choisis ; leurs libellés sont notés
+                sur la fiche, pour que le partage du budget ne les coupe pas.
             
         Returns:
             ContextItem structuré avec sections, ou None si les modèles ne sont pas disponibles.
@@ -271,8 +274,10 @@ class ContextOrganizer:
         known_labels = {**self._section_titles(element_data, validated_fields), **(field_labels_map or {})}
         labels = {path: self._generate_label(path, known_labels, element_mode) for path in validated_fields}
 
+        chosen_labels = [labels[path] for path in validated_fields if path in chosen_passages]
+
         # Contenu et libellés entrent dans la clé : ce cache survit au rechargement du GDD.
-        content = json.dumps([list(values.values()), list(labels.values())], ensure_ascii=False, sort_keys=True, default=str)
+        content = json.dumps([list(values.values()), list(labels.values()), chosen_labels], ensure_ascii=False, sort_keys=True, default=str)
         cache_key = (
             element_type,
             str(element_data.get("Nom", "")),
@@ -300,15 +305,17 @@ class ContextOrganizer:
         # Calculer le token count total
         total_token_count = sum(section.tokenCount or 0 for section in sections)
         
-        # Extraire le nom de l'élément pour les métadonnées
-        element_name = element_data.get("Nom", "Unknown")
+        # Nom de l’élément et passages choisis
+        metadata: Dict[str, Any] = {"element_name": element_data.get("Nom", "Unknown")}
+        if chosen_labels:
+            metadata[CHOSEN_PASSAGES] = chosen_labels
         
         result = ContextItem(
             id="",  # Sera défini par le caller
             name="",  # Sera défini par le caller
             sections=sections,
             tokenCount=total_token_count,
-            metadata={"element_name": element_name}
+            metadata=metadata,
         )
         kept = copy.deepcopy(result)
         with _ORGANIZE_JSON_CACHE_LOCK:
