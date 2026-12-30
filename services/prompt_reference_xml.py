@@ -61,14 +61,7 @@ def _set_text(element: ET.Element, lines: List[str]) -> None:
 
 def _dialogue_guide_part_tag(title_line: str) -> str:
     """Balise d'une partie du guide des dialogues, d'après son titre."""
-    title = title_line.lstrip("# ").strip().lower()
-    if "habillage" in title:
-        return "habillage"
-    if "technique" in title:
-        return "technique"
-    if "interactivité" in title or "interactivite" in title:
-        return "interactivity"
-    return FieldNormalizer().normalize_for_xml_tag(title)
+    return FieldNormalizer().normalize_for_xml_tag(title_line.lstrip("# ").strip())
 
 
 def build_vocabulary_xml(terms: Sequence[Mapping[str, Any]]) -> Optional[ET.Element]:

@@ -60,9 +60,12 @@ Une section vit sur la fiche sous `sections.<slug>` ; le sélecteur de champs et
 - `section_filters.passages` (chemin → passages) : `context_field_manager.chosen_record` ne laisse dans la fiche que ces passages, retrouvés ligne à ligne dans le texte du jour, avant tout rendu.
 - Contexte choisi par le modèle : `services/selected_context_service.py` écrit les sections de chaque extrait et ajoute les pages système après `build_context_json`, qui les ignore.
 - Fiche mise en COMPLET par l'auteur (`gdd_search.full_ids`) : `services/scene_search_context.py` l'envoie en `full` **sans** filtre, sections du modèle et extrait de la région compris ; les sections restent dans la fiche de scène, jamais effacées côté serveur.
-- `_ORGANIZE_JSON_CACHE` (`context_organizer.py`) a pour clé l'id de page et la liste de champs, **sans** les libellés : la même liste avec d'autres libellés ressort le premier rendu. D'où le `None` (fiche entière) rendu quand un filtre `full` ne retire rien.
+- `_ORGANIZE_JSON_CACHE` (`context_organizer.py`) a pour clé l'id de page, la liste de champs **et** leurs libellés. Une rubrique porte son titre Notion (`section_titles`), pas son slug mis en majuscules ; deux rubriques de même titre se numérotent.
+- **Extrait** : `truncate_excerpt` borne chaque champ, une valeur imbriquée ou une liste comprise, et l'emporte sur `truncate`. Jamais sur des sections choisies (`include`), déjà réduites par la recherche.
 - En organisation « minimal », une fiche à `include` se rend en « default », sinon ses sections choisies seraient retirées comme non essentielles.
 
 ## Budget du contexte
 
-Au-delà de `max_context_tokens`, `services/context_budget_allocator.py` répartit le budget avant la troncature : PNJ qui parle, PJ, lieux et exemples de dialogue d'abord (partage max-min), le reste ensuite ; chaque fiche trop longue est coupée par la fin. Avant (2026-11-18), la première fiche longue mangeait tout le budget.
+Au-delà de `max_context_tokens`, `services/context_budget_allocator.py` répartit le budget avant la troncature : PNJ qui parle, PJ, lieux et exemples de dialogue d'abord (partage max-min), le reste ensuite ; Avant (2026-11-18), la première fiche longue mangeait tout le budget.
+
+Dans une fiche trop longue, les champs sont servis par rang (`_keep_rank`, reconnu au libellé), pas dans l'ordre de la fiche : identité, voix, ce que le personnage sait et ignore, désirs, relations, rencontre initiale, enjeux et toute propriété d'une ligne ; puis le reste ; les notes de production (build, flags, remarques de conception, récompenses) en dernier. Coupé par la fin, Valkazer perdait ce qu'il sait et sa rencontre avec le PJ (2026-12-30). L'affichage garde l'ordre de la fiche. Une rubrique Notion d'un nom nouveau qui doit survivre s'ajoute à `_FIRST_FIELD`.

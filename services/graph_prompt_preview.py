@@ -76,12 +76,15 @@ class PreviewInput:
     total_tokens: int
     model_id: str
     user_instructions: str
+    """Consigne de l'auteur, telle qu'il l'a écrite."""
     request_selections: Mapping[str, Any]
     enriched_selections: Mapping[str, Any]
     dramatis: SceneDramatis
     path_steps: Sequence[DialoguePathStep] = ()
     structured_context: Any = None
     scene_search: Optional[MergedSceneSelection] = None
+    composed_instructions: str = ""
+    """La consigne avec la progression et les contraintes ajoutées : comptées avec les instructions techniques."""
 
 
 def _key(name: Optional[str]) -> str:
@@ -290,7 +293,10 @@ def split_prompt_sections(source: PreviewInput) -> List[PreviewSection]:
     author_tokens = _element_tokens(
         contract.find("author_directives") if contract is not None else None, model_id
     )
-    path_tokens = max(0, _element_tokens(scene_instructions, model_id) - instructions_tokens)
+    added_rules_tokens = max(0, _count(source.composed_instructions, model_id) - instructions_tokens)
+    path_tokens = max(
+        0, _element_tokens(scene_instructions, model_id) - instructions_tokens - added_rules_tokens
+    )
     context_tokens = _element_tokens(context, model_id)
 
     fiche_tokens = _rendered_fiche_tokens(

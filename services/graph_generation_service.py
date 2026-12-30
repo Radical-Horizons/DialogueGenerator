@@ -8,7 +8,6 @@ from models.dialogue_structure.unity_dialogue_node import UnityDialogueChoiceCon
 from services.dialogue_path_context import (
     DialoguePathStep,
     build_ancestor_path_steps,
-    build_enriched_generation_prompt,
 )
 from services.graph_choice_slots import (
     TEST_OUTCOMES,
@@ -16,6 +15,7 @@ from services.graph_choice_slots import (
     count_open_slots,
     open_test_outcomes,
 )
+from services.graph_prompt_body import followup_body, prompt_max_choices
 from services.graph_prompt_context import PromptRenderer
 from services.generation_intention import record_node_intention
 from services.llm_call_provenance import capture_llm_calls, link_nodes_to_calls
@@ -66,7 +66,6 @@ class _Batch:
     max_choices: Optional[int]
     """Plafond envoyé au modèle : ``None`` = libre, ``0`` = feuille."""
     choices_mode: ChoicesMode
-    dialogue_nodes: Optional[List[Dict[str, Any]]]
     path_steps: List[DialoguePathStep]
     player_choice_label: str
     render_prompt: Optional[PromptRenderer]
@@ -149,9 +148,8 @@ class GraphGenerationService:
             parent_line=parent_node.get("line", ""),
             instructions=instructions,
             system_prompt_override=system_prompt_override,
-            max_choices=None if choices_mode == "free" and max_choices != 0 else max_choices,
+            max_choices=prompt_max_choices(max_choices, choices_mode),
             choices_mode=choices_mode,
-            dialogue_nodes=dialogue_nodes,
             path_steps=build_ancestor_path_steps(dialogue_nodes, parent_id) if dialogue_nodes else [],
             player_choice_label=player_choice_label,
             render_prompt=render_prompt,
@@ -259,13 +257,12 @@ class GraphGenerationService:
     ) -> _ChoiceResult:
         """Écrit la réplique qui suit une réponse sans test, reliée depuis le parent."""
         choice_text = choice.get("text", "")
-        prompt = build_enriched_generation_prompt(
-            nodes=batch.dialogue_nodes,
-            parent_node_id=batch.parent_id,
-            parent_speaker=batch.parent_speaker,
-            parent_line=batch.parent_line,
-            user_instructions=batch.instructions,
-            choice_text=choice_text,
+        prompt = followup_body(
+            batch.parent_speaker,
+            batch.parent_line,
+            batch.instructions,
+            choice_text,
+            path_steps=batch.path_steps,
             player_choice_label=batch.player_choice_label,
         )
         if batch.render_prompt:

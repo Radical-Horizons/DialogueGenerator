@@ -21,7 +21,8 @@ from services.opening_request import GenerateUnityDialogueRequest
 from tests.fixtures.context_gdd import build_context_gdd
 
 REFERENCE_PATH = Path(__file__).parents[1] / "fixtures" / "context_prompt_reference.json"
-"""Rendu de la révision 703078c51, encore dotée du dialogue précédent ; jamais régénéré avec le code testé."""
+"""Rendu de la révision 703078c51, encore dotée du dialogue précédent ; jamais régénéré avec le code testé,
+sauf les libellés des sections, passés au titre Notion (2026-12-30)."""
 
 BUDGETS = {"normal": 40000, "serre": 260}
 SECRET = "Réplique d'un autre auteur"

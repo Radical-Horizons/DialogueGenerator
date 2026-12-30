@@ -1,4 +1,4 @@
-"""Router de synchronisation des guides narratifs depuis Notion."""
+"""Router des guides narratifs : synchronisation depuis Notion et parties envoyées au modèle."""
 import logging
 from typing import Annotated
 from datetime import datetime
@@ -8,11 +8,17 @@ from api.authz import require_admin_user
 from api.routers.auth import get_current_user
 
 from api.dependencies import (
+    get_narrative_guides_service,
     get_notion_import_service,
     get_request_id
 )
 from core.errors import public_error_message
-from api.schemas.vocabulary import NarrativeGuidesSyncResponse
+from api.schemas.vocabulary import (
+    NarrativeGuidesStatusResponse,
+    NarrativeGuidesSyncResponse,
+    NarrativeGuideStatus,
+)
+from services.narrative_guides_service import NarrativeGuidesService
 from services.notion_import_service import NotionImportService
 from services.notion_cache import get_notion_cache
 
@@ -23,6 +29,23 @@ router = APIRouter(
     tags=["narrative-guides"],
     dependencies=[Depends(get_current_user)],
 )
+
+
+@router.get("/status", response_model=NarrativeGuidesStatusResponse, status_code=status.HTTP_200_OK)
+def get_narrative_guides_status(
+    guides_service: Annotated[NarrativeGuidesService, Depends(get_narrative_guides_service)],
+) -> NarrativeGuidesStatusResponse:
+    """Par guide, les titres envoyés au modèle et ceux que la page Notion n'a plus.
+
+    Args:
+        guides_service: Service des guides injecté.
+
+    Returns:
+        L'état de chaque guide.
+    """
+    return NarrativeGuidesStatusResponse(
+        guides=[NarrativeGuideStatus(**vars(guide)) for guide in guides_service.coverage()]
+    )
 
 
 @router.post(

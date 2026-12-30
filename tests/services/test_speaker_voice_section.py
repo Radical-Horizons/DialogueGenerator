@@ -46,45 +46,62 @@ def _voice(context: Optional[PromptStructure], npc: str = "Voknir Esh'Maradel") 
     return text[text.index("\n") + 1 : -len(SPEAKER_VOICE_TICS_RULE) - 2]
 
 
-def test_the_titled_section_wins_over_fields_that_mention_the_voice() -> None:
-    """La section « Voix et style » suffit ; sans elle, les sections qui parlent de sa voix."""
-    identity = ItemSection(title="IDENTITÉ", content="Cartographe. Registre : savant.")
-    history = ItemSection(title="HISTOIRE", content="Né loin. " + "x " * 80 + "Voix rauque.")
-    voice = ItemSection(
-        title="Voix et style", content="", raw_content={"Registre": "spatial", "Débit": "lent"}
-    )
-    other = ContextCategory(type="characters", title="P", items=[_sheet("Uresaïr", voice)])
+def _person(name: str, *sections: ItemSection) -> ContextCategory:
+    return ContextCategory(type="characters", title="P", items=[_sheet(name, *sections)])
+
+
+def test_only_the_speaker_s_own_voice_is_copied() -> None:
+    """Ni la voix d'un autre personnage, ni celle d'un lieu de même nom, ni une fiche muette."""
+    voice = ItemSection(title="VOIX ET STYLE", content="", raw_content={"Registre de langage": "spatial"})
+    mute = ItemSection(title="HISTOIRE", content="", raw_content={"Biographie": "Né loin. Voix rauque."})
     place = ContextCategory(type="locations", title="L", items=[_sheet("Voknir Esh'Maradel", voice)])
+    other = _person("Uresaïr", voice)
 
-    titled = ContextCategory(
-        type="characters", title="P", items=[*other.items, _sheet("Voknir Esh’Maradel", identity, voice)]
-    )
-    assert _voice(_context(place, titled)) == "Registre: spatial\nDébit: lent"
-
-    mentions = ContextCategory(
-        type="characters", title="P", items=[_sheet("Voknir Esh'Maradel", identity, history)]
-    )
-    assert _voice(_context(mentions)) == identity.content
-
-    mute = ContextCategory(
-        type="characters", title="P", items=[_sheet("Voknir Esh'Maradel", history)]
-    )
-    assert _voice(_context(mute)) is None
+    both = _context(place, other, _person("Voknir Esh’Maradel", voice))
+    assert _voice(both) == "Registre de langage: spatial"
     assert _voice(_context(place, other)) is None
+    assert _voice(_context(_person("Voknir Esh'Maradel", mute))) is None
     assert _voice(None) is None
 
 
-@pytest.mark.parametrize(
-    ("text", "kept"),
-    [
-        ("a" * 1600, "a" * 1600),
-        ("a" * 1700, "a" * 1600 + "\n... (extrait)"),
-        ("a" * 1300 + "\n" + "b" * 400, "a" * 1300 + "\n... (extrait)"),
-        ("a" * 1100 + "\n" + "b" * 600, "a" * 1100 + "\n" + "b" * 499 + "\n... (extrait)"),
-    ],
-)
-def test_a_long_voice_is_cut_at_a_line_end_when_one_is_near(text: str, kept: str) -> None:
-    """Un extrait de 1600 caractères au plus, coupé en fin de ligne si elle n'en mange pas trop."""
-    sheet = _sheet("Voknir Esh'Maradel", ItemSection(title="VOIX ET STYLE", content=text))
+@pytest.mark.parametrize("title", ["", "VOIX ET STYLE", "CONTENU"])
+def test_voice_fields_are_read_by_name_whatever_the_organisation(title: str) -> None:
+    """Hors organisation narrative, la fiche n'a pas de rubrique « Voix et style » : la voix disparaissait."""
+    raw = {
+        "Nom": "Voknir Esh'Maradel",
+        "Biographie": "Né loin.",
+        "Voix et présence physique": "Rauque.",
+        "Expressions courantes (extrait)": "« Le prix est fixé. »",
+        "Exemples de dialogues additionnels": "« Entrez. »",
+        "Registre de langage du personnage": "Bref.",
+        "Pronoms (pour dialogues)": "il/lui",
+    }
 
-    assert _voice(_context(ContextCategory(type="characters", title="P", items=[sheet]))) == kept
+    voice = _voice(_context(_person("Voknir Esh'Maradel", ItemSection(title=title, content="", raw_content=raw))))
+
+    assert voice is not None
+    assert [line.split(":")[0] for line in voice.split("\n\n")] == [
+        "Pronoms (pour dialogues)",
+        "Registre de langage du personnage",
+        "Exemples de dialogues additionnels",
+        "Expressions courantes (extrait)",
+        "Voix et présence physique",
+    ]
+
+
+def test_a_long_field_leaves_room_for_the_others() -> None:
+    """Valkazer : 4 000 caractères de présence physique mangeaient tout le bloc (2026-12-30)."""
+    raw = {
+        "Voix et présence physique": "rauque " * 600,
+        "Registre de langage du personnage": "bref " * 140,
+        "Exemples de dialogues": "réplique " * 300,
+        "Expressions courantes": "maxime " * 120,
+    }
+
+    voice = _voice(_context(_person("Voknir Esh'Maradel", ItemSection(title="V", content="", raw_content=raw))))
+
+    assert voice is not None
+    assert voice.count("bref") == 140 and voice.count("maxime") == 120
+    assert voice.count("réplique") > 100 and voice.count("rauque") > 100
+    assert voice.count("(extrait)") == 2
+    assert len(voice) <= 4010

@@ -4,16 +4,19 @@ Sans répartition, le contexte sérialisé était coupé depuis la fin : la prem
 (souvent le PNJ, très longue) consommait tout le budget et le PJ, le lieu de la scène et
 l'exemple de dialogue n'arrivaient jamais au LLM. Ici, chaque fiche prioritaire reçoit sa
 part avant les autres (partage max-min : une fiche courte garde tout, le reste se partage
-entre les longues), puis chaque fiche trop longue est raccourcie par la fin, champ par champ.
+entre les longues), puis chaque fiche trop longue est raccourcie champ par champ : ce qui sert à
+écrire la réplique est servi d'abord, les notes de production en dernier.
 """
 from __future__ import annotations
 
 import copy
 import logging
+import re
 from dataclasses import dataclass, field
-from typing import Any, Callable, Iterable, List, Optional, Sequence, Tuple
+from typing import Any, Callable, Dict, Iterable, List, Mapping, Optional, Sequence, Tuple
 
 from services.context_serializer.text_serializer import TextSerializer
+from utils.text_folding import comparable_name
 
 logger = logging.getLogger(__name__)
 
@@ -25,6 +28,36 @@ PRIORITY_CATEGORY_TYPES: frozenset[str] = frozenset({"locations", "dialogues_exa
 _EXCERPT_MARK = " … (extrait)"
 # En deçà, couper un champ au milieu ne laisse qu'un fragment sans valeur : on s'arrête avant.
 _MIN_PARTIAL_FIELD_TOKENS = 20
+_ONE_LINE_FIELD_TOKENS = 40
+
+# Les rubriques changent de nom d'une fiche à l'autre (« Ce qu'il ou elle sait », « Ce qu'elle sait »,
+# slug « ce_qu_elle_sait ») : elles se reconnaissent à un motif, sur un libellé sans accents ni ponctuation.
+_PRODUCTION_FIELD = re.compile(
+    r"\b(remarques? de conception|re ?compenses?|me ?moire syste ?me|instructions? inventaire|inventaires? pnj"
+    r"|repre ?sentations? visuelles?|builds?|gameplay|flags?|maps?|collisions?|syste ?mes? de jeu"
+    r"|synergies|spe ?cialisations possibles|capacite ?s uniques|note d arbitrage)\b"
+)
+_FIRST_FIELD = re.compile(
+    r"\b(nom|alias|pronoms?|occupation|espe ?ce|e ?pithe ?te|identite|re ?sume|voix|registre|langage"
+    r"|style de dialogue|expressions? courantes?|exemples? de dialogues?|champs? lexica(l|ux)"
+    r"|sait|savent|ignore|ignorent|de ?sirs?|motivations?|rencontre initiale|relations?|enjeux)\b"
+)
+
+
+def plain_label(label: str) -> str:
+    """Libellé sans accents, casse ni ponctuation, pour y chercher un motif."""
+    return " ".join(re.findall(r"[a-z0-9]+", comparable_name(label)))
+
+
+def _keep_rank(label: str, tokens: int) -> int:
+    """Rang de service d'un champ dans une fiche trop longue : 0 d'abord, 2 en dernier.
+
+    Une propriété d'une ligne (genre, communauté, rêveur du lieu) coûte trop peu pour céder sa place.
+    """
+    name = plain_label(label)
+    if _PRODUCTION_FIELD.search(name):
+        return 2
+    return 0 if tokens <= _ONE_LINE_FIELD_TOKENS or _FIRST_FIELD.search(name) else 1
 
 
 def _normalize(name: str) -> str:
@@ -32,7 +65,7 @@ def _normalize(name: str) -> str:
     return " ".join(name.replace("’", "'").split()).casefold()
 
 
-def _section_lines(item_section: Any) -> List[Tuple[str, str]]:
+def section_lines(item_section: Any) -> List[Tuple[str, str]]:
     """Champs d'une section de fiche sous forme ``(libellé, texte)`` dans l'ordre d'affichage."""
     raw_content = getattr(item_section, "raw_content", None)
     content = getattr(item_section, "content", None)
@@ -50,12 +83,12 @@ def _item_text(item: Any) -> str:
     parts = [f"--- {item.name} ---"]
     for item_section in item.sections:
         parts.append(f"--- {item_section.title} ---")
-        parts.extend(text for _, text in _section_lines(item_section))
+        parts.extend(text for _, text in section_lines(item_section))
         parts.append("")
     return "\n".join(parts)
 
 
-def _fair_shares(sizes: Sequence[int], budget: int) -> List[int]:
+def fair_shares(sizes: Sequence[int], budget: int) -> List[int]:
     """Partage max-min : chaque fiche reçoit ``min(sa taille, part égale du reste)``."""
     shares = [0] * len(sizes)
     remaining = max(0, budget)
@@ -67,7 +100,7 @@ def _fair_shares(sizes: Sequence[int], budget: int) -> List[int]:
     return shares
 
 
-def _cut_text(text: str, max_tokens: int, count_tokens: TokenCounter) -> str:
+def cut_text(text: str, max_tokens: int, count_tokens: TokenCounter) -> str:
     """Raccourcit ``text`` à environ ``max_tokens`` en coupant sur un espace."""
     if max_tokens <= 0:
         return ""
@@ -83,43 +116,66 @@ def _cut_text(text: str, max_tokens: int, count_tokens: TokenCounter) -> str:
     return cut.rstrip() + _EXCERPT_MARK if cut.strip() else ""
 
 
+def _shared_out(fields: Dict[int, Tuple[int, int]], headers: Mapping[int, int], budget: int) -> Dict[int, int]:
+    """Tokens servis aux champs d'un même rang : partage max-min, sans miette inutilisable.
+
+    Quand la part d'un champ ne laisserait qu'un fragment, le dernier d'entre eux cède la sienne, et
+    l'en-tête de sa rubrique avec s'il y était seul.
+
+    Args:
+        fields: Champ → (rubrique, tokens).
+        headers: Coût de l'en-tête des rubriques pas encore ouvertes.
+        budget: Tokens à partager, en-têtes compris.
+    """
+    served = dict(fields)
+    while served:
+        sizes = [tokens for _, tokens in served.values()]
+        spent = sum(headers.get(section, 0) for section in {section for section, _ in served.values()})
+        shares = dict(zip(served, fair_shares(sizes, max(0, budget - spent))))
+        crumbs = [index for index, share in shares.items() if share < min(served[index][1], _MIN_PARTIAL_FIELD_TOKENS)]
+        if not crumbs:
+            return shares
+        del served[crumbs[-1]]
+    return {}
+
+
 def _trim_item(item: Any, allowance: int, count_tokens: TokenCounter) -> Any:
-    """Copie de la fiche réduite à ``allowance`` tokens (sections et champs gardés dans l'ordre)."""
+    """Copie de la fiche réduite à ``allowance`` tokens.
+
+    Les champs sont servis par rang (:func:`_keep_rank`) et affichés dans l'ordre de la fiche : coupée
+    par la fin, Valkazer perdait ce qu'il sait et sa rencontre avec le PJ, et gardait sa biographie.
+    """
     from models.prompt_structure import ItemSection
 
+    rows = [
+        (position, _keep_rank(label, tokens), text, tokens)
+        for position, item_section in enumerate(item.sections)
+        for label, text in section_lines(item_section)
+        for tokens in [count_tokens(text)]
+    ]
     # La marque d'extrait est réservée d'avance : elle doit toujours tenir dans la part.
     remaining = allowance - count_tokens(f"--- {item.name} ---") - count_tokens(_EXCERPT_MARK)
+    headers = {
+        position: count_tokens(f"--- {item_section.title} ---") for position, item_section in enumerate(item.sections)
+    }
+    kept: Dict[int, str] = {}
+    for served_rank in sorted({rank for _, rank, _, _ in rows}):
+        candidates = {
+            index: (position, tokens) for index, (position, rank, _, tokens) in enumerate(rows) if rank == served_rank
+        }
+        for index, share in _shared_out(candidates, headers, remaining).items():
+            remaining -= share + headers.pop(rows[index][0], 0)
+            kept[index] = cut_text(rows[index][2], share, count_tokens)
+
     kept_sections: List[Any] = []
-    for item_section in item.sections:
-        header_cost = count_tokens(f"--- {item_section.title} ---")
-        if remaining - header_cost <= 0:
-            break
-        remaining -= header_cost
-        kept: List[str] = []
-        for _, text in _section_lines(item_section):
-            cost = count_tokens(text)
-            if cost <= remaining:
-                kept.append(text)
-                remaining -= cost
-                continue
-            if remaining >= _MIN_PARTIAL_FIELD_TOKENS:
-                partial = _cut_text(text, remaining, count_tokens)
-                if partial:
-                    kept.append(partial)
-            remaining = 0
-            break
-        if kept:
-            body = "\n".join(kept)
+    for position, item_section in enumerate(item.sections):
+        body = "\n".join(kept[index] for index, row in enumerate(rows) if row[0] == position and kept.get(index))
+        if body:
             kept_sections.append(
                 ItemSection(
-                    title=item_section.title,
-                    content=body,
-                    raw_content=None,
-                    tokenCount=count_tokens(body),
+                    title=item_section.title, content=body, raw_content=None, tokenCount=count_tokens(body)
                 )
             )
-        if remaining <= 0:
-            break
     if kept_sections and not kept_sections[-1].content.endswith(_EXCERPT_MARK):
         last = kept_sections[-1]
         last.content += _EXCERPT_MARK
@@ -211,11 +267,11 @@ def allocate_context_budget_with_cuts(
     first = [i for i, (category, item) in enumerate(entries) if is_priority(category, item)]
     rest = [i for i in range(len(entries)) if i not in first]
     allowances = [0] * len(entries)
-    first_shares = _fair_shares([sizes[i] for i in first], available)
+    first_shares = fair_shares([sizes[i] for i in first], available)
     for index, share in zip(first, first_shares):
         allowances[index] = share
     leftover = available - sum(first_shares)
-    for index, share in zip(rest, _fair_shares([sizes[i] for i in rest], leftover)):
+    for index, share in zip(rest, fair_shares([sizes[i] for i in rest], leftover)):
         allowances[index] = share
 
     allocated = copy.deepcopy(structured_context)

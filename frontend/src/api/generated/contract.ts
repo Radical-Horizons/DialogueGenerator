@@ -1,5 +1,5 @@
 // Généré par `npm run api:contract` ; ne pas éditer.
-// Schéma : fa1ff5f3591cca2d
+// Schéma : 9a1de0a5266617d3
 
 import type { components } from './schema'
 import type * as M0 from '@/types/template'
@@ -154,6 +154,7 @@ export type Contract = [
   Received<M5.NarrativeContextListResponse, Api['NarrativeContextListResponse'], Unknown<M5.NarrativeContextListResponse, Api['NarrativeContextListResponse']>>,
   Received<M5.NarrativeContextResponse, Api['NarrativeContextResponse'], Unknown<M5.NarrativeContextResponse, Api['NarrativeContextResponse']>>,
   Received<M24.NarrativeGuidesSyncResponse, Api['NarrativeGuidesSyncResponse'], Unknown<M24.NarrativeGuidesSyncResponse, Api['NarrativeGuidesSyncResponse']>>,
+  Received<M24.NarrativeGuideStatus, Api['NarrativeGuideStatus'], Unknown<M24.NarrativeGuideStatus, Api['NarrativeGuideStatus']>>,
   Received<M4.NodeCostEntry, Api['NodeCostEntry'], Unknown<M4.NodeCostEntry, Api['NodeCostEntry']>>,
   Received<M3.NodePromptResponse, Api['NodePromptResponse'], Unknown<M3.NodePromptResponse, Api['NodePromptResponse']>>,
   Received<M5.OptimizeContextChange, Api['OptimizeContextChange'], Unknown<M5.OptimizeContextChange, Api['OptimizeContextChange']>>,

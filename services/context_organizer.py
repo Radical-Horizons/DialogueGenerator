@@ -3,12 +3,16 @@ import copy
 import hashlib
 import json
 import logging
+import re
 import threading
 from collections import OrderedDict, defaultdict
 from typing import Any, List, Dict, Mapping, Optional
 
 from models.prompt_structure import ContextItem, ItemSection
+from services.context_budget_allocator import cut_text
 from services.context_serializer.deduplicator import FieldDeduplicator
+from services.gdd_sections_split import VIRTUAL_SECTION_PREFIX
+from utils.text_folding import comparable_name
 
 logger = logging.getLogger(__name__)
 
@@ -161,6 +165,28 @@ class ContextOrganizer:
         return label
 
     @staticmethod
+    def _section_titles(element_data: Mapping[str, Any], paths: List[str]) -> Dict[str, str]:
+        """Titres Notion des sections demandées, par chemin.
+
+        Sans eux, le libellé vient du slug, qui a perdu ses accents : le modèle lisait
+        « Re Sume De La Fiche ». Un titre porté par plusieurs sections est numéroté, sinon la
+        plus courte disparaîtrait.
+        """
+        titles = element_data.get("section_titles")
+        if not isinstance(titles, Mapping):
+            return {}
+        labels: Dict[str, str] = {}
+        seen: Dict[str, int] = {}
+        for path in paths:
+            slug = path.removeprefix(VIRTUAL_SECTION_PREFIX).removeprefix("sections.")
+            title = " ".join(re.sub(r"[*#`\\]", "", str(titles.get(slug) or "")).split()) if slug != path else ""
+            if not any(char.isalnum() for char in title):
+                continue
+            rank = seen[comparable_name(title)] = seen.get(comparable_name(title), 0) + 1
+            labels[path] = title if rank == 1 else f"{title} ({rank})"
+        return labels
+
+    @staticmethod
     def _assign_section_content(section_content: Dict[str, Any], label: str, value: Any) -> None:
         """Assigne une valeur sans écraser un contenu plus riche (collision de libellés)."""
         existing = section_content.get(label)
@@ -199,7 +225,8 @@ class ContextOrganizer:
         fields_to_include: List[str],
         organization_mode: str = "default",
         field_labels_map: Optional[Dict[str, str]] = None,
-        element_mode: Optional[str] = None
+        element_mode: Optional[str] = None,
+        max_chars: Optional[Mapping[str, int]] = None,
     ) -> Optional['ContextItem']:
         """Organise les champs d'un élément selon le mode d'organisation et retourne une structure JSON.
         
@@ -210,6 +237,7 @@ class ContextOrganizer:
             organization_mode: Mode d'organisation ("default", "narrative", "minimal")
             field_labels_map: Dictionnaire {field_path: label} depuis context_config.json (optionnel)
             element_mode: Mode de sélection ("full" ou "excerpt") pour adapter les labels (optionnel)
+            max_chars: Longueur maximale d'un champ, par chemin ; un champ plus long est coupé sur un mot.
             
         Returns:
             ContextItem structuré avec sections, ou None si les modèles ne sont pas disponibles.
@@ -228,19 +256,23 @@ class ContextOrganizer:
             fields_to_include = deduplicated_fields
         
         # Valider les champs
-        validated_fields = []
-        values = []
+        values: Dict[str, Any] = {}
         for field_path in fields_to_include:
             value = self._extract_field_value(element_data, field_path)
-            if value is not None:
-                validated_fields.append(field_path)
-                values.append(value)
+            if value is None:
+                continue
+            limit = (max_chars or {}).get(field_path)
+            values[field_path] = cut_text(value, limit, len) if limit and isinstance(value, str) else value
+        validated_fields = list(values)
         
         if not validated_fields:
             return None
 
-        # Le contenu, pages citées nommées, entre dans la clé : ce cache survit au rechargement du GDD.
-        content = json.dumps(values, ensure_ascii=False, sort_keys=True, default=str)
+        known_labels = {**self._section_titles(element_data, validated_fields), **(field_labels_map or {})}
+        labels = {path: self._generate_label(path, known_labels, element_mode) for path in validated_fields}
+
+        # Contenu et libellés entrent dans la clé : ce cache survit au rechargement du GDD.
+        content = json.dumps([list(values.values()), list(labels.values())], ensure_ascii=False, sort_keys=True, default=str)
         cache_key = (
             element_type,
             str(element_data.get("Nom", "")),
@@ -259,17 +291,11 @@ class ContextOrganizer:
         
         # Organiser selon le mode
         if organization_mode == "narrative":
-            sections = self._organize_narrative_json(
-                element_data, element_type, validated_fields, field_labels_map, element_mode
-            )
+            sections = self._organize_narrative_json(element_type, values, labels)
         elif organization_mode == "minimal":
-            sections = self._organize_minimal_json(
-                element_data, element_type, validated_fields, field_labels_map, element_mode
-            )
+            sections = self._organize_minimal_json(element_type, values, labels)
         else:  # default
-            sections = self._organize_default_json(
-                element_data, element_type, validated_fields, field_labels_map, element_mode
-            )
+            sections = self._organize_default_json(values, labels)
         
         # Calculer le token count total
         total_token_count = sum(section.tokenCount or 0 for section in sections)
@@ -291,127 +317,55 @@ class ContextOrganizer:
                 _ORGANIZE_JSON_CACHE.popitem(last=False)
         return result
     
+    def _organized_section(
+        self, title: str, fields: List[str], values: Mapping[str, Any], labels: Mapping[str, str]
+    ) -> 'ItemSection':
+        """Rubrique d'une fiche : ``raw_content`` ``{libellé: valeur}``, ``content`` laissé vide."""
+        section_content: Dict[str, Any] = {}
+        for path in fields:
+            self._assign_section_content(section_content, labels[path], values[path])
+        return ItemSection(
+            title=title,
+            content="",
+            raw_content=section_content,
+            tokenCount=self._estimate_tokens(str(section_content)),
+        )
+
     def _organize_default_json(
-        self,
-        element_data: Dict,
-        element_type: str,
-        fields_to_include: List[str],
-        field_labels_map: Optional[Dict[str, str]] = None,
-        element_mode: Optional[str] = None
+        self, values: Mapping[str, Any], labels: Mapping[str, str], fields: Optional[List[str]] = None
     ) -> List['ItemSection']:
         """Organisation par défaut : ordre linéaire des champs en JSON.
         
         Retourne directement le contenu sans wrapper "INFORMATIONS" pour éviter un niveau inutile.
-        Le contenu sera affiché directement dans l'item parent.
+        Le titre vide dit que le contenu s'affiche directement dans l'item parent.
         """
-        sections = []
-        section_content: Dict[str, Any] = {}
-        
-        for field_path in fields_to_include:
-            value = self._extract_field_value(element_data, field_path)
-            if value is None:
-                continue
-            
-            label = self._generate_label(field_path, field_labels_map, element_mode)
-            self._assign_section_content(section_content, label, value)
-        
-        if section_content:
-            # Retourner avec raw_content (structure Python) au lieu de content (texte)
-            sections.append(ItemSection(
-                title="",  # Titre vide pour indiquer que c'est le contenu direct
-                content="",  # Vide pour compatibilité
-                raw_content=section_content,
-                tokenCount=self._estimate_tokens(str(section_content))
-            ))
-        
-        return sections
+        return [self._organized_section("", list(values) if fields is None else fields, values, labels)]
     
     def _organize_narrative_json(
-        self,
-        element_data: Dict,
-        element_type: str,
-        fields_to_include: List[str],
-        field_labels_map: Optional[Dict[str, str]] = None,
-        element_mode: Optional[str] = None
+        self, element_type: str, values: Mapping[str, Any], labels: Mapping[str, str]
     ) -> List['ItemSection']:
         """Organisation narrative : groupement par sections logiques en JSON."""
-        sections = []
-        
-        # Grouper les champs par catégorie
         fields_by_category = defaultdict(list)
-        for field_path in fields_to_include:
-            category = self._categorize_field(field_path, element_type)
-            fields_by_category[category or "other"].append(field_path)
-        
-        # Construire les sections dans l'ordre défini
-        for section_key in self.NARRATIVE_SECTIONS:
-            if section_key in fields_by_category:
-                section_label = self.SECTION_LABELS.get(section_key, section_key.upper())
-                section_fields = fields_by_category[section_key]
-                
-                # Collecter les valeurs structurées
-                section_content: Dict[str, Any] = {}
-                for field_path in section_fields:
-                    value = self._extract_field_value(element_data, field_path)
-                    if value is None:
-                        continue
-                    
-                    label = self._generate_label(field_path, field_labels_map, element_mode)
-                    self._assign_section_content(section_content, label, value)
-                
-                if section_content:
-                    # Créer une section avec raw_content (structure Python) au lieu de content (texte)
-                    sections.append(ItemSection(
-                        title=section_label,
-                        content="",  # Vide pour compatibilité, raw_content sera utilisé en priorité
-                        raw_content=section_content,
-                        tokenCount=self._estimate_tokens(str(section_content))
-                    ))
-        
-        # Ajouter les champs non catégorisés
-        if "other" in fields_by_category:
-            other_fields = fields_by_category["other"]
-            if other_fields:
-                section_content = {}
-                for field_path in other_fields:
-                    value = self._extract_field_value(element_data, field_path)
-                    if value is None:
-                        continue
-                    
-                    label = self._generate_label(field_path, field_labels_map, element_mode)
-                    self._assign_section_content(section_content, label, value)
-                
-                if section_content:
-                    sections.append(ItemSection(
-                        title="AUTRES INFORMATIONS",
-                        content="",
-                        raw_content=section_content,
-                        tokenCount=self._estimate_tokens(str(section_content))
-                    ))
-        
-        return sections
+        for field_path in values:
+            fields_by_category[self._categorize_field(field_path, element_type) or "other"].append(field_path)
+        return [
+            self._organized_section(
+                self.SECTION_LABELS.get(key, "AUTRES INFORMATIONS"), fields_by_category[key], values, labels
+            )
+            for key in (*self.NARRATIVE_SECTIONS, "other")
+            if key in fields_by_category
+        ]
     
     def _organize_minimal_json(
-        self,
-        element_data: Dict,
-        element_type: str,
-        fields_to_include: List[str],
-        field_labels_map: Optional[Dict[str, str]] = None,
-        element_mode: Optional[str] = None
+        self, element_type: str, values: Mapping[str, Any], labels: Mapping[str, str]
     ) -> List['ItemSection']:
         """Organisation minimale : seulement les champs essentiels en JSON."""
         # Filtrer pour ne garder que les champs essentiels
         essential_fields = self.ESSENTIAL_CONTEXT_FIELDS.get(element_type, [])
         
-        minimal_fields = [
-            f for f in fields_to_include 
-            if f in essential_fields or any(essential in f for essential in essential_fields)
-        ]
+        minimal_fields = [f for f in values if any(essential in f for essential in essential_fields)]
         
-        if not minimal_fields:
-            minimal_fields = fields_to_include[:5]  # Limiter à 5 champs
-        
-        return self._organize_default_json(element_data, element_type, minimal_fields, field_labels_map, element_mode)
+        return self._organize_default_json(values, labels, minimal_fields or list(values)[:5])
     
     def _estimate_tokens(self, text: str) -> int:
         """Estime le nombre de tokens dans un texte."""

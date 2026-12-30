@@ -533,6 +533,7 @@ async def start_batch_generate_from_nodes_job(
                     narrative_tags=request_data.narrative_tags,
                     author_profile=request_data.author_profile,
                     max_choices=request_data.max_choices,
+                    choices_mode=request_data.choices_mode,
                     generate_all_choices=True,
                     max_context_tokens=request_data.max_context_tokens,
                     reasoning_effort=request_data.reasoning_effort,

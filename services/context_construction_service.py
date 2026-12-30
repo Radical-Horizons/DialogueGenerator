@@ -138,6 +138,7 @@ class ContextConstructionService:
         organization_mode: str,
         element_mode: str,
         organizer: 'ContextOrganizer',
+        chosen_sections: bool = False,
     ) -> Optional[Any]:
         """Construit le ``ContextItem`` d'une fiche.
         
@@ -152,6 +153,8 @@ class ContextConstructionService:
             organization_mode: Mode d'organisation.
             element_mode: Mode de l'élément.
             organizer: Instance de ContextOrganizer.
+            chosen_sections: Champs choisis un à un (recherche de fiches, auteur) : jamais raccourcis,
+                même en extrait.
             
         Returns:
             ContextItem ou None si contenu vide.
@@ -171,25 +174,13 @@ class ContextConstructionService:
             fields_to_include=fields_to_use or [],
             organization_mode=organization_mode,
             field_labels_map=field_labels_map,
-            element_mode=element_mode
+            element_mode=element_mode,
+            max_chars=(
+                self._get_field_manager().get_excerpt_truncation_map(element_type)
+                if element_mode == "excerpt" and not chosen_sections
+                else None
+            ),
         )
-
-        # En mode excerpt, appliquer la troncature par champ sur le contenu textuel
-        # de chaque ItemSection (le path JSON n'a pas accès à truncation_map directement).
-        if context_item and element_mode == "excerpt":
-            field_manager = self._get_field_manager()
-            trunc_map = field_manager.get_excerpt_truncation_map(element_type)
-            if trunc_map:
-                for item_section in context_item.sections:
-                    if not item_section.content:
-                        continue
-                    # Troncature par section (pas par champ individuel ici — on applique
-                    # le max par section en utilisant la somme des troncatures des champs voix
-                    # qui y tombent). Simple heuristique : cap section à 1500 chars.
-                    if len(item_section.content) > 1500:
-                        cut = item_section.content[:1500]
-                        last_nl = cut.rfind("\n")
-                        item_section.content = (cut[:last_nl] if last_nl > 1200 else cut) + "\n... (extrait)"
 
         if context_item:
             # Définir l'ID et le nom affiché (nom canonique de la fiche GDD)
@@ -303,7 +294,7 @@ class ContextConstructionService:
 
         # « minimal » ne garde que les champs essentiels du type : il retirerait des sections
         # choisies une à une.
-        chosen_sections = filters is not None and filters.include
+        chosen_sections = filters is not None and bool(filters.include)
         item = self._build_context_item(
             element_data=record,
             element_type=element_type,
@@ -319,6 +310,7 @@ class ContextConstructionService:
             ),
             element_mode=element_mode,
             organizer=settings.organizer,
+            chosen_sections=chosen_sections,
         )
         if item is not None and precompiled and self._context_builder is not None:
             from services.gdd_context_precompile import persist_context_item_variant

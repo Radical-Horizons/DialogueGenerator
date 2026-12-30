@@ -11,7 +11,7 @@ from models.prompt_structure import (
     PromptSection,
     PromptStructure,
 )
-from services.context_budget_allocator import _fair_shares, allocate_context_budget
+from services.context_budget_allocator import fair_shares, allocate_context_budget
 from services.context_serializer.text_serializer import TextSerializer
 
 
@@ -87,16 +87,50 @@ def test_long_speaker_sheet_no_longer_crowds_out_pc_location_and_example() -> No
     assert all(count_words(text) > 150 for name, text in texts.items() if name != "Pj Joue")
 
 
-def test_trimmed_sheet_keeps_its_first_fields_and_marks_the_cut() -> None:
-    """Une fiche raccourcie garde ses premiers champs et signale l'extrait."""
+def test_trimmed_sheet_shares_its_budget_between_equal_fields_and_marks_the_cut() -> None:
+    """Des champs de même rang se partagent la place, et la fiche signale l'extrait."""
     context = make_context({"characters": [make_item("Pnj Parle", 400)]})
 
     allocated = allocate_context_budget(context, 120, priority_names=["Pnj Parle"], count_tokens=count_words)
 
     text = TextSerializer().serialize(allocated)
-    assert "pnj0_0" in text and "pnj3_" not in text
+    assert all(f"pnj{i}_0" in text for i in range(4))
+    assert "pnj0_99" not in text
     assert "(extrait)" in text
     assert count_words(text) <= 120
+
+
+def test_a_long_sheet_keeps_what_the_line_needs_and_drops_production_notes_first() -> None:
+    """La biographie de Valkazer passait avant ce qu'il sait et sa rencontre avec le PJ (2026-12-30)."""
+
+    def words(prefix: str, count: int) -> str:
+        return " ".join(f"{prefix}{i}" for i in range(count))
+
+    raw = {
+        "Biographie": words("bio", 3000),
+        "Remarques de conception": words("prod", 60),
+        "Récompenses": words("gain", 60),
+        "Ce Qu Elle Sait": words("sait", 80),
+        "Ce qu’il ou elle ignore ou sur quoi il ou elle se trompe": words("ignore", 80),
+        "Désir (Want)": words("desir", 80),
+        "Rencontre initiale": words("rencontre", 80),
+        "Voix et présence physique": words("voix", 80),
+    }
+    sheet = ContextItem(
+        id="v", name="Valkazer", sections=[ItemSection(title="IDENTITÉ", content="", raw_content=dict(raw))]
+    )
+
+    allocated = allocate_context_budget(
+        make_context({"characters": [sheet]}), 700, priority_names=["Valkazer"], count_tokens=count_words
+    )
+
+    text = TextSerializer().serialize(allocated)
+    for last_word in ("sait79", "ignore79", "desir79", "rencontre79", "voix79"):
+        assert last_word in text
+    assert "bio50" in text and "bio2999" not in text
+    assert "prod0" not in text and "gain0" not in text
+    assert text.index("bio0") < text.index("sait0") < text.index("rencontre0") < text.index("voix0")
+    assert count_words(text) <= 700
 
 
 def test_original_context_is_not_mutated() -> None:
@@ -109,8 +143,8 @@ def test_original_context_is_not_mutated() -> None:
     assert context.model_dump() == before
 
 
-def test_fair_shares_give_short_sheets_everything_and_split_the_rest() -> None:
+def testfair_shares_give_short_sheets_everything_and_split_the_rest() -> None:
     """Partage max-min : la fiche courte garde tout, les longues se partagent le reste."""
-    assert _fair_shares([100, 3000, 1500], 1000) == [100, 450, 450]
-    assert _fair_shares([10, 20], 1000) == [10, 20]
-    assert _fair_shares([], 1000) == []
+    assert fair_shares([100, 3000, 1500], 1000) == [100, 450, 450]
+    assert fair_shares([10, 20], 1000) == [10, 20]
+    assert fair_shares([], 1000) == []
