@@ -2,6 +2,7 @@
  * Fil de la lecture (board `Main`) : le chemin suivi bloc par bloc et les compteurs de la
  * scène. Aside de 220 px à partir de 1280 px ; en dessous, popover ouvert par « FIL ▾ ».
  */
+import { MenuChevron } from '../../shared/MenuChevron'
 import { isComparingReplies } from '../../../store/replyComparisonStore'
 import { useRewriteStore } from '../../../store/rewriteStore'
 import { REWRITE_LABELS } from '../rewrite/rewriteLabels'
@@ -202,7 +203,7 @@ export function ScriptThreadButton({
         cursor: 'pointer',
       }}
     >
-      FIL ▾
+      FIL <MenuChevron />
     </button>
   )
 }

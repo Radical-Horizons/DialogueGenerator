@@ -105,14 +105,15 @@ Comparaison du titre, du locuteur, de la réplique, des mécaniques et des répo
 Barre d'état : **n ERREURS**, **n AVERTISSEMENTS** ou **AUCUN PROBLÈME**. Cliquer pour ouvrir « SANTÉ DE LA SCÈNE ».
 
 - Erreurs : réponse vide reliée, lien vers une réplique absente, réplique vide. Actions : **aller à**, **écrire**, **délier**.
-- Avertissements : réponse vide, réplique jamais atteinte. **suivante** : passer à la suivante.
+- Avertissements : réponse vide (**écrire**), réplique jamais atteinte. **suivante** : passer à la suivante.
 - **Vérifier l'export Unity** : validation du schéma, sans export.
 - **Relire la scène** (coût affiché sur le bouton) : notes de l'IA dans la Santé de la scène, et en marge du Script à partir de 1280 px de large. Notes effacées au rechargement.
 
 ## Export Unity
 
-1. **Actions ▾**, puis **Export Unity**. En cas d'erreur : export arrêté, erreurs listées avec **aller à**, comme dans la Santé de la scène.
-2. Cliquer sur **Télécharger**.
+**Actions ▾**, puis **Export Unity** : le fichier se télécharge. **Télécharger à nouveau** le reprend.
+
+En cas d'erreur : export arrêté, erreurs listées avec **aller à**, comme dans la Santé de la scène.
 
 Fins voulues, versions et état « À VALIDER » absents du JSON Unity.
 

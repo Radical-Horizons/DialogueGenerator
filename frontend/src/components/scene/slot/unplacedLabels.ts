@@ -7,6 +7,7 @@ export const UNPLACED_LABELS = {
     target: 'Réponse supprimée ou reliée ailleurs.',
     gone: 'Réplique retirée.',
     full: 'La réplique a déjà quatre options.',
+    closed: 'Option rejetée, puis reprise après la validation ou le départ de la réplique.',
     request: 'La réplique n’a pas pu être ajoutée à la scène.',
   } satisfies Record<UnplacedReason, string>,
   copy: 'Copier',

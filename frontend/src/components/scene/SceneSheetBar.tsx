@@ -38,6 +38,7 @@ import { formatDialogueTitle } from '../../utils/formatDialogueTitle'
 import { derivedSelector } from '../../utils/reuseUnchanged'
 import { isDialogueGraphNode } from '../../utils/sceneDramatis'
 import { findSpeakerIssues } from '../../utils/sceneSheet'
+import { MenuChevron } from '../shared/MenuChevron'
 import { SceneSheetBand } from './SceneSheetBand'
 import { SceneSheetFields } from './SceneSheetFields'
 import { SceneSheetMenu } from './SceneSheetMenu'
@@ -113,9 +114,18 @@ function SceneSheetPanel({ documentId }: { documentId: string }) {
         type="button"
         aria-expanded={expanded}
         onClick={() => fold(!expanded)}
-        style={{ ...buttonStyle, minHeight: toggleHeight, border: 'none', padding: 0 }}
+        style={{
+          ...buttonStyle,
+          display: 'inline-flex',
+          alignItems: 'center',
+          gap: redesignSpacing.xs,
+          minHeight: toggleHeight,
+          border: 'none',
+          padding: 0,
+        }}
       >
-        {expanded ? 'replier la fiche ▴' : 'déplier la fiche ▾'}
+        {expanded ? 'replier la fiche' : 'déplier la fiche'}
+        <MenuChevron up={expanded} />
       </button>
       <SceneSheetMenu documentId={documentId} title={title} readOnly={readOnly} />
     </>
@@ -129,7 +139,7 @@ function SceneSheetPanel({ documentId }: { documentId: string }) {
       style={{
         flexShrink: 0,
         maxHeight: expanded ? (isNewScene ? '70%' : '55%') : undefined,
-        overflowY: expanded ? 'auto' : undefined,
+        overflow: expanded ? 'auto' : phoneBand ? undefined : 'hidden',
         padding: expanded
           ? `${redesignSpacing.md}px ${redesignSpacing.lg}px`
           : phoneBand
@@ -140,7 +150,6 @@ function SceneSheetPanel({ documentId }: { documentId: string }) {
           flexDirection: 'column',
           gap: redesignSpacing.sm,
           position: 'relative',
-          overflow: 'hidden',
         }),
         borderBottom: `1px solid ${redesignHairline.standard}`,
         ...(phoneBand && { borderTop: `1px solid ${redesignHairline.standard}` }),

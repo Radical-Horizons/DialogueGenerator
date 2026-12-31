@@ -44,6 +44,7 @@ from api.schemas.llm_usage import (
     NodeCostEntry,
     OptionKeptRequest,
     OptionKeptResponse,
+    RestoreNodeCallsRequest,
     UsageAccountOption,
     UsageDayResponse,
     UsageDurationGroupResponse,
@@ -672,7 +673,8 @@ def mark_node_deleted(
         request_id: ID de la requête.
 
     Returns:
-        Confirmation avec found=True si le record a été mis à jour.
+        Confirmation avec found=True si un record a été mis à jour, et ``call_ids``, les appels
+        marqués : ``restore-calls`` les rend actifs si le rejet est annulé.
 
     Raises:
         AuthorizationException: Dialogue non modifiable par l'auteur.
@@ -680,8 +682,13 @@ def mark_node_deleted(
     """
     document_id = _editable_dialogue_id(dialogue_id, persistence_service, current_user, request_id)
     try:
-        found = usage_service.mark_node_deleted(node_id, document_id)
-        return {"success": True, "node_id": node_id, "found": found}
+        marked = usage_service.mark_node_deleted(node_id, document_id)
+        return {
+            "success": True,
+            "node_id": node_id,
+            "found": bool(marked),
+            "call_ids": [record.call_id for record in marked if record.call_id],
+        }
     except Exception as e:
         logger.exception(
             f"Erreur lors du marquage nœud supprimé (node_id: {node_id}, "
@@ -692,6 +699,39 @@ def mark_node_deleted(
             details={"error": str(e), "node_id": node_id},
             request_id=request_id,
         )
+
+
+@router.post("/nodes/{node_id}/restore-calls", status_code=status.HTTP_200_OK)
+def restore_node_calls(
+    node_id: str,
+    dialogue_id: Annotated[str, Query(max_length=205)],
+    request_data: RestoreNodeCallsRequest,
+    current_user: Annotated[dict[str, object], Depends(get_current_user)],
+    usage_service: Annotated[LLMUsageService, Depends(get_llm_usage_service)],
+    persistence_service: Annotated[
+        DocumentPersistenceService, Depends(get_document_persistence_service)
+    ],
+    request_id: Annotated[str, Depends(get_request_id)],
+) -> dict:
+    """Rejet annulé : les appels du nœud, marqués supprimés par ``mark-deleted``, redeviennent actifs.
+
+    Args:
+        node_id: ID du nœud revenu.
+        dialogue_id: Dialogue du nœud.
+        request_data: Appels à rendre actifs.
+        current_user: Auteur, qui doit pouvoir écrire ce dialogue.
+        usage_service: Service de tracking injecté.
+        persistence_service: Droits sur les dialogues.
+        request_id: ID de la requête.
+
+    Returns:
+        Nombre d'appels rendus actifs.
+
+    Raises:
+        AuthorizationException: Dialogue non modifiable par l'auteur.
+    """
+    document_id = _editable_dialogue_id(dialogue_id, persistence_service, current_user, request_id)
+    return {"restored": usage_service.restore_node_calls(node_id, document_id, request_data.call_ids)}
 
 
 @router.post(

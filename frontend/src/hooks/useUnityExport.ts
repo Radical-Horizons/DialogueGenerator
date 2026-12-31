@@ -1,6 +1,7 @@
 /**
  * « Export Unity » et son aperçu depuis l'éditeur. Un seul rendu, celui du serveur sur le document
- * enregistré : le verdict porte sur le texte montré, et ce texte est celui qui part au jeu.
+ * enregistré : le verdict porte sur le texte montré, et ce texte est celui qui part au jeu. Conforme,
+ * le fichier se télécharge aussitôt ; le panneau ne s'ouvre que s'il y a quelque chose à y lire.
  */
 import { useCallback, useState } from 'react'
 import { useGraphStore } from '../store/graphStore'
@@ -23,15 +24,15 @@ export interface UseUnityExportResult {
 /**
  * @param toast - Notifications utilisateur.
  * @param schemaPanel - Panneau où l'auteur lit le verdict, ou la panne et « Réessayer ».
- * @param registerSuccessfulExport - Bandeau « Télécharger ».
+ * @param deliverExport - Téléchargement du fichier, gardé ensuite par le bandeau.
  */
 export function useUnityExport(
   toast: UseToastFn,
-  schemaPanel: Pick<SchemaValidationPanelControls, 'open' | 'show' | 'showFailure'>,
-  { registerSuccessfulExport }: Pick<UseUnityExportDownloadResult, 'registerSuccessfulExport'>,
+  schemaPanel: Pick<SchemaValidationPanelControls, 'open' | 'close' | 'show' | 'showFailure'>,
+  { deliverExport }: Pick<UseUnityExportDownloadResult, 'deliverExport'>,
 ): UseUnityExportResult {
   const [preview, setPreview] = useState<ExportPreviewResponse | null>(null)
-  const { open, show, showFailure } = schemaPanel
+  const { open, close, show, showFailure } = schemaPanel
 
   /** Rendu conforme, ou `null` : ce qui bloque est alors dit à l'auteur ; `retry` relance le geste entier. */
   const renderConforming = useCallback(async (retry: () => void) => {
@@ -42,10 +43,13 @@ export function useUnityExport(
     const { documentId } = useGraphStore.getState()
     // Scène quittée pendant l'attente : son verdict ne s'affiche pas sur la suivante.
     const left = () => useGraphStore.getState().documentId !== documentId
+    // `open` attache le verdict attendu à cette scène ; le panneau reste fermé, lui, jusqu'à un problème.
     open()
+    close()
     try {
       const rendered = await renderSavedDialogue()
       if (left()) return null
+      if (rendered.validation.warnings?.length) open()
       show(rendered.validation)
       if (rendered.validation.is_valid) return rendered
       toast(exportRefusedMessage(rendered.validation.error_count), 'error')
@@ -54,20 +58,25 @@ export function useUnityExport(
       showFailure({ message: exportFailureMessage('Export impossible', err), onRetry: retry })
     }
     return null
-  }, [toast, open, show, showFailure])
+  }, [toast, open, close, show, showFailure])
 
   const deliver = useCallback(
-    (rendered: ExportPreviewResponse) => {
-      registerSuccessfulExport(rendered.json_content, rendered.filename)
-      toast(`Dialogue exporté : ${rendered.filename}`, 'success', 3000)
+    async (rendered: ExportPreviewResponse) => {
+      try {
+        const filename = await deliverExport(rendered.json_content, rendered.filename)
+        toast(`Scène exportée : ${filename}`, 'success', 3000)
+      } catch (err) {
+        console.error('Téléchargement de l’export impossible :', err)
+        toast('Téléchargement impossible. Réessayer.', 'error')
+      }
     },
-    [toast, registerSuccessfulExport],
+    [toast, deliverExport],
   )
 
   const handleExportUnity = useCallback(async () => {
     const attempt = async (): Promise<void> => {
       const rendered = await renderConforming(() => void attempt())
-      if (rendered) deliver(rendered)
+      if (rendered) await deliver(rendered)
     }
     await attempt()
   }, [renderConforming, deliver])
@@ -81,7 +90,7 @@ export function useUnityExport(
 
   const handleExportFromPreview = useCallback(() => {
     if (!preview) return
-    deliver(preview)
+    void deliver(preview)
     setPreview(null)
   }, [preview, deliver])
 

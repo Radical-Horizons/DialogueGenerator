@@ -10,14 +10,11 @@ export interface GraphToolbarTextEntryOptions {
   disabled?: boolean
   /** Entrée active (menu ouvert, recherche affichée…) → accent. */
   active?: boolean
-  /** Entrée secondaire (recherche) → couleur étiquette. */
-  muted?: boolean
 }
 
 export function graphToolbarTextEntryStyle({
   disabled = false,
   active = false,
-  muted = false,
 }: GraphToolbarTextEntryOptions): CSSProperties {
   return {
     minWidth: graphToolbarChrome.touchMinPx,
@@ -32,9 +29,7 @@ export function graphToolbarTextEntryStyle({
       ? redesignText.label
       : active
         ? redesignAccent.base
-        : muted
-          ? redesignText.secondary
-          : redesignText.body,
+        : redesignText.body,
     cursor: disabled ? 'not-allowed' : 'pointer',
     opacity: 1,
     display: 'inline-flex',
@@ -43,10 +38,4 @@ export function graphToolbarTextEntryStyle({
     gap: 5,
     whiteSpace: 'nowrap',
   }
-}
-
-/** Chevron ▾ des déclencheurs de menu (couleur étiquette, comme la maquette). */
-export const graphToolbarChevronStyle: CSSProperties = {
-  fontSize: '1.4em',
-  color: redesignText.label,
 }

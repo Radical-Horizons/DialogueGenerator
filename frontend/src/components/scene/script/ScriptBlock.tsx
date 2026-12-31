@@ -10,8 +10,10 @@
  * bouts, TAB garde le sens du Script (suite vide suivante, `onChainBoundary`).
  *
  * Réplique générée à options (story 20.11 lot C, board `Generer`, état OPTIONS) : en-tête
- * « PROPOSITION » et « ‹ OPTION n SUR N › », légende de la teinte, actions sous les réponses.
- * Hors champ, ↵ garde l'option affichée et ÉCHAP replie les options (ou interrompt la variante).
+ * « PROPOSITION », légende de la teinte, actions sous les réponses ; dès deux options,
+ * « ‹ OPTION n SUR N › » et la comparaison ont leur rangée, sinon l'en-tête écraserait le locuteur.
+ * Hors champ, ↵ garde l'option affichée, ← → passent à la voisine et ÉCHAP replie les options (ou
+ * interrompt la variante) ; la réplique qui arrive prend le focus s'il est libre.
  */
 import { useCallback, useId, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode, type Ref } from 'react'
 import { DialogueLineField } from '../DialogueLineField'
@@ -20,6 +22,8 @@ import { useGeneratedProvenance, useReplyOptions, useWriteSlotStore } from '../.
 import { ACTIVE_STATUSES, generatedCostLabel, variantKey } from '../../../store/writeSlot/model'
 import { openDialogueId } from '../../../store/utils/dialogueOrigin'
 import { CompareLink, FoldedOptions, OptionsActions, OptionsLegend, OptionsNav } from '../slot/OptionsBar'
+import { stepOptionByKey } from '../slot/optionsModel'
+import { useArrivalFocus } from '../slot/useArrivalFocus'
 import { OptionsCompareDialog } from '../slot/OptionsCompareDialog'
 import { DialogueSpeakerField } from '../DialogueSpeakerField'
 import { DialogueTitleField } from '../DialogueTitleField'
@@ -87,8 +91,6 @@ export function ScriptSpeakerHeader({
   color,
   status,
   title,
-  extra,
-  aside,
   trailing,
 }: {
   /** Nom en lecture (emplacement à écrire), ou champ du bloc. */
@@ -96,15 +98,11 @@ export function ScriptSpeakerHeader({
   color: string
   status?: { label: string; color: string } | null
   title?: ReactNode
-  /** Après l'état : « ‹ OPTION n SUR N › ». */
-  extra?: ReactNode
-  /** À droite, avant le titre : « comparer les N côte à côte › ». */
-  aside?: ReactNode
   /** Après le titre : « VERSIONS · n » (story 20.17), « Pourquoi ? » (story 20.21), « Comparer avec… » (12.2). */
   trailing?: ReactNode
 }) {
   return (
-    <div style={{ display: 'flex', alignItems: 'center', gap: 9, minWidth: 0 }}>
+    <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '5px 9px', minWidth: 0 }}>
       <span
         aria-hidden="true"
         data-testid="script-speaker-dot"
@@ -115,6 +113,7 @@ export function ScriptSpeakerHeader({
           ...monoText(10.5, '0.09em'),
           display: 'flex',
           minWidth: 0,
+          maxWidth: '100%',
           color: redesignText.secondary,
           textTransform: 'uppercase',
           whiteSpace: 'nowrap',
@@ -125,13 +124,20 @@ export function ScriptSpeakerHeader({
       {status && (
         <span style={{ ...monoText(), flex: 'none', color: status.color, whiteSpace: 'nowrap' }}>{status.label}</span>
       )}
-      {extra}
-      <span style={{ flex: 1 }} />
-      {aside}
-      {title && (
-        <span style={{ display: 'flex', minWidth: 0, fontSize: '12px', color: redesignText.muted }}>{title}</span>
-      )}
-      {trailing}
+      {/* Le titre cède la place le premier : il se contente de ce que laisse le reste de la rangée. */}
+      <span
+        style={{
+          flex: '1 1 60px',
+          display: 'flex',
+          justifyContent: 'flex-end',
+          minWidth: 0,
+          fontSize: '12px',
+          color: redesignText.muted,
+        }}
+      >
+        {title}
+      </span>
+      {trailing && <span style={{ flex: 'none', display: 'flex', alignItems: 'center', gap: 9 }}>{trailing}</span>}
     </div>
   )
 }
@@ -222,6 +228,8 @@ export function ScriptBlock({
   const options = readOnly ? null : reply
   const isGuest = useAuthStore(selectIsGuest)
   const unfolded = options !== null && !options.folded
+  const several = unfolded && options.options.length > 1
+  useArrivalFocus(node.id, ownArticleRef, true)
   const [comparing, setComparing] = useState(false)
   // Options parties (gardées, rejetées, undo) : la comparaison ne se rouvre pas à leur retour.
   if (comparing && !options) setComparing(false)
@@ -232,9 +240,13 @@ export function ScriptBlock({
   })
   const onOptionKeys = (event: KeyboardEvent<HTMLElement>) => {
     if (!options || event.ctrlKey || event.altKey || event.metaKey || event.shiftKey) return
-    if (event.nativeEvent.isComposing || isOwnKeyTarget(event.target)) return
+    if (event.nativeEvent.isComposing) return
     // La comparaison est un portail : ses touches remontent ici par l'arbre React.
     if (comparing || (event.target as Element).closest?.('[role="dialog"]')) return
+    // Sur une réponse, les flèches parcourent les réponses (`scriptKeyboard.ts`).
+    const onResponse = (event.target as Element).closest?.('[data-testid="script-response"]')
+    if (!options.folded && !onResponse && stepOptionByKey(event, options)) return
+    if (isOwnKeyTarget(event.target)) return
     const store = useWriteSlotStore.getState()
     if (event.key === 'Enter') {
       event.preventDefault()
@@ -276,10 +288,6 @@ export function ScriptBlock({
           }
           color={speakerColor}
           status={writing ? WRITING_STATUS : unfolded ? PROPOSAL_STATUS : statusOf(node.status)}
-          extra={unfolded ? <OptionsNav nodeId={node.id} reply={options} variant="script" /> : undefined}
-          aside={
-            unfolded ? <CompareLink count={options.options.length} onCompare={() => setComparing(true)} /> : undefined
-          }
           trailing={
             inGraph ? (
               <>
@@ -305,6 +313,12 @@ export function ScriptBlock({
             )
           }
         />
+        {several && (
+          <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '5px 14px', marginTop: 5 }}>
+            <OptionsNav nodeId={node.id} reply={options} variant="script" />
+            <CompareLink count={options.options.length} onCompare={() => setComparing(true)} />
+          </div>
+        )}
       </div>
       <div style={{ margin: '0 0 14px' }}>
         <GeneratedTintContext.Provider value={generated !== null && Boolean(line) && generated.line === line}>
@@ -411,6 +425,7 @@ export function ScriptBlock({
       data-focus-dimmed={dimmed ? '' : undefined}
       style={{
         scrollMarginTop: 34,
+        scrollMarginBottom: 14,
         position: 'relative',
         opacity: dimmed ? redesignDim.focusBlock : 1,
         transition: 'opacity var(--dg-motion-base, 160ms) ease-out',

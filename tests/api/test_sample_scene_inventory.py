@@ -92,6 +92,7 @@ REFUSED: dict[tuple[str, str], Any] = {
     ("POST", "/api/v1/ai-conversations"): SUBJECT,
     ("POST", "/api/v1/ai-conversations/preview"): SUBJECT,
     ("POST", f"{USAGE}/nodes/{{node_id}}/mark-deleted"): None,
+    ("POST", f"{USAGE}/nodes/{{node_id}}/restore-calls"): {"call_ids": ["c1"]},
 }
 """Routes qui répondent 403 à tous, corps valide compris : Pydantic passe avant le refus."""
 
@@ -218,7 +219,7 @@ def _url(path: str, scene_id: str) -> str:
     url = path.replace("{document_id}", scene_id).replace("{dialogue_id}", scene_id)
     for name in ("version_id", "user_id", "node_id"):
         url = url.replace(f"{{{name}}}", "START")
-    return f"{url}?dialogue_id={scene_id}" if url.endswith("/mark-deleted") else url
+    return f"{url}?dialogue_id={scene_id}" if url.endswith(("/mark-deleted", "/restore-calls")) else url
 
 
 @pytest.fixture

@@ -1,6 +1,6 @@
 /**
  * Diagnostics continus de la scène ouverte (story 20.14) : un seul abonné au `document` du graphe,
- * recalcul 300 ms après la dernière modification, aucun appel réseau. Popover « Santé de la
+ * calcul immédiat à l'ouverture, puis 300 ms après la dernière modification, aucun appel réseau. Popover « Santé de la
  * scène », barre d'état et marques du Script et de la carte lisent ce store, jamais un calcul à eux.
  *
  * S'y range aussi la dernière vérification de l'export Unity (`validate-schema`), lancée à la
@@ -120,8 +120,9 @@ export function flushSceneDiagnostics(store: GraphStore | null = installedStore)
 }
 
 /**
- * Abonnement unique au document du graphe. Un autre dialogue efface aussitôt les diagnostics du
- * précédent (ids répétés d'un dialogue à l'autre) et la dernière vérification d'export.
+ * Abonnement unique au document du graphe. Un autre dialogue est calculé aussitôt : ni les problèmes
+ * du précédent (ids répétés d'un dialogue à l'autre), ni « AUCUN PROBLÈME » avant d'avoir regardé. Il
+ * efface la dernière vérification d'export.
  */
 export function installSceneDiagnostics(store: GraphStore): () => void {
   installedStore = store
@@ -129,21 +130,15 @@ export function installSceneDiagnostics(store: GraphStore): () => void {
   if (initial.document) apply(initial.documentId, documentNodesOf(initial))
   const unsubscribe = store.subscribe((state, previous) => {
     if (state.documentId !== previous.documentId) {
-      useSceneDiagnosticsStore.setState({
-        documentId: state.documentId,
-        diagnostics: EMPTY_SCENE_DIAGNOSTICS,
-        byChoice: emptyIndex(),
-        byNode: emptyIndex(),
-        exportCheck: { status: 'idle' },
-      })
-    } else if (state.document === previous.document) {
+      flushSceneDiagnostics(store)
+      useSceneDiagnosticsStore.setState({ exportCheck: { status: 'idle' } })
       return
-    } else {
-      // Le document a changé depuis la dernière vérification : son résultat ne vaut plus que pour avant.
-      const check = useSceneDiagnosticsStore.getState().exportCheck
-      if ((check.status === 'valid' || check.status === 'invalid') && !check.stale) {
-        useSceneDiagnosticsStore.setState({ exportCheck: { ...check, stale: true } })
-      }
+    }
+    if (state.document === previous.document) return
+    // Le document a changé depuis la dernière vérification : son résultat ne vaut plus que pour avant.
+    const check = useSceneDiagnosticsStore.getState().exportCheck
+    if ((check.status === 'valid' || check.status === 'invalid') && !check.stale) {
+      useSceneDiagnosticsStore.setState({ exportCheck: { ...check, stale: true } })
     }
     if (pending !== null) clearTimeout(pending)
     pending = setTimeout(() => {

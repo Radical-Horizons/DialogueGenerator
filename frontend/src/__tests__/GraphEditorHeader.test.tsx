@@ -1,8 +1,5 @@
-/**
- * L'en-tête du graphe : une rangée d'outils sous la barre de vue, où partent ↶ ↷, Actions ▾ et la
- * lentille (story 20.5, lot A).
- */
-import { fireEvent, screen, within } from '@testing-library/react'
+/** Les commandes du graphe, toutes dans la barre de vue ; une rangée de plus pour la sélection multiple seulement. */
+import { act, fireEvent, screen, within } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { expectInactive } from '../testFixtures/inactiveAction'
 import { useGraphStore } from '../store/graphStore'
@@ -30,34 +27,91 @@ describe('GraphEditorHeader', () => {
     expect(screen.getAllByTestId('btn-actions-dropdown')).toHaveLength(1)
   })
 
-  it('une rangée d’outils dans l’ordre de la maquette, la santé en dernier, sans état d’enregistrement', () => {
-    renderGraphEditorHeader()
-    const toolbar = within(screen.getByTestId('graph-editor-toolbar'))
-    expect(toolbar.getAllByRole('button').map((button) => button.textContent)).toEqual([
-      'Nœud',
-      'Disposer▾',
-      'Jouer',
-      'Qualités▾',
-      'Rech.',
-      '?',
+  const names = (slot: HTMLElement) =>
+    within(slot)
+      .getAllByRole('button')
+      .map((button) => button.getAttribute('aria-label') ?? button.textContent)
+  const cycle = { type: 'cycle_detected', cycle_id: 'c1', message: 'Cycle', severity: 'warning' } as const
+
+  it('vue Graphe : tout tient dans la barre de vue, sans bouton Jouer', () => {
+    useGraphStore.setState({ validationErrors: [cycle] })
+    const { slot, container } = renderGraphEditorHeader()
+    expect(names(slot)).toEqual([
+      'Annuler CTRL+Z',
+      'Rétablir CTRL+Y',
+      'Disposer : choisir la direction',
+      'Actions',
+      'Qualités',
+      'Rechercher',
+      'Raccourcis du graphe',
+      '1 cycle',
+      'TEXTE',
+      'TECHNIQUE',
     ])
-    expect(
-      toolbar.getByText('?').compareDocumentPosition(toolbar.getByTestId('graph-health-badge')) &
-        window.Node.DOCUMENT_POSITION_FOLLOWING,
-    ).toBeTruthy()
-    expect(screen.queryByTestId('graph-save-status-mono')).toBeNull()
+    expect(container).toBeEmptyDOMElement()
   })
 
-  it('« Jouer » et « Preview scénario » ouvrent la vue Jouer', () => {
+  it('barre moyenne : la touche et le nom du problème cèdent, pas les commandes', () => {
+    useGraphStore.setState({ validationErrors: [cycle] })
+    const { slot } = renderGraphEditorHeader({}, 980)
+    expect(within(slot).queryByText('TOUCHE L')).toBeNull()
+    expect(within(slot).getByRole('button', { name: '1 cycle' })).toHaveTextContent(/^1$/)
+    expect(within(slot).getByRole('button', { name: 'Qualités' })).toBeInTheDocument()
+  })
+
+  it('barre étroite : Rechercher et Qualités passent dans Actions ▾, la lentille se réduit à TECHNIQUE', () => {
+    const setShowSearchBar = vi.fn()
+    const { slot } = renderGraphEditorHeader(
+      { toolbar: makeMockToolbar({ showActionsDropdown: true, setShowSearchBar }) },
+      770,
+    )
+    const bar = within(slot)
+    expect(bar.queryByRole('button', { name: /^(Rechercher|Qualités|TEXTE)$/ })).toBeNull()
+    const menu = within(bar.getByRole('menu'))
+    for (const name of ['Qualité LLM', 'Validation schéma', 'Coûts']) {
+      expect(menu.getByRole('menuitem', { name })).not.toHaveAttribute('aria-disabled')
+    }
+    fireEvent.click(menu.getByRole('menuitem', { name: 'Rechercher' }))
+    expect(setShowSearchBar).toHaveBeenCalledTimes(1)
+
+    const technical = bar.getByRole('button', { name: 'TECHNIQUE' })
+    fireEvent.click(technical)
+    expect(technical).toHaveAttribute('aria-pressed', 'true')
+    fireEvent.click(technical)
+    expect(useGraphViewStore.getState().sceneLens).toBe('texte')
+  })
+
+  it('sélection multiple : sa rangée sur le canvas, hors de la barre', () => {
+    useGraphStore.setState({ selectedNodeIds: ['a'] })
+    const { slot } = renderGraphEditorHeader()
+    expect(screen.queryByTestId('graph-selection-row')).toBeNull()
+    act(() => useGraphStore.setState({ selectedNodeIds: ['a', 'b'] }))
+    expect(within(screen.getByTestId('graph-selection-row')).getByText('2 nœuds sélectionnés')).toBeInTheDocument()
+    expect(within(slot).queryByTestId('graph-selection-row')).toBeNull()
+  })
+
+  it('le fil va jusqu’à la réplique sélectionnée ; hors du Graphe, aucun', () => {
+    const crumbSlot = document.body.appendChild(document.createElement('div'))
+    const nodes = [
+      { id: 'START', choices: [{ choiceId: 'c', text: 'Oui', targetNode: 'b' }] },
+      { id: 'b', choices: [{ choiceId: 'd', text: 'Fin', targetNode: 'END' }] },
+    ]
+    useGraphStore.setState({ documentId: 'fil', document: { nodes } })
+    const { unmount } = renderGraphEditorHeader({ crumbSlot })
+    expect(crumbSlot).toHaveTextContent('START › 01 › 01')
+    act(() => useGraphStore.setState({ selectedNodeId: 'b' }))
+    expect(within(crumbSlot).getByTestId('graph-path-crumb')).toHaveTextContent(/^START › 01$/)
+    unmount()
+    renderGraphEditorHeader({ crumbSlot, canvasHidden: true })
+    expect(crumbSlot).toBeEmptyDOMElement()
+    crumbSlot.remove()
+  })
+
+  it('« Preview scénario » ouvre la vue Jouer', () => {
     const onOpenPlayView = vi.fn()
-    renderGraphEditorHeader({
-      onOpenPlayView,
-      toolbar: makeMockToolbar({ showValidationToolsDropdown: true }),
-    })
-    fireEvent.click(screen.getByTestId('btn-scenario-playthrough'))
-    expect(onOpenPlayView).toHaveBeenCalledTimes(1)
+    renderGraphEditorHeader({ onOpenPlayView, toolbar: makeMockToolbar({ showValidationToolsDropdown: true }) })
     fireEvent.click(screen.getByTestId('btn-dialogue-preview'))
-    expect(onOpenPlayView).toHaveBeenCalledTimes(2)
+    expect(onOpenPlayView).toHaveBeenCalledTimes(1)
   })
 
   it('menu Actions ▾ en position fixe : la barre de vue qui défile ne le coupe pas (lot D)', () => {
@@ -95,7 +149,7 @@ describe('GraphEditorHeader', () => {
     const toolbar = makeMockToolbar({ showActionsDropdown: true })
     try {
       for (const canvasHidden of [true, false]) {
-        const { slot, unmount } = renderGraphEditorHeader({ toolbar, canvasHidden })
+        const { slot, unmount } = renderGraphEditorHeader({ toolbar, canvasHidden }, 375)
         const menu = within(slot).getByRole('menu')
         for (const name of ['Nouveau nœud', 'Générer nœud']) {
           expectInactive(
@@ -104,8 +158,11 @@ describe('GraphEditorHeader', () => {
           )
         }
         expectInactive(within(menu).getByRole('menuitem', { name: 'Règles de contexte' }), 'Indisponible sur téléphone.')
-        expectInactive(screen.getByRole('button', { name: /^Disposer/ }), 'Le graphe se lit seulement sur téléphone.')
-        expectInactive(screen.getByRole('button', { name: 'Qualités' }), 'Indisponible sur téléphone.')
+        expect(within(slot).queryByRole('button', { name: /^(Disposer|Qualités)/ })).toBeNull()
+        if (!canvasHidden) {
+          expect(within(menu).getByRole('menuitem', { name: 'Rechercher' })).not.toHaveAttribute('aria-disabled')
+          expectInactive(within(menu).getByRole('menuitem', { name: 'Qualité LLM' }), 'Indisponible sur téléphone.')
+        }
         expect(within(slot).getByRole('button', { name: 'Annuler CTRL+Z' })).toBeInTheDocument()
         unmount()
       }
@@ -117,18 +174,20 @@ describe('GraphEditorHeader', () => {
     }
   })
 
-  it('vue Script : pas de lentille, ↶ ↷ et Actions ▾ restent', () => {
+  it('vue Script : ↶ ↷ et Actions ▾ seulement', () => {
     const { slot } = renderGraphEditorHeader({ canvasHidden: true })
     expect(within(slot).queryByRole('group', { name: 'Lentille' })).toBeNull()
     expect(within(slot).getByTestId('btn-undo')).toBeInTheDocument()
-    expect(within(slot).getByRole('button', { name: /^Actions/ })).toBeInTheDocument()
+    expect(names(slot)).toEqual(['Annuler CTRL+Z', 'Rétablir CTRL+Y', 'Actions'])
   })
 
   it('invité : chercher et la lentille ; ni menu, ni sélection multiple, ni santé, ni ↶ ↷', () => {
     signInAs('guest')
-    const { slot } = renderGraphEditorHeader({ canEditGraph: false })
+    useGraphStore.setState({ validationErrors: [cycle] })
+    // Même étroite : Actions ▾ lui manque pour recevoir la recherche.
+    const { slot } = renderGraphEditorHeader({ canEditGraph: false }, 770)
     expect(within(slot).queryByTestId('btn-undo')).toBeNull()
-    expect(within(slot).getByRole('group', { name: 'Lentille' })).toBeInTheDocument()
+    expect(names(slot)).toEqual(['Rechercher', 'Raccourcis du graphe', 'TEXTE', 'TECHNIQUE'])
     expect(screen.queryByRole('button', { name: /^(Actions|Qualités|Disposer|Auto-layout|Sélection)/ })).toBeNull()
     expect(screen.queryByTestId('graph-health-badge')).toBeNull()
   })

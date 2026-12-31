@@ -4,12 +4,13 @@ import { useDrawerStore } from '../../../store/drawerStore'
 import { useGraphViewStore } from '../../../store/graphViewStore'
 import { useSceneStatusPopoverStore } from '../../../store/sceneStatusPopoverStore'
 import { focusIsInTextEntry } from '../../../utils/keyboardTargets'
+import { focusIsInModal } from '../../../utils/returnFocus'
 import { openScenePaletteUnlessSelection } from '../palette/paletteCommands'
 import { AVAILABLE_SCENE_VIEWS, type SceneView } from '../../../utils/sceneRoute'
 
-/** Une touche de vue ne tire que vers une vue qui existe, et jamais depuis un champ. */
+/** Depuis un champ aussi, mais pas sous une fenêtre ouverte : la vue changerait derrière elle. */
 function viewShortcutEnabled(view: SceneView): boolean {
-  return AVAILABLE_SCENE_VIEWS.has(view) && !focusIsInTextEntry()
+  return AVAILABLE_SCENE_VIEWS.has(view) && !focusIsInModal()
 }
 
 /**

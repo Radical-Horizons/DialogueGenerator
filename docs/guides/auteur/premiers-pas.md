@@ -52,5 +52,4 @@ Détails : [Options, variantes et validation](ecrire-et-generer.md#options-varia
 
 ## Exporter en JSON Unity
 
-1. Cliquer sur **Actions ▾**, puis sur **Export Unity** (validation du schéma incluse).
-2. Cliquer sur **Télécharger**.
+Cliquer sur **Actions ▾**, puis sur **Export Unity** : le fichier se télécharge, une fois le schéma validé.

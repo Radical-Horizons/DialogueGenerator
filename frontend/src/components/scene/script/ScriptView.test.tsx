@@ -398,12 +398,12 @@ describe('ScriptView (story 20.6, lot A)', () => {
     expect(within(aside).getByText('SUITE DE LA RÉPONSE 01')).toBeInTheDocument()
     const counters = within(aside).getAllByRole('definition')
     expect(counters.map((c) => c.textContent)).toEqual(['4', '18', '≈ 1 MIN', '6', '1'])
-    expect(screen.queryByRole('button', { name: 'FIL ▾' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'FIL' })).toBeNull()
     view.unmount()
 
     renderScript('medium')
     expect(screen.queryByRole('complementary', { name: 'Fil de la lecture' })).toBeNull()
-    const button = within(screen.getByTestId('tools-slot')).getByRole('button', { name: 'FIL ▾' })
+    const button = within(screen.getByTestId('tools-slot')).getByRole('button', { name: 'FIL' })
     fireEvent.click(button)
     const dialog = screen.getByRole('dialog', { name: 'Fil de la lecture' })
     expect(within(dialog).getByText('RÉPLIQUES')).toBeInTheDocument()
@@ -475,7 +475,7 @@ describe('ScriptView (story 20.6, lot A)', () => {
   it('scène sans réplique, fil replié : pas de « FIL ▾ »', async () => {
     await loadDoc({ schemaVersion: '1.1.0', nodes: [] })
     renderScript('medium')
-    expect(screen.queryByRole('button', { name: 'FIL ▾' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'FIL' })).toBeNull()
   })
 })
 
@@ -556,7 +556,7 @@ describe('ScriptView au clavier et vers le graphe (story 20.6, lot B)', () => {
   it('TAB ignoré sous un popover, une fenêtre modale ou avec CTRL ; une fenêtre masquée ne compte pas', async () => {
     await loadDoc()
     renderScript('medium')
-    const threadButton = within(screen.getByTestId('tools-slot')).getByRole('button', { name: 'FIL ▾' })
+    const threadButton = within(screen.getByTestId('tools-slot')).getByRole('button', { name: 'FIL' })
     fireEvent.click(threadButton)
     ;(document.activeElement as HTMLElement | null)?.blur?.()
     expect(pressTab().defaultPrevented).toBe(false)
@@ -1456,7 +1456,7 @@ describe('ScriptView — emplacement à écrire et génération diffusée (story
     const created = screen.getAllByRole('article')[1]
     // Lot C : la réplique reçue est une proposition à une option.
     expect(within(created).getByText('PROPOSITION')).toBeInTheDocument()
-    expect(within(created).getByTestId('reply-options-counter')).toHaveTextContent('OPTION 1 SUR 1')
+    expect(within(created).queryByTestId('reply-options-nav')).toBeNull()
     expect(created.querySelector('[data-generated]')).not.toBeNull()
     expect(within(created).getByTestId('script-generated-cost').textContent).toMatch(/GÉNÉRÉ EN \d+ S · 0,02\s\$/)
     expect(within(created).getByText('Bien.').closest('[data-generated]')).not.toBeNull()
@@ -1584,6 +1584,46 @@ describe('ScriptView — options sur place (story 20.11 lot C)', () => {
     const dialog = screen.getByTestId('reply-options-compare-dialog')
     expect(within(dialog).getAllByText('La Forge')).toHaveLength(1)
     expect(within(dialog).getAllByText('1 ENVOYÉE SANS USAGE')).toHaveLength(1)
+  })
+
+  it('la réplique reçue prend le focus resté libre ; ← → passent d’une option à l’autre, hors d’un champ', async () => {
+    await loadDoc(LEAF)
+    renderScript()
+    await act(async () => {
+      screen.getByTestId('write-slot-instructions').focus()
+      fireEvent.keyDown(document.activeElement!, { key: 'Enter', ctrlKey: true })
+    })
+    await vi.waitFor(() => expect(FakeEventSource.last).not.toBeNull())
+    expect(screen.getByTestId('script-slot')).toHaveFocus()
+    await complete('Je reste ici.', 'call-1')
+    await vi.waitFor(() => expect(generated()).toHaveFocus())
+
+    await act(async () => void useWriteSlotStore.getState().variant('node-gen'))
+    await complete('Je pars.', 'call-2')
+    await vi.waitFor(() => expect(lineOf()).toBe('Je pars.'))
+    fireEvent.keyDown(generated(), { key: 'ArrowLeft' })
+    expect(lineOf()).toBe('Je reste ici.')
+    fireEvent.keyDown(within(generated()).getByTestId('reply-option-retry'), { key: 'ArrowRight' })
+    expect(lineOf()).toBe('Je pars.')
+    fireEvent.keyDown(within(generated()).getAllByTestId('script-response')[0], { key: 'ArrowLeft' })
+    fireEvent.click(within(generated()).getByRole('button', { name: 'Consigne' }))
+    fireEvent.keyDown(screen.getByTestId('redo-instructions'), { key: 'ArrowLeft' })
+    expect(lineOf()).toBe('Je pars.')
+  })
+
+  it('réplique reçue pendant une frappe ailleurs : le focus ne bouge pas', async () => {
+    await loadDoc(LEAF)
+    renderScript()
+    await act(async () => {
+      fireEvent.keyDown(screen.getByTestId('write-slot-instructions'), { key: 'Enter', ctrlKey: true })
+    })
+    await vi.waitFor(() => expect(FakeEventSource.last).not.toBeNull())
+    const field = document.body.appendChild(document.createElement('textarea'))
+    field.focus()
+    await complete('Je reste ici.', 'call-1')
+    await vi.waitFor(() => expect(generated()).toBeDefined())
+    expect(field).toHaveFocus()
+    field.remove()
   })
 
   it('ÉCHAP hors champ replie sans rejeter ; ↵ rouvre ; ↵ garde l’option affichée', async () => {
@@ -1929,7 +1969,7 @@ describe('ScriptView en mode Focus (story 20.16)', () => {
   it('fil laissé ouvert en entrant : TAB mène quand même à la suite vide suivante', async () => {
     await loadDoc()
     const { rerender } = renderScript('narrow')
-    fireEvent.click(within(screen.getByTestId('tools-slot')).getByRole('button', { name: 'FIL ▾' }))
+    fireEvent.click(within(screen.getByTestId('tools-slot')).getByRole('button', { name: 'FIL' }))
     rerender(
       <MemoryRouter>
         <Harness tier="narrow" focusActive />
@@ -2009,7 +2049,7 @@ describe('ScriptView au téléphone (story 20.18 lot A, board `Mobile`)', () => 
     })
     expect(screen.getByTestId('script-slot')).toHaveAttribute('data-tab-target', 'true')
     expect(screen.queryByTestId('script-tab-banner')).toBeNull()
-    fireEvent.click(within(screen.getByTestId('tools-slot')).getByRole('button', { name: 'FIL ▾' }))
+    fireEvent.click(within(screen.getByTestId('tools-slot')).getByRole('button', { name: 'FIL' }))
     const thread = screen.getByRole('dialog', { name: 'Fil de la lecture' })
     expect(within(thread).getByText('RÉPLIQUES')).toBeInTheDocument()
     expect(within(thread).queryByTestId('script-thread-keys')).toBeNull()
@@ -2031,6 +2071,21 @@ describe('ScriptView au téléphone (story 20.18 lot A, board `Mobile`)', () => 
     const state = within(opening).getByRole('button', { name: 'Suivre la réponse 02 · → KORGA' })
     expect(state.closest('[data-testid="mechanic-chips"]')).toBeNull()
     expect(screen.getByTestId('write-slot-generate')).toHaveTextContent('CTRL+↵')
+  })
+
+  it('bureau : l’état touche toujours le ×, « ■ Fin » avant lui, dans l’ordre de TAB', async () => {
+    await loadDoc()
+    renderScript('narrow')
+    act(() => viewport.setWidth(1300))
+    const removes = screen.getAllByTestId('script-remove-choice')
+    expect(removes.length).toBeGreaterThan(1)
+    for (const remove of removes) expect(remove.previousElementSibling).toHaveAttribute('data-script-response-state')
+    const end = screen.getAllByTestId('script-intended-end')[0]!
+    expect([...end.closest('li')!.querySelectorAll('button')].slice(-3).map((button) => button.textContent)).toEqual([
+      '■ Fin',
+      '▲ RÉPONSE VIDE',
+      '×',
+    ])
   })
 })
 

@@ -47,7 +47,7 @@ vi.mock('../../../api/graph', async (importOriginal) => ({
 vi.mock('../../../api/llmUsage', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../../../api/llmUsage')>()),
   postOptionKept: vi.fn().mockResolvedValue(undefined),
-  markNodeDeleted: vi.fn().mockResolvedValue(undefined),
+  markNodeDeleted: vi.fn().mockResolvedValue([]),
 }))
 vi.mock('../../../api/documents', () => ({
   getDocument: vi.fn(),

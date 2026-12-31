@@ -373,21 +373,22 @@ def test_get_dialogue_costs_reflects_deleted_field(usage_service, mock_repositor
 
 def test_mark_node_deleted_found(usage_service, mock_repository):
     """Teste que mark_node_deleted met à jour le record quand le nœud existe."""
-    mock_repository.mark_node_deleted.return_value = True
+    marked = [object()]
+    mock_repository.mark_node_deleted.return_value = marked
 
     found = usage_service.mark_node_deleted("node_xyz", "D")
 
     mock_repository.mark_node_deleted.assert_called_once_with("node_xyz", "D")
-    assert found is True
+    assert found == marked
 
 
 def test_mark_node_deleted_not_found(usage_service, mock_repository):
-    """Teste que mark_node_deleted retourne False et ne lève pas d'exception."""
-    mock_repository.mark_node_deleted.return_value = False
+    """Teste que mark_node_deleted ne rend rien et ne lève pas d'exception."""
+    mock_repository.mark_node_deleted.return_value = []
 
     found = usage_service.mark_node_deleted("node_unknown", "D")
 
-    assert found is False
+    assert found == []
     mock_repository.update.assert_not_called()
 
 

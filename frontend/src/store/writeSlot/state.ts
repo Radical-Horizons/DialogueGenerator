@@ -36,6 +36,8 @@ export interface WriteSlotData {
   replies: Record<string, ReplyOptions>
   /** Résultats posés et options gardées depuis le chargement : l'historique d'usage se relit à chacun. */
   arrivals: number
+  /** Réplique que la dernière génération a écrite (`dialogue|nœud`) : elle prend le focus s'il est libre. */
+  arrivedReply: { key: string; at: number } | null
 }
 
 export interface WriteSlotActions {
@@ -103,6 +105,7 @@ export const emptySlots = (): WriteSlotData => ({
   generated: {},
   replies: {},
   arrivals: 0,
+  arrivedReply: null,
 })
 
 /** Le store, tel que les modules de `writeSlot/` le reçoivent. */

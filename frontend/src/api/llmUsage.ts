@@ -237,12 +237,24 @@ export async function getAllDialoguesCosts(): Promise<AllDialoguesCostResponse> 
  * Marque un nœud comme supprimé dans l'historique des coûts (AC#5).
  *
  * Le `dialogueId` borne la marque à ce dialogue : les identifiants de nœud
- * (`NODE_START`…) se répètent d'un dialogue à l'autre.
+ * (`NODE_START`…) se répètent d'un dialogue à l'autre. Rend les appels marqués.
  */
-export async function markNodeDeleted(nodeId: string, dialogueId: string): Promise<void> {
-  await apiClient.post(`/api/v1/llm-usage/nodes/${encodeURIComponent(nodeId)}/mark-deleted`, null, {
-    params: { dialogue_id: dialogueId },
-  })
+export async function markNodeDeleted(nodeId: string, dialogueId: string): Promise<string[]> {
+  const response = await apiClient.post<{ call_ids?: string[] }>(
+    `/api/v1/llm-usage/nodes/${encodeURIComponent(nodeId)}/mark-deleted`,
+    null,
+    { params: { dialogue_id: dialogueId } },
+  )
+  return response.data?.call_ids ?? []
+}
+
+/** Rejet annulé : les appels rendus par `markNodeDeleted` redeviennent actifs. */
+export async function restoreNodeCalls(nodeId: string, dialogueId: string, callIds: string[]): Promise<void> {
+  await apiClient.post(
+    `/api/v1/llm-usage/nodes/${encodeURIComponent(nodeId)}/restore-calls`,
+    { call_ids: callIds },
+    { params: { dialogue_id: dialogueId } },
+  )
 }
 
 /** Chiffres et durées des appels que liste `getUsageHistory` avec les mêmes filtres. */

@@ -5,11 +5,12 @@
  * jamais dans le document.
  */
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type MouseEvent } from 'react'
-import { redesignAccent, redesignControl, redesignText } from '../../../theme/redesignTokens'
+import { redesignAccent, redesignText } from '../../../theme/redesignTokens'
 import { formatCost } from '../../../utils/formatCurrency'
 import { chainStopProps, FIELD_CHAIN_ATTR, useChainEscape, useChainOpen, useFieldChainHost } from '../fieldChain'
 import { monoText } from '../script/scriptModel'
-import { SCENE_TOUCH_TARGET_PX } from '../shell/binderStyles'
+import { InstructionsField } from './InstructionsField'
+import { instructionsRowPx } from './slotStyles'
 import type { RedoInstructionsState } from './useRedoInstructions'
 
 export function RedoInstructionsButton({
@@ -79,7 +80,7 @@ export function RedoInstructionsField({
   onEditingChange?: (field: string, editing: boolean) => void
 }) {
   const hostRef = useRef<HTMLDivElement>(null)
-  const inputRef = useRef<HTMLInputElement>(null)
+  const inputRef = useRef<HTMLTextAreaElement>(null)
   const { focusOnOpen } = state
   const focusField = useCallback(() => {
     const input = inputRef.current
@@ -127,14 +128,23 @@ export function RedoInstructionsField({
       className={card ? 'nodrag nopan nowheel' : undefined}
       onClick={(event) => event.stopPropagation()}
       onDoubleClick={(event) => event.stopPropagation()}
-      style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: card ? '5px 9px' : 9 }}
+      style={{ display: 'flex', alignItems: 'flex-start', flexWrap: 'wrap', gap: card ? '5px 9px' : 9 }}
     >
-      <label style={{ flex: '1 1 260px', minWidth: 0, display: 'flex', alignItems: 'center', gap: 9 }}>
-        <span style={{ ...monoText(10, '0.1em'), flex: 'none', color: redesignText.label }}>CONSIGNE</span>
-        <input
+      <label style={{ flex: '1 1 260px', minWidth: 0, display: 'flex', alignItems: 'flex-start', gap: 9 }}>
+        <span
+          style={{
+            ...monoText(10, '0.1em'),
+            flex: 'none',
+            lineHeight: `${instructionsRowPx(tall)}px`,
+            color: redesignText.label,
+          }}
+        >
+          CONSIGNE
+        </span>
+        <InstructionsField
           ref={inputRef}
           data-testid="redo-instructions"
-          spellCheck={false}
+          tall={tall}
           tabIndex={card ? -1 : undefined}
           value={state.value ?? ''}
           placeholder="Ce qui doit changer (facultatif)"
@@ -153,23 +163,19 @@ export function RedoInstructionsField({
               state.close()
             }
           }}
-          style={{
-            flex: 1,
-            minWidth: 0,
-            height: tall ? SCENE_TOUCH_TARGET_PX : 30,
-            boxSizing: 'border-box',
-            padding: '0 9px',
-            borderRadius: 6,
-            border: `1px solid ${redesignControl.inputBorder}`,
-            background: 'transparent',
-            color: redesignText.body,
-            fontFamily: 'inherit',
-            fontSize: '13px',
-          }}
         />
       </label>
       {footer && (
-        <span data-testid="redo-estimate" style={{ ...monoText(10, '0.05em'), color: redesignText.muted, whiteSpace: 'nowrap' }}>
+        <span
+          data-testid="redo-estimate"
+          style={{
+            ...monoText(10, '0.05em'),
+            // Carte : le rappel tient sous le champ ; Script : à côté de sa première ligne.
+            ...(card ? {} : { lineHeight: `${instructionsRowPx(tall)}px` }),
+            color: redesignText.muted,
+            whiteSpace: 'nowrap',
+          }}
+        >
           {footer}
         </span>
       )}

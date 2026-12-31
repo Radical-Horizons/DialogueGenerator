@@ -746,11 +746,25 @@ describe('PlayView — parité avec l’aperçu, J/G, téléphone (story 20.24, 
   it('aide : J et G en boutons ; le chiffre d’une réponse vide ouvre le Script', () => {
     renderPlay()
     const rail = screen.getByTestId('play-rail')
-    expect(within(rail).getByRole('button', { name: /J · ALLER À UNE RÉPLIQUE/ })).toBeInTheDocument()
-    fireEvent.click(within(rail).getByRole('button', { name: /G · OUVRIR DANS LE GRAPHE/ }))
+    expect(within(rail).getByRole('button', { name: 'Aller à une réplique' })).toBeInTheDocument()
+    fireEvent.click(within(rail).getByRole('button', { name: 'Ouvrir dans le graphe' }))
     expect(onOpenInGraph).toHaveBeenCalledWith('START')
     press('4', 'Digit4')
     expect(onOpenInScript).toHaveBeenCalledWith('START')
+  })
+
+  it('aide : une ligne par touche, la touche puis son action', () => {
+    renderPlay()
+    const rows = [...screen.getByTestId('play-rail-help').children]
+    expect(rows.map((row) => [...row.children].map((cell) => cell.textContent))).toEqual([
+      ['1–9', 'Choisir'],
+      ['ENTRÉE', 'Continuer'],
+      ['RETOUR ARRIÈRE', 'Revenir'],
+      ['R', 'Rejouer'],
+      ['D', 'Replier ce panneau'],
+      ['J', 'Aller à une réplique'],
+      ['G', 'Ouvrir dans le graphe'],
+    ])
   })
 
   it('visibilité et annonce polie de la réplique atteinte', () => {
@@ -878,8 +892,8 @@ describe('PlayView — parité avec l’aperçu, J/G, téléphone (story 20.24, 
     const minHeights = () => [
       within(rail).getByRole('checkbox').closest('label')!,
       within(rail).getByTestId('play-untested'),
-      within(rail).getByRole('button', { name: /J · ALLER/ }),
-      within(rail).getByRole('button', { name: /G · OUVRIR/ }),
+      within(rail).getByRole('button', { name: 'Aller à une réplique' }),
+      within(rail).getByRole('button', { name: 'Ouvrir dans le graphe' }),
     ].map((control) => control.style.minHeight)
     expect(new Set([...heights(), ...minHeights()])).toEqual(new Set(['44px']))
 

@@ -176,14 +176,16 @@ describe('GraphEditor, dialogue désigné par l’adresse (scène)', () => {
     await user.click(screen.getByRole('button', { name: /actions/i }))
     await user.click(screen.getByRole('menuitem', { name: /export unity/i }))
 
+    // Conforme : le fichier part au clic sur « Export Unity » ; le bandeau le redonne.
     expect(notices).toContainElement(await screen.findByTestId('export-download-banner'))
     expect(screen.getByTestId('export-download-filename')).toHaveTextContent('quest_arc.json')
-
-    await user.click(screen.getByTestId('export-download-button'))
-
     expect(createObjectURLMock).toHaveBeenCalledOnce()
     expect(anchor.download).toBe('quest_arc.json')
     expect(anchorClickSpy).toHaveBeenCalledOnce()
+    expect(screen.queryByTestId('schema-validation-panel')).toBeNull()
+
+    await user.click(screen.getByTestId('export-download-button'))
+    expect(anchorClickSpy).toHaveBeenCalledTimes(2)
 
     createElementSpy.mockRestore()
     vi.unstubAllGlobals()

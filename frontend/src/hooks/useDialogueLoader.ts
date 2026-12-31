@@ -23,6 +23,15 @@ import { useJournalAvailability } from '../utils/graphJournal'
 /** Délai avant de relancer une sauvegarde après une erreur passagère (réseau, 5xx, 409). */
 const AUTOSAVE_TRANSIENT_RETRY_MS = 3000
 
+/** Un geste (supprimer, relier, texte généré) part presque aussitôt ; ses écritures groupées partent ensemble. */
+const AUTOSAVE_GESTURE_MS = 50
+/** Frappe : une pause, ou ce maximum si elle ne s'arrête pas. Le journal local couvre l'intervalle. */
+export const AUTOSAVE_TYPING_PAUSE_MS = 700
+export const AUTOSAVE_TYPING_MAX_MS = 3000
+
+/** Frappe : écrite au store pendant l'événement `input` du champ. Tout autre changement est un geste. */
+const isTyping = () => window.event?.type === 'input'
+
 export const JOURNAL_UNAVAILABLE_WARNING =
   "Ce navigateur ne garde pas de copie locale de vos modifications : hors ligne, elles restent dans cet onglet tant qu'il est ouvert."
 
@@ -285,10 +294,28 @@ export function useDialogueLoader(
     void loadFromRoute()
   }, [routeDialogueId, accountId, saveBeforeLeaving, toast])
 
-  // Micro-batch de 50 ms (ADR-006), très fréquent pour ne pas perdre d’éditions au changement
-  // d’onglet. Abonné au store hors du rendu : `clientSeq` change à chaque frappe.
+  // Autosave (ADR-006), abonné au store hors du rendu : `clientSeq` change à chaque frappe.
   useEffect(() => {
     let timer: ReturnType<typeof setTimeout> | undefined
+    /** Moment de l'envoi ; `null` : rien de daté (ouverture, relance), il part au délai d'un geste. */
+    let dueAt: number | null = null
+    /** Première frappe pas encore envoyée ; `null` si un geste attend déjà : elle partira avec lui. */
+    let typingSince: number | null = null
+
+    const schedule = () => {
+      const now = Date.now()
+      if (!isTyping()) {
+        dueAt = now + AUTOSAVE_GESTURE_MS
+        typingSince = null
+      } else if (dueAt === null || typingSince !== null) {
+        typingSince ??= now
+        dueAt = Math.min(now + AUTOSAVE_TYPING_PAUSE_MS, typingSince + AUTOSAVE_TYPING_MAX_MS)
+      }
+    }
+    const unschedule = () => {
+      dueAt = null
+      typingSince = null
+    }
 
     // `silent` : `GraphSaveStatusAnnouncer` annonce déjà l'échec d'enregistrement.
     const handleSaveError = (err: unknown) => {
@@ -302,6 +329,7 @@ export function useDialogueLoader(
     }
 
     const send = (storeFilename: string) => {
+      unschedule()
       const { clientSeq: attemptedSeq, saveDialogue } = useGraphStore.getState()
       saveDialogue().then((response) => {
         failedSaveRef.current = null
@@ -338,15 +366,27 @@ export function useDialogueLoader(
         return
       }
       const blockedForMs = saveRetryBlockedUntilRef.current - Date.now()
-      timer = blockedForMs > 0 ? setTimeout(arm, blockedForMs) : setTimeout(() => send(storeFilename), 50)
+      if (blockedForMs > 0) timer = setTimeout(arm, blockedForMs)
+      else timer = setTimeout(() => send(storeFilename), dueAt === null ? AUTOSAVE_GESTURE_MS : dueAt - Date.now())
+    }
+
+    // Quitter le champ, ou la fenêtre, finit la frappe : elle part avant le geste qui suit.
+    const onFocusOut = () => {
+      if (typingSince === null) return
+      dueAt = Date.now()
+      arm()
     }
 
     rearmAutosaveRef.current = arm
     arm()
     const unsubscribe = useGraphStore.subscribe((state, previous) => {
+      if (!state.hasUnsavedChanges) unschedule()
+      else if (state.clientSeq !== previous.clientSeq) schedule()
       if (!shallow(autosaveInputs(state), autosaveInputs(previous))) arm()
     })
+    window.addEventListener('focusout', onFocusOut)
     return () => {
+      window.removeEventListener('focusout', onFocusOut)
       unsubscribe()
       clearTimeout(timer)
       rearmAutosaveRef.current = null

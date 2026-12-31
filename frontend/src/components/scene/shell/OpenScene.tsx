@@ -70,7 +70,8 @@ export function OpenScene({
         onSelectView={views.switchView}
         actionsSlotRef={setViewBarSlot}
         withActions={!isGuest}
-        crumbSlotRef={reading ? setCrumbSlot : undefined}
+        // Au téléphone, les commandes du Graphe prennent toute la rangée.
+        crumbSlotRef={layout.compact && !reading ? undefined : setCrumbSlot}
         toolsSlotRef={reading ? setToolsSlot : undefined}
         compact={layout.compact}
         readingTools={view === 'script' && !reviewShown && !layout.compact}
@@ -98,6 +99,7 @@ export function OpenScene({
           <GraphEditor
             routeDialogueId={entry ? sceneIdFromFilename(entry.filename) : sceneId}
             sceneViewBarSlot={viewBarSlot}
+            sceneCrumbSlot={crumbSlot}
             sceneNoticeSlot={noticeSlot}
             sceneView={reviewShown ? 'script' : view}
             sceneReplyCount={replyCount}

@@ -177,7 +177,7 @@ test.describe('Scène d’exemple', () => {
     await page.goto(`/scene?scene=${encodeURIComponent(id)}&vue=script`)
     await page.getByTestId('scene-sheet').getByRole('button', { name: /déplier la fiche/ }).click({ timeout: E2E_MS.graphLoad })
     await page.getByRole('textbox', { name: 'Titre de la scène' }).fill(`Brasier ${id}`)
-    await page.getByTestId('scene-sheet').getByRole('button', { name: 'fiche de scène ▾' }).click()
+    await page.getByTestId('scene-sheet').getByRole('button', { name: 'fiche de scène' }).click()
     await page.getByRole('menuitem', { name: 'Dupliquer la scène' }).click()
     await expect(toastText(page, `Scène copiée : « Brasier ${id} (copie) ».`)).toBeVisible({ timeout: E2E_MS.graphLoad })
     await expect.poll(() => created.length).toBe(1)

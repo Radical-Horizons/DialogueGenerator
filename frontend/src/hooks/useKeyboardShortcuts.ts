@@ -76,9 +76,8 @@ function matchesShortcut(event: KeyboardEvent, parsed: ReturnType<typeof parseSh
 
   // ALT+chiffre (vues d'une scène) : sous Windows, ALT ne change pas la touche produite,
   // et sur AZERTY la rangée du haut donne « & é " » sans Maj. La position physique fait foi.
-  if (parsed.alt && /^[0-9]$/.test(parsed.key)) {
-    return event.code === `Digit${parsed.key}` || event.code === `Numpad${parsed.key}`
-  }
+  // Jamais le pavé numérique : ALT+0201 y écrit « É ».
+  if (parsed.alt && /^[0-9]$/.test(parsed.key)) return event.code === `Digit${parsed.key}`
 
   // ALT+lettre (ALT+N, nouvelle scène) : la touche physique suffit, même quand ALT change le
   // caractère produit (Option sous macOS) ; sinon, la lettre lue comme pour les autres.
@@ -128,7 +127,17 @@ function handleKeyDown(event: KeyboardEvent): void {
   const target = event.target as HTMLElement
   const isInputElement = isTextEntryElement(target)
 
-  const allowedInInputs = ['ctrl+k', 'ctrl+shift+enter', 'ctrl+shift+f', 'ctrl+alt+f', 'escape']
+  const allowedInInputs = [
+    'ctrl+k',
+    'ctrl+j',
+    'alt+1',
+    'alt+2',
+    'alt+3',
+    'ctrl+shift+enter',
+    'ctrl+shift+f',
+    'ctrl+alt+f',
+    'escape',
+  ]
 
   const isAllowedInInput = allowedInInputs.some(allowed => {
     const parsed = parseShortcut(allowed)

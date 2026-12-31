@@ -47,7 +47,7 @@ describe('lue au serveur', () => {
     const { document, ...served } = await documentsAPI.getDocument(DOC_ID)
     vi.mocked(documentsAPI.getDocument).mockResolvedValue({
       ...served,
-      document,
+      document: { ...document, title: 'La forge' },
       capabilities: { can_read: true, can_edit: false, can_delete: true, is_owner: true },
     })
     await state().loadDialogueByDocumentId(DOC_ID)
@@ -58,7 +58,7 @@ describe('lue au serveur', () => {
       layoutRevision: 2,
       acknowledgedLayout: { nodesLR: LAYOUT.nodesLR },
       acknowledgedScene: { document: state().document, scene: state().scene, layout: { nodesLR: LAYOUT.nodesLR } },
-      dialogueMetadata: { node_count: 2, edge_count: 1, filename: DOC_ID },
+      dialogueMetadata: { title: 'La forge', node_count: 2, edge_count: 1, filename: DOC_ID },
       isLoading: false,
     })
     expect(positions()).toEqual([LAYOUT.nodesLR.START, LAYOUT.nodesLR['node-a']])

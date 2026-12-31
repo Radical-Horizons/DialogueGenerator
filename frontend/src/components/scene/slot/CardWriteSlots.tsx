@@ -75,7 +75,8 @@ export function CardWriteSlots({
   if (targets.length === 0) return null
 
   const stopKeys = (event: KeyboardEvent<HTMLDivElement>) => {
-    if (CARD_KEYS.has(event.key)) event.stopPropagation()
+    // CTRL+MAJ+↵ ouvre le tiroir Lot : il passe.
+    if (CARD_KEYS.has(event.key) && !(event.ctrlKey && event.shiftKey)) event.stopPropagation()
   }
   const offset = cardSlotOffset(
     parentX === undefined || parentY === undefined ? null : { x: parentX, y: parentY },

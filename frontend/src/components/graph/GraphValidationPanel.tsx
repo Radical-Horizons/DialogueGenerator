@@ -5,7 +5,6 @@ import { useCallback, useMemo } from 'react'
 import { useShallow } from 'zustand/react/shallow'
 import { reportFailedCheck } from '../../store/utils/reportFailedCheck'
 import { useGraphStore } from '../../store/graphStore'
-import { selectGraphStructure } from '../../utils/graphStructure'
 import { removeNodesWithUndoToast } from '../../hooks/useNodeRemovalToast'
 import { useReadOnlyReason } from '../../hooks/useSceneReadOnly'
 import { InactiveAction } from '../shared/InactiveAction'
@@ -45,7 +44,6 @@ export function GraphValidationPanel({
   loreDialogueScopeKey = 'default',
   onClose,
 }: GraphValidationPanelProps) {
-  const { nodes, edges } = useGraphStore(selectGraphStructure)
   const {
     selectedNodeIds,
     setSelectedNode,
@@ -101,12 +99,7 @@ export function GraphValidationPanel({
   }, [validationErrors])
 
   const errors = filteredValidationErrors.filter((e) => e.severity === 'error')
-  const warningSummary = summarizeGraphValidationWarnings(
-    nodes,
-    edges,
-    filteredValidationErrors,
-    intentionalCycles
-  )
+  const warningSummary = summarizeGraphValidationWarnings(filteredValidationErrors, intentionalCycles)
   const warnings = warningSummary.visibleWarnings
 
   const errorsByType = errors.reduce(
@@ -188,17 +181,13 @@ export function GraphValidationPanel({
         ? theme.state.warning.color
         : theme.state.success.color
 
-  const headerText =
-    errors.length > 0
-      ? `${errors.length} erreur${errors.length > 1 ? 's' : ''}`
-      : `${warnings.length} avertissement${warnings.length > 1 ? 's' : ''}`
-
   return (
     <GraphToolFloatingShell
       title={
         <span style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', minWidth: 0 }}>
           <ValidationSeverityDot tone={tone} testId="graph-validation-header-dot" />
-          <span>{headerText}</span>
+          {/* Sans total : la barre d'état compte des répliques, ce panneau des signalements. */}
+          <span>Vérification du graphe</span>
         </span>
       }
       onClose={onClose}

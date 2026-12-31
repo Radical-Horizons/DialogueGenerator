@@ -17,8 +17,8 @@ import type { GraphState } from './types/graphState'
 
 /**
  * Délai maximal entre une frappe et sa copie locale. Pas de report tant que la frappe continue :
- * une rafale s'écrit au plus une fois par délai, l'autosave (50 ms après la dernière frappe)
- * journalise de toute façon le plus souvent avant.
+ * une rafale s'écrit au plus une fois par délai. C'est elle qui couvre l'attente de l'autosave
+ * (700 ms de pause, 3 s au plus en frappe continue).
  */
 export const JOURNAL_WRITE_DELAY_MS = 150
 

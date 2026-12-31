@@ -27,6 +27,7 @@ import { useWriteSlotStore } from '../../store/writeSlotStore'
 import { redesignHairline, redesignSurface } from '../../theme/redesignTokens'
 import { GRAPH_CANVAS_COMFORT_MIN_WIDTH_PX } from '../../theme/responsiveChrome'
 import { EDGE_NEUTRAL_COLOR, EDGE_STROKE_WIDTH } from '../../utils/graphEdgeBuilders'
+import { frameWholeGraph } from '../../utils/frameWholeGraph'
 import { sameSetOr } from '../../utils/reuseUnchanged'
 import { GUTTER_EDGE_TYPE } from '../../utils/textCardGraph'
 import { CARD_KEYS_HELP_ID, textCardsDirection } from '../../utils/textCardLayout'
@@ -311,7 +312,7 @@ export const GraphCanvas = memo(function GraphCanvas({ hidden = false }: GraphCa
           replyCount={documentReplyCount}
           onZoomOut={() => reactFlowInstanceRef.current?.zoomOut()}
           onZoomIn={() => reactFlowInstanceRef.current?.zoomIn()}
-          onFit={() => reactFlowInstanceRef.current?.fitView({ padding: 0.2, duration: 220 })}
+          onFit={() => reactFlowInstanceRef.current && frameWholeGraph(reactFlowInstanceRef.current, ref.current, 200)}
         />
       </ReactFlow>
       </TextCardAmbianceProvider>
