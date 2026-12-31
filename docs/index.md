@@ -77,7 +77,7 @@ Datés, gardés pour le pourquoi. Ils ne décrivent pas forcément l'application
 **Études**
 
 - [Notes d'intention](Studies/notes-d-intention-2026-12-19.md)
-- [Modèles de langage récursifs](Studies/RecursiveLangueModels.pdf) (article)
+- [Modèles de langage récursifs](https://arxiv.org/abs/2512.24601) (article, arXiv 2512.24601)
 - Prompts : [niveaux](analysis/ANALYSE_PROMPTS_NIVEAUX.md), [évaluation du XML](analysis/EVALUATION_PROMPT_XML.md)
 - Mécaniques : [suggérer des traits depuis les relations](mechanics/ANALYSE_APPROCHE_RELATIONS.md),
   [ce qui peut entrer dans le prompt](mechanics/INTEGRATION_MECANIQUES_STABLE.md)

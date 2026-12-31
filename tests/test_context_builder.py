@@ -382,13 +382,6 @@ class TestContextBuilderDataAccess:
         assert cb.items == []
         assert cb.get_item_details_by_name("Inexistant") is None
 
-    def test_get_regions(self, cb_with_data: ContextBuilder):
-        regions = cb_with_data.get_regions()
-        assert "Forêt Sombre" in regions
-        assert "Montagne Grise" in regions
-        assert "LieuTest1" not in regions # LieuTest1 is a Ville, not Région
-        assert len(regions) == 2
-
 
 @pytest.mark.unit
 class TestContextBuilderContextBuilding:

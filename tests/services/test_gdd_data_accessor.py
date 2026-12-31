@@ -123,12 +123,6 @@ class TestGDDDataAccessor:
         assert details is not None
         assert details["Nom"] == "Location 1"
     
-    def test_get_regions(self, accessor):
-        """Test de récupération des régions."""
-        regions = accessor.get_regions()
-        assert len(regions) == 1
-        assert "Forêt Sombre" in regions
-    
     def test_get_linked_elements(self, accessor):
         """Test de récupération des éléments liés."""
         linked = accessor.get_linked_elements(character_name="Character 1")

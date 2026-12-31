@@ -544,7 +544,7 @@ app.include_router(
 
 # Routers contexte GDD (split api/routers/context.py).
 # ``context_locations`` en tête : il porte à la fois les chemins statiques
-# ``/locations/regions``, ``/locations/scene/...`` et le paramétré ``/locations/{name}``,
+# ``/locations/scene/...`` et le paramétré ``/locations/{name}``,
 # dont l'ordre relatif conditionne la résolution FastAPI.
 _CONTEXT_ROUTER_MODULES = (
     context_locations,

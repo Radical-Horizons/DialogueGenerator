@@ -13,9 +13,6 @@ export const layer = {
   inlinePopover: 20,
   /** Toasts d'une scène : devant sa page, derrière ses tiroirs. */
   sceneNotice: 30,
-  /** Panneau latéral d'un écran étroit et son voile. */
-  narrowDrawerScrim: 200,
-  narrowDrawer: 210,
   /** Tiroirs de la scène. */
   drawer: 900,
   /** Popover d'une barre et fenêtres de la fiche de scène : ils s'ouvrent aussi depuis un tiroir. */

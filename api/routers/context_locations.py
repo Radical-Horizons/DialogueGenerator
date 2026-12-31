@@ -1,7 +1,7 @@
 """Router contexte GDD — lieux, régions et sous-lieux.
 
-L'ordre de déclaration est significatif : les chemins statiques (``/locations/regions``,
-``/locations/scene/...``) doivent précéder ``/locations/{name}``, sinon le paramètre de
+L'ordre de déclaration est significatif : les chemins statiques
+(``/locations/scene/...``) doivent précéder ``/locations/{name}``, sinon le paramètre de
 chemin capture les segments statiques.
 """
 from typing import Annotated, Optional
@@ -79,34 +79,6 @@ def list_locations(
             page_size=None,
             total_pages=None
         )
-
-
-@router.get(
-    "/locations/regions",
-    response_model=RegionListResponse,
-    status_code=status.HTTP_200_OK
-)
-def list_regions(
-    request: Request,
-    context_builder: Annotated[ContextBuilder, Depends(get_context_builder)],
-    request_id: Annotated[str, Depends(get_request_id)]
-) -> RegionListResponse:
-    """Liste les noms du catalogue lieux (régions typées ou toutes les fiches).
-    
-    Args:
-        request: La requête HTTP.
-        context_builder: ContextBuilder injecté.
-        request_id: ID de la requête.
-        
-    Returns:
-        Liste des noms (champ ``regions`` pour compatibilité client).
-    """
-    regions = context_builder.get_regions()
-    
-    return RegionListResponse(
-        regions=regions,
-        total=len(regions)
-    )
 
 
 @router.get(
