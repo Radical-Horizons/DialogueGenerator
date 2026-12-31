@@ -51,6 +51,28 @@ describe('graphStore — validateLoreExplicit / validateGraph + lore', () => {
     expect(s.validationErrors.some((e) => e.type === 'lore_contradiction_explicit')).toBe(true)
   })
 
+  it('réponse arrivée après un changement de scène : ignorée', async () => {
+    useGraphStore.setState({ nodes: [minimalNode], edges: [], validationErrors: [], documentId: 'a', activeLoadSeq: 1 })
+    let answer: (value: Awaited<ReturnType<typeof graphAPI.validateLoreExplicit>>) => void = () => {}
+    vi.mocked(graphAPI.validateLoreExplicit).mockReturnValue(new Promise((resolve) => (answer = resolve)))
+    const asked = useGraphStore.getState().validateLoreExplicit()
+    useGraphStore.setState({ documentId: 'b', activeLoadSeq: 2 })
+    answer({
+      valid: false,
+      errors: [{ type: 'lore_contradiction_explicit', node_id: 'A', message: 'Contradiction', severity: 'error' }],
+      warnings: [],
+      contradiction_count: 1,
+      nodes_with_contradictions_count: 1,
+      potential_warnings_count: 0,
+      nodes_with_potential_warnings_count: 0,
+      summary: '1 contradiction',
+      summary_explicit_only: '1 contradiction',
+    })
+    await asked
+    expect(useGraphStore.getState().validationErrors).toEqual([])
+    expect(useGraphStore.getState().loreExplicitValidationSummary).toBeNull()
+  })
+
   it('sans sélections données, envoie celles de la fiche de scène et son brief (20.25)', async () => {
     useGraphStore.setState({
       nodes: [{ ...minimalNode, id: 'START', data: { id: 'START', speaker: 'Grish', line: 'Ah.' } }],

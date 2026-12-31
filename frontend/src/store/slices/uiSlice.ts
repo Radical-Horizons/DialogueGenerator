@@ -13,6 +13,8 @@ import { visibleCycleHighlightNodeIds } from '../../utils/graphValidationSummary
 import { isTestBarId } from '../../utils/syncDocLayout'
 import { cardIdOf } from '../../utils/textCardGraph'
 import { toastManager } from '../toastStore'
+import { pruneGraphValidationDiagnostics } from '../../utils/pruneGraphValidationDiagnostics'
+import { captureDialogueOrigin, isOriginStillOpen } from '../utils/dialogueOrigin'
 import { isSceneReadOnly } from '../utils/sceneAccess'
 import { openSceneContext } from './sceneSlice'
 
@@ -58,12 +60,18 @@ export type UISlice = Pick<
   | 'clearDocumentFieldErrors'
 >
 
+/** Rang de la dernière vérification demandée, et de celle dont le résultat est affiché. */
+let lastValidationAsked = 0
+let lastValidationShown = 0
+
 export const createUISlice: StateCreator<GraphState, [], [], UISlice> = (set, get) => ({
   validateGraph: async () => {
     // L'invité ne corrige rien : la vérification du serveur lui est fermée.
     if (useAuthStore.getState().user?.role === 'guest') return
     try {
       const state = get()
+      const origin = captureDialogueOrigin(state)
+      const rank = ++lastValidationAsked
       const response = await graphAPI.validateGraph({
         nodes: state.nodes.map((n) => ({
           id: n.id,
@@ -81,9 +89,18 @@ export const createUISlice: StateCreator<GraphState, [], [], UISlice> = (set, ge
         })),
         document: state.document ?? undefined,
       })
+      // Les ids se répètent d'une scène à l'autre : ces problèmes marqueraient les cartes d'une autre.
+      if (!isOriginStillOpen(origin, get())) return
+      // Une vérification demandée après celle-ci a déjà répondu : elle a lu une scène plus récente.
+      if (rank < lastValidationShown) return
+      lastValidationShown = rank
 
       const loreKept = get().validationErrors.filter((e) => LORE_VALIDATION_TYPES.has(e.type))
-      const newValidationErrors = [...response.errors, ...response.warnings, ...loreKept]
+      // La scène s'écrit pendant la vérification : une réplique supprimée depuis n'a plus de problème.
+      const { validationErrors: newValidationErrors } = pruneGraphValidationDiagnostics(
+        { ...get(), validationErrors: [...response.errors, ...response.warnings, ...loreKept] },
+        new Set(get().nodes.map((n) => n.id))
+      )
       const prevErrors = get().validationErrors
       const prevCycleNodes = get().highlightedCycleNodes
       const newCycleNodes = visibleCycleHighlightNodeIds(
@@ -118,6 +135,7 @@ export const createUISlice: StateCreator<GraphState, [], [], UISlice> = (set, ge
   validateLoreExplicit: async () => {
     // Même contexte que la génération : celui de la fiche de scène, pas le panneau global.
     const scene = openSceneContext(get())
+    const origin = captureDialogueOrigin(get())
     set({ loreExplicitValidationSummary: null })
     try {
       const state = get()
@@ -140,6 +158,7 @@ export const createUISlice: StateCreator<GraphState, [], [], UISlice> = (set, ge
         scene_instruction: scene.brief,
         gdd_lore_facts: [],
       })
+      if (!isOriginStillOpen(origin, get())) return
       const structuralAndOther = get().validationErrors.filter(
         (e) => !LORE_VALIDATION_TYPES.has(e.type)
       )
@@ -158,7 +177,7 @@ export const createUISlice: StateCreator<GraphState, [], [], UISlice> = (set, ge
       })
     } catch (error) {
       console.error('Erreur lors de la validation lore explicite:', error)
-      set({ loreExplicitValidationSummary: null })
+      if (isOriginStillOpen(origin, get())) set({ loreExplicitValidationSummary: null })
       throw error
     }
   },

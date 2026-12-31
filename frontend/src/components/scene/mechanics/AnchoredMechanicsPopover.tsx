@@ -5,7 +5,7 @@
  *
  * ÉCHAP (même dans un champ, sauf pour fermer une liste de suggestions) ou « ÉCHAP » ferment et
  * rendent le focus au bouton d'origine ; un clic dehors ferme en laissant le focus où l'auteur a
- * cliqué. TAB boucle dans le popover.
+ * cliqué. TAB boucle dans le popover, qui reprend le focus si le contrôle focalisé disparaît.
  */
 import {
   useEffect,
@@ -21,6 +21,7 @@ import { createPortal } from 'react-dom'
 import { redesignFont, redesignNodeBorder, redesignRadius, redesignShadow, redesignSurface, redesignText } from '../../../theme/redesignTokens'
 import { layer } from '../../../theme/layers'
 import { isStoreUndoField, isStoreUndoShortcut, STORE_UNDO_ATTRIBUTE } from '../../../hooks/useKeyboardShortcuts'
+import { focusableIn, keepFocusInside } from '../../../utils/keepFocusInside'
 import { useFieldHelp } from '../../help/useFieldHelp'
 import type { HelpTermId } from '../../../utils/helpTerms'
 import { mechanicsLabelStyle, mechanicsLinkButtonStyle } from './mechanicChipsModel'
@@ -94,14 +95,11 @@ export function MechanicsRow({
 // pas `mousedown` : les listes de suggestions se ferment sur celui du document.
 const stopEvent = (event: SyntheticEvent) => event.stopPropagation()
 
-const FOCUSABLE =
-  'button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [href], [tabindex]:not([tabindex="-1"])'
-
 /** TAB et MAJ+TAB bouclent du dernier contrôle au premier, et inversement. */
 function trapTab(event: ReactKeyboardEvent<HTMLElement>): void {
   if (event.key !== 'Tab' || event.ctrlKey || event.altKey || event.metaKey) return
   const section = event.currentTarget
-  const controls = Array.from(section.querySelectorAll<HTMLElement>(FOCUSABLE))
+  const controls = focusableIn(section)
   if (controls.length === 0) {
     event.preventDefault()
     return
@@ -226,6 +224,8 @@ export function AnchoredMechanicsPopover({
     const initial = initialFocusRef.current?.()
     ;(initial ?? sectionRef.current)?.focus({ preventScroll: true })
   }, [placed])
+
+  useEffect(() => (sectionRef.current ? keepFocusInside(sectionRef.current) : undefined), [])
 
   useEffect(() => {
     // En capture : ÉCHAP ferme le popover avant tout champ, la carte ou React Flow.

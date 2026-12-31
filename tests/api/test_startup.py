@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import logging
+import threading
 import time
 from pathlib import Path
 from types import SimpleNamespace
@@ -13,7 +14,7 @@ from api.config.security_config import SecurityConfig
 from api.main import app
 from api.services.batch_validation_job_manager import BatchValidationJobManager
 from core.context.context_builder import ContextBuilder
-from services import config_manager
+from services import config_manager, gdd_catalog
 from services.context_field_validator import ContextFieldValidator
 from services.gdd_loader import GDDLoader
 
@@ -117,6 +118,72 @@ def test_background_index_failure_is_said_too(monkeypatch: pytest.MonkeyPatch) -
             time.sleep(0.02)
         assert client.get("/health").json()["reasons"] == [INCOMPLETE]
         assert app.state.startup_failures == ["index de recherche des scènes"]
+
+
+def test_fiches_are_indexed_at_startup_and_a_request_waits_for_that_build(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """L'API répond pendant la construction ; une demande arrivée là n'en lance pas une seconde."""
+    monkeypatch.setenv("SKIP_STARTUP_GDD_INDEX", "false")
+    monkeypatch.setattr(gdd_catalog, "_corpus_cache", None)
+    started, release, builds = threading.Event(), threading.Event(), []
+
+    class SlowCorpus(gdd_catalog._Corpus):
+        def __init__(self, sources: dict[str, list[dict[str, object]]]) -> None:
+            builds.append(threading.current_thread())
+            started.set()
+            release.wait(5)
+            super().__init__(sources)
+
+    monkeypatch.setattr(gdd_catalog, "_Corpus", SlowCorpus)
+
+    with TestClient(app) as client:
+        assert started.wait(5)
+        assert client.get("/health").json()["status"] == "healthy"
+        container = app.state.container
+        found: list[int] = []
+        request = threading.Thread(
+            target=lambda: found.append(
+                len(gdd_catalog.GddCatalog(
+                    container.get_context_builder().element_repository, container.get_gdd_system_pages()
+                ).entries)
+            )
+        )
+        request.start()
+        request.join(0.2)
+        assert request.is_alive()
+        release.set()
+        request.join(5)
+
+    assert (found, len(builds)) == ([1], 1)
+
+
+def test_failed_fiche_index_is_said_and_built_on_demand(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    """Échec au démarrage : au journal et dans ``/health`` ; la demande suivante reconstruit."""
+    monkeypatch.setenv("SKIP_STARTUP_GDD_INDEX", "false")
+    monkeypatch.setattr(gdd_catalog, "_corpus_cache", None)
+    corpus = gdd_catalog._Corpus
+
+    def broken(sources: object) -> None:
+        raise MemoryError("index des fiches")
+
+    monkeypatch.setattr(gdd_catalog, "_Corpus", broken)
+
+    with TestClient(app):
+        deadline = time.monotonic() + 5
+        while not app.state.startup_failures and time.monotonic() < deadline:
+            time.sleep(0.02)
+        assert app.state.startup_failures == ["index de recherche des fiches"]
+        assert "MemoryError" in caplog.text
+
+        monkeypatch.setattr(gdd_catalog, "_Corpus", corpus)
+        container = app.state.container
+        catalog = gdd_catalog.GddCatalog(
+            container.get_context_builder().element_repository, container.get_gdd_system_pages()
+        )
+        assert [entry.name for entry in catalog.entries.values()] == ["Avili"]
 
 
 def test_invalid_security_configuration_stops_the_startup(

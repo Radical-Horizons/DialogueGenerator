@@ -3,6 +3,12 @@ import time
 
 _API_MAIN_MODULE_T0 = time.perf_counter()
 
+if __name__ == "__main__":
+    # Avant tout autre import : uvicorn charge lui-même l'application, une seule fois.
+    from api.serve import serve
+
+    serve()
+
 import os
 import logging
 import sys
@@ -27,6 +33,7 @@ from core.errors import AuthorFacingError, INTERNAL_ERROR_MESSAGE
 from api.config.cors_resolution import resolve_production_cors_origins
 from api.middleware.rate_limiter import get_limiter, rate_limit_exception_handler
 from api.app_version import APP_VERSION
+from api.utils.frontend_build import stale_build_warning
 from api.utils.timestamps import utc_now_iso
 from constants import current_environment, is_production_environment
 from services.dialogue_metadata_service import DialogueMetadataUnreadableError
@@ -301,6 +308,8 @@ async def api_exception_handler(request: Request, exc: AuthorFacingError) -> JSO
         Réponse JSON avec format d'erreur standardisé.
     """
     request_id = getattr(request.state, "request_id", "unknown")
+    # Lu par ``LoggingMiddleware``, qui ne voit que le statut de la réponse.
+    request.state.expected_response = isinstance(exc, APIException) and exc.expected
     message, details = exc.detail, exc.details
     if exc.code == "INTERNAL_ERROR" and is_production_environment():
         logger.error("Erreur interne (request_id: %s): %s %s", exc.request_id or request_id, message, details)
@@ -378,6 +387,9 @@ def _health_response(request: Request, *, detailed: bool) -> JSONResponse:
             state.container.unreadable_gdd_files() if state.container is not None else ()
         ),
         startup_failures=state.startup_failures,
+        missing_prompt_sources=(
+            state.container.missing_prompt_sources() if state.container is not None else ()
+        ),
     )
     # Lu par le déploiement, qui redémarre une fois le compte à zéro.
     result["active_operations"] = state.active_requests + sum(
@@ -596,6 +608,8 @@ try:
     if frontend_dist.exists():
         app.mount("/", StaticFiles(directory=str(frontend_dist), html=True), name="static")
         logger.info(f"Frontend statique monté depuis: {frontend_dist} (mode: {current_environment()})")
+        if stale_build := stale_build_warning(frontend_dist, APP_VERSION):
+            logger.warning(stale_build)
     else:
         logger.warning(f"Dossier frontend/dist introuvable: {frontend_dist}")
         logger.info("Le frontend ne sera pas servi. Builder le frontend avec 'npm run deploy:build' pour l'activer.")
@@ -603,67 +617,3 @@ except ImportError:
     logger.warning("StaticFiles non disponible, le frontend ne sera pas servi")
 except Exception as e:
     logger.error(f"Erreur lors du montage du frontend statique: {e}")
-
-
-if __name__ == "__main__":
-    import uvicorn
-    from pathlib import Path
-    
-    # ⚠️ AVERTISSEMENT : Pour le développement, utiliser 'npm run dev' à la racine du projet
-    # Ce script lance uniquement le backend. Pour lancer backend + frontend ensemble, utiliser 'npm run dev'
-    # L'ouverture automatique du navigateur est désactivée
-    # Le script dev.js gère l'ouverture du navigateur pour le frontend
-    
-    # Désactiver le reload automatique si RELOAD=false dans l'environnement
-    # Par défaut, reload=True en développement pour recharger automatiquement
-    enable_reload = os.getenv("RELOAD", "true").lower() not in ("false", "0", "no", "off")
-    
-    # Configuration du reload pour éviter les redémarrages trop fréquents
-    reload_config: dict[str, Any] = {}
-    if enable_reload:
-        # Limiter la surveillance aux dossiers pertinents (évite les redémarrages
-        # lors de modifications dans frontend/, tests/, docs/, etc.)
-        project_root = Path(__file__).parent.parent
-        reload_dirs = [
-            # Inclure la racine pour capter les modules "top-level" (ex: prompt_engine.py)
-            # tout en excluant explicitement les dossiers bruyants ci-dessous.
-            str(project_root),
-            str(project_root / "api"),
-            str(project_root / "services"),
-            str(project_root / "core"),
-            str(project_root / "domain"),
-        ]
-        # Vérifier que les dossiers existent
-        reload_dirs = [d for d in reload_dirs if Path(d).exists()]
-        
-        reload_config = {
-            "reload": True,
-            "reload_dirs": reload_dirs,
-            # Garder un reload rapide mais éviter les redémarrages liés aux assets non-Python.
-            # Uvicorn (watchfiles) gère les patterns glob ici.
-            "reload_includes": ["*.py"],
-            "reload_excludes": [
-                "frontend/*",
-                "node_modules/*",
-                "tests/*",
-                "docs/*",
-                "Assets/*",
-                "data/*",
-                "*.log",
-                "*.txt",
-                "*.json",
-                "*.yarn",
-            ],
-            "reload_delay": 1.0,  # Délai de 1 seconde pour éviter les redémarrages trop fréquents
-        }
-    else:
-        reload_config = {"reload": False}
-    
-    uvicorn.run(
-        "api.main:app",
-        host="0.0.0.0",
-        port=int(os.getenv("API_PORT", "4242")),
-        log_level="info",
-        **reload_config
-    )
-

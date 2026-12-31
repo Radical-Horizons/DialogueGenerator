@@ -35,6 +35,7 @@ import {
   redesignText,
 } from '../../theme/redesignTokens'
 import { BudgetSettings } from './BudgetSettings'
+import { ServerProblemsAlert } from './ServerProblemsAlert'
 import { SettingsBlock } from './SettingsBlock'
 import { SceneGenerationSettings } from './SceneGenerationSettings'
 import { settingsOutlineButton } from './settingsStyles'
@@ -57,6 +58,7 @@ export function SettingsModelsSection({
 }) {
   return (
     <>
+      <ServerProblemsAlert />
       <SettingsBlock
         id="model"
         title="MODÈLE PAR DÉFAUT"

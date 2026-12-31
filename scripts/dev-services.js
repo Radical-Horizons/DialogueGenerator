@@ -15,6 +15,7 @@ const execAsync = promisify(exec);
 const getPythonPath = require('./getPythonPath');
 const devStartupTiming = require('./dev-startup-timing');
 const portGuard = require('./dev-port-guard');
+const UVICORN_ARGS = require('../api/uvicorn_args.json');
 
 // Chemins
 const LOCK_FILE = path.join(__dirname, '..', '.dev', '.dev.lock');
@@ -438,6 +439,16 @@ function readLock() {
 // Gestion des services
 // ============================================================================
 
+/** Arguments d'uvicorn, les mêmes que ceux de `python -m api.main` (`api/serve.py`). */
+function uvicornArgs(port, reload) {
+  const args = [...UVICORN_ARGS.serve, `--port=${port}`];
+  if (!reload) return args;
+  const excluded = UVICORN_ARGS.reload_excluded_dirs
+    .map((name) => path.join(PROJECT_ROOT, name))
+    .filter((dir) => fs.existsSync(dir));
+  return [...args, ...UVICORN_ARGS.reload, ...excluded.map((dir) => `--reload-exclude=${dir}`)];
+}
+
 async function startBackend(port = 4243) {
   // Vérifier si déjà vivant
   const lock = readLock();
@@ -466,13 +477,13 @@ async function startBackend(port = 4243) {
   const consoleLevel = process.env.LOG_CONSOLE_LEVEL || defaultConsoleLevel;
   const fileLevel = process.env.LOG_FILE_LEVEL || defaultFileLevel;
 
+  // Respecter RELOAD=false depuis l'environnement (mesure perf / prod locale)
+  const reload = !['false', '0', 'no', 'off'].includes((process.env.RELOAD ?? 'true').toLowerCase());
+
   const spawnOptions = {
     cwd: PROJECT_ROOT,
     stdio: 'inherit',
-    shell: true,
     env: Object.assign({}, process.env, {
-      // Respecter RELOAD=false depuis l'environnement (mesure perf / prod locale)
-      RELOAD: process.env.RELOAD ?? 'true',
       API_PORT: port.toString(),
       // Forcer un niveau console lisible par défaut (override d'un LOG_LEVEL=DEBUG global)
       LOG_CONSOLE_LEVEL: consoleLevel,
@@ -487,7 +498,8 @@ async function startBackend(port = 4243) {
   // Obtenir le chemin Python du venv
   const pythonPath = getPythonPath(PROJECT_ROOT);
   
-  backendProcess = spawn(pythonPath, ['-m', 'api.main'], spawnOptions);
+  // uvicorn en direct : par `api.main`, l'application se chargeait trois fois.
+  backendProcess = spawn(pythonPath, ['-m', 'uvicorn', ...uvicornArgs(port, reload)], spawnOptions);
   devStartupTiming.mark('backend_process_spawned');
 
   // Mettre à jour le lock
@@ -718,7 +730,7 @@ module.exports = {
   updateLock,
   readLock,
   killPort,
-  killProcessTree,
+  uvicornArgs,
   startBackend,
   startFrontend,
   stopBackend,

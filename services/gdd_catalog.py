@@ -16,6 +16,7 @@ from typing import Any, Collection, Dict, Iterable, List, Mapping, Optional, Seq
 
 from services.element_repository import ElementCategory, ElementRepository
 from services.gdd_fiches_service import clean_notion_markup, normalize_id
+from utils.shared_processor import in_short_bursts
 from utils.text_folding import comparable_name
 from services.gdd_loader import GDDLoader
 from services.gdd_notion_sync_utils import normalize_notion_id
@@ -176,7 +177,7 @@ class _Corpus:
         names = {normalize_id(k): v for k, v in build_notion_page_id_index(records).items()}
         found: Dict[str, GddEntry] = {}
         for entry_type, items in sources.items():
-            for record in items:
+            for record in in_short_bursts(items):
                 name = _entry_name(entry_type, record) if isinstance(record, dict) else ""
                 if name:
                     entry = _build_entry(entry_type, name, record, names)
@@ -185,7 +186,7 @@ class _Corpus:
         ranked = sorted(found.values(), key=lambda e: (order[e.type], comparable_name(e.name), e.id))
         self.entries: Dict[str, GddEntry] = {entry.id: entry for entry in ranked}
         self.name_counts = Counter((e.type, e.name) for e in ranked)
-        self.index = Bm25Index((e.id, e.name, self._indexed_text(e)) for e in ranked)
+        self.index = Bm25Index((e.id, e.name, self._indexed_text(e)) for e in in_short_bursts(ranked))
 
     def _indexed_text(self, entry: GddEntry) -> str:
         """Texte cherché d'une fiche : champs et noms des fiches liées."""

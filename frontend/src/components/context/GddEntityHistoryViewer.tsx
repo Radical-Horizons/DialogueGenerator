@@ -7,6 +7,7 @@ import type { GddEntityHistoryResponse, GddEntityHistoryEvent } from '../../api/
 import { theme } from '../../theme'
 import { remSize } from '../../theme/uiTypography'
 import { getErrorMessage } from '../../types/errors'
+import { formatArchiveLabel } from '../generation/gddNotionSyncStyles'
 
 export interface GddEntityHistoryViewerProps {
   categoryStem: string
@@ -101,7 +102,7 @@ export function GddEntityHistoryViewer({
                             width: '100%',
                           }}
                         >
-                          <strong>{ev.at}</strong> — {ev.source}: {ev.summary}
+                          <strong>{formatArchiveLabel(ev.at)}</strong> — {ev.source}: {ev.summary}
                         </button>
                       </li>
                     ))}

@@ -18,7 +18,7 @@ from typing import Any, Dict, List, Literal, Mapping, Optional, Tuple
 
 ExportScope = Literal["disk", "sync"]
 
-from services.gdd_notion_sync_mirror import GDD_RESERVED_TOP_LEVEL
+from services.gdd_paths import GDD_RESERVED_TOP_LEVEL
 from services.gdd_notion_sync_utils import category_file_matches_included, category_stem_to_list_category_key
 from services.gdd_paths import resolve_gdd_categories_path
 from services.gdd_relation_resolver import (

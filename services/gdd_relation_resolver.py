@@ -7,6 +7,7 @@ from pathlib import Path
 from typing import Any, Dict, Iterable, List, Mapping, Optional, Set
 
 from services.gdd_notion_sync_utils import normalize_notion_id
+from services.gdd_paths import gdd_json_files
 
 _RELATION_SPLIT_RE = re.compile(r"[,;]+")
 
@@ -145,7 +146,9 @@ def resolve_relation_value_to_name(
     )
 
 
-def build_global_relation_index(gdd_root: Path) -> Dict[str, str]:
+def build_global_relation_index(
+    gdd_root: Path, unreadable: Optional[List[Path]] = None
+) -> Dict[str, str]:
     """UUID normalisé → ``Nom`` en scannant tous les shards et monolithes de GDD_categories.
 
     Parcourt récursivement ``gdd_root/*.json`` (dossiers shards inclus) en ignorant
@@ -154,22 +157,18 @@ def build_global_relation_index(gdd_root: Path) -> Dict[str, str]:
 
     Args:
         gdd_root: Répertoire ``GDD_categories`` (ou équivalent de test).
+        unreadable: Reçoit les fichiers illisibles, dont les fiches manquent à l'index.
 
     Returns:
         Dictionnaire ``{uuid_normalisé: Nom}``.
     """
-    from services.gdd_notion_sync_mirror import GDD_RESERVED_TOP_LEVEL
-
     index: Dict[str, str] = {}
-    resolved_root = Path(gdd_root).resolve()
-
-    for json_path in sorted(resolved_root.rglob("*.json")):
-        rel_parts = json_path.relative_to(resolved_root).parts
-        if any(p in GDD_RESERVED_TOP_LEVEL for p in rel_parts):
-            continue
+    for json_path in gdd_json_files(gdd_root):
         try:
             raw = json.loads(json_path.read_text(encoding="utf-8"))
-        except (OSError, json.JSONDecodeError, ValueError):
+        except (OSError, ValueError):
+            if unreadable is not None:
+                unreadable.append(json_path)
             continue
 
         records: List[Any] = raw if isinstance(raw, list) else [raw]

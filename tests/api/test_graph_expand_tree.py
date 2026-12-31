@@ -26,7 +26,7 @@ from services.llm_pricing_service import LLMPricingService
 def mock_config_service() -> MagicMock:
     """Mock ConfigurationService avec chemin Unity."""
     mock_service = MagicMock(spec=ConfigurationService)
-    mock_service.get_llm_config.return_value = {}
+    mock_service.get_llm_config.return_value = {"system_prompt_template": "système"}
     mock_service.get_available_llm_models.return_value = []
     mock_service.get_llm_fallback_chain.return_value = []
     mock_service.get_unity_dialogues_path.return_value = "data/test_dialogues"

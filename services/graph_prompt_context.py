@@ -150,6 +150,10 @@ class GraphPromptContextFactory:
 
         Sans lui, elles retombaient sur le gabarit générique de ``llm_config.json``, que garde
         l'ouverture sans surcharge.
+
+        Raises:
+            SystemPromptMissingError: Prompt vide ou illisible ; l'estimation, qui précède tout
+                appel, le lit déjà et refuse donc la génération.
         """
         return self._prompt_engine.system_prompt_template
 

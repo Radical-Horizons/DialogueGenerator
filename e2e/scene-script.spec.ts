@@ -110,7 +110,7 @@ test.describe('Vue Script (story 20.6)', () => {
       .toBe(true)
 
     // Un CTRL+Z la retire.
-    await page.locator('body').click({ position: { x: 5, y: 300 } })
+    await page.getByTestId('script-crumb').click()
     await page.keyboard.press('Control+Z')
     await expect(page.getByRole('article', { name: 'Réplique Sans titre de Forgeron' })).toHaveCount(0)
     await expect(page.getByRole('region', { name: 'Suite à écrire' })).toBeVisible()
@@ -445,7 +445,7 @@ test.describe('Vue Script (story 20.6)', () => {
       })
       .toMatch(/^manual-/)
 
-    await page.locator('body').click({ position: { x: 5, y: 300 } })
+    await page.getByTestId('script-crumb').click()
     await page.keyboard.press('Alt+2')
     await expect(page).toHaveURL(/vue=graphe/)
     const pane = page.locator('.react-flow')

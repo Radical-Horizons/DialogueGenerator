@@ -32,7 +32,6 @@ import { sameSetOr } from '../../utils/reuseUnchanged'
 import { GUTTER_EDGE_TYPE } from '../../utils/textCardGraph'
 import { CARD_KEYS_HELP_ID, textCardsDirection } from '../../utils/textCardLayout'
 import { isUnreachedFrameId, UNREACHED_FRAME_NODE_TYPE } from '../../utils/unreachedGroups'
-import { ZOOM_TIER_LABELS } from '../../utils/zoomTiers'
 import { useScenePhone } from '../../hooks/useSceneBinderLayout'
 import { DetachWarning } from '../scene/slot/DetachWarning'
 import { CanvasViewFraming } from './CanvasViewFraming'
@@ -108,7 +107,6 @@ export const GraphCanvas = memo(function GraphCanvas({ hidden = false }: GraphCa
   const canvasReadOnly = isGuest || phone
   const canWrite = !sceneReadOnly && !phone
   const zoomTierHandlers = useZoomTierMoveHandlers()
-  const zoomTier = useGraphViewStore((s) => s.zoomTier)
   // Nœuds du document, pas ceux du canvas : répliques comptées sur la carte, jamais atteintes.
   const documentNodes = useGraphStore((s) => (s.document as { nodes?: unknown } | null)?.nodes)
   const documentReplyCount = Array.isArray(documentNodes) ? documentNodes.length : 0
@@ -138,7 +136,6 @@ export const GraphCanvas = memo(function GraphCanvas({ hidden = false }: GraphCa
   )
 
   const reactFlowInstanceRef = useRef<ReactFlowInstance | null>(null)
-  const [viewport, setViewport] = useState<Viewport>(DEFAULT_VIEWPORT)
   const ref = useRef<HTMLDivElement>(null)
   const [isNarrowCanvas, setIsNarrowCanvas] = useState(false)
 
@@ -225,11 +222,6 @@ export const GraphCanvas = memo(function GraphCanvas({ hidden = false }: GraphCa
 
   const cardKeyboard = useCardKeyboard(canWrite)
 
-  const onMove = (event: unknown, newViewport: Viewport) => {
-    setViewport(newViewport)
-    zoomTierHandlers.onGestureMove(event)
-  }
-
   return (
     <div
       ref={ref}
@@ -254,7 +246,7 @@ export const GraphCanvas = memo(function GraphCanvas({ hidden = false }: GraphCa
         // minZoom, maxZoom et panActivationKeyCode proviennent de ce spread.
         {...GRAPH_VIEWPORT_INTERACTION_OPTIONS}
         onlyRenderVisibleElements={true}
-        onMove={onMove}
+        onMove={zoomTierHandlers.onGestureMove}
         onMoveEnd={zoomTierHandlers.onGestureEnd}
         onMoveStart={() => {
           longPress.cancelForViewportInteraction()
@@ -306,8 +298,6 @@ export const GraphCanvas = memo(function GraphCanvas({ hidden = false }: GraphCa
       >
         <Background color={redesignHairline.grid} gap={22} size={1} />
         <SceneCanvasChrome
-          zoom={viewport.zoom}
-          tierLabel={ZOOM_TIER_LABELS[zoomTier]}
           narrow={isNarrowCanvas}
           replyCount={documentReplyCount}
           onZoomOut={() => reactFlowInstanceRef.current?.zoomOut()}

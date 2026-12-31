@@ -9,8 +9,40 @@ from utils.xml_utils import (
     extract_text_from_element
 )
 from constants import ModelNames
+from core.errors import AuthorFacingError
 
 logger = logging.getLogger(__name__)
+
+
+class SystemPromptMissingError(AuthorFacingError):
+    """Aucun prompt système à envoyer : la génération serait facturée sans ses consignes."""
+
+    def __init__(self) -> None:
+        """Le fichier en cause est au journal ; l'auteur, lui, peut écrire son propre prompt."""
+        super().__init__(
+            "Prompt système vide ou illisible : rien n'a été envoyé au modèle. En écrire un dans "
+            "Réglages › Modèles et budget, ou prévenir l'administrateur.",
+            status_code=503,
+            code="SYSTEM_PROMPT_MISSING",
+        )
+
+
+def require_system_prompt(text: Optional[str]) -> str:
+    """Rend le prompt système, ou refuse la génération avant tout appel payé.
+
+    Args:
+        text: Prompt système résolu pour la demande.
+
+    Returns:
+        Le même texte.
+
+    Raises:
+        SystemPromptMissingError: Texte absent ou blanc.
+    """
+    if not text or not text.strip():
+        raise SystemPromptMissingError()
+    return text
+
 
 @dataclass
 class PromptInput:
@@ -97,7 +129,7 @@ class PromptEngine:
 
         Args:
             system_prompt_template (Optional[str]): Un template de system prompt personnalisé.
-                                                    Si None, un prompt par défaut sera chargé depuis la configuration.
+                                                    Si None, celui de la configuration, lu au premier besoin.
             context_builder (Optional[ContextBuilder]): Instance de ContextBuilder à utiliser.
                                                        Si None, une instance sera créée quand nécessaire.
             vocab_service (Optional[VocabularyService]): Instance de VocabularyService à utiliser.
@@ -106,9 +138,7 @@ class PromptEngine:
                                                               Si None, le prompt n'a pas de guides.
             prompt_builder (Optional[PromptBuilder]): Constructeur du XML ; None = créé avec les services ci-dessus.
         """
-        self.system_prompt_template: str = (
-            self._load_default_system_prompt() if system_prompt_template is None else system_prompt_template
-        )
+        self._system_prompt_template: Optional[str] = system_prompt_template
         
         # Stocker le ContextBuilder pour réutilisation (évite les instanciations redondantes)
         self._context_builder: Optional[Any] = context_builder
@@ -123,24 +153,22 @@ class PromptEngine:
             )
         self._prompt_builder: Any = prompt_builder
 
-    def _load_default_system_prompt(self) -> str:
+    @property
+    def system_prompt_template(self) -> str:
+        """Prompt système des générations.
+
+        Un échec n'est pas gardé : le fichier réparé sert à la génération suivante, sans redémarrer.
+
+        Raises:
+            SystemPromptMissingError: Prompt de la configuration vide ou illisible.
         """
-        Charge le system prompt par défaut depuis la configuration.
-        
-        Returns:
-            str: Le system prompt par défaut.
-        """
-        try:
+        if self._system_prompt_template is None:
             from services.configuration_service import ConfigurationService
-            config_service = ConfigurationService()
-            prompt = config_service.get_default_system_prompt()
-            if prompt:
-                return prompt
-        except Exception as e:
-            logger.warning(f"Impossible de charger le system prompt depuis la configuration: {e}")
-        
-        # Fallback: prompt minimal si le chargement échoue
-        return "Tu es un dialoguiste expert en jeux de rôle narratifs."
+
+            self._system_prompt_template = require_system_prompt(
+                ConfigurationService().get_default_system_prompt()
+            )
+        return self._system_prompt_template
 
     def _count_tokens(self, text: str, model_name: str = ModelNames.STANDARD) -> int:
         """Compte les tokens du prompt final (aligné sur ``TokenEstimationService`` / ``ContextTruncator``)."""

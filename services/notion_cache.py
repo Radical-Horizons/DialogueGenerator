@@ -5,6 +5,8 @@ import logging
 from typing import Any, Optional
 from pathlib import Path
 
+from services.atomic_io import write_text_atomic
+
 logger = logging.getLogger(__name__)
 
 # Chemin par défaut pour le cache Notion
@@ -50,7 +52,7 @@ class NotionCache:
                 data = json.load(f)
             logger.debug(f"Cache {key} chargé depuis {cache_file}")
             return data
-        except (json.JSONDecodeError, IOError) as e:
+        except (ValueError, OSError) as e:
             logger.warning(f"Erreur lors du chargement du cache {key}: {e}")
             return None
     
@@ -60,16 +62,14 @@ class NotionCache:
         Args:
             key: Clé de cache ("vocabulary", "dialogue_guide", "narrative_guide").
             data: Les données à mettre en cache.
+
+        Raises:
+            OSError: Écriture impossible ; l'ancien contenu est intact.
         """
         cache_file = self.cache_dir / f"{key}.json"
         
-        try:
-            with open(cache_file, 'w', encoding='utf-8') as f:
-                json.dump(data, f, indent=2, ensure_ascii=False)
-            
-            logger.info(f"Cache {key} sauvegardé dans {cache_file}")
-        except IOError as e:
-            logger.error(f"Erreur lors de la sauvegarde du cache {key}: {e}")
+        write_text_atomic(cache_file, json.dumps(data, indent=2, ensure_ascii=False))
+        logger.info(f"Cache {key} sauvegardé dans {cache_file}")
 
 
 # Instance globale du cache Notion

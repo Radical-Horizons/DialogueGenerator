@@ -154,7 +154,7 @@ def graph_client(
     dialogue_dir.mkdir()
     layout_dir.mkdir()
     config = MagicMock(spec=ConfigurationService)
-    config.get_llm_config.return_value = {}
+    config.get_llm_config.return_value = {"system_prompt_template": "système"}
     config.get_available_llm_models.return_value = []
     config.get_llm_fallback_chain.return_value = []
     config.get_unity_dialogues_path.return_value = dialogue_dir

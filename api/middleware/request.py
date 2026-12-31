@@ -122,7 +122,7 @@ class LoggingMiddleware(BaseHTTPMiddleware):
             # Choisir le niveau selon statut / lenteur
             if status_code >= 500:
                 log_fn = request_logger.error
-            elif status_code >= 400:
+            elif status_code >= 400 and not getattr(request.state, "expected_response", False):
                 log_fn = request_logger.warning
             elif duration_ms >= slow_ms:
                 log_fn = request_logger.info

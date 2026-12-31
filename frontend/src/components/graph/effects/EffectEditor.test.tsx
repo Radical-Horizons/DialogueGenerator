@@ -6,7 +6,10 @@ import { FormProvider, useForm } from 'react-hook-form'
 import * as flagsAPI from '../../../api/flags'
 import * as contextAPI from '../../../api/context'
 import { flagCatalogResource } from '../../../hooks/useFlagCatalog'
+import { useSceneCatalogStore } from '../../../store/sceneCatalogStore'
+import { networkFailure } from '../../../testFixtures/apiErrors'
 import type { DialogueNodeData } from '../../../types/dialogueNode'
+import { AnchoredMechanicsPopover } from '../../scene/mechanics/AnchoredMechanicsPopover'
 import { EffectEditor } from './EffectEditor'
 
 vi.mock('../../../api/flags', () => ({
@@ -35,6 +38,8 @@ function Wrap({ choiceEffects }: { choiceEffects?: DialogueNodeData['choices'] }
 describe('EffectEditor', () => {
   beforeEach(() => {
     flagCatalogResource.reset()
+    useSceneCatalogStore.setState({ communities: [], loadedRevision: null, failures: {} })
+    vi.mocked(contextAPI.listCommunities).mockClear()
     vi.mocked(contextAPI.listCommunities).mockResolvedValue({
       communities: [{ name: 'Guilde des Cartographes', data: {} }],
       total: 1,
@@ -95,6 +100,65 @@ describe('EffectEditor', () => {
     expect(screen.getByLabelText('Axe réputation effet')).toHaveValue('Prestige')
     expect(screen.getByLabelText('Communauté réputation effet')).toHaveDisplayValue('— communauté —')
     expect(await screen.findByRole('option', { name: 'Guilde des Cartographes' })).toBeInTheDocument()
+  })
+
+  it('communautés non lues : la communauté écrite reste lisible, l’échec se réessaie', async () => {
+    const user = userEvent.setup()
+    vi.mocked(flagsAPI.listFlags).mockResolvedValue({ flags: [], total: 0 })
+    vi.mocked(contextAPI.listCommunities).mockRejectedValueOnce(networkFailure())
+    render(
+      <Wrap
+        choiceEffects={[
+          {
+            text: 'Go',
+            choiceId: 'c1',
+            choiceEffects: [{ kind: 'reputation_delta', axisId: 'Prestige', factionId: 'Kurgarru', delta: 1 }],
+          },
+        ]}
+      />,
+    )
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Fiches du GDD non chargées (communautés) : serveur injoignable.',
+    )
+    expect(screen.getByLabelText('Communauté réputation effet')).toHaveDisplayValue('Kurgarru')
+    await user.click(screen.getByRole('button', { name: 'Réessayer' }))
+    expect(await screen.findByRole('option', { name: 'Guilde des Cartographes' })).toBeInTheDocument()
+    expect(screen.queryByRole('alert')).toBeNull()
+  })
+
+  it('« Réessayer » réussi : le bouton disparaît, le focus reste dans le popover', async () => {
+    const user = userEvent.setup()
+    vi.mocked(flagsAPI.listFlags).mockResolvedValue({ flags: [], total: 0 })
+    vi.mocked(contextAPI.listCommunities).mockRejectedValueOnce(networkFailure())
+    const anchor = document.body.appendChild(document.createElement('button'))
+    render(
+      <AnchoredMechanicsPopover
+        label="Mécaniques de la réponse"
+        testId="popover"
+        title="Mécaniques"
+        footer=""
+        footerTestId="footer"
+        getAnchorElement={() => anchor}
+        isInsideOwner={() => false}
+        onClose={() => {}}
+      >
+        <Wrap
+          choiceEffects={[
+            {
+              text: 'Go',
+              choiceId: 'c1',
+              choiceEffects: [{ kind: 'reputation_delta', axisId: 'Prestige', factionId: 'Kurgarru', delta: 1 }],
+            },
+          ]}
+        />
+      </AnchoredMechanicsPopover>,
+    )
+
+    await user.click(await screen.findByRole('button', { name: 'Réessayer' }))
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Réessayer' })).toBeNull())
+    await waitFor(() => expect(screen.getByRole('dialog')).toHaveFocus())
+    anchor.remove()
   })
 
   it('ne propose que les flags de la nature de l’effet et n’écrit qu’un flag connu', async () => {

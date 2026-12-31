@@ -21,7 +21,8 @@ class APIException(HTTPException, AuthorFacingError):
         code: str,
         message: str,
         details: Optional[Dict[str, Any]] = None,
-        request_id: Optional[str] = None
+        request_id: Optional[str] = None,
+        expected: bool = False,
     ):
         """Initialise une exception API.
         
@@ -31,8 +32,11 @@ class APIException(HTTPException, AuthorFacingError):
             message: Message d'erreur lisible par l'utilisateur.
             details: Détails supplémentaires de l'erreur.
             request_id: ID de la requête pour le traçage.
+            expected: Réponse ordinaire, que l'interface prévoit : ni l'exception ni la requête
+                ne laissent d'avertissement au journal.
         """
         self.code = code
+        self.expected = expected
         self.details = details or {}
         self.request_id = request_id
         
@@ -40,6 +44,8 @@ class APIException(HTTPException, AuthorFacingError):
         log_msg = f"APIException [{code}]: {message} (request_id: {request_id})"
         if status_code >= 500:
             logger.error(log_msg)
+        elif expected:
+            logger.debug(log_msg)
         elif status_code >= 400:
             logger.warning(log_msg)
         else:
@@ -132,7 +138,8 @@ class NotFoundException(APIException):
         self,
         resource_type: str = "Ressource",
         resource_id: Optional[str] = None,
-        request_id: Optional[str] = None
+        request_id: Optional[str] = None,
+        expected: bool = False,
     ):
         """Initialise une exception de ressource non trouvée.
         
@@ -140,16 +147,18 @@ class NotFoundException(APIException):
             resource_type: Type de ressource, nommé comme l'interface le nomme ("Scène", "Lieu").
             resource_id: ID de la ressource non trouvée, gardé au journal : il ne dit rien à l'auteur.
             request_id: ID de la requête.
+            expected: Absence ordinaire (voir ``APIException``).
         """
         message = f"{resource_type} introuvable."
-        if resource_id:
+        if resource_id and not expected:
             logger.warning("%s introuvable : %s (request_id: %s)", resource_type, resource_id, request_id)
         
         super().__init__(
             status_code=status.HTTP_404_NOT_FOUND,
             code="NOT_FOUND",
             message=message,
-            request_id=request_id
+            request_id=request_id,
+            expected=expected,
         )
 
 

@@ -635,20 +635,24 @@ class TestGetLayout:
         assert data["revision"] == 2
 
     def test_get_layout_document_absent_404(
-        self, client, mock_config_service, tmp_path
+        self, client, mock_config_service, tmp_path, caplog
     ):
-        """GET layout pour document inexistant → 404."""
+        """GET layout pour document inexistant → 404, signalé au journal."""
         tmp_path.mkdir(parents=True, exist_ok=True)
         mock_config_service.get_unity_dialogues_path.return_value = tmp_path
 
         response = client.get("/api/v1/documents/nonexistent-id/layout")
 
         assert response.status_code == 404
+        assert any(record.levelname == "WARNING" for record in caplog.records)
 
     def test_get_layout_layout_absent_404(
-        self, client, mock_config_service, tmp_path
+        self, client, mock_config_service, tmp_path, caplog
     ):
-        """GET layout pour document existant mais layout inexistant → 404."""
+        """GET layout pour document existant mais layout inexistant → 404, sans avertissement.
+
+        Régression : trois avertissements par ouverture d'une scène jamais disposée.
+        """
         doc_id = "doc-no-layout"
         doc = _canonical_doc()
         (tmp_path / f"{doc_id}.json").write_text(json.dumps(doc), encoding="utf-8")
@@ -660,6 +664,8 @@ class TestGetLayout:
         response = client.get(f"/api/v1/documents/{doc_id}/layout")
 
         assert response.status_code == 404
+        assert response.json()["error"]["message"] == "Disposition de la scène introuvable."
+        assert [record.message for record in caplog.records if record.levelname == "WARNING"] == []
 
     def test_get_layout_no_meta_defaults_revision_one(
         self, client, mock_config_service, tmp_path

@@ -4,6 +4,7 @@ import { useGraphStore } from '../../store/graphStore'
 import { redesignSpacing } from '../../theme/redesignTokens'
 import { withPlaceTint } from '../../utils/sceneAmbiance'
 import type { SceneSheet, findSpeakerIssues } from '../../utils/sceneSheet'
+import { CatalogFailureNotice } from '../shared/CatalogFailureNotice'
 import { PlaceTintPicker } from './PlaceTintPicker'
 import { SceneBriefField } from './SceneBriefField'
 import { SceneContextLine } from './SceneContextLine'
@@ -47,6 +48,8 @@ export function SceneSheetFields({
       <SceneTitleField title={title} readOnly={readOnly} />
 
       <SceneSheetDistribution sheet={sheet} readOnly={readOnly} imageButtons={imageButtons} />
+
+      <CatalogFailureNotice />
 
       {tintPicker && sheet.place?.name.trim() ? (
         <PlaceTintPicker

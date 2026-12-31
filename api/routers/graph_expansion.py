@@ -40,7 +40,11 @@ from api.schemas.graph import (
 )
 from api.schemas.unity_export import SchemaValidationIssueDetail
 from api.utils.document_paths import resolve_document_base
-from api.utils.graph_estimation import REPRESENTATIVE_PARENT, representative_prompt_for_estimate
+from api.utils.graph_estimation import (
+    REPRESENTATIVE_PARENT,
+    opening_system_prompt,
+    representative_prompt_for_estimate,
+)
 from constants import PlayableCharacters
 from core.context.context_builder import ContextBuilder
 from core.errors import AuthorFacingError
@@ -99,6 +103,7 @@ def _estimate_tree_cost_usd(
     représentatif est construit comme celui de ``generate-node``.
     """
     model_id = request_data.llm_model_identifier
+    opening_system_prompt(request_data.system_prompt_override, config_service)
     representative_prompt = representative_prompt_for_estimate(
         REPRESENTATIVE_PARENT,
         request_data.user_instructions,

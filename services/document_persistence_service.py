@@ -37,6 +37,7 @@ from services.scene_files import (
     SCENE_KEY,
     DialogueNotFoundError,
     DialogueRevisionConflictError,
+    LayoutNotSavedError,
     capture,
     create_file,
     edit_journal_paths,
@@ -436,7 +437,7 @@ class DocumentPersistenceService:
                 return PersistedLayout(layout=read_sample_scene().layout, revision=1)
             path, meta_path = layout_paths(layout_base_dir, document_id)
             if not path.exists():
-                raise DialogueNotFoundError(document_id)
+                raise LayoutNotSavedError(document_id)
             layout = json.loads(path.read_text(encoding="utf-8"))
             if not isinstance(layout, dict):
                 raise ValueError("Le layout persisté doit être un objet")

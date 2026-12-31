@@ -64,6 +64,8 @@ def server(tmp_path: Path) -> Iterator[tuple[subprocess.Popen[str], str, Path]]:
     for name in CODE_FILES:
         shutil.copy2(ROOT / name, app / name)
     (app / "data" / "GDD_categories").mkdir(parents=True)
+    # Catalogues versionnés : sans eux, ``/health`` répond « degraded ».
+    shutil.copytree(ROOT / "data" / "UnityData", app / "data" / "UnityData")
     (app / "data" / "Vision.json").write_text("{}", encoding="utf-8")
 
     with socket.socket() as probe:

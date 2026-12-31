@@ -2,6 +2,7 @@
 description: GDD Notion sync — régénérer settings depuis l’API quand le flux ou le script change
 paths:
   - "services/gdd_notion_*.py"
+  - "services/gdd_entity_history.py"
   - "data/gdd_notion_sync/settings.json"
   - "scripts/build_gdd_notion_settings_from_notion.py"
   - "services/layered_config.py"
@@ -27,6 +28,7 @@ paths:
 - **API historique** : `GET .../archives?limit=N` liste les snapshots valides ; `POST .../archives/{id}/restore` rétablit un snapshot (option `backup_current` pour archiver l’état actuel avant).
 - **Après restauration** : le manifeste Notion (`data/.gdd_snapshot/manifest.json`) est réinitialisé pour éviter un décalage avec le disque.
 - **Fiches changées hors synchro** (déploiement, changement de branche) : le manifeste garde par `category_file` une empreinte du contenu écrit (`content_digest`, JSON analysé, donc sans effet des fins de ligne) ; à la synchro incrémentale suivante, une base dont le disque diffère est relue en entier, elle seule. Manifeste sans empreinte : rien n'est invalidé, une sync complète les pose toutes.
+- **Historique d'une fiche** (`services/gdd_entity_history.py`) : une version ne s'ajoute que si le contenu a changé ; la lecture ignore les copies identiques des fichiers d'avant le 2026-12-31. Un fichier abîmé est gardé à côté (`…_abime.json`), jamais écrasé.
 - **« SYNCHRONISÉE LE » de l'écran Fiches** : `data/GDD_categories/.dates_synchro` (`gdd_notion_sync_dates.py`), posée par la synchro, jamais par la date du fichier qu'un `git pull` réécrit. Une ligne par base promue par une sync complète, une par fiche écrite sinon. Versionné avec les fiches, puisque la production les reçoit par git ; sans extension `.json`, sinon les lecteurs du dossier le prendraient pour une base. Toute nouvelle écriture de fiche dans le live appelle `record_synced`. Restaurer une archive sans ce fichier (d'avant le 2026-12-26) garde les dates du live, ramenées à celle de l'archive (`dates_as_of`).
 
 ## Filtre de bases (périmètre du run)

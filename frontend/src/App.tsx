@@ -1,6 +1,6 @@
 import { Suspense, useEffect, useState, type ReactNode } from 'react'
 import { BrowserRouter, Routes, Route, Navigate, useLocation, useParams } from 'react-router-dom'
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { QueryClientProvider } from '@tanstack/react-query'
 import { MainLayout } from './components/layout/MainLayout'
 import { AccountRequiredPage } from './components/auth/AccountRequiredPage'
 import { LoginForm } from './components/auth/LoginForm'
@@ -25,6 +25,7 @@ import { NewVersionBanner } from './components/shared/NewVersionBanner'
 import { NewSceneShortcut } from './components/scene/shell/NewSceneShortcut'
 import { lazyPage } from './utils/lazyWithReload'
 import { initLogging } from './utils/logging'
+import { createQueryClient } from './utils/queryClient'
 import { theme } from './theme'
 import './App.css'
 
@@ -235,7 +236,7 @@ function PageLoading() {
   )
 }
 
-const queryClient = new QueryClient()
+const queryClient = createQueryClient()
 
 /**
  * Ce qu'un lecteur a lu ne vaut pas pour le suivant, invité compris : les listes en cache, l'index des images,

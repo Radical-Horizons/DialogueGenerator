@@ -7,7 +7,7 @@ import functools
 import logging
 import threading
 from pathlib import Path
-from typing import Callable, Dict, List, Optional, TYPE_CHECKING, TypeVar
+from typing import Callable, Dict, List, Optional, Sized, TYPE_CHECKING, TypeVar
 
 if TYPE_CHECKING:
     from services.dialogue_tree_expansion_service import DialogueTreeExpansionService
@@ -566,22 +566,45 @@ class ServiceContainer:
         """Fichiers GDD illisibles au dernier chargement ; vide tant que rien n'est chargé."""
         return self._context_builder.unreadable_gdd_files if self._context_builder is not None else []
 
+    def missing_prompt_sources(self) -> List[str]:
+        """Sources du prompt absentes, vides ou illisibles, sous leur nom dans ``/health``."""
+        reads: Dict[str, Callable[[], Sized]] = {
+            "system_prompt": self.get_config_service().get_default_system_prompt,
+            "skill_catalog": self.get_skill_catalog_service().load_skills,
+            "trait_catalog": self.get_trait_catalog_service().get_trait_labels,
+            "flag_catalog": self.get_flag_catalog().unity_definitions,
+        }
+        missing: List[str] = []
+        for name, read in reads.items():
+            try:
+                if not len(read()):
+                    missing.append(name)
+            except (OSError, ValueError) as error:
+                logger.error("Source du prompt illisible, %s : %s", name, error)
+                missing.append(name)
+        return missing
+
     @_created_once
     def get_global_relation_index(self) -> Dict[str, str]:
         """Construit et met en cache l'index cross-catégorie UUID → Nom.
 
-        Scanne ``data/GDD_categories/`` une seule fois ; le cache est invalidé après
+        Lu une seule fois, dans le cache disque du GDD s'il est à jour ; oublié après
         chaque sync Notion réussie via ``invalidate_global_relation_index()``.
 
         Returns:
             Dictionnaire ``{uuid_normalisé: Nom}`` pour tous les shards GDD sur disque.
         """
         if self._global_relation_index is None:
-            from services.gdd_relation_resolver import build_global_relation_index
-            gdd_dir = self._resolve_gdd_categories_path()
-            self._global_relation_index = build_global_relation_index(gdd_dir)
+            from core.context.context_builder import PROJECT_ROOT_DIR
+            from services.gdd_disk_cache import load_relation_index
+            from services.gdd_loader import GDDLoader
+
+            loader = GDDLoader(
+                categories_path=self._resolve_gdd_categories_path(), project_root_dir=PROJECT_ROOT_DIR
+            )
+            self._global_relation_index = load_relation_index(loader)
             logger.info(
-                "GlobalRelationIndex construit : %d entrées.",
+                "GlobalRelationIndex prêt : %d entrées.",
                 len(self._global_relation_index),
             )
         return self._global_relation_index

@@ -24,6 +24,7 @@ from api.main import app
 from api.routers.auth import get_current_user
 from api.routers.graph_cost import _prompt_cache
 from constants import ModelNames
+from core.prompt.prompt_engine import SystemPromptMissingError
 from services.token_estimation_service import expected_completion_tokens
 
 BASE = "/api/v1/unity-dialogues/graph"
@@ -128,7 +129,7 @@ def services() -> Iterator[Dict[str, MagicMock]]:
     }
     _prompt_cache.clear()
     try:
-        yield {"cost": cost, "orchestrator": orchestrator}
+        yield {"cost": cost, "orchestrator": orchestrator, "factory": factory}
     finally:
         app.dependency_overrides.clear()
         _prompt_cache.clear()
@@ -162,4 +163,22 @@ def test_generate_node_budget_is_checked_on_the_real_estimate(
     assert services["cost"].check_budget.call_args.kwargs["estimated_cost"] == pytest.approx(
         calls * ONE_CALL_USD
     )
+    assert not services["orchestrator"].generate.called
+
+
+@pytest.mark.parametrize("route", ["estimate-cost", "generate-node", "generate-node/jobs"])
+def test_a_missing_system_prompt_refuses_the_generation(services: Dict[str, MagicMock], route: str) -> None:
+    """Sans prompt système, l'auteur lit quoi faire et aucun appel ne part ; le sien suffit."""
+    services["factory"].default_system_prompt.side_effect = SystemPromptMissingError()
+
+    refused = TestClient(app).post(f"{BASE}/{route}", json=_body(ON_PLAIN_CHOICE))
+    own = TestClient(app).post(
+        f"{BASE}/{route}", json={**_body(ON_PLAIN_CHOICE), "system_prompt_override": "Écris."}
+    )
+
+    assert refused.status_code == 503, refused.text
+    error = refused.json()["error"]
+    assert error["code"] == "SYSTEM_PROMPT_MISSING"
+    assert "Réglages › Modèles et budget" in error["message"]
+    assert own.status_code == (200 if route == "estimate-cost" else 429)
     assert not services["orchestrator"].generate.called
