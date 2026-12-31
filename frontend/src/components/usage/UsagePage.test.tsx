@@ -73,9 +73,10 @@ describe('UsagePage', () => {
     vi.mocked(usageApi.getUsageStatistics).mockResolvedValue({ ...STATISTICS, calls_count: 0 })
     fireEvent.change(screen.getByLabelText('DU'), { target: { value: '2026-12-01' } })
     await screen.findByTestId('usage-empty')
+    expect(screen.queryByRole('navigation', { name: 'Dans cette page' })).toBeNull()
     vi.mocked(usageApi.getUsageStatistics).mockResolvedValue(STATISTICS)
     fireEvent.change(screen.getByLabelText('DU'), { target: { value: '2026-11-20' } })
-    await screen.findByText('HISTORIQUE DES APPELS')
+    await screen.findByRole('navigation', { name: 'Dans cette page' })
     expect(scrollIntoView).toHaveBeenCalledTimes(1)
   })
 
