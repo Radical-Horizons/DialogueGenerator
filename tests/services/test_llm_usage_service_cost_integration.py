@@ -3,6 +3,7 @@ from datetime import UTC, datetime, timedelta
 from unittest.mock import MagicMock
 
 import pytest
+from services.llm_cost_estimation import USD_TO_EUR_RATE
 from services.llm_usage_action import usage_action
 from services.llm_usage_service import LLMUsageService
 from services.repositories.llm_usage_repository import FileLLMUsageRepository
@@ -180,7 +181,7 @@ def _spend(tmp_path, *, with_new_fields):
     usage = LLMUsageService(
         FileLLMUsageRepository(storage_dir=str(root / "usage")), pricing, cost_governance_service=budget
     )
-    budget.update_quota("default_user", 0.1)
+    budget.update_quota("default_user", 0.1 * USD_TO_EUR_RATE)
     for action, prompt, completion, success, interrupted in _MIXED_CALLS:
         call = {
             "request_id": "r",
@@ -214,7 +215,7 @@ def test_budget_ignores_action_and_interruption(tmp_path):
 
     # 70 100 tokens d'entrée et 3 100 de sortie, à 1 $ et 6 $ le million.
     for budget, billed in ((before, billed_before), (after, billed_after)):
-        assert budget.get_budget_status("default_user")["amount"] == pytest.approx(0.0887)
+        assert budget.get_budget_status("default_user")["amount"] == pytest.approx(0.0887 * USD_TO_EUR_RATE)
         assert sum(line.estimated_cost for line in billed) == pytest.approx(0.0887)
     for estimate, allowed in ((0.001, True), (0.0112, True), (0.0114, False), (1.0, False)):
         checks = [budget.check_budget("default_user", estimate) for budget in (before, after)]

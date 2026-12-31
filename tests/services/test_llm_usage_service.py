@@ -3,6 +3,7 @@ import pytest
 from datetime import datetime, UTC
 from unittest.mock import Mock
 from services.llm_call_provenance import BilledCall, capture_llm_cost
+from services.llm_cost_estimation import USD_TO_EUR_RATE
 from services.llm_usage_service import LLMUsageService
 from services.llm_pricing_service import LLMPricingService
 from models.llm_usage import LLMUsageRecord
@@ -277,9 +278,8 @@ def test_get_dialogue_costs_aggregation(usage_service, mock_repository):
     
     assert result["dialogue_id"] == "dialogue_test"
     assert result["node_count"] == 3
-    # 3 × 0.01 USD × 0.92 = 0.0276 EUR
-    assert abs(result["total_cost_eur"] - 0.0276) < 1e-6
-    assert abs(result["avg_cost_per_node_eur"] - 0.0092) < 1e-6
+    assert abs(result["total_cost_eur"] - 0.03 * USD_TO_EUR_RATE) < 1e-6
+    assert abs(result["avg_cost_per_node_eur"] - 0.01 * USD_TO_EUR_RATE) < 1e-6
     assert len(result["breakdown"]) == 3
 
 
@@ -422,7 +422,7 @@ def test_get_all_dialogues_costs_sorted(usage_service, mock_repository):
     assert results[1]["dialogue_id"] == "diag_cheap"
     assert results[0]["total_cost_eur"] > results[1]["total_cost_eur"]
     # Vérifier la conversion USD→EUR
-    assert abs(results[0]["total_cost_eur"] - 0.092) < 1e-6  # 0.1 * 0.92
+    assert abs(results[0]["total_cost_eur"] - 0.1 * USD_TO_EUR_RATE) < 1e-6
 
 
 
@@ -685,7 +685,7 @@ def test_node_count_ignores_variants_rewrites_and_reviews(usage_service, mock_re
     costs = usage_service.get_dialogue_costs("dialogue_test")
     # node_1, node_2 et l'ancien appel réussi, jamais rattaché à sa réplique.
     assert costs["node_count"] == 3
-    assert costs["total_cost_eur"] == pytest.approx(8 * 0.01 * 0.92)
-    assert costs["avg_cost_per_node_eur"] == pytest.approx(8 * 0.01 * 0.92 / 3)
+    assert costs["total_cost_eur"] == pytest.approx(8 * 0.01 * USD_TO_EUR_RATE)
+    assert costs["avg_cost_per_node_eur"] == pytest.approx(8 * 0.01 * USD_TO_EUR_RATE / 3)
     assert len(costs["breakdown"]) == 8
     assert usage_service.get_all_dialogues_costs()[0]["node_count"] == 3

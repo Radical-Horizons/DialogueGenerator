@@ -25,6 +25,7 @@ from services.context_search_stops import ContextSearchStops
 from services.dialogue_access import DialogueAccessDeniedError
 from services.gdd_passage_selector import GddPassageSelector
 from services.llm_call_provenance import BilledCall, report_llm_cost
+from services.llm_cost_estimation import USD_TO_EUR_RATE
 from services.llm_pricing_service import LLMPricingService
 from tests.fixtures.mini_gdd import AMBRE
 from tests.fixtures.scripted_selection import (
@@ -165,7 +166,7 @@ def test_estimate_gives_the_ceiling_in_euros(client: TestClient, api: SimpleName
 
     response = client.get(f"{URL}/estimate")
 
-    assert response.json() == {"max_cost_eur": pytest.approx(0.008 * 0.92, abs=1e-6)}
+    assert response.json() == {"max_cost_eur": pytest.approx(0.008 * USD_TO_EUR_RATE, abs=1e-6)}
     assert model.requests == []
 
 
@@ -192,7 +193,7 @@ def test_real_cost_is_returned(client: TestClient, api: SimpleNamespace, step: S
 
     body = client.post(URL, json={"user_instructions": SCENE}).json()
 
-    assert body["cost_eur"] == pytest.approx(0.0092)
+    assert body["cost_eur"] == pytest.approx(0.01 * USD_TO_EUR_RATE)
 
 
 def test_stop_during_the_call_counts_it_and_drops_its_result(client: TestClient, api: SimpleNamespace) -> None:
@@ -211,7 +212,7 @@ def test_stop_during_the_call_counts_it_and_drops_its_result(client: TestClient,
     body = client.post(URL, json={"user_instructions": SCENE, "search_id": "recherche-1"}).json()
 
     assert body["trace"]["fallback_reason"] == "cancelled"
-    assert body["selected_elements"] == {} and body["cost_eur"] == pytest.approx(0.0092)
+    assert body["selected_elements"] == {} and body["cost_eur"] == pytest.approx(0.01 * USD_TO_EUR_RATE)
 
     api.play([choose("a grandi")])
     again = client.post(URL, json={"user_instructions": SCENE, "search_id": "recherche-1"}).json()

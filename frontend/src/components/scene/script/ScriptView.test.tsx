@@ -1458,7 +1458,7 @@ describe('ScriptView — emplacement à écrire et génération diffusée (story
     expect(within(created).getByText('PROPOSITION')).toBeInTheDocument()
     expect(within(created).queryByTestId('reply-options-nav')).toBeNull()
     expect(created.querySelector('[data-generated]')).not.toBeNull()
-    expect(within(created).getByTestId('script-generated-cost').textContent).toMatch(/GÉNÉRÉ EN \d+ S · 0,02\s\$/)
+    expect(within(created).getByTestId('script-generated-cost').textContent).toMatch(/GÉNÉRÉ EN \d+ S · 0,02\s€/)
     expect(within(created).getByText('Bien.').closest('[data-generated]')).not.toBeNull()
     act(() => useGraphStore.getState().updateChoiceText('node-gen', 'g0', 'Bien, alors.'))
     expect(within(screen.getAllByRole('article')[1]).getByText('Bien, alors.').closest('[data-generated]')).toBeNull()

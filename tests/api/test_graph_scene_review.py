@@ -33,6 +33,7 @@ from core.llm.answers import UnusableAnswer, UnusableReason
 from core.llm.errors import LLMProviderError, TIMED_OUT_MESSAGE
 from core.llm.llm_client import DummyLLMClient, ILLMClient
 from services.configuration_service import ConfigurationService
+from services.llm_cost_estimation import USD_TO_EUR_RATE
 from services.llm_pricing_service import LLMPricingService
 from services.llm_usage_service import LLMUsageService
 from services.repositories.llm_usage_repository import FileLLMUsageRepository
@@ -251,7 +252,7 @@ def test_review_anchors_notes_in_utf16_and_annotates_call(api: Dict[str, Any], u
     assert llm[1]["field"] == "choice" and llm[1]["choice_id"] == "c1"
     assert data["reviewed_at"]
     assert data["cost_usd"] == pytest.approx(0.0031)
-    assert data["cost_eur"] == pytest.approx(round(0.0031 * 0.92, 6))
+    assert data["cost_eur"] == pytest.approx(round(0.0031 * USD_TO_EUR_RATE, 6))
     record = usage.get_record_by_call_id(data["call_id"])
     assert record is not None
     assert record.dialogue_id == "D"
@@ -291,7 +292,7 @@ def test_estimate_converts_to_euros_without_llm_call(api: Dict[str, Any]) -> Non
     data = response.json()
     assert data["prompt_tokens"] > 0
     assert data["completion_tokens"] > 0
-    assert data["estimated_cost_eur"] == pytest.approx(round(data["estimated_cost_usd"] * 0.92, 6))
+    assert data["estimated_cost_eur"] == pytest.approx(round(data["estimated_cost_usd"] * USD_TO_EUR_RATE, 6))
     assert api["state"]["clients"] == []
 
 

@@ -10,6 +10,7 @@ from zoneinfo import ZoneInfo
 import pytest
 
 from models.llm_usage import SELECT_CONTEXT_ENDPOINT
+from services.llm_cost_estimation import USD_TO_EUR_RATE
 from tests.api.llm_usage_support import NOON, USAGE, Usage, node, option, usage_user
 
 PARIS = "Europe/Paris"
@@ -164,7 +165,7 @@ def test_memes_totaux_partout(usage: Usage, filters: Dict[str, str]) -> None:
     assert sum(d["total_cost"] for d in stats["days"]) == cost
     assert sum(c["cost"] for d in stats["days"] for c in d["cost_by_model"]) == cost
     assert sum(r["estimated_cost"] for r in records) == cost
-    assert sum(_number(r["Coût ($)"]) for r in rows) == cost
+    assert sum(_number(r["Coût (€)"]) for r in rows) == pytest.approx(stats["total_cost"] * USD_TO_EUR_RATE, abs=1e-9)
     for field, outcome, label in (
         ("success_count", "success", "Réussi"),
         ("error_count", "failure", "Échec"),
@@ -268,7 +269,7 @@ def test_export_de_toutes_les_pages(usage: Usage) -> None:
     rows = _csv_rows(response.content)
     assert len(rows) == 120
     assert (rows[0]["Date"], rows[-1]["Date"]) == ("2026-12-10 14:59:00", "2026-12-10 13:00:00")
-    assert sum(_number(r["Coût ($)"]) for r in rows) == pytest.approx(usage.statistics()["total_cost"], abs=1e-12)
+    assert sum(_number(r["Coût (€)"]) for r in rows) == pytest.approx(usage.statistics()["total_cost"] * USD_TO_EUR_RATE, abs=1e-8)
 
 
 @pytest.mark.p0

@@ -25,6 +25,7 @@ from services.ai_conversation_subjects import (
     gdd_fiches_reader,
 )
 from services.configuration_service import ConfigurationService
+from services.llm_cost_estimation import USD_TO_EUR_RATE
 from services.llm_pricing_service import LLMPricingService
 from services.llm_usage_service import LLMUsageService
 from services.repositories.llm_usage_repository import FileLLMUsageRepository
@@ -429,7 +430,7 @@ def test_preview_shows_trace_and_estimate_without_call_or_creation(env: Env) -> 
     assert estimate["model_name"] == "gpt-6.1-terra"
     assert estimate["completion_tokens"] == 1000
     assert estimate["prompt_tokens"] > 0
-    assert estimate["estimated_cost_eur"] == pytest.approx(estimate["estimated_cost_usd"] * 0.92, rel=1e-3)
+    assert estimate["estimated_cost_eur"] == pytest.approx(estimate["estimated_cost_usd"] * USD_TO_EUR_RATE, rel=1e-3)
 
     longer = _preview(env, content="x" * 400).json()["estimate"]
     assert longer["prompt_tokens"] == estimate["prompt_tokens"] + 100

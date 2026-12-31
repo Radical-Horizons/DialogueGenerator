@@ -209,7 +209,7 @@ describe('TextCardNode — emplacement à écrire (story 20.11 lot B)', () => {
     const choices = screen.getAllByTestId('text-card-choice')
     expect(choices[0].querySelector('[data-generated]')).not.toBeNull()
     expect(choices[1].querySelector('[data-generated]')).toBeNull()
-    expect(screen.getByTestId('text-card-generated-cost').textContent).toMatch(/GÉNÉRÉ EN 11 S · 0,02\s\$/)
+    expect(screen.getByTestId('text-card-generated-cost').textContent).toMatch(/GÉNÉRÉ EN 11 S · 0,02\s€/)
 
     act(() => useGraphStore.getState().updateNode('START', { data: { ...data, status: 'pending', line: 'Bonjour, vous.' } }))
     expect(screen.getByTestId('text-card-line').querySelector('[data-generated]')).toBeNull()
