@@ -88,9 +88,8 @@ export function formatSceneModified(iso: string, now: Date = new Date()): string
   return `MODIFIÉE IL Y A ${Math.max(1, years)} ${years > 1 ? 'ANS' : 'AN'}`
 }
 
-/** « 19 RÉPLIQUES » (nœuds écrits du fichier) ; `null` si le listing ne les compte pas. */
-export function sceneReplyLabel(scene: UnityDialogueMetadata): string | null {
-  const count = scene.reply_count
+/** « 19 RÉPLIQUES » (répliques écrites) ; `null` si le listing ne les compte pas. */
+export function sceneReplyLabel(count: number | null | undefined): string | null {
   if (typeof count !== 'number') return null
   return `${groupThousands(count)} ${count <= 1 ? 'RÉPLIQUE' : 'RÉPLIQUES'}`
 }

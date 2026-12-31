@@ -342,6 +342,38 @@ test.describe('Authentification, jetons exigés comme en production', () => {
     }
   })
 
+  test('session expirée en pleine saisie : le bandeau mène à la connexion, et la saisie s’enregistre au retour', async ({ page, request }) => {
+    test.setTimeout(E2E_TEST_TIMEOUT_MS.graphHeavy)
+    const headers = await adminHeaders(request)
+    const id = `e2e-session-expiree-${Date.now().toString(36)}`
+    await createScene(request, headers, id, `Expirée ${id.slice(-6)}`)
+    const savedTitle = async () => (await (await request.get(documentUrl(id), { headers })).json()).document.title
+    try {
+      await page.goto('/login')
+      await signIn(page)
+      await expect(page).not.toHaveURL(/\/login/, { timeout: E2E_MS.authRedirect })
+      await page.goto(`/scene?scene=${id}&vue=script`)
+      const sheet = page.getByTestId('scene-sheet')
+      await sheet.getByRole('button', { name: /déplier la fiche/ }).click({ timeout: E2E_MS.graphLoad })
+
+      // Jeton refusé et cookie de renouvellement perdu : la session d'un compte absent sept jours.
+      await page.context().clearCookies()
+      await page.evaluate(() => localStorage.setItem('access_token', `h.${btoa(JSON.stringify({ role: 'admin' }))}.s`))
+      await page.getByRole('textbox', { name: 'Titre de la scène' }).fill('Écrite session expirée')
+      const banner = page.getByTestId('session-expired-banner')
+      await expect(banner).toBeVisible({ timeout: E2E_MS.graphLoad })
+      expect(await savedTitle()).not.toBe('Écrite session expirée')
+
+      await banner.getByRole('link', { name: 'Se reconnecter' }).click()
+      await signIn(page)
+      await expect(page).toHaveURL(new RegExp(`/scene\\?scene=${id}&vue=script$`), { timeout: E2E_MS.authRedirect })
+      await expect(banner).toHaveCount(0)
+      await expect.poll(savedTitle, { timeout: E2E_MS.graphLoad }).toBe('Écrite session expirée')
+    } finally {
+      await request.delete(documentUrl(id), { headers })
+    }
+  })
+
   test('compte neuf : il ouvre l’exemple, le joue, le copie, modifie et exporte la copie ; l’exemple ne bouge pas', async ({ page, request }) => {
     test.setTimeout(E2E_TEST_TIMEOUT_MS.graphHeavy)
     const headers = await adminHeaders(request)

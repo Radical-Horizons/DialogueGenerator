@@ -3,7 +3,7 @@
  * de son lieu (listing), la scène ouverte suit sa fiche en direct ; en Aucune, le classeur du board `Main`.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { render, screen } from '@testing-library/react'
+import { act, render, screen } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { SceneBinder } from './SceneBinder'
 import { useAppearanceStore } from '../../../store/appearanceStore'
@@ -79,5 +79,30 @@ describe('SceneBinder — teinte de lieu', () => {
     renderBinder()
     expect(screen.queryAllByTestId('scene-binder-tint')).toHaveLength(0)
     expect(screen.getAllByTestId('scene-binder-item')[0]).toHaveStyle({ display: 'flex', padding: '9px 20px' })
+  })
+})
+
+describe('SceneBinder — répliques de la scène ouverte', () => {
+  beforeEach(() => useGraphStore.getState().resetGraph())
+  const rowOf = (title: string) => screen.getAllByTestId('scene-binder-item').find((item) => item.textContent?.includes(title))!
+  const write = (lines: string[]) =>
+    act(() =>
+      useGraphStore.setState({
+        nodes: lines.map((line, i) => ({ id: `n${i}`, type: 'dialogueNode', position: { x: 0, y: 0 }, data: { line } })),
+      }),
+    )
+
+  it('suit le texte sans attendre la relecture de la liste ; les autres scènes gardent celui de la liste', () => {
+    const scenes = [scene('forgeron.json', { reply_count: 0 }), scene('cartographe.json', { reply_count: 7 })]
+    render(
+      <MemoryRouter>
+        <SceneBinder scenes={scenes} isLoading={false} loadFailure={null} onRetryLoad={vi.fn()} currentSceneId="forgeron" onOpenScene={vi.fn()} />
+      </MemoryRouter>,
+    )
+    expect(rowOf('forgeron')).toHaveTextContent('0 RÉPLIQUE')
+    act(() => useGraphStore.setState({ documentId: 'forgeron', isLoading: false }))
+    write(['Approchez.', 'Encore.', ''])
+    expect(rowOf('forgeron')).toHaveTextContent('2 RÉPLIQUES')
+    expect(rowOf('cartographe')).toHaveTextContent('7 RÉPLIQUES')
   })
 })

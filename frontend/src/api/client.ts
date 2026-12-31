@@ -2,6 +2,7 @@
  * Client HTTP pour l'API REST.
  */
 import axios, { AxiosInstance, AxiosError, InternalAxiosRequestConfig } from 'axios'
+import { useSessionExpiredStore } from '../store/sessionExpiredStore'
 import { ACCESS_TOKEN_KEY } from '../utils/accessToken'
 import { readJwtPayload } from '../utils/jwt'
 import { safeStorage } from '../utils/safeStorage'
@@ -77,7 +78,10 @@ function renewAccessToken(expired: string): Promise<string> {
       return data.access_token
     })
     .catch((error: unknown) => {
-      if (isSessionRefused(error) && stillCurrent()) safeStorage.removeItem(ACCESS_TOKEN_KEY)
+      if (isSessionRefused(error) && stillCurrent()) {
+        safeStorage.removeItem(ACCESS_TOKEN_KEY)
+        if (route === 'refresh') useSessionExpiredStore.getState().setExpired(true)
+      }
       throw error
     })
     .finally(() => {

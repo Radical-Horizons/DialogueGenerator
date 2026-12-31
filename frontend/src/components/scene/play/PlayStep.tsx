@@ -1,5 +1,5 @@
 /**
- * Une réplique de la partie (board `Jouer`) : pastille et nom du locuteur dans sa couleur, titre à
+ * Une réplique de la partie (board `Jouer`) : portrait du locuteur (sans image, sa pastille d'initiales), nom dans sa couleur, titre à
  * droite, réplique en serif par `DialogueLineText`, sans aucun champ. Un pas passé pâlit,
  * suivi du bloc « PJ · RÉPONSE n » et, pour un test, de sa résolution. CTRL+CLIC ouvre la réplique
  * dans le Script. Au-dessus d'une réplique (lot B) : « FLAG X POSÉ » quand elle pose un flag et
@@ -7,6 +7,7 @@
  */
 import type { CSSProperties, ReactNode, Ref } from 'react'
 import { DialogueLineText } from '../../shared/DialogueLineText'
+import { GddPortrait } from '../../shared/GddPortrait'
 import { redesignFont, redesignHairline, redesignState, redesignSurface, redesignText } from '../../../theme/redesignTokens'
 import type { PlayEntry, PlayNodeView, ReplayedStep } from '../../../utils/playthroughReplay'
 import type { ScriptOutcome } from '../../../utils/scriptPath'
@@ -84,10 +85,13 @@ export function PlayEntryLines({ entry, opening }: { entry: PlayEntry | null | u
 export function PlayNodeLine({
   node,
   color,
+  entryId,
   place,
 }: {
   node: PlayNodeView
   color: string
+  /** Fiche du locuteur, pour son portrait. */
+  entryId: string | null
   /** Lieu de la fiche de scène, sous le nom. */
   place: string
 }) {
@@ -95,9 +99,17 @@ export function PlayNodeLine({
   return (
     <div>
       <div style={{ display: 'flex', alignItems: 'center', gap: 14, marginBottom: 14 }}>
-        <span aria-hidden="true" style={avatarStyle(34, color)}>
-          {speakerInitials(node.speaker) || '?'}
-        </span>
+        <GddPortrait
+          entryId={entryId}
+          size={34}
+          ariaHidden
+          testId="play-portrait"
+          fallback={
+            <span aria-hidden="true" style={avatarStyle(34, color)}>
+              {speakerInitials(node.speaker) || '?'}
+            </span>
+          }
+        />
         <span style={{ display: 'flex', flexDirection: 'column', gap: 3, minWidth: 0 }}>
           <span style={{ ...monoText(11, '0.12em'), color, textTransform: 'uppercase' }}>{speaker}</span>
           {place && (
@@ -126,12 +138,33 @@ export function PlayNodeLine({
   )
 }
 
-export function PlayAnswer({ playerName, number, text }: { playerName: string; number: number; text: string }) {
+export function PlayAnswer({
+  playerName,
+  entryId,
+  number,
+  text,
+}: {
+  playerName: string
+  /** Fiche du PJ, pour son portrait. */
+  entryId: string | null
+  number: number
+  text: string
+}) {
+  const place: CSSProperties = { margin: '2px 0 0 4px' }
   return (
     <div style={{ ...PAST_ANSWER, marginTop: 20, display: 'grid', gridTemplateColumns: '34px minmax(0, 1fr)', columnGap: 14 }}>
-      <span aria-hidden="true" style={{ ...avatarStyle(26, redesignSurface.nodeHeader), color: redesignText.body, margin: '2px 0 0 4px' }}>
-        {speakerInitials(playerName) || 'PJ'}
-      </span>
+      <GddPortrait
+        entryId={entryId}
+        size={26}
+        ariaHidden
+        testId="play-player-portrait"
+        style={place}
+        fallback={
+          <span aria-hidden="true" style={{ ...avatarStyle(26, redesignSurface.nodeHeader), color: redesignText.body, ...place }}>
+            {speakerInitials(playerName) || 'PJ'}
+          </span>
+        }
+      />
       <div style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
         <span style={{ ...monoText(10, '0.1em'), color: redesignText.secondary, textTransform: 'uppercase' }}>
           {`${playerName} · RÉPONSE ${number}`}
@@ -179,16 +212,20 @@ export function PlayStepSection({
 export function PlayStep({
   step,
   color,
+  entryId,
   place,
   playerName,
+  playerEntryId,
   onForce,
   onOpenInScript,
   resolutionRef,
 }: {
   step: ReplayedStep
   color: string
+  entryId: string | null
   place: string
   playerName: string
+  playerEntryId: string | null
   onForce: (stepIndex: number, outcome: ScriptOutcome, calculated: ScriptOutcome) => void
   onOpenInScript: (nodeId: string) => void
   resolutionRef?: Ref<HTMLDivElement>
@@ -202,10 +239,15 @@ export function PlayStep({
     >
       <PlayEntryLines entry={step.entry} opening={step.index === 0} />
       <div data-testid="play-past-line" style={PAST_LINE}>
-        <PlayNodeLine node={step.node} color={color} place={place} />
+        <PlayNodeLine node={step.node} color={color} entryId={entryId} place={place} />
       </div>
       {step.kind === 'choice' && (
-        <PlayAnswer playerName={playerName} number={(step.choiceIndex ?? 0) + 1} text={step.choiceText ?? ''} />
+        <PlayAnswer
+          playerName={playerName}
+          entryId={playerEntryId}
+          number={(step.choiceIndex ?? 0) + 1}
+          text={step.choiceText ?? ''}
+        />
       )}
       {step.resolution && (
         <div ref={resolutionRef}>

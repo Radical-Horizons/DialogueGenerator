@@ -12,6 +12,8 @@ import { listFlags } from '../../../api/flags'
 import { getTraitAxes } from '../../../api/gddFiches'
 import { flagCatalogResource } from '../../../hooks/useFlagCatalog'
 import { useAuthStore } from '../../../store/authStore'
+import { useAppearanceStore } from '../../../store/appearanceStore'
+import { useGddImageStore } from '../../../store/gddImageStore'
 import { useGraphStore } from '../../../store/graphStore'
 import { useGraphViewStore } from '../../../store/graphViewStore'
 import { usePlayStore } from '../../../store/playStore'
@@ -19,7 +21,15 @@ import { useScriptPathStore } from '../../../store/scriptPathStore'
 import { useCommandPaletteStore } from '../../../store/commandPaletteStore'
 import { redesignText } from '../../../theme/redesignTokens'
 import { mockViewportWidth, type ViewportMock } from '../../../test/mockViewportWidth'
+import { DEFAULT_APPEARANCE } from '../../../utils/appearance'
+import { gddImageKey } from '../../../api/gddImages'
 import { PlayView } from './PlayView'
+
+vi.mock('../../../api/gddImages', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../../api/gddImages')>()),
+  getGddImageIndex: vi.fn(async () => ({})),
+  getGddImageBlob: vi.fn(async () => new Blob(['webp'])),
+}))
 
 const flagCatalog = vi.hoisted(() => ({ flags: [] as unknown[] }))
 vi.mock('../../../api/flags', () => ({
@@ -166,6 +176,32 @@ describe('PlayView (story 20.24, lot A)', () => {
     expect(choices()[3]).toHaveTextContent('Réponse vide — rien à jouer ici, l\'écrire dans le script ›')
     expect(choices()[3]).toHaveTextContent('▲ RÉPONSE VIDE')
     expect(screen.getByText('L’ÉTHÉRÉE — CHOISIR UNE RÉPONSE')).toBeInTheDocument()
+  })
+
+  it('portraits du locuteur et du PJ ; sans image, les initiales', async () => {
+    URL.createObjectURL = vi.fn(() => 'blob:portrait')
+    URL.revokeObjectURL = vi.fn()
+    const entry = { version: 'v1', source: 'manual' } as never
+    const [grish, player] = ['a'.repeat(32), 'b'.repeat(32)]
+    const index = { [gddImageKey(grish)!]: entry, [gddImageKey(player)!]: entry }
+    setGraph(NODES, [{ name: 'Grish', entryId: grish }])
+    useGraphStore.setState(({ scene }) => ({ scene: { ...scene, pc: { name: 'L’Éthérée', entryId: player } } as never }))
+    useAppearanceStore.setState({ appearance: { ...DEFAULT_APPEARANCE, ambiance: 'pleine' } })
+    useGddImageStore.setState({ index, status: 'ready' })
+    try {
+      renderPlay()
+      expect((await screen.findAllByTestId('play-portrait'))[0]).toHaveAttribute('width', '34')
+      press('é', 'Digit2')
+      expect(await screen.findByTestId('play-player-portrait')).toHaveAttribute('width', '26')
+      act(() => useAppearanceStore.setState({ appearance: { ...DEFAULT_APPEARANCE, ambiance: 'aucune' } }))
+      expect(screen.queryByTestId('play-portrait')).toBeNull()
+      expect(screen.getAllByText('G').length).toBeGreaterThan(0)
+    } finally {
+      act(() => {
+        useAppearanceStore.setState({ appearance: { ...DEFAULT_APPEARANCE } })
+        useGddImageStore.getState().reset()
+      })
+    }
   })
 
   it('choix testé : score figé, « RÉUSSITE », fil et chemin du Script ; rien dans le document', () => {

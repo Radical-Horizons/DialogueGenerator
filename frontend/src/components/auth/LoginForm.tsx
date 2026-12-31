@@ -4,6 +4,7 @@
 import { useState, useEffect, type CSSProperties, type ReactNode } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useAuthStore } from '../../store/authStore'
+import { useSessionExpiredStore } from '../../store/sessionExpiredStore'
 import { getErrorMessage } from '../../types/errors'
 import { theme } from '../../theme'
 import { TOUCH_TARGET_MIN_PX } from '../../constants'
@@ -51,6 +52,7 @@ export function LoginForm({ children }: { children?: ReactNode }) {
     clearBootError,
     initialize,
   } = useAuthStore()
+  const sessionExpired = useSessionExpiredStore((state) => state.expired)
   const navigate = useNavigate()
   const destination = useLoginDestination()
 
@@ -61,12 +63,13 @@ export function LoginForm({ children }: { children?: ReactNode }) {
     })
   }, [initialize])
 
-  // Rediriger seulement si compte writer/admin (guest doit pouvoir ouvrir /login)
+  // Rediriger seulement si compte writer/admin (guest doit pouvoir ouvrir /login), et session en cours :
+  // expirée, le compte est encore en mémoire et la connexion renverrait à la scène sans rien demander.
   useEffect(() => {
-    if (isAuthenticated && user && user.role !== 'guest') {
+    if (isAuthenticated && user && user.role !== 'guest' && !sessionExpired) {
       navigate(destination, { replace: true })
     }
-  }, [isAuthenticated, user, navigate, destination])
+  }, [isAuthenticated, user, sessionExpired, navigate, destination])
 
   useEffect(() => {
     return () => {

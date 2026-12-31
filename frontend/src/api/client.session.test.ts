@@ -4,6 +4,7 @@
  */
 import axios, { AxiosError, type AxiosAdapter, type InternalAxiosRequestConfig } from 'axios'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { useSessionExpiredStore } from '../store/sessionExpiredStore'
 import apiClient, { isSessionRefused } from './client'
 
 const jwt = (role: string, id: string) => `h.${btoa(JSON.stringify({ role, id }))}.s`
@@ -48,6 +49,7 @@ beforeEach(() => {
   renewals = []
   received = []
   localStorage.setItem('access_token', EXPIRED)
+  useSessionExpiredStore.setState({ expired: false })
   vi.spyOn(console, 'warn').mockImplementation(() => undefined)
 })
 
@@ -86,6 +88,7 @@ describe('jeton expiré', () => {
       // L'autosave ne relance que sur la vraie cause : un 401 serait définitif pour lui.
       expect((error as AxiosError).response?.status).toBe(reply === 'réseau' ? undefined : reply)
       expect((await apiClient.put('/document')).data).toBe('ok')
+      expect(useSessionExpiredStore.getState().expired).toBe(false)
     },
   )
 
@@ -94,6 +97,7 @@ describe('jeton expiré', () => {
     const error = await apiClient.get('/a').catch((reason: unknown) => reason)
     expect(isSessionRefused(error)).toBe(true)
     expect(localStorage.getItem('access_token')).toBeNull()
+    expect(useSessionExpiredStore.getState().expired).toBe(true)
   })
 
   it('n’écrase pas un compte connecté pendant le renouvellement', async () => {
@@ -122,6 +126,7 @@ describe('session invité expirée', () => {
     await expect(apiClient.get('/scenes')).rejects.toThrow()
     expect(renewals).toEqual(['guest'])
     expect(localStorage.getItem('access_token')).toBeNull()
+    expect(useSessionExpiredStore.getState().expired).toBe(false)
   })
 })
 

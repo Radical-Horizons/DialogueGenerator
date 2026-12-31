@@ -35,7 +35,7 @@ export function sceneCardMeta(
 ): { counts: SceneMetaPart[]; tallies: SceneMetaPart[]; modified: SceneMetaPart[] } {
   return {
     counts: parts([
-      [sceneReplyLabel(scene), 'body'],
+      [sceneReplyLabel(scene.reply_count), 'body'],
       [counted(scene.pending_count, 'À VALIDER', 'À VALIDER'), 'pending'],
     ]),
     tallies: parts([

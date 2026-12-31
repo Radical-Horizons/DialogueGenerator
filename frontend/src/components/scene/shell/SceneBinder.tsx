@@ -11,6 +11,7 @@ import { isSameScene, sceneReplyLabel, sortScenesForBinder } from '../../../util
 import { useGraphStore } from '../../../store/graphStore'
 import { useAmbianceLevel } from '../../../hooks/useSceneAmbiance'
 import { placeTint, tintAccent, type PlaceLike } from '../../../utils/sceneAmbiance'
+import { selectWrittenReplyCount } from '../../../utils/writtenReplies'
 import { RetryNotice } from '../../shared/RetryNotice'
 import { SCENE_TOUCH_TARGET_PX, binderIconButtonStyle } from './binderStyles'
 import { AppNavFooter } from '../../layout/AppNavFooter'
@@ -97,8 +98,11 @@ export function SceneBinder({
   // La scène ouverte suit sa fiche en direct ; les autres, le listing (relu à l'enregistrement).
   const openDocumentId = useGraphStore((state) => state.documentId)
   const openPlace = useGraphStore((state) => (state.scene ? state.scene.place : undefined))
+  // Compte en direct lui aussi : une scène neuve afficherait « 0 RÉPLIQUE » jusqu'à la relecture de la liste.
+  const openReplyCount = useGraphStore((state) => (state.isLoading ? null : selectWrittenReplyCount(state)))
+  const isOpen = (scene: UnityDialogueMetadata) => Boolean(openDocumentId && isSameScene(scene.filename, openDocumentId))
   const livePlace = (scene: UnityDialogueMetadata): PlaceLike | null =>
-    openPlace !== undefined && openDocumentId && isSameScene(scene.filename, openDocumentId)
+    openPlace !== undefined && isOpen(scene)
       ? openPlace
       : scene.place_name
         ? { name: scene.place_name, tint: scene.place_tint }
@@ -189,7 +193,7 @@ export function SceneBinder({
           <ul aria-label="Scènes" style={{ listStyle: 'none', margin: 0, padding: 0 }}>
             {sorted.map((scene, index) => {
               const current = isSameScene(scene.filename, currentSceneId)
-              const replies = sceneReplyLabel(scene)
+              const replies = sceneReplyLabel(isOpen(scene) && openReplyCount !== null ? openReplyCount : scene.reply_count)
               const rowText = (
                 <>
                     <span
