@@ -1,7 +1,7 @@
 /** Trois graphiques par jour (board `Usage`, états `evolution…`), chacun lisible aussi en tableau. */
 import { useMemo, useState, type CSSProperties, type ReactNode } from 'react'
 import type { LLMUsageStatistics, UsageDay } from '../../api/llmUsage'
-import { formatDurationMs, formatNumber } from '../../utils/formatCurrency'
+import { formatDurationMs, formatNumber, formatUsdCost } from '../../utils/formatCurrency'
 import { UsagePlot } from './UsagePlot'
 import {
   axisLabels,
@@ -18,7 +18,6 @@ import {
   failureShare,
   PLOT_HEIGHT,
   seriesCost,
-  usd,
   type CostSeries,
   type DayLabel,
 } from './evolutionModel'
@@ -160,7 +159,7 @@ function CostChart({ days, dayLabel, oneModel }: ChartProps & { oneModel: boolea
       days={days}
       dayLabel={dayLabel}
       columns={[...series.map(({ name }) => name.toUpperCase()), ...(total ? ['TOTAL'] : [])]}
-      cells={(day) => [...series.map((one) => usd(seriesCost(day, one))), ...(total ? [usd(day.total_cost)] : [])]}
+      cells={(day) => [...series.map((one) => formatUsdCost(seriesCost(day, one))), ...(total ? [formatUsdCost(day.total_cost)] : [])]}
     >
       <UsagePlot
         label={label}

@@ -8,6 +8,7 @@ from pathlib import Path
 from typing import Any, Dict, Optional, Protocol
 
 from services.atomic_io import write_text_atomic
+from services.llm_cost_estimation import usd_to_eur
 
 logger = logging.getLogger(__name__)
 
@@ -17,29 +18,32 @@ class CostBudgetUnreadableError(RuntimeError):
 
 
 # Jusqu'au 2026-12-31, la première dépense d'un compte écrivait ce quota dans son budget, sans que
-# personne l'ait choisi. Valeur figée : elle ne suit pas ``DEFAULT_MONTHLY_LLM_QUOTA_USD``.
+# personne l'ait choisi.
 _FORMER_DEFAULT_QUOTA_USD = 10.0
 
 
 def own_quota(stored: Optional[Dict[str, Any]]) -> Optional[float]:
     """Quota choisi pour ce compte, ou None s'il suit celui de l'équipe.
 
-    Un ancien budget à 10 USD sans ``quota_chosen`` porte la valeur par défaut d'alors ; tout
-    autre montant n'a pu venir que de l'administrateur.
+    Un budget écrit avant le passage aux euros porte ``quota``, en USD. À 10 USD sans
+    ``quota_chosen``, c'est la valeur par défaut d'alors ; tout autre montant n'a pu venir que de
+    l'administrateur.
 
     Args:
         stored: Budget rangé, ou None pour un compte jamais vu.
 
     Returns:
-        Quota mensuel en USD (0 : aucun plafond), ou None.
+        Quota mensuel en euros (0 : aucun plafond), ou None.
     """
     stored = stored or {}
+    if stored.get("quota_eur") is not None:
+        return float(stored["quota_eur"])
     quota = stored.get("quota")
     if quota is None:
         return None
     if float(quota) == _FORMER_DEFAULT_QUOTA_USD and not stored.get("quota_chosen"):
         return None
-    return float(quota)
+    return usd_to_eur(float(quota))
 
 
 def spent_in_month(stored: Optional[Dict[str, Any]], month: str) -> float:
@@ -59,7 +63,7 @@ def spent_in_month(stored: Optional[Dict[str, Any]], month: str) -> float:
 
 def _budget_entry(month: str, amount: float, quota: Optional[float]) -> Dict[str, Any]:
     """Budget à ranger ; sans quota propre, aucun quota n'est écrit."""
-    chosen = {} if quota is None else {"quota": quota, "quota_chosen": True}
+    chosen = {} if quota is None else {"quota_eur": quota}
     return {"month": month, "amount": amount, **chosen, "updated_at": datetime.now().isoformat()}
 
 
@@ -73,7 +77,7 @@ class ICostBudgetRepository(Protocol):
             user_id: ID de l'utilisateur.
 
         Returns:
-            Dictionnaire avec les clés: month, amount, updated_at, et quota s'il en a un.
+            Dictionnaire avec les clés: month, amount (USD), updated_at, et quota_eur s'il en a un.
             Retourne None si l'utilisateur n'a jamais eu de budget.
         """
         ...
@@ -99,7 +103,7 @@ class ICostBudgetRepository(Protocol):
         Args:
             user_id: ID de l'utilisateur.
             month: Mois au format "YYYY-MM".
-            quota: Nouveau quota mensuel, ou None pour suivre celui de l'équipe.
+            quota: Nouveau quota mensuel en euros, ou None pour suivre celui de l'équipe.
         """
         ...
 
@@ -109,8 +113,8 @@ class FileCostBudgetRepository:
     
     Stocke les budgets dans un fichier JSON unique.
     Format: data/cost_budgets.json
-    Structure: {user_id: {month: "2026-01", amount: 90.0, quota: 100.0, quota_chosen: true,
-    updated_at: timestamp}} ; ni quota ni quota_chosen pour un compte qui suit celui de l'équipe.
+    Structure: {user_id: {month: "2026-01", amount: 90.0, quota_eur: 100.0,
+    updated_at: timestamp}} ; amount en USD, pas de quota_eur pour un compte qui suit l'équipe.
     
     Protection contre les race conditions: utilise un verrou de fichier (threading.RLock)
     pour garantir l'atomicité des opérations read-modify-write.
@@ -147,7 +151,7 @@ class FileCostBudgetRepository:
         """Charge tous les budgets depuis le fichier.
         
         Returns:
-            Dictionnaire {user_id: {month, amount, quota, updated_at}}, vide si le fichier
+            Dictionnaire {user_id: {month, amount, quota_eur, updated_at}}, vide si le fichier
             n'existe pas encore.
 
         Raises:
@@ -175,7 +179,7 @@ class FileCostBudgetRepository:
         """Sauvegarde tous les budgets dans le fichier.
         
         Args:
-            budgets: Dictionnaire {user_id: {month, amount, quota, updated_at}}
+            budgets: Dictionnaire {user_id: {month, amount, quota_eur, updated_at}}
         """
         with self._lock:
             data = {
@@ -199,7 +203,7 @@ class FileCostBudgetRepository:
             user_id: ID de l'utilisateur.
 
         Returns:
-            Dictionnaire avec les clés: month, amount, updated_at, et quota s'il en a un.
+            Dictionnaire avec les clés: month, amount (USD), updated_at, et quota_eur s'il en a un.
             Retourne None si l'utilisateur n'a jamais eu de budget.
         """
         return self._load_all_budgets().get(user_id)
@@ -232,7 +236,7 @@ class FileCostBudgetRepository:
         Args:
             user_id: ID de l'utilisateur.
             month: Mois au format "YYYY-MM".
-            quota: Nouveau quota mensuel, ou None pour suivre celui de l'équipe.
+            quota: Nouveau quota mensuel en euros, ou None pour suivre celui de l'équipe.
         """
         with self._lock:
             budgets = self._load_all_budgets()

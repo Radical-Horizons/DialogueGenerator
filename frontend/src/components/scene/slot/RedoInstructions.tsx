@@ -119,7 +119,7 @@ export function RedoInstructionsField({
   }, [focused, onEditingChange])
 
   const hint = tall ? null : `CTRL+↵ ${submitLabel}`
-  const cost = card ? (costEur != null ? formatCost(costEur, 'EUR', { approx: true }) : '≈ —') : null
+  const cost = card ? (costEur != null ? formatCost(costEur, { approx: true }) : '≈ —') : null
   const footer = [cost, hint].filter(Boolean).join(' · ')
   return (
     <div

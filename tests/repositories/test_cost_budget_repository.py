@@ -74,7 +74,7 @@ def test_spending_adds_up_and_keeps_the_quota(budget_repository):
     assert budget_repository.add_cost("user_1", "2026-01", 25.0) == 75.0
 
     stored = budget_repository.get_stored_budget("user_1")
-    assert (stored["amount"], stored["quota"]) == (75.0, 100.0)
+    assert (stored["amount"], stored["quota_eur"]) == (75.0, 100.0)
 
 
 def test_get_stored_budget_ignores_the_month(budget_repository):
@@ -84,7 +84,7 @@ def test_get_stored_budget_ignores_the_month(budget_repository):
     stored = budget_repository.get_stored_budget("user_1")
 
     assert stored is not None
-    assert (stored["month"], stored["amount"], stored["quota"]) == ("2025-12", 90.0, 100.0)
+    assert (stored["month"], stored["amount"], stored["quota_eur"]) == ("2025-12", 90.0, 100.0)
     assert budget_repository.get_stored_budget("user_unknown") is None
 
 
@@ -97,7 +97,7 @@ def test_add_cost_in_a_new_month_keeps_the_quota(budget_repository, quota):
 
     assert total == pytest.approx(1.5)
     stored = budget_repository.get_stored_budget("user_1")
-    assert (stored["month"], stored["amount"], stored["quota"]) == ("2026-01", 1.5, quota)
+    assert (stored["month"], stored["amount"], stored["quota_eur"]) == ("2026-01", 1.5, quota)
 
 
 def _write(storage_file, budget):
@@ -110,26 +110,27 @@ def _write(storage_file, budget):
         (None, None),
         ({}, None),
         ({"quota": 10.0}, None),
-        ({"quota": 10.0, "quota_chosen": True}, 10.0),
-        ({"quota": 50.0}, 50.0),
+        ({"quota": 10.0, "quota_chosen": True}, 9.34),
+        ({"quota": 50.0}, 46.7),
         ({"quota": 0.0}, 0.0),
+        ({"quota_eur": 10.0}, 10.0),
     ],
-    ids=["inconnu", "sans-quota", "ancien-defaut", "10-choisi", "ancien-choisi", "sans-plafond"],
+    ids=["inconnu", "sans-quota", "ancien-defaut", "10-choisi", "ancien-choisi", "sans-plafond", "en-euros"],
 )
 def test_only_a_chosen_quota_belongs_to_the_account(budget, expected):
-    """10 USD écrits par l'ancienne première dépense ne sont pas un choix ; tout autre montant l'est."""
+    """10 USD écrits par l'ancienne première dépense ne sont pas un choix ; tout autre montant l'est, converti."""
     assert own_quota(budget) == expected
 
 
-@pytest.mark.parametrize(("quota", "kept"), [(10.0, None), (50.0, 50.0)], ids=["defaut", "choisi"])
+@pytest.mark.parametrize(("quota", "kept"), [(10.0, None), (50.0, 46.7)], ids=["defaut", "choisi"])
 def test_spending_settles_an_old_budget(budget_repository, temp_storage_file, quota, kept):
-    """La dépense suivante retire le défaut écrit d'office et garde un quota choisi avant la marque."""
+    """La dépense suivante retire le défaut écrit d'office et range en euros un quota choisi en dollars."""
     _write(temp_storage_file, {"month": "2026-01", "amount": 3.0, "quota": quota})
 
     assert budget_repository.add_cost("user_1", "2026-01", 1.0) == 4.0
 
     stored = budget_repository.get_stored_budget("user_1")
-    assert (stored.get("quota"), stored.get("quota_chosen")) == (kept, None if kept is None else True)
+    assert (stored.get("quota"), stored.get("quota_eur")) == (None, kept)
 
 
 def test_a_quota_can_be_given_back_to_the_team(budget_repository):

@@ -63,7 +63,7 @@ describe('BudgetSettings', () => {
     signIn('writer')
     render(<BudgetSettings />)
     await act(async () => {})
-    expect(screen.getByText('100,00 $')).toBeInTheDocument()
+    expect(screen.getByText('100,00 €')).toBeInTheDocument()
     expect(screen.queryByRole('spinbutton')).toBeNull()
     expect(screen.getByText('Seul l\'administrateur peut changer ce plafond.')).toBeInTheDocument()
   })
@@ -139,7 +139,7 @@ describe('BudgetSettings', () => {
     expect(mockUpdateTeamQuota).toHaveBeenCalledExactlyOnceWith(50)
     expect(mockUpdateBudget).not.toHaveBeenCalled()
     expect(input).toHaveValue(50)
-    expect(screen.getByText('50,00 $')).toBeInTheDocument()
+    expect(screen.getByText('50,00 €')).toBeInTheDocument()
     expect(states.at(-1)?.status).toBe('saved')
   })
 
@@ -254,7 +254,7 @@ describe('BudgetSettings', () => {
     const savedCount = states.filter((s) => s.status === 'saved').length
     await act(async () => resolvers[0]())
     expect(states.filter((s) => s.status === 'saved')).toHaveLength(savedCount)
-    expect(screen.getByText('30,00 $')).toBeInTheDocument()
+    expect(screen.getByText('30,00 €')).toBeInTheDocument()
     // 30 est enregistré : y revenir ne renvoie rien.
     fireEvent.change(input, { target: { value: '31' } })
     fireEvent.change(input, { target: { value: '30' } })

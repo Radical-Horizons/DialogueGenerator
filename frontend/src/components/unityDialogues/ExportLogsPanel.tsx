@@ -236,7 +236,7 @@ export function ExportLogsPanel({ onClose, onOpenDialogue }: ExportLogsPanelProp
             <dt>Identifiant de la scène</dt>
             <dd className="elp__mono">{selectedEntry.dialogue_id}</dd>
             <dt>Coût de génération</dt>
-            <dd className="elp__mono">{formatCostDetail(selectedEntry.cost_eur, 'EUR')}</dd>
+            <dd className="elp__mono">{formatCostDetail(selectedEntry.cost_eur)}</dd>
             <dt>Vérification de l&apos;export Unity</dt>
             <dd>{VALIDATION_LABELS[selectedEntry.validation_status] ?? selectedEntry.validation_status}</dd>
             {selectedEntry.errors.length > 0 && (

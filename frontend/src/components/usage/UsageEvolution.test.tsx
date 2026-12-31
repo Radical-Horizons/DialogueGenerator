@@ -152,7 +152,7 @@ describe('UsageEvolution', () => {
     fireEvent.keyDown(plot(COST), { key: 'ArrowRight' })
     fireEvent.keyDown(plot(COST), { key: 'ArrowRight' })
     expect(text(screen.getByRole('tooltip'))).toBe(
-      'ven. 11 décembre · 15,00 $5,00 $ modele-14,00 $ modele-23,00 $ modele-33,00 $ autres modèles',
+      'ven. 11 décembre · 14,01 €4,67 € modele-13,74 € modele-22,80 € modele-32,80 € autres modèles',
     )
   })
 
@@ -189,7 +189,7 @@ describe('UsageEvolution', () => {
     ])
     expect((await table(COST)).filter((_, index) => index === 0 || index === 3)).toEqual([
       ['JOUR', 'MODELE-A', 'MODELE-C', 'TOTAL'],
-      ['ven. 11 déc.', '0,99 $', '0,22 $', '1,21 $'],
+      ['ven. 11 déc.', '0,92 €', '0,21 €', '1,13 €'],
     ])
     expect(screen.queryByRole('slider')).not.toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: `Voir en graphique : ${COST}` }))

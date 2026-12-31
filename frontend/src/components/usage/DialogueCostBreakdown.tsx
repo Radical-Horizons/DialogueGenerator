@@ -58,12 +58,12 @@ function costTier(costEur: number): CostTier {
 }
 
 const LEGEND: Array<{ tier: CostTier; range: string }> = [
-  { tier: TIER_ECONOMIC, range: `< ${formatCurrency(MODERATE_COST_EUR, 'EUR')}` },
+  { tier: TIER_ECONOMIC, range: `< ${formatCurrency(MODERATE_COST_EUR)}` },
   {
     tier: TIER_MODERATE,
-    range: `${formatCurrency(MODERATE_COST_EUR, 'EUR')} – ${formatCurrency(EXPENSIVE_COST_EUR, 'EUR')}`,
+    range: `${formatCurrency(MODERATE_COST_EUR)} – ${formatCurrency(EXPENSIVE_COST_EUR)}`,
   },
-  { tier: TIER_EXPENSIVE, range: `> ${formatCurrency(EXPENSIVE_COST_EUR, 'EUR')}` },
+  { tier: TIER_EXPENSIVE, range: `> ${formatCurrency(EXPENSIVE_COST_EUR)}` },
 ]
 
 /** Pastille 6px + libellé mono : la seule forme d'un statut. */
@@ -159,10 +159,10 @@ export function DialogueCostBreakdown({ dialogueId }: DialogueCostBreakdownProps
       {/* ── Résumé ── */}
       <div className="dcb__section-label">Résumé</div>
       <div className="dcb__rows">
-        <SummaryRow label="Coût total">{formatCostDetail(total_cost_eur, 'EUR')}</SummaryRow>
+        <SummaryRow label="Coût total">{formatCostDetail(total_cost_eur)}</SummaryRow>
         <SummaryRow label="Répliques générées">{formatNumber(node_count)}</SummaryRow>
         <SummaryRow label="Coût moyen par réplique">
-          {node_count > 0 ? formatCostDetail(avg_cost_per_node_eur, 'EUR') : '—'}
+          {node_count > 0 ? formatCostDetail(avg_cost_per_node_eur) : '—'}
         </SummaryRow>
         {node_count > 0 && (
           <SummaryRow label="Palier">
@@ -181,7 +181,7 @@ export function DialogueCostBreakdown({ dialogueId }: DialogueCostBreakdownProps
             {breakdown.map((entry, i) => {
               const heightPct = (entry.cost_eur / maxCost) * 100
               const label = entry.node_id ? entry.node_id.slice(-6) : `#${i + 1}`
-              const cost = formatCostDetail(entry.cost_eur, 'EUR')
+              const cost = formatCostDetail(entry.cost_eur)
               return (
                 <div
                   key={i}
@@ -288,7 +288,7 @@ function AllDialoguesComparison({ currentDialogueId, onBack }: AllDialoguesCompa
           {dialogues.map((d: DialogueCostSummaryEntry) => {
             const isCurrent = d.dialogue_id === currentDialogueId
             const tier = costTier(d.avg_cost_per_node_eur)
-            const cost = formatCostDetail(d.total_cost_eur, 'EUR')
+            const cost = formatCostDetail(d.total_cost_eur)
             return (
               <div
                 key={d.dialogue_id}
@@ -348,7 +348,7 @@ function NodeDetailTooltip({ entry, onClose }: NodeDetailTooltipProps) {
           <SummaryRow label="Tokens de la réponse">{formatNumber(entry.completion_tokens)}</SummaryRow>
           <SummaryRow label="Coût">
             <StatusDot color={costTier(entry.cost_eur).color}>
-              {formatCostDetail(entry.cost_eur, 'EUR')}
+              {formatCostDetail(entry.cost_eur)}
             </StatusDot>
           </SummaryRow>
           <SummaryRow label="Statut">

@@ -18,11 +18,11 @@ export function AccountQuota({
 }) {
   const [saveState, setSaveState] = useState<SettingsSaveState>({ status: 'idle' })
   useSaveStateAnnouncement(saveState)
-  const spent = `Dépensé ce mois : ${formatCost(budget.amount, 'USD')} · ${formatPercent(budget.percentage)}`
+  const spent = `Dépensé ce mois : ${formatCost(budget.amount)} · ${formatPercent(budget.percentage)}`
 
   return (
     <OwnQuotaField
-      label={`Quota mensuel de ${username} (USD)`}
+      label={`Quota mensuel de ${username} (€)`}
       hint={
         <span style={adminMeta}>{saveState.status === 'idle' ? spent : `${spent} · ${settingsSaveLabel(saveState)}`}</span>
       }

@@ -58,7 +58,7 @@ import {
   redesignSurface,
   redesignText,
 } from '../../../theme/redesignTokens'
-import { formatCost, formatNumber } from '../../../utils/formatCurrency'
+import { formatCost, formatNumber, formatUsdCost } from '../../../utils/formatCurrency'
 import { parseDialogueLine, visibleDialogueBlocks } from '../../../utils/dialogueLineBlocks'
 import { ScriptLinkLine, ScriptSpeakerHeader } from '../script/ScriptBlock'
 import { LockIcon } from '../script/LockIcon'
@@ -86,7 +86,7 @@ export function ReceivedLine({ generation, style }: { generation: WriteSlotGener
   return (
     <span data-testid="write-slot-received" style={{ ...monoText(10, '0.05em'), color: redesignText.muted, ...style }}>
       <span style={{ color: redesignText.body }}>{formatNumber(generation.receivedTokens)}</span>
-      {expected ? ` / ≈ ${formatNumber(expected)}` : ''} TOKENS REÇUS · {formatCost(generation.costEngagedUsd, 'USD')}{' '}
+      {expected ? ` / ≈ ${formatNumber(expected)}` : ''} TOKENS REÇUS · {formatUsdCost(generation.costEngagedUsd)}{' '}
       ENGAGÉS
     </span>
   )
@@ -422,7 +422,7 @@ export function WriteSlot({
               phone={phone}
               estimateLine={
                 estimate.result
-                  ? `≈ ${formatNumber(estimate.result.prompt_tokens + estimate.result.completion_tokens)} TOKENS · ${formatCost(estimate.result.estimated_cost_eur, 'EUR', { approx: true })}${group ? ` · ${groupSize} ISSUES` : card || phone ? '' : ` · ${modelLabel} · 1 OPTION`}`
+                  ? `≈ ${formatNumber(estimate.result.prompt_tokens + estimate.result.completion_tokens)} TOKENS · ${formatCost(estimate.result.estimated_cost_eur, { approx: true })}${group ? ` · ${groupSize} ISSUES` : card || phone ? '' : ` · ${modelLabel} · 1 OPTION`}`
                   : null
               }
               onCancelHeld={held ? actions.cancelHeld : null}

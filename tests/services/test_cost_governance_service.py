@@ -7,6 +7,7 @@ from datetime import datetime
 from unittest.mock import Mock
 from constants import Defaults
 from services.cost_governance_service import CostGovernanceService
+from services.llm_cost_estimation import usd_to_eur
 from services.repositories.cost_budget_repository import (
     FileCostBudgetRepository,
     ICostBudgetRepository,
@@ -107,7 +108,7 @@ def file_repository(tmp_path):
 
 @pytest.mark.parametrize(
     ("quota", "percentage"),
-    [(100.0, 10.0), (0.0, 0.0)],
+    [(100.0, 9.34), (0.0, 0.0)],
     ids=["quota-releve", "sans-plafond"],
 )
 def test_new_month_keeps_the_chosen_quota(file_repository, quota, percentage):
@@ -129,7 +130,7 @@ def test_new_month_keeps_the_chosen_quota(file_repository, quota, percentage):
     service.update_budget("user_1", 2.0)
 
     status = service.get_budget_status("user_1")
-    assert (status["quota"], status["amount"]) == (quota, 2.0)
+    assert (status["quota"], status["amount"]) == (quota, pytest.approx(usd_to_eur(2.0)))
 
 
 def test_update_quota_in_a_new_month_forgets_last_month_spending(file_repository):
@@ -160,16 +161,16 @@ def test_update_quota_keeps_costs_recorded_meanwhile(file_repository):
     spender.join()
 
     status = service.get_budget_status("user_1")
-    assert (status["quota"], status["amount"]) == (quota, 20.0)
+    assert (status["quota"], status["amount"]) == (quota, pytest.approx(usd_to_eur(20.0)))
 
 
 def test_account_without_budget_gets_the_default_quota(file_repository):
     """Un compte jamais vu suit le quota produit par défaut."""
     service = CostGovernanceService(repository=file_repository)
 
-    assert service.check_budget(user_id="nouveau", estimated_cost=9.0)["allowed"] is True
-    assert service.check_budget(user_id="nouveau", estimated_cost=10.0)["allowed"] is False
-    assert service.get_budget_status("nouveau")["quota"] == Defaults.DEFAULT_MONTHLY_LLM_QUOTA_USD
+    assert service.check_budget(user_id="nouveau", estimated_cost=10.0)["allowed"] is True
+    assert service.check_budget(user_id="nouveau", estimated_cost=11.0)["allowed"] is False
+    assert service.get_budget_status("nouveau")["quota"] == Defaults.DEFAULT_MONTHLY_LLM_QUOTA_EUR
 
 
 def test_team_quota_applies_at_once_to_accounts_without_their_own(
@@ -181,7 +182,7 @@ def test_team_quota_applies_at_once_to_accounts_without_their_own(
     """
     month = datetime.now().strftime("%Y-%m")
     (tmp_path / "cost_budgets.json").write_text(
-        json.dumps({"budgets": {"ancien": {"month": month, "amount": 9.5, "quota": 10.0}}}),
+        json.dumps({"budgets": {"ancien": {"month": month, "amount": 10.5, "quota": 10.0}}}),
         encoding="utf-8",
     )
     service = CostGovernanceService(file_repository, TeamSettingsRepository(isolated_app_database))
@@ -201,21 +202,21 @@ def test_team_quota_applies_at_once_to_accounts_without_their_own(
 
 
 def test_get_budget_status(cost_governance_service, mock_budget_repository):
-    """Teste get_budget_status."""
+    """Dépense facturée en dollars, comparée en euros au quota choisi en euros."""
     current_month = datetime.now().strftime("%Y-%m")
     mock_budget_repository.get_stored_budget.return_value = {
         "month": current_month,
         "amount": 75.0,
-        "quota": 100.0,
+        "quota_eur": 100.0,
         "updated_at": datetime.now().isoformat()
     }
     
     status = cost_governance_service.get_budget_status(user_id="user_1")
     
     assert status["quota"] == 100.0
-    assert status["amount"] == 75.0
-    assert status["percentage"] == pytest.approx(75.0, rel=1e-2)
-    assert status["remaining"] == pytest.approx(25.0, rel=1e-2)
+    assert status["amount"] == pytest.approx(70.05)
+    assert status["percentage"] == pytest.approx(70.05)
+    assert status["remaining"] == pytest.approx(29.95)
 
 
 def test_spending_is_recorded_once(cost_governance_service, mock_budget_repository):

@@ -15,11 +15,12 @@ import {
   redesignSurface,
   redesignText,
 } from '../../../theme/redesignTokens'
+import { formatUsdCost } from '../../../utils/formatCurrency'
 import { useHelpLinkState } from '../../../hooks/useOpenHelp'
 import { BudgetReachedNotice } from '../../graph/BudgetReachedNotice'
 import { closedPrimaryStyle } from '../sceneStyles'
 import { monoCaps } from '../shell/contextDrawerStyles'
-import { DISCUSSION_LABELS as L, RAISED, dollarsLabel, messageTimeLabel } from './discussionLabels'
+import { DISCUSSION_LABELS as L, RAISED, messageTimeLabel } from './discussionLabels'
 import { useModelLabel } from './useModelLabel'
 
 export { DrawerFrame } from '../shell/DrawerFrame'
@@ -232,7 +233,7 @@ export function MessageItem({
   const modelLabel = useModelLabel(message.model_name)
   const mine = message.role === 'user'
   const time = messageTimeLabel(message.created_at)
-  const meta = mine || message.cost_usd === null ? time : `${time} · ${dollarsLabel(message.cost_usd)}`
+  const meta = mine || message.cost_usd === null ? time : `${time} · ${formatUsdCost(message.cost_usd)}`
   return (
     <li
       data-testid={mine ? `${testIdPrefix}-question` : `${testIdPrefix}-answer`}

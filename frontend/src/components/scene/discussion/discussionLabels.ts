@@ -83,12 +83,6 @@ export function messageTimeLabel(iso: string): string {
   return Number.isNaN(date.getTime()) ? '' : date.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })
 }
 
-/** Coût réel d'une réponse, en dollars : « 0,03 $ », « 0,004 $ ». */
-export function dollarsLabel(value: number): string {
-  const digits = value !== 0 && Math.abs(value) < 0.01 ? 3 : 2
-  return `${value.toLocaleString('fr-FR', { minimumFractionDigits: digits, maximumFractionDigits: digits })} $`
-}
-
 /** Estimation en euros : « ≈ 0,03 € », « ≈ 0,005 € ». */
 export function eurosEstimateLabel(value: number): string {
   const digits = value !== 0 && Math.abs(value) < 0.01 ? 3 : 2

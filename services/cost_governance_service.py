@@ -4,6 +4,7 @@ from datetime import datetime
 from typing import Any, Dict, Optional
 
 from constants import Defaults
+from services.llm_cost_estimation import USD_TO_EUR_RATE
 from services.repositories.cost_budget_repository import (
     ICostBudgetRepository,
     own_quota,
@@ -18,7 +19,8 @@ class CostGovernanceService:
     """Service pour gérer les budgets LLM et vérifier les limites.
     
     Gère les soft warnings (90%) et hard blocks (100%) pour protéger
-    contre les dépassements de budget.
+    contre les dépassements de budget. Quotas et montants rendus en euros ; les dépenses entrent et se
+    rangent en dollars, comme les fournisseurs les facturent.
     """
     
     def __init__(
@@ -49,28 +51,28 @@ class CostGovernanceService:
             month: Mois au format "YYYY-MM".
 
         Returns:
-            Dictionnaire avec les clés: amount, quota, own_quota, team_quota.
+            Dictionnaire avec les clés: amount, quota, team_quota (en euros), own_quota.
         """
         stored = self.repository.get_stored_budget(user_id)
         own = own_quota(stored)
         team = self.get_team_quota()
         return {
-            "amount": spent_in_month(stored, month),
+            "amount": spent_in_month(stored, month) * USD_TO_EUR_RATE,
             "quota": team if own is None else own,
             "own_quota": own is not None,
             "team_quota": team,
         }
 
     def get_team_quota(self) -> float:
-        """Quota mensuel (USD) des comptes sans quota propre."""
+        """Quota mensuel (euros) des comptes sans quota propre."""
         stored = self._team_settings.get_monthly_quota() if self._team_settings else None
-        return float(Defaults.DEFAULT_MONTHLY_LLM_QUOTA_USD) if stored is None else stored
+        return float(Defaults.DEFAULT_MONTHLY_LLM_QUOTA_EUR) if stored is None else stored
 
     def update_team_quota(self, new_quota: float) -> None:
         """Change le quota des comptes sans quota propre, mois en cours compris.
 
         Args:
-            new_quota: Nouveau quota mensuel en USD (0 : aucun plafond).
+            new_quota: Nouveau quota mensuel en euros (0 : aucun plafond).
 
         Raises:
             RuntimeError: Service créé sans les réglages de l'équipe.
@@ -78,7 +80,7 @@ class CostGovernanceService:
         if self._team_settings is None:
             raise RuntimeError("Réglages de l'équipe absents : quota commun non enregistré.")
         self._team_settings.set_monthly_quota(new_quota)
-        logger.info("Quota mensuel de l'équipe : %.2f USD", new_quota)
+        logger.info("Quota mensuel de l'équipe : %.2f €", new_quota)
     
     def check_budget(
         self,
@@ -89,7 +91,7 @@ class CostGovernanceService:
         
         Args:
             user_id: ID de l'utilisateur.
-            estimated_cost: Coût estimé de la génération.
+            estimated_cost: Coût estimé de la génération, en USD.
             
         Returns:
             Dictionnaire avec:
@@ -108,7 +110,7 @@ class CostGovernanceService:
             return {"allowed": True, "percentage": 0.0, "warning": None}
 
         # Calculer le nouveau montant après génération
-        new_amount = amount + estimated_cost
+        new_amount = amount + estimated_cost * USD_TO_EUR_RATE
 
         percentage = (new_amount / quota) * 100.0
         
@@ -122,11 +124,11 @@ class CostGovernanceService:
         
         # Soft warning à 90%
         if percentage >= 90.0 and quota > 0:
-            remaining = quota - new_amount
+            remaining = f"{quota - new_amount:.2f}".replace(".", ",")
             return {
                 "allowed": True,
                 "percentage": percentage,
-                "warning": f"Budget atteint à {percentage:.1f}% — {remaining:.2f} USD restants"
+                "warning": f"Budget atteint à {percentage:.1f}% — {remaining} € restants"
             }
         
         # Pas de warning
@@ -172,7 +174,7 @@ class CostGovernanceService:
         
         Args:
             user_id: ID de l'utilisateur.
-            cost: Coût réel de la génération.
+            cost: Coût réel de la génération, en USD.
         """
         current_month = datetime.now().strftime("%Y-%m")
         new_amount = self.repository.add_cost(user_id, current_month, cost)
@@ -183,8 +185,8 @@ class CostGovernanceService:
         
         Args:
             user_id: ID de l'utilisateur.
-            new_quota: Nouveau quota mensuel, ou None pour suivre celui de l'équipe.
+            new_quota: Nouveau quota mensuel en euros, ou None pour suivre celui de l'équipe.
         """
         current_month = datetime.now().strftime("%Y-%m")
         self.repository.set_quota(user_id, current_month, new_quota)
-        logger.debug("Quota mis à jour pour %s: %s USD", user_id, new_quota)
+        logger.debug("Quota mis à jour pour %s: %s €", user_id, new_quota)

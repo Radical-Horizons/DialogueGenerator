@@ -4,7 +4,7 @@
  */
 import type { GenerationDraft } from '../../api/graphGenerationJobs'
 import type { GenerateNodeResponse } from '../../types/graph'
-import { formatCost } from '../../utils/formatCurrency'
+import { formatUsdCost } from '../../utils/formatCurrency'
 import { receivedGddNote, type GddContextNote } from '../../utils/gddContextNote'
 import { GRAPH_DEFAULT_REPLY_INSTRUCTION } from '../../utils/sceneSheet'
 import { TEST_RESULT_EDGE_CONFIG, type TestOutcomeHandle } from '../../utils/graphEdgeBuilders'
@@ -343,5 +343,5 @@ export function draftChoicesOf(node: Record<string, unknown> | null): string[] |
 
 /** « GÉNÉRÉ EN 11 S · 0,02 $ » : coût réel de l'appel, gardé même après retouche du texte. */
 export function generatedCostLabel(generated: { durationMs: number; costUsd: number }): string {
-  return `GÉNÉRÉ EN ${Math.max(1, Math.round(generated.durationMs / 1000))} S · ${formatCost(generated.costUsd, 'USD')}`
+  return `GÉNÉRÉ EN ${Math.max(1, Math.round(generated.durationMs / 1000))} S · ${formatUsdCost(generated.costUsd)}`
 }

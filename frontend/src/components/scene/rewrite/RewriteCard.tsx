@@ -52,7 +52,7 @@ const arrowStyle: CSSProperties = {
 function estimateLabel(rewrite: ActiveRewrite): string {
   const action = rewrite.proposals.length > 0 ? REWRITE_LABELS.relaunch : REWRITE_LABELS.launch
   if (rewrite.estimateState === 'ready' && rewrite.estimate) {
-    return `≈ ${formatNumber(rewrite.estimate.tokens)} TOKENS · ${formatCost(rewrite.estimate.costEur, 'EUR', { approx: true })} · ${action}`
+    return `≈ ${formatNumber(rewrite.estimate.tokens)} TOKENS · ${formatCost(rewrite.estimate.costEur, { approx: true })} · ${action}`
   }
   return action
 }
@@ -177,7 +177,7 @@ export function RewriteCard({ rewrite, margin }: { rewrite: ActiveRewrite; margi
             </button>
           </span>
           <span style={{ flex: 1 }} />
-          {rewrite.costEur !== null && <span data-testid="rewrite-cost">{formatCost(rewrite.costEur, 'EUR')}</span>}
+          {rewrite.costEur !== null && <span data-testid="rewrite-cost">{formatCost(rewrite.costEur)}</span>}
           <button
             type="button"
             onClick={() => void launch()}

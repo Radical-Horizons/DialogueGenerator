@@ -103,7 +103,7 @@ test.describe('Demander depuis la palette', () => {
     await page.keyboard.press('Control+Enter')
     const answer = page.getByTestId('ask-answer')
     await expect(answer).toContainText('est la seule fiche qui en parle', { timeout: E2E_MS.ui })
-    await expect(answer).toContainText('0,002 $')
+    await expect(answer).toContainText('0,0019 €')
     expect(mock.questions).toEqual([question])
     if (CAPTURES_DIR) await drawer.screenshot({ path: `${CAPTURES_DIR}/ask-drawer-answer.png` })
 

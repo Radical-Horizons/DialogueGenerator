@@ -78,7 +78,7 @@ export function settingsSaveAnnouncement(state: SettingsSaveState, afterFailure:
   return state.status === 'saved' && afterFailure ? `Enregistré à ${clock(state.at)}` : null
 }
 
-/** Quota mensuel en dollars : message à dire sous le champ, ou null s'il est valide. */
+/** Quota mensuel en euros : message à dire sous le champ, ou null s'il est valide. */
 export function validateQuota(quotaValue: number): string | null {
   if (isNaN(quotaValue) || !isFinite(quotaValue)) {
     return 'Le quota doit être un nombre valide'
@@ -88,11 +88,11 @@ export function validateQuota(quotaValue: number): string | null {
   }
   const MIN_QUOTA = 0.01
   if (quotaValue > 0 && quotaValue < MIN_QUOTA) {
-    return `Le quota minimum est ${formatCurrency(MIN_QUOTA, 'USD')} (1 centime)`
+    return `Le quota minimum est ${formatCurrency(MIN_QUOTA)} (1 centime)`
   }
   const MAX_QUOTA = 10000.0
   if (quotaValue > MAX_QUOTA) {
-    return `Le quota maximum est ${formatCurrency(MAX_QUOTA, 'USD')} par mois`
+    return `Le quota maximum est ${formatCurrency(MAX_QUOTA)} par mois`
   }
   return null
 }

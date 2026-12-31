@@ -12,6 +12,7 @@ import pytest
 from api.main import app
 from services.repositories.sqlite.connection import DatabaseConnection
 from services.repositories.sqlite.migrations import runner as migrations_runner
+from services.repositories.sqlite.team_settings_repository import TeamSettingsRepository
 
 EXPECTED_MIGRATION_VERSIONS = [
     ("001",),
@@ -33,6 +34,7 @@ EXPECTED_MIGRATION_VERSIONS = [
     ("017",),
     ("018",),
     ("019",),
+    ("020",),
 ]
 
 
@@ -200,6 +202,22 @@ def test_scenes_already_there_start_closed_to_guests(tmp_path: Path) -> None:
         ) == [("ancienne", "c", "m", 0)]
     finally:
         database.close()
+
+
+def test_team_quota_in_dollars_becomes_euros(tmp_path: Path) -> None:
+    """La migration 020 convertit le quota réglé en dollars, 0 (aucun plafond) compris."""
+    for amount, expected in (("50.0", 46.7), ("0", 0.0)):
+        folder = tmp_path / amount
+        folder.mkdir()
+        database = _database_before(folder, 20)
+        try:
+            database.execute("INSERT INTO team_settings VALUES ('monthly_llm_quota_usd', ?, 'x')", (amount,))
+            migrations_runner.MigrationRunner(database).run_pending()
+
+            assert TeamSettingsRepository(database).get_monthly_quota() == expected
+            assert database.execute_scalar("SELECT COUNT(*) FROM team_settings") == 1
+        finally:
+            database.close()
 
 
 def test_two_servers_creating_the_same_database_both_start(tmp_path: Path) -> None:

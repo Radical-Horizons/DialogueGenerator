@@ -271,7 +271,7 @@ describe('WriteSlot (story 20.11 lot B)', () => {
     expectSilent()
     expect(screen.getByTestId('write-slot-draft')).toHaveTextContent('Ah — vous avez')
     expect(screen.getByTestId('write-slot-caret')).toBeInTheDocument()
-    expect(screen.getByTestId('write-slot-received').textContent).toMatch(/1\s180 \/ ≈ 4\s000 TOKENS REÇUS · 0,01\s\$ ENGAGÉS/)
+    expect(screen.getByTestId('write-slot-received').textContent).toMatch(/1\s180 \/ ≈ 4\s000 TOKENS REÇUS · 0,0093\s€ ENGAGÉS/)
     expect(screen.queryByTestId('write-slot-trace-toggle')).toBeNull()
     expect(screen.getByTestId('write-slot-keep')).toHaveTextContent('Garder ce qui est écrit')
     expect(screen.getByTestId('write-slot-interrupt')).toHaveTextContent('InterrompreÉCHAP')

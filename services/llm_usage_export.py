@@ -11,6 +11,7 @@ from datetime import tzinfo
 from typing import Callable, Final, List, Mapping, Optional, Sequence
 
 from services.csv_cells import csv_safe
+from services.llm_cost_estimation import USD_TO_EUR_RATE
 from services.llm_usage_action import action_label
 from services.llm_usage_reply import ReplyTitles
 from services.llm_usage_stats import UsageCall, UsageOutcome, account_label
@@ -25,7 +26,7 @@ EXPORT_COLUMNS: Final = (
     "Tokens envoyés",
     "Tokens reçus",
     "Tokens",
-    "Coût ($)",
+    "Coût (€)",
     "Durée (s)",
     "Statut",
 )
@@ -63,7 +64,7 @@ def _row(call: UsageCall, titles: ReplyTitles, zone: tzinfo) -> List[str]:
         str(call.prompt_tokens),
         str(call.completion_tokens),
         str(call.total_tokens),
-        decimal_cell(call.cost_usd, _COST_DECIMALS),
+        decimal_cell(call.cost_usd * USD_TO_EUR_RATE, _COST_DECIMALS),
         decimal_cell(call.duration_ms / 1000, 3),
         _OUTCOME_LABELS[call.outcome],
     ]
