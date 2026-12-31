@@ -54,6 +54,9 @@ class _Cache(Protocol):
     def get(self, key: str, /) -> Optional[Mapping[str, str]]:
         """Entrée du cache, ``None`` si elle n'a jamais été synchronisée."""
 
+    def synced_at(self, key: str, /) -> Optional[str]:
+        """Date ISO de la synchronisation, ``None`` si elle n'a jamais eu lieu."""
+
 
 @dataclass(frozen=True)
 class GuideCoverage:

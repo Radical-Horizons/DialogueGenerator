@@ -351,7 +351,8 @@ class DocumentPersistenceService:
         """Inscrit à l'index, sans propriétaire, une scène d'avant l'index ; sinon ne fait rien."""
         with self._lock:
             path = base_dir / f"{document_id}.json"
-            if path.exists():
+            # Windows trouve « La_carte » sous « la_carte » : une casse perdue ne désigne aucune scène.
+            if path.exists() and path.resolve().name == path.name:
                 self._register(
                     path,
                     self._repository.find_by_document_id(document_id),
