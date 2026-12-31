@@ -2,7 +2,7 @@ import { memo, useCallback, useEffect, useRef } from 'react'
 import { useReactFlow, type Node as ReactFlowNode, type Viewport } from 'reactflow'
 import { useGraphStore } from '../../store/graphStore'
 import { useGraphViewStore } from '../../store/graphViewStore'
-import { frameOpening } from '../../utils/frameWholeGraph'
+import { frameOpening, frameWholeGraph } from '../../utils/frameWholeGraph'
 import { openingCardId } from '../../utils/lastReply'
 import { cardIdOf } from '../../utils/textCardGraph'
 
@@ -35,12 +35,14 @@ export const CanvasViewFraming = memo(function CanvasViewFraming({ hidden }: { h
    * de référence se relève à l'ouverture, jamais au moment de la demande : la mesure des nœuds
    * arrive après le premier geste de l'auteur, et la demande prenait ce geste pour le départ.
    */
-  const autoFitGuardRef = useRef<{ viewport: Viewport | null; focusServed: boolean }>({
+  const autoFitGuardRef = useRef<{ viewport: Viewport | null; focusServed: boolean; wholeAsked: boolean }>({
     viewport: null,
     focusServed: false,
+    wholeAsked: false,
   })
   useEffect(() => {
     autoFitGuardRef.current.focusServed = false
+    autoFitGuardRef.current.wholeAsked = false
   }, [documentId])
   // Avant l'initialisation, React Flow annonce une vue à l'origine et non celle du canvas.
   const { viewportInitialized } = reactFlowInstance
@@ -56,8 +58,11 @@ export const CanvasViewFraming = memo(function CanvasViewFraming({ hidden }: { h
     // La vue visée, et non `getViewport()` : même sans durée, React Flow ne l'applique qu'au tour suivant.
     const { documentId: sceneId, nodes } = useGraphStore.getState()
     const cardId = sceneId ? openingCardId(sceneId, nodes) : null
+    const { canvasElement } = useGraphViewStore.getState()
     guard.viewport =
-      frameOpening(instanceRef.current, useGraphViewStore.getState().canvasElement, cardId) ?? guard.viewport
+      (guard.wholeAsked
+        ? frameWholeGraph(instanceRef.current, canvasElement)
+        : frameOpening(instanceRef.current, canvasElement, cardId)) ?? guard.viewport
     // Le zoom posé change la hauteur des cartes, mesurée plus tard : on recadre sur leur vraie taille.
     if (passes <= 1) return
     if (settleTimeoutRef.current !== null) window.clearTimeout(settleTimeoutRef.current)
@@ -131,6 +136,15 @@ export const CanvasViewFraming = memo(function CanvasViewFraming({ hidden }: { h
       fitView({ nodes: nodeObjects, padding: 0.2, duration: 300 })
     }
   }, [pendingFitViewNodeIds, getNode, fitView])
+
+  const pendingWholeGraph = useGraphViewStore((s) => s.pendingWholeGraph)
+  useEffect(() => {
+    if (!pendingWholeGraph || hidden) return
+    useGraphViewStore.getState().clearWholeGraphRequest()
+    // L'animation n'a pas encore bougé la vue, ou rien n'est mesuré : l'ouverture en cours suit la demande.
+    autoFitGuardRef.current.wholeAsked = true
+    frameWholeGraph(instanceRef.current, useGraphViewStore.getState().canvasElement, 200)
+  }, [pendingWholeGraph, hidden])
 
   const pendingFitView = useGraphViewStore((s) => s.pendingFitView)
   useEffect(() => {

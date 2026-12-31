@@ -149,7 +149,7 @@ test.describe('Usage et coûts — évolution', () => {
     const cost = plot(page, COST)
     const box = (await cost.boundingBox())!
     await page.mouse.move(box.x + box.width * 0.52, box.y + 60)
-    await expect(cost.getByRole('tooltip')).toContainText('$')
+    await expect(cost.getByRole('tooltip')).toContainText('€')
     await expectTipInside(cost)
     await capture(page, 'evolution')
 

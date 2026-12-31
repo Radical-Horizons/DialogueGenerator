@@ -27,6 +27,9 @@ const frameSpy = vi.fn<(...args: unknown[]) => Viewport>(() => {
   return FITTED
 })
 
+/** AJUSTER, animé : la vue n'a pas encore bougé quand l'ouverture vérifie sa garde. */
+const wholeSpy = vi.fn<(...args: unknown[]) => Viewport>(() => FITTED)
+
 vi.mock('reactflow', async (importOriginal) => {
   const mod = await importOriginal<typeof import('reactflow')>()
   return {
@@ -42,6 +45,7 @@ vi.mock('reactflow', async (importOriginal) => {
 vi.mock('../utils/frameWholeGraph', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../utils/frameWholeGraph')>()),
   frameOpening: (...args: unknown[]) => frameSpy(...args),
+  frameWholeGraph: (...args: unknown[]) => wholeSpy(...args),
 }))
 
 vi.mock('../api/graph', () => ({
@@ -79,6 +83,8 @@ describe('GraphCanvas — garde des ajustements automatiques', () => {
     useGraphStore.setState({ documentId: 'scene.json', isLoading: false })
     fitViewSpy.mockClear()
     frameSpy.mockClear()
+    wholeSpy.mockClear()
+    useGraphViewStore.getState().clearWholeGraphRequest()
   })
 
   it('ajuste la vue au chargement, puis après la mesure des nœuds si rien n’a bougé', async () => {
@@ -122,6 +128,15 @@ describe('GraphCanvas — garde des ajustements automatiques', () => {
 
     expect(wholeGraphFits()).toBe(0)
     expect(viewport).toEqual({ x: -300, y: 80, zoom: 1 })
+  })
+
+  it('CTRL+0 pendant l’ouverture : la scène entière reste, l’ouverture ne revient pas sur une carte', async () => {
+    renderCanvas()
+    await act(async () => useGraphViewStore.getState().requestWholeGraph())
+    const before = wholeGraphFits()
+    await settle()
+    expect(wholeSpy).toHaveBeenCalled()
+    expect(wholeGraphFits()).toBe(before)
   })
 
   it('régression : recentrage puis dimensions mesurées → pas d’ajustement d’ensemble', async () => {

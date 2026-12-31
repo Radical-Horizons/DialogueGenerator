@@ -37,16 +37,14 @@ it('AJUSTER', async () => {
   clientWidth.mockRestore()
 })
 
-it('CTRL+0', () => {
-  const instance = {} as ReactFlowInstance
-  const canvas = document.createElement('div')
-  useGraphViewStore.setState({ reactFlowInstance: instance, canvasElement: canvas })
+it('CTRL+0 : la même demande qu’AJUSTER', () => {
+  useGraphViewStore.setState({ reactFlowInstance: {} as ReactFlowInstance, pendingWholeGraph: false })
   renderHook(() => useGraphToolbar(vi.fn(), 'scene.json', false, false, 'LR'))
   act(() => {
     window.dispatchEvent(new KeyboardEvent('keydown', { key: '0', ctrlKey: true, bubbles: true }))
   })
-  expect(frameSpy).toHaveBeenCalledWith(instance, canvas, expect.any(Number))
-  useGraphViewStore.setState({ reactFlowInstance: null, canvasElement: null })
+  expect(useGraphViewStore.getState().pendingWholeGraph).toBe(true)
+  useGraphViewStore.setState({ reactFlowInstance: null, pendingWholeGraph: false })
 })
 
 describe('RECENTRER, dans la barre de zoom', () => {

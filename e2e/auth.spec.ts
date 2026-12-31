@@ -403,6 +403,9 @@ test.describe('Authentification, jetons exigés comme en production', () => {
       copyId = new URL(page.url()).searchParams.get('scene') as string
       await expect(page).toHaveURL(/vue=graphe/)
       await expect(page.getByTestId('scene-read-only-note')).toHaveCount(0)
+      // La copie s'ouvre sur sa première réplique : CTRL+0 montre les onze.
+      await expect(page.locator('.react-flow__node').first()).toBeVisible({ timeout: E2E_MS.graphLoad })
+      await page.keyboard.press('Control+0')
       await expect(page.locator('.react-flow__node')).toHaveCount(11, { timeout: E2E_MS.graphLoad })
 
       await page.getByTestId('scene-sheet').getByRole('button', { name: /déplier la fiche/ }).click()
