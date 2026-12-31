@@ -76,6 +76,16 @@ describe('SchemaValidationPanel (FR48 / FR51)', () => {
     expect(screen.queryByTestId('schema-valid-label')).toBeNull()
   })
 
+  it('un avertissement lié à une réplique la nomme et y mène', async () => {
+    const onReveal = vi.fn()
+    const warning = { code: 'empty_line', message: "Réplique vide : l'écrire ou la supprimer.", node_id: 'node-abc' }
+    render(
+      <SchemaValidationPanel {...DEFAULT_PROPS} isValid={true} warnings={[warning]} onReveal={onReveal} whereOf={() => 'Le Gué'} />
+    )
+    await userEvent.setup().click(screen.getByRole('button', { name: `aller à « Le Gué » — ${warning.message}` }))
+    expect(onReveal).toHaveBeenCalledWith(warning)
+  })
+
   it('opens schema reference panel and closes it', async () => {
     render(<SchemaValidationPanel {...DEFAULT_PROPS} />)
 

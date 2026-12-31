@@ -141,6 +141,8 @@ export function SchemaValidationPanel({
                 title="Avertissements"
                 issues={warnings}
                 variant="warning"
+                onReveal={onReveal}
+                whereOf={whereOf}
                 testIdPrefix="schema-warning"
               />
             )}

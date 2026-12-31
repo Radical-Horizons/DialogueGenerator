@@ -1,6 +1,6 @@
 /**
  * Erreurs ou avertissements du schéma Unity (Story 5.3 / FR51) : la seule liste, pour Santé, Actions
- * et l'Accueil. Une erreur liée à une réplique porte « aller à » ; les autres, leur phrase seule.
+ * et l'Accueil. Un constat lié à une réplique porte « aller à » ; les autres, leur phrase seule.
  */
 import { theme } from '../../theme'
 import { popoverLinkStyle } from '../scene/shell/statusBarStyles'
@@ -10,9 +10,9 @@ interface SchemaValidationIssueListProps {
   title?: string
   issues: SchemaValidationIssue[]
   variant: 'error' | 'warning'
-  /** Ouvre la réplique de l'erreur. */
+  /** Ouvre la réplique concernée. */
   onReveal?: (issue: SchemaValidationIssue) => void
-  /** Ce qui porte l'erreur : titre de la réplique, ou de la scène à l'Accueil. */
+  /** Ce qui porte le constat : titre de la réplique, ou de la scène à l'Accueil. */
   whereOf?: (issue: SchemaValidationIssue) => string | null
   /** Au-delà : « … et 3 autres ». */
   max?: number

@@ -28,6 +28,11 @@ export function isScenesFolderUnavailable(error: unknown): boolean {
   return hasErrorCode(error, SCENES_FOLDER_UNAVAILABLE)
 }
 
+/** Constats d'une scène, avec son identifiant quand l'écran en montre plusieurs (Accueil). */
+export function issuesOfScene(issues: SchemaValidationIssue[], documentId?: string): SchemaValidationIssue[] {
+  return documentId ? issues.map((issue) => ({ ...issue, document_id: documentId })) : issues
+}
+
 /** Erreurs d'un verdict, avec leur réplique quand le serveur la donne. */
 export function schemaIssues(
   { errors, structured_errors }: Pick<ValidateSchemaResponse, 'errors' | 'structured_errors'>,
@@ -36,7 +41,7 @@ export function schemaIssues(
   const issues = structured_errors?.length
     ? structured_errors
     : errors.map((message) => ({ code: 'validation_error', message }))
-  return documentId ? issues.map((issue) => ({ ...issue, document_id: documentId })) : issues
+  return issuesOfScene(issues, documentId)
 }
 
 /** Erreurs de schéma d'un export refusé par le serveur ; `null` : panne, ou autre refus. */
