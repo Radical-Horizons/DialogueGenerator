@@ -71,7 +71,7 @@ La réputation simulée est dans l'état d'évaluation (`VisibilityEvalState.rep
 | Source | Contenu |
 |--------|---------|
 | `load_attribute_entries()` | 8 caractéristiques canoniques (GDD Core System) |
-| `SkillCatalogService` | Compétences depuis `data/UnityData/SkillCatalog.csv` |
+| `SkillCatalogService` | Compétences de la base Notion synchronisée, sans les « Retirée » ; `data/UnityData/SkillCatalog.csv` à défaut |
 
 **Client frontend :** `frontend/src/api/skillCheckCatalog.ts` — chargé au montage de l'éditeur pour alimenter `AttributeSkillTestEditor`, qui refuse sur place une valeur hors catalogue.
 

@@ -845,7 +845,7 @@ class TestPutDocumentKeepsAuthoredChoices:
             "condition": "",
             "influenceDelta": None,
             "respectDelta": None,
-            "test": "Raison+Rhétorique:12",
+            "test": "Intelligence+Rhétorique:12",
             **fields,
         }
 
@@ -939,7 +939,7 @@ class TestPutDocumentKeepsAuthoredChoices:
         choice = {
             "choiceId": "convaincre",
             "text": "Convaincre",
-            "test": "Raison+Rhétorique:12",
+            "test": "Intelligence+Rhétorique:12",
             "testSuccessNode": "END",
         }
 

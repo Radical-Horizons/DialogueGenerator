@@ -625,7 +625,7 @@ Catalogue caractéristiques + compétences pour l'éditeur de tests Unity (`Attr
 ```
 
 - **Attributs** : 8 caractéristiques canoniques (`services/skill_check_catalog.py` — `CORE_ATTRIBUTE_ENTRIES`).
-- **Compétences** : lues depuis `data/UnityData/SkillCatalog.csv` via `SkillCatalogService`.
+- **Compétences** : base Notion « Compétences » synchronisée, statut « Retirée » exclu, via `SkillCatalogService` ; `data/UnityData/SkillCatalog.csv` à défaut.
 
 **Client TS :** `frontend/src/api/skillCheckCatalog.ts`. Guide : [`docs/guides/game-systems-integration.md`](../guides/game-systems-integration.md).
 
@@ -666,7 +666,7 @@ partagés `tests/fixtures/mechanics_occurrences.json`) :
 
 Comparaison : casse, accents et espaces ignorés ; une valeur déjà égale à la cible n'est pas une
 occurrence. La cible est canonisée par le catalogue du type (`TraitCatalog.csv` libellé ou alias de
-genre ⇒ libellé, `SkillCatalog.csv` id ou libellé ⇒ id, `FlagCatalog.csv` ⇒ id).
+genre ⇒ libellé, compétence id ou libellé ⇒ id, `FlagCatalog.csv` ⇒ id).
 
 **Le document ouvert (`exclude_document_id`) n'est jamais lu ni écrit par le serveur** : le front le
 renomme dans son store, en une étape d'undo, frappes non enregistrées comprises.

@@ -6,7 +6,6 @@ Aligne génération graphe / expand-tree sur le pipeline standalone
 from __future__ import annotations
 
 import logging
-from functools import lru_cache
 from typing import AbstractSet, Any, Dict, List, Literal, Optional, Sequence, Tuple
 
 from services.generation_stream import UNUSABLE_ANSWER_MESSAGE
@@ -83,9 +82,8 @@ def validate_enriched_nodes(
         raise UnityNodeValidationError(UNUSABLE_ANSWER_MESSAGE)
 
 
-@lru_cache(maxsize=1)
 def _skill_check_catalog_ids() -> Tuple[frozenset[str], frozenset[str]]:
-    """(caractéristiques, compétences) du catalogue Unity, lus une fois par processus."""
+    """(caractéristiques, compétences) du GDD."""
     from services.skill_check_catalog import (
         load_attribute_ids_for_prompt,
         load_skill_ids_for_prompt,
@@ -103,13 +101,13 @@ def find_off_catalog_tests(
     """Signale les tests dont la caractéristique ou la compétence n'existe pas.
 
     Le format ``Caractéristique+Compétence:DD`` est garanti par le schéma ; les
-    identifiants, non. Un test hors catalogue reste exportable mais ne se résoudra pas
-    dans Unity : c'est un avertissement, pas une erreur.
+    identifiants, non. Ici un avertissement, car le texte est déjà payé ; l'export Unity,
+    lui, refuse la scène (``unity_export_integrity``).
 
     Args:
         node: Nœud Unity enrichi.
         attribute_ids: Caractéristiques admises (défaut : les 8 du catalogue).
-        skill_ids: Compétences admises (défaut : ``SkillCatalog.csv`` ; vide = non vérifié).
+        skill_ids: Compétences admises (défaut : celles de Notion ; vide = non vérifié).
 
     Returns:
         Un message par identifiant inconnu, dans l'ordre des choix.

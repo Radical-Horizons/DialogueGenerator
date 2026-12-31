@@ -40,6 +40,16 @@ EXTENSIONS = (".json", ".error.txt")
 VOLATILE_ERROR_KEYS = frozenset({"request_id", "timestamp"})
 
 
+@pytest.fixture(autouse=True)
+def format_only(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Sans catalogue : ces scènes de l'ancien générateur figent le format, leurs noms sont périmés.
+
+    Leur refus au vrai catalogue est joué par ``test_unity_export_integrity.py``.
+    """
+    monkeypatch.setattr("services.unity_export_integrity.load_attribute_entries", lambda: [])
+    monkeypatch.setattr("services.unity_export_integrity.load_skill_entries", lambda: [])
+
+
 class GoldenHarnessError(Exception):
     """Défaillance du banc (entrée manquante) : le test échoue, rien n'est figé."""
 
