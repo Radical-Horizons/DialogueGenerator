@@ -1,4 +1,5 @@
 """Tests pour le service de cost governance."""
+import json
 import threading
 
 import pytest
@@ -10,6 +11,7 @@ from services.repositories.cost_budget_repository import (
     FileCostBudgetRepository,
     ICostBudgetRepository,
 )
+from services.repositories.sqlite import TeamSettingsRepository
 
 
 @pytest.fixture
@@ -114,7 +116,7 @@ def test_new_month_keeps_the_chosen_quota(file_repository, quota, percentage):
     Avant, le quota retombait à 10 USD chaque mois, « sans plafond » (0) compris.
     """
     file_repository.set_quota("user_1", "2025-12", quota)
-    file_repository.add_cost("user_1", "2025-12", 90.0, quota)
+    file_repository.add_cost("user_1", "2025-12", 90.0)
     service = CostGovernanceService(repository=file_repository)
 
     result = service.check_budget(user_id="user_1", estimated_cost=10.0)
@@ -133,7 +135,7 @@ def test_new_month_keeps_the_chosen_quota(file_repository, quota, percentage):
 def test_update_quota_in_a_new_month_forgets_last_month_spending(file_repository):
     """Changer son quota en début de mois ne ramène pas la dépense du mois passé."""
     file_repository.set_quota("user_1", "2025-12", 100.0)
-    file_repository.add_cost("user_1", "2025-12", 90.0, 100.0)
+    file_repository.add_cost("user_1", "2025-12", 90.0)
     service = CostGovernanceService(repository=file_repository)
 
     service.update_quota("user_1", 50.0)
@@ -170,6 +172,34 @@ def test_account_without_budget_gets_the_default_quota(file_repository):
     assert service.get_budget_status("nouveau")["quota"] == Defaults.DEFAULT_MONTHLY_LLM_QUOTA_USD
 
 
+def test_team_quota_applies_at_once_to_accounts_without_their_own(
+    file_repository, isolated_app_database, tmp_path
+):
+    """Le quota commun vaut dès son changement, dépense du mois comprise ; un quota propre l'emporte.
+
+    « ancien » porte les 10 USD que sa première dépense avait écrits sans qu'on les choisisse.
+    """
+    month = datetime.now().strftime("%Y-%m")
+    (tmp_path / "cost_budgets.json").write_text(
+        json.dumps({"budgets": {"ancien": {"month": month, "amount": 9.5, "quota": 10.0}}}),
+        encoding="utf-8",
+    )
+    service = CostGovernanceService(file_repository, TeamSettingsRepository(isolated_app_database))
+    service.update_quota("choisi", 10.0)
+    assert service.check_budget("ancien", 1.0)["allowed"] is False
+
+    service.update_team_quota(50.0)
+
+    assert service.check_budget("ancien", 1.0)["allowed"] is True
+    quotas = {name: service.get_budget_status(name)["quota"] for name in ("ancien", "nouveau", "choisi")}
+    assert quotas == {"ancien": 50.0, "nouveau": 50.0, "choisi": 10.0}
+
+    service.update_quota("choisi", None)
+
+    status = service.get_budget_status("choisi")
+    assert (status["quota"], status["own_quota"], status["team_quota"]) == (50.0, False, 50.0)
+
+
 def test_get_budget_status(cost_governance_service, mock_budget_repository):
     """Teste get_budget_status."""
     current_month = datetime.now().strftime("%Y-%m")
@@ -195,7 +225,7 @@ def test_spending_is_recorded_once(cost_governance_service, mock_budget_reposito
     cost_governance_service.update_budget(user_id="user_1", cost=15.0)
 
     mock_budget_repository.add_cost.assert_called_once_with(
-        "user_1", datetime.now().strftime("%Y-%m"), 15.0, quota=Defaults.DEFAULT_MONTHLY_LLM_QUOTA_USD
+        "user_1", datetime.now().strftime("%Y-%m"), 15.0
     )
     assert [call[0] for call in mock_budget_repository.method_calls] == ["add_cost"]
 

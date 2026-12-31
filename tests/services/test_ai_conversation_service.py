@@ -371,7 +371,7 @@ def test_create_denied_without_dialogue_access(harness: Harness) -> None:
 
 
 def test_create_denied_for_read_only_reader(harness: Harness) -> None:
-    """Un lecteur d'un dialogue partagé ne rejoue pas le prompt de l'auteur : création refusée."""
+    """Qui lit la scène sans l'écrire ne rejoue pas le prompt de l'auteur : création refusée."""
     harness.access.readers.add(("writer-b", "D"))
     harness.access.read_only.add(("writer-b", "D"))
     with pytest.raises(SubjectAccessDeniedError) as excinfo:

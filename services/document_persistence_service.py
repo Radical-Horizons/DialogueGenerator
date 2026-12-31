@@ -25,11 +25,10 @@ from services.dialogue_access import (
 )
 from services.edit_journal_service import EditJournalService
 from services.guest_scene import document_for_guest, sheet_for_guest
-from services.repositories.sqlite.dialogue_shares_repository import (
-    DialogueSharesRepository,
-)
 from services.repositories.sqlite.dialogues_index_repository import (
+    DialogueIndexEntry,
     DialoguesIndexRepository,
+    index_timestamp,
 )
 from services.sample_scene import is_sample_scene, read_sample_scene
 from services.scene_copy_service import SceneCopyService
@@ -107,13 +106,12 @@ class DocumentPersistenceService:
     def __init__(
         self,
         repository: DialoguesIndexRepository,
-        shares_repository: DialogueSharesRepository | None = None,
         audit_log_service: "AuditLogService | None" = None,
         dialogue_index_service: "DialogueIndexService | None" = None,
         scene_versions: SceneVersionService | None = None,
         release_name: Callable[[str, str, str | None], None] | None = None,
     ) -> None:
-        """Initialise le service avec l'index et les partages injectés.
+        """Initialise le service avec l'index injecté.
 
         Sans ``scene_versions``, aucune version de scène n'est gardée. ``release_name`` range sous un
         autre nom ce que d'autres comptes ont laissé (appels au modèle, exports) sous le nom d'une
@@ -121,12 +119,11 @@ class DocumentPersistenceService:
         """
         self._release_name = release_name
         self._repository = repository
-        self._shares_repository = shares_repository
         self._audit_log_service = audit_log_service
         self._dialogue_index_service = dialogue_index_service
         # Un seul verrou pour tout ce qui écrit une scène : créé ici, partagé, jamais doublé.
         self._lock = threading.RLock()
-        self.access = DialogueAccess(repository, shares_repository)
+        self.access = DialogueAccess(repository)
         self.journal = EditJournalService(self.access, self._lock)
         self.history = SceneHistory(repository, self.access, self._lock, scene_versions)
         self.recovery = SceneRecoveryService(
@@ -182,22 +179,6 @@ class DocumentPersistenceService:
             document=document_for_guest(persisted.document),
             scene=sheet_for_guest(persisted.scene),
         )
-
-    def read_document_for_titles(
-        self,
-        base_dir: Path,
-        document_id: str,
-        current_user: Mapping[str, object],
-    ) -> PersistedDocument:
-        """Lit le document même sans droit de lecture, ``capabilities`` disant s'il existe.
-
-        L'appelant ne montre que des titres quand ``capabilities.can_read`` est faux.
-        """
-        with self._lock:
-            path = base_dir / f"{document_id}.json"
-            return self._read_document_unlocked(
-                base_dir, document_id, self.access.capabilities(document_id, current_user, path)
-            )
 
     def _read_document_unlocked(
         self,
@@ -336,9 +317,10 @@ class DocumentPersistenceService:
                         new_revision, created_at, save_id, recovered_revision, recovered_from or None
                     ),
                 )
-                if entry is not None:
+                if existed:
+                    self._register(document_path, entry, created_at)
                     self._repository.update_after_write(document_id, actor_id)
-                elif not existed:
+                else:
                     self._repository.create(
                         document_id=document_id,
                         owner_id=actor_id,
@@ -364,6 +346,34 @@ class DocumentPersistenceService:
                     created=not existed,
                 )
             return new_revision
+
+    def register(self, base_dir: Path, document_id: str) -> None:
+        """Inscrit à l'index, sans propriétaire, une scène d'avant l'index ; sinon ne fait rien."""
+        with self._lock:
+            path = base_dir / f"{document_id}.json"
+            if path.exists():
+                self._register(
+                    path,
+                    self._repository.find_by_document_id(document_id),
+                    read_recorded_created_at(base_dir, document_id)
+                    or file_creation_time_iso(path.stat()),
+                )
+
+    def _register(self, path: Path, entry: DialogueIndexEntry | None, created_at: str) -> None:
+        """Sans ligne à l'index, une scène n'aurait ni dernier auteur, ni collection, ni ouverture."""
+        if entry is not None:
+            return
+        modified = datetime.fromtimestamp(path.stat().st_mtime, tz=timezone.utc)
+        self._repository.put(
+            DialogueIndexEntry(
+                document_id=path.stem,
+                owner_id=None,
+                storage_path=str(path),
+                last_modified_by=None,
+                created_at=index_timestamp(created_at),
+                updated_at=index_timestamp(modified.isoformat()),
+            )
+        )
 
     def _revision_after(
         self,
@@ -540,12 +550,6 @@ class DocumentPersistenceService:
                 paths.extend(layout_paths(layout_base_dir, document_id))
             if journal_base_dir is not None:
                 paths.extend(edit_journal_paths(journal_base_dir, document_id))
-            # L'effacement de l'index emporte les partages avec lui.
-            shares = (
-                self._shares_repository.list_for_document(document_id)
-                if self._shares_repository is not None
-                else []
-            )
             snapshot = capture(paths)
             with restored_on_failure(snapshot, f"suppression du dialogue {document_id}"):
                 for path in paths:
@@ -567,15 +571,3 @@ class DocumentPersistenceService:
                     target_id=document_id,
                     actor=current_user,
                 )
-                for share in shares:
-                    self._audit_log_service.log_action(
-                        action="dialogue.share.revoked",
-                        target_type="share",
-                        target_id=f"{document_id}:{share.user_id}",
-                        actor=current_user,
-                        metadata={
-                            "document_id": document_id,
-                            "revoked_user_id": share.user_id,
-                            "reason": "dialogue_deleted",
-                        },
-                    )

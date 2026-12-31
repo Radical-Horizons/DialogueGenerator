@@ -1,4 +1,4 @@
-"""Aucune génération ne part dans le dialogue d'un autre auteur (rétrospective epic 20, F10)."""
+"""Tout compte génère dans toute scène ; un invité, dans aucune (rétrospective epic 20, F10)."""
 from __future__ import annotations
 
 from typing import Any, Dict
@@ -56,28 +56,27 @@ def orchestrator(api: Dict[str, Any]) -> MagicMock:  # noqa: F811
 
 
 @pytest.mark.parametrize("route", ROUTES)
-def test_dialogue_d_un_autre_auteur_refuse(
+def test_un_invite_ne_genere_pas(
     api: Dict[str, Any], orchestrator: MagicMock, route: str  # noqa: F811
 ) -> None:
-    """writer-b sur le dialogue de writer-a : 403 avant tout appel."""
-    app.dependency_overrides[get_current_user] = lambda: _user("writer-b")
+    """403 avant tout appel."""
+    app.dependency_overrides[get_current_user] = lambda: _user("invite", role="guest")
     url, body = ROUTES[route]
     response = api["client"].post(url, json=body)
     assert response.status_code == 403, response.text
-    assert "dialogue_access_denied" in response.text
     orchestrator.generate.assert_not_called()
     orchestrator.generate_opening.assert_not_called()
 
 
 @pytest.mark.parametrize(
     ("user_id", "dialogue_id"),
-    [("writer-a", "D"), ("writer-b", "jamais-enregistre"), ("writer-b", None)],
-    ids=["proprietaire", "graphe-neuf-nomme", "graphe-neuf-sans-nom"],
+    [("writer-a", "D"), ("writer-b", "D"), ("writer-b", "jamais-enregistre"), ("writer-b", None)],
+    ids=["proprietaire", "collegue", "graphe-neuf-nomme", "graphe-neuf-sans-nom"],
 )
 def test_generation_permise(
     api: Dict[str, Any], orchestrator: MagicMock, user_id: str, dialogue_id: str | None  # noqa: F811
 ) -> None:
-    """Le propriétaire, et tout auteur sur un graphe jamais enregistré, génèrent."""
+    """Tout compte, dans la scène d'un autre comme sur un graphe jamais enregistré."""
     app.dependency_overrides[get_current_user] = lambda: _user(user_id)
     api["client"].post(f"{GRAPH}/generate-node", json={**CONTINUATION, "dialogue_id": dialogue_id})
     orchestrator.generate.assert_called_once()

@@ -23,6 +23,7 @@ from services.llm_catalog_service import LLMCatalogService
 from services.llm_pricing_service import LLMPricingService
 from services.token_estimation_service import TokenEstimationService
 from services.cost_governance_service import CostGovernanceService
+from services.narrative_guides_service import NarrativeGuidesService
 from services.vocabulary_service import VocabularyService
 from services.notion_import_service import NotionImportService
 from services.context_rule_service import ContextRuleService
@@ -39,6 +40,7 @@ from api.services.template_ab_test_job_manager import TemplateABTestJobManager
 from services.repositories.sqlite import (
     DatabaseConnection,
     DialoguesIndexRepository,
+    TeamSettingsRepository,
     UserRepository,
     UserSettingsRepository,
 )
@@ -124,7 +126,7 @@ def get_scene_backup_service(request: Request) -> SceneBackupService:
 
 
 def get_dialogue_sharing_service(request: Request) -> DialogueSharingService:
-    """Retourne le service de partage co-édition des dialogues."""
+    """Retourne le service d'ouverture des scènes aux invités."""
     return get_service_container(request).get_dialogue_sharing_service()
 
 
@@ -167,14 +169,12 @@ def get_dialogue_listing_service(
     persistence_service: Annotated[
         DocumentPersistenceService, Depends(get_document_persistence_service)
     ],
-    sharing_service: Annotated[DialogueSharingService, Depends(get_dialogue_sharing_service)],
     user_repository: Annotated[UserRepository, Depends(get_user_repository)],
     metadata_service: Annotated[DialogueMetadataService, Depends(get_dialogue_metadata_service)],
 ) -> DialogueListingService:
     """Retourne le service qui liste les scènes visibles par un compte."""
     return DialogueListingService(
         persistence_service=persistence_service,
-        sharing_service=sharing_service,
         user_repository=user_repository,
         metadata_service=metadata_service,
     )
@@ -308,18 +308,32 @@ def get_cost_budget_repository() -> FileCostBudgetRepository:
     return FileCostBudgetRepository(storage_file=storage_file)
 
 
+def get_team_settings_repository(request: Request) -> TeamSettingsRepository:
+    """Retourne le repository des réglages communs à l'équipe.
+
+    Args:
+        request: La requête HTTP.
+
+    Returns:
+        Instance partagée de TeamSettingsRepository.
+    """
+    return get_service_container(request).get_team_settings_repository()
+
+
 def get_cost_governance_service(
-    repository: Annotated[FileCostBudgetRepository, Depends(get_cost_budget_repository)]
+    repository: Annotated[FileCostBudgetRepository, Depends(get_cost_budget_repository)],
+    team_settings: Annotated[TeamSettingsRepository, Depends(get_team_settings_repository)],
 ) -> CostGovernanceService:
     """Retourne le service de cost governance.
     
     Args:
         repository: Repository injecté via dépendance.
+        team_settings: Réglages de l'équipe, injectés via dépendance.
         
     Returns:
         Instance de CostGovernanceService.
     """
-    return CostGovernanceService(repository=repository)
+    return CostGovernanceService(repository=repository, team_settings=team_settings)
 
 
 def create_llm_usage_service() -> LLMUsageService:
@@ -498,6 +512,18 @@ def get_vocabulary_service(request: Request) -> VocabularyService:
     """
     container = get_service_container(request)
     return container.get_vocabulary_service()
+
+
+def get_narrative_guides_service(request: Request) -> NarrativeGuidesService:
+    """Retourne le service des guides narratifs, celui des prompts.
+
+    Args:
+        request: La requête HTTP (injecté automatiquement par FastAPI).
+
+    Returns:
+        Instance de NarrativeGuidesService.
+    """
+    return get_service_container(request).get_narrative_guides_service()
 
 
 def get_notion_import_service(request: Request) -> NotionImportService:

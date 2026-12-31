@@ -23,7 +23,7 @@ Invité : ouvrir et jouer seulement.
 Clic droit ou « ⋯ » sur la scène, puis **Dupliquer la scène**. Aussi dans **fiche de scène ▾**. La copie s'ouvre aussitôt, « (copie) » ajouté au titre.
 
 - Copié : répliques, fiche de scène, mécaniques, positions des cartes.
-- Non copié : versions, options, discussions, collections, partages, ouverture aux invités, coûts et provenance des générations.
+- Non copié : versions, options, discussions, collections, ouverture aux invités, coûts et provenance des générations.
 
 ## Couvertures et liste
 
@@ -55,6 +55,6 @@ Créer une collection : menu **Collection** de la barre de filtres. La renommer 
 
 ## Supprimer une scène
 
-Clic droit sur la scène, puis **Supprimer la scène** (propriétaire ou administrateur).
+Clic droit sur la scène, puis **Supprimer la scène** (propriétaire ou administrateur : inactif pour les autres comptes).
 
 Scène supprimée par erreur : [Sauvegardes](reglages-et-profils.md#sauvegardes).

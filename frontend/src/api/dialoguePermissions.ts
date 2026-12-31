@@ -1,18 +1,11 @@
 /**
- * Client API pour la vue agrégée des permissions dialogue (Story 7.7 / FR70).
+ * Client API de l'ouverture d'une scène aux invités.
  */
 import apiClient from './client'
 import { API_TIMEOUTS } from '../constants'
-import type { DialogueShare } from './dialogueShares'
-
-export interface DialoguePermissionUser {
-  user_id: string
-  username: string
-}
 
 export interface DialoguePermissions {
-  owner: DialoguePermissionUser
-  co_editors: DialogueShare[]
+  /** Propriétaire ou administrateur : peut changer l'ouverture. */
   can_manage: boolean
   /** Ouverte à tout visiteur du site, sans compte. */
   guest_visible: boolean

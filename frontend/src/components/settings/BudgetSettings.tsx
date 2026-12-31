@@ -1,9 +1,9 @@
 /**
  * Budget LLM des Réglages (story 20.27) : quota, dépense et reste du mois. L'administrateur change
- * ici le sien (`QuotaField`), ceux des autres dans Administration ; un auteur ne fait que lire.
+ * ici celui de l'équipe et le sien, ceux des autres dans Administration ; un auteur ne fait que lire.
  */
 import { useEffect, useState } from 'react'
-import { getBudget, updateBudget, type BudgetResponse } from '../../api/costs'
+import { getBudget, updateBudget, updateTeamQuota, type BudgetResponse } from '../../api/costs'
 import { selectIsActiveAdmin } from '../../store/authSelectors'
 import { AdminOnlyNote } from '../shared/AdminOnlyNote'
 import { RetryNotice } from '../shared/RetryNotice'
@@ -18,10 +18,16 @@ import {
   redesignText,
 } from '../../theme/redesignTokens'
 import type { SettingsSaveState } from '../../utils/settingsModel'
+import { OwnQuotaField } from './OwnQuotaField'
 import { QuotaField } from './QuotaField'
 
 interface BudgetSettingsProps {
   onSaveStateChange?: (state: SettingsSaveState) => void
+}
+
+async function saveTeamQuota(quota: number) {
+  const budget = await updateTeamQuota(quota)
+  return { quota: budget.team_quota, budget }
 }
 
 export function BudgetSettings({ onSaveStateChange }: BudgetSettingsProps) {
@@ -116,14 +122,24 @@ export function BudgetSettings({ onSaveStateChange }: BudgetSettingsProps) {
           </dl>
 
           {canChange ? (
-            <QuotaField
-              label="Quota mensuel (USD)"
-              hint="Plafond mensuel de vos appels LLM. 0 : aucun plafond."
-              initialQuota={budget.quota}
-              save={updateBudget}
-              onSaved={setBudget}
-              onSaveStateChange={onSaveStateChange}
-            />
+            <div style={{ display: 'grid', gap: redesignSpacing.lg }}>
+              <QuotaField
+                label="Quota de l'équipe (USD)"
+                hint="Plafond mensuel de chaque compte sans quota propre. 0 : aucun plafond."
+                savedQuota={budget.team_quota}
+                save={saveTeamQuota}
+                onSaved={(saved) => setBudget(saved.budget)}
+                onSaveStateChange={onSaveStateChange}
+              />
+              <OwnQuotaField
+                label="Quota mensuel de ce compte (USD)"
+                hint="Plafond mensuel de vos appels LLM. 0 : aucun plafond."
+                budget={budget}
+                save={updateBudget}
+                onSaved={setBudget}
+                onSaveStateChange={onSaveStateChange}
+              />
+            </div>
           ) : (
             <AdminOnlyNote>Seul l&apos;administrateur peut changer ce plafond.</AdminOnlyNote>
           )}

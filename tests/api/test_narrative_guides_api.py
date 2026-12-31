@@ -153,7 +153,7 @@ class TestSyncNarrativeGuides:
     @patch('api.routers.narrative_guides.get_notion_cache')
     @patch('api.routers.narrative_guides.NotionImportService.get_dialogue_guide_page_id')
     @patch('api.routers.narrative_guides.NotionImportService.get_narrative_guide_page_id')
-    def test_sync_narrative_guides_empty_content(
+    def test_an_unread_guide_is_named_and_keeps_its_date(
         self,
         mock_get_narrative_id,
         mock_get_dialogue_id,
@@ -162,17 +162,21 @@ class TestSyncNarrativeGuides:
         mock_notion_import_service,
         mock_notion_cache
     ):
-        """Test avec contenu vide."""
+        """Un guide illisible est nommé et garde son texte et sa date ; l'autre avance."""
+        before = {"content": "Ancien", "synced_at": "2026-11-02T10:00:00+00:00"}
+        mock_notion_cache.set("narrative_guide", before)
         mock_get_dialogue_id.return_value = "dialogue_id_123"
         mock_get_narrative_id.return_value = "narrative_id_456"
-        mock_notion_import_service.sync_guide = AsyncMock(return_value="")
+        mock_notion_import_service.sync_guide = AsyncMock(side_effect=["Neuf", None])
         mock_get_cache.return_value = mock_notion_cache
         
         response = client.post("/api/narrative-guides/sync")
         
         assert response.status_code == 200
         data = response.json()
-        assert "success" in data
-        assert data["success"] is True
-        assert data["dialogue_guide_length"] == 0
-        assert data["narrative_guide_length"] == 0
+        assert (data["success"], data["last_sync"]) == (False, None)
+        assert data["error"] == "Page Notion illisible ou vide : Guide de narration."
+        assert mock_notion_cache.get("narrative_guide") == before
+        written = mock_notion_cache.get("dialogue_guide")
+        assert written["content"] == "Neuf"
+        assert written["synced_at"] > before["synced_at"]

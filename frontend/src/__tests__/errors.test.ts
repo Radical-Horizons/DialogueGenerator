@@ -36,7 +36,7 @@ describe('getErrorMessage', () => {
       message: 'La demande a été refusée par le serveur.',
       details: { document_id: 'forgeron' },
     })
-    expect(getErrorMessage(error)).toBe("Droits insuffisants sur cette scène. Demander l'accès à son propriétaire.")
+    expect(getErrorMessage(error)).toBe('Droits insuffisants sur cette scène.')
   })
 
   it('ne montre ni chemin, ni clé, ni identifiant, ni type d’exception', () => {

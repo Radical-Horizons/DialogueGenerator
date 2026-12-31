@@ -255,14 +255,12 @@ def test_create_two_questions_then_detail(env: Env) -> None:
     ]
 
 
-def test_writer_without_access_gets_403_and_404(env: Env) -> None:
-    """writer-b : création refusée (403 dialogue_access_denied), conversation de writer-a introuvable."""
+def test_a_colleague_discusses_the_same_reply_on_his_own(env: Env) -> None:
+    """writer-b discute la scène de writer-a ; la discussion de writer-a reste introuvable pour lui."""
     conversation_id = _create(env).json()["id"]
     env.as_user("writer-b")
 
-    denied = _create(env)
-    assert denied.status_code == 403
-    assert denied.json()["error"]["code"] == "dialogue_access_denied"
+    assert _create(env).status_code == 201
     assert env.client.get(f"{BASE}/{conversation_id}").status_code == 404
     assert env.client.post(
         f"{BASE}/{conversation_id}/messages", json={"content": "?"}
@@ -312,28 +310,6 @@ def test_full_conversation_returns_409(env: Env) -> None:
     assert response.status_code == 409
     assert response.json()["error"]["code"] == "conversation_full"
     assert env.llm_calls == []
-
-
-def test_revoked_share_returns_403_on_read_and_message(env: Env) -> None:
-    """Partage révoqué après création ⇒ 403 dialogue_access_denied sur GET et POST message."""
-    assert env.client.post(
-        "/api/v1/dialogues/D/shares", json={"username": "writer-b"}
-    ).status_code in (200, 201)
-    env.as_user("writer-b")
-    created = _create(env)
-    assert created.status_code == 201, created.text
-    conversation_id = created.json()["id"]
-
-    env.as_user("writer-a")
-    assert env.client.delete("/api/v1/dialogues/D/shares/writer-b").status_code in (200, 204)
-
-    env.as_user("writer-b")
-    read = env.client.get(f"{BASE}/{conversation_id}")
-    assert read.status_code == 403
-    assert read.json()["error"]["code"] == "dialogue_access_denied"
-    message = env.client.post(f"{BASE}/{conversation_id}/messages", json={"content": "?"})
-    assert message.status_code == 403
-    assert message.json()["error"]["code"] == "dialogue_access_denied"
 
 
 def test_guest_cannot_write(env: Env) -> None:
@@ -462,15 +438,10 @@ def test_preview_shows_trace_and_estimate_without_call_or_creation(env: Env) -> 
 
 
 def test_preview_access_trace_and_guest(env: Env) -> None:
-    """Aperçu : 404 sans trace, 403 sans droit d'édition, invité refusé."""
+    """Aperçu : 404 sans trace, invité refusé."""
     missing = _preview(env, node_id="MANUAL")
     assert missing.status_code == 404
     assert missing.json()["error"]["code"] == "generation_trace_not_found"
-
-    env.as_user("writer-b")
-    denied = _preview(env)
-    assert denied.status_code == 403
-    assert denied.json()["error"]["code"] == "dialogue_access_denied"
 
     env.as_user("guest", role="guest")
     assert _preview(env).status_code == 403

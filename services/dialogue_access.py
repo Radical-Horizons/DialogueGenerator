@@ -8,9 +8,6 @@ import logging
 import os
 from pathlib import Path
 
-from services.repositories.sqlite.dialogue_shares_repository import (
-    DialogueSharesRepository,
-)
 from services.repositories.sqlite.dialogues_index_repository import (
     DialoguesIndexRepository,
 )
@@ -24,7 +21,7 @@ SAMPLE_SCENE_READ_ONLY = "La scène d'exemple est en lecture seule. La copier po
 
 
 class DialogueAccessDeniedError(PermissionError):
-    """Signale qu'un utilisateur ne possède pas le dialogue demandé."""
+    """Signale qu'un utilisateur n'a pas le droit demandé sur cette scène."""
 
 
 def _denied(action: str, document_id: str) -> DialogueAccessDeniedError:
@@ -82,16 +79,11 @@ def _normalized_path(path: Path | str) -> str:
 
 
 class DialogueAccess:
-    """Autorité d'accès : propriétaire, administrateur, invité et co-éditeurs."""
+    """Autorité d'accès : l'équipe lit et écrit toutes les scènes, l'invité lit celles qu'on lui ouvre."""
 
-    def __init__(
-        self,
-        repository: DialoguesIndexRepository,
-        shares_repository: DialogueSharesRepository | None = None,
-    ) -> None:
-        """Injecte l'index, qui dit le propriétaire, et les partages."""
+    def __init__(self, repository: DialoguesIndexRepository) -> None:
+        """Injecte l'index, qui dit le propriétaire et l'ouverture aux invités."""
         self._repository = repository
-        self._shares_repository = shares_repository
 
     def referenced_actor_id(
         self,
@@ -111,9 +103,10 @@ class DialogueAccess:
         current_user: Mapping[str, object],
         document_path: Path | None = None,
     ) -> DialogueCapabilities:
-        """Calcule les capacités owner/admin/co-éditeur/invité sans divulguer le propriétaire.
+        """Calcule les capacités d'un acteur sur une scène.
 
-        Un invité ne lit qu'une scène que son propriétaire ou un administrateur lui a ouverte. La
+        Tout compte lit et écrit toutes les scènes, même sans propriétaire connu ; supprimer reste au
+        propriétaire et à l'administrateur. Un invité ne lit qu'une scène qu'on lui a ouverte. La
         scène d'exemple se lit par tous et ne s'écrit par personne, administrateur compris.
         """
         if is_sample_scene(document_id):
@@ -135,36 +128,12 @@ class DialogueAccess:
                 is_owner=False,
             )
         actor_id = _actor_id(current_user)
-        is_owner = (
-            path_matches
-            and entry is not None
-            and entry.owner_id == actor_id
-        )
-        if path_matches and (_is_admin(current_user) or is_owner):
-            return DialogueCapabilities(
-                can_read=True,
-                can_edit=True,
-                can_delete=True,
-                is_owner=is_owner,
-            )
-        is_shared_writer = (
-            path_matches
-            and entry is not None
-            and self._shares_repository is not None
-            and self._shares_repository.has_writer_share(document_id, actor_id)
-        )
-        if is_shared_writer:
-            return DialogueCapabilities(
-                can_read=True,
-                can_edit=True,
-                can_delete=False,
-                is_owner=False,
-            )
+        is_owner = entry is not None and entry.owner_id == actor_id
         return DialogueCapabilities(
-            can_read=False,
-            can_edit=False,
-            can_delete=False,
-            is_owner=False,
+            can_read=path_matches,
+            can_edit=path_matches,
+            can_delete=path_matches and (is_owner or _is_admin(current_user)),
+            is_owner=path_matches and is_owner,
         )
 
     def require_access(
@@ -176,7 +145,7 @@ class DialogueAccess:
         """Rend les capacités de qui peut lire le dialogue.
 
         Raises:
-            DialogueAccessDeniedError: Compte qui n'en a pas le droit.
+            DialogueAccessDeniedError: Scène indexée dans un autre dossier.
             DialogueNotFoundError: Invité devant une scène fermée : elle répond comme une scène
                 absente, pour qu'un visiteur n'apprenne pas qu'elle existe.
         """
@@ -187,17 +156,13 @@ class DialogueAccess:
             raise _denied("Lecture", document_id)
         return capabilities
 
-    def is_registered(self, document_id: str) -> bool:
-        """Vrai si le dialogue a déjà été enregistré (il a donc un propriétaire)."""
-        return self._repository.find_by_document_id(document_id) is not None
-
     def require_edit(
         self,
         document_id: str,
         current_user: Mapping[str, object],
         document_path: Path | None = None,
     ) -> DialogueCapabilities:
-        """Autorise une mutation d'édition (owner/admin/co-éditeur writer)."""
+        """Autorise une mutation d'édition (tout compte)."""
         capabilities = self.require_access(document_id, current_user, document_path)
         if not capabilities.can_edit:
             raise _denied("Écriture", document_id)
@@ -209,7 +174,7 @@ class DialogueAccess:
         current_user: Mapping[str, object],
         document_path: Path | None = None,
     ) -> DialogueCapabilities:
-        """Autorise uniquement la suppression (owner/admin, pas co-éditeur)."""
+        """Autorise la suppression (propriétaire ou administrateur)."""
         capabilities = self.require_access(document_id, current_user, document_path)
         if not capabilities.can_delete:
             raise _denied("Suppression", document_id)

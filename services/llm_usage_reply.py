@@ -1,4 +1,4 @@
-"""Réplique qu'un appel a écrite : encore dans sa scène, absente, ou nommée sans pouvoir s'ouvrir."""
+"""Réplique qu'un appel a écrite : encore dans sa scène, ou absente."""
 from __future__ import annotations
 
 import logging
@@ -9,6 +9,7 @@ from pathlib import Path
 from typing import Any, Dict, List, Literal, Mapping, Optional, Sequence, Tuple, Union
 
 from models.llm_usage import NOT_NODE_GENERATION_ENDPOINTS
+from services.dialogue_access import DialogueAccessDeniedError
 from services.document_id_validation import validate_document_id
 from services.document_persistence_service import DocumentPersistenceService
 from services.scene_files import DialogueNotFoundError
@@ -23,9 +24,9 @@ _EXCERPT_LENGTH = 50
 
 @dataclass(frozen=True)
 class UsageReply:
-    """Réplique d'un appel ; identifiants seulement si le lecteur peut l'ouvrir, titres dans tous les cas."""
+    """Réplique d'un appel ; identifiants et titres tant qu'elle est dans sa scène."""
 
-    state: Literal["present", "missing", "forbidden"]
+    state: Literal["present", "missing"]
     dialogue_id: Optional[str] = None
     node_id: Optional[str] = None
     scene_title: Optional[str] = None
@@ -34,7 +35,7 @@ class UsageReply:
 
 @dataclass(frozen=True)
 class ReplyTitles:
-    """Titres écrits par l'auteur, les mêmes pour tout lecteur : ni extrait de texte, ni identifiant."""
+    """Titres écrits par l'auteur : ni extrait de texte, ni identifiant."""
 
     scene: Optional[str] = None
     reply: Optional[str] = None
@@ -42,14 +43,13 @@ class ReplyTitles:
 
 @dataclass(frozen=True)
 class _Scene:
-    """Scène présente : ses titres, ses répliques, et si le lecteur peut l'ouvrir."""
+    """Scène présente : ses titres et ses répliques."""
 
     title: Optional[str]
     """Titre écrit par l'auteur, ``None`` sans titre."""
     label: str
     """Titre, sinon début du texte ou identifiant : le nom montré dans l'historique."""
     nodes: Mapping[str, Mapping[str, Any]]
-    readable: bool
 
 
 _SceneState = Union[_Scene, Literal["missing"]]
@@ -98,18 +98,16 @@ class UsageReplyResolver:
         if node_id is None:
             return UsageReply(state="missing")
         node = scene.nodes[node_id]
-        if not scene.readable:
-            return UsageReply(state="forbidden", scene_title=scene.title, node_title=_node_title(node))
         return UsageReply(
             state="present",
             dialogue_id=dialogue_id,
             node_id=node_id,
             scene_title=scene.label,
-            node_title=_node_title(node) or _node_excerpt(node) or node_id,
+            node_title=_short_text(node, "title") or _short_text(node, "line") or node_id,
         )
 
     def titles(self, record: LLMUsageCostLine) -> ReplyTitles:
-        """Titres de la scène et de la réplique d'un appel, quel que soit le lecteur (bloquant).
+        """Titres de la scène et de la réplique d'un appel (bloquant).
 
         La scène est nommée même si l'appel n'y a écrit aucune réplique, ou si elle n'y est plus.
         """
@@ -173,13 +171,13 @@ class UsageReplyResolver:
         return any(moment > aware(record.timestamp) for moment in kept)
 
     def _read_scene(self, dialogue_id: str) -> _SceneState:
-        """Lit une scène et le droit du lecteur de l'ouvrir."""
+        """Lit une scène ; celle que le lecteur ne peut pas ouvrir est absente pour lui."""
         if self._base_dir is None:
             return "missing"
         try:
             safe_id = validate_document_id(dialogue_id)
-            persisted = self._persistence.read_document_for_titles(self._base_dir, safe_id, self._user)
-        except DialogueNotFoundError:
+            persisted = self._persistence.read_document(self._base_dir, safe_id, self._user)
+        except (DialogueNotFoundError, DialogueAccessDeniedError):
             return "missing"
         except (ValueError, OSError):
             logger.warning("Scène %s illisible pour le suivi d'usage", dialogue_id, exc_info=True)
@@ -191,18 +189,7 @@ class UsageReplyResolver:
             title=extract_explicit_title(document),
             label=extract_document_title(document) or safe_id,
             nodes={str(n["id"]): n for n in nodes if isinstance(n, Mapping) and n.get("id")},
-            readable=persisted.capabilities.can_read,
         )
-
-
-def _node_title(node: Mapping[str, Any]) -> Optional[str]:
-    """Titre d'une réplique, ``None`` si elle n'en a pas."""
-    return _short_text(node, "title")
-
-
-def _node_excerpt(node: Mapping[str, Any]) -> Optional[str]:
-    """Début du texte d'une réplique, réservé à qui peut ouvrir la scène."""
-    return _short_text(node, "line")
 
 
 def _short_text(node: Mapping[str, Any], field: str) -> Optional[str]:

@@ -100,7 +100,7 @@ async function failureOf(error: unknown): Promise<SceneSearchFailure> {
   if (failure.kind === 'forbidden') {
     return {
       kind: 'failed',
-      message: 'Recherche refusée : le droit de modifier la scène est nécessaire. Le demander à son propriétaire.',
+      message: 'Recherche refusée : droits insuffisants sur cette scène.',
       retry: false,
     }
   }

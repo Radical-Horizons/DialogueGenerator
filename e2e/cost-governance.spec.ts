@@ -33,6 +33,7 @@ test.describe('Cost Governance — API', () => {
     // Le budget e2e est celui du compte admin local : le quota d'origine est rétabli.
     const baseline = (await (await request.get(`${API_BASE}/api/v1/costs/budget`)).json()) as {
       quota: number
+      own_quota: boolean
     }
     try {
       const response = await request.put(`${API_BASE}/api/v1/costs/budget`, {
@@ -55,7 +56,7 @@ test.describe('Cost Governance — API', () => {
       expect(Number(budgetData.quota)).toBeGreaterThanOrEqual(149)
       expect(Number(budgetData.quota)).toBeLessThanOrEqual(151)
     } finally {
-      await request.put(`${API_BASE}/api/v1/costs/budget`, { data: { quota: baseline.quota } })
+      await request.put(`${API_BASE}/api/v1/costs/budget`, { data: { quota: baseline.own_quota ? baseline.quota : null } })
     }
   })
 })
@@ -213,6 +214,7 @@ test.describe('Cost Governance — UI (Story 0.7)', () => {
   test('AC#2 (API): le serveur refuse une génération que le quota ne couvre pas (429 QUOTA_EXCEEDED)', async ({ page }) => {
     const baseline = (await (await page.request.get(`${API_BASE}/api/v1/costs/budget`)).json()) as {
       quota: number
+      own_quota: boolean
     }
     // Sans restauration, le quota admin local restait à 0,001 $ : toute génération
     // suivante (autres specs, usage réel du poste) tombait en QUOTA_EXCEEDED.
@@ -230,7 +232,7 @@ test.describe('Cost Governance — UI (Story 0.7)', () => {
       expect(generateResponse.status()).toBe(429)
       expect((await generateResponse.json()).error.code).toBe('QUOTA_EXCEEDED')
     } finally {
-      await page.request.put(`${API_BASE}/api/v1/costs/budget`, { data: { quota: baseline.quota } })
+      await page.request.put(`${API_BASE}/api/v1/costs/budget`, { data: { quota: baseline.own_quota ? baseline.quota : null } })
     }
   })
 })

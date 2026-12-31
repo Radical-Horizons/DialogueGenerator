@@ -197,22 +197,6 @@ def test_stale_revision_is_409_with_server_state(journal_client: Storage) -> Non
     )
 
 
-def test_other_writer_neither_reads_nor_writes(journal_client: Storage) -> None:
-    """Un writer sans partage n'a accès ni en lecture ni en écriture."""
-    client, _, journal_dir = journal_client
-    app.dependency_overrides[get_current_user] = lambda: _user("writer-b")
-
-    assert client.get("/api/v1/documents/scene/journal").status_code == 403
-    assert (
-        client.put(
-            "/api/v1/documents/scene/journal",
-            json={"journal": _journal(), "revision": 1},
-        ).status_code
-        == 403
-    )
-    assert not (journal_dir / "scene.journal.json").exists()
-
-
 @pytest.mark.parametrize(
     "journal",
     [

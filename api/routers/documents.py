@@ -815,7 +815,7 @@ def delete_document(
     """Supprime le document, ses sidecars et son index après autorisation.
 
     Raises:
-        APIException: 403 ``DIALOGUE_DELETE_DENIED`` pour un co-éditeur, qui a pourtant accès à la scène.
+        APIException: 403 ``DIALOGUE_DELETE_DENIED`` pour un compte ni propriétaire ni administrateur, qui écrit pourtant la scène.
     """
     try:
         base_dir, resolved_id = resolve_document_base(document_id, config_service, request_id)
@@ -889,7 +889,7 @@ def copy_document(
 ) -> CopySceneResponse:
     """Copie une scène que l'auteur peut écrire, ou la scène d'exemple ; la copie lui appartient.
 
-    Dialogue, fiche de scène et positions sont repris ; ni versions, ni partages, ni coûts.
+    Dialogue, fiche de scène et positions sont repris ; ni versions, ni coûts.
     """
     base_dir, doc_id = resolve_document_base(document_id, config_service, request_id)
     layout_base_dir, _ = resolve_layout_base(document_id, config_service, request_id)

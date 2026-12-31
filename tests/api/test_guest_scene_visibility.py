@@ -85,18 +85,16 @@ def test_the_guest_reads_an_opened_scene_and_only_that_one(site: Site) -> None:
 def test_the_guest_learns_nothing_of_the_team_from_the_home_screen(site: Site) -> None:
     """Un nom de compte sert à se connecter : il ne part pas à tout visiteur, ni le chemin du serveur."""
     site.write("ouverte")
-    site.ask("autrice", "POST", f"{DIALOGUES}/ouverte/shares", json={"username": "voisin"})
     site.open_to_guests("ouverte")
 
     (scene,) = site.listed()
 
     assert "autrice" not in json.dumps(scene)
     assert str(site.scenes) not in json.dumps(scene)
-    assert (scene["owner_id"], scene["last_modified_by"], scene["share_count"]) == (None, None, 0)
+    assert (scene["owner_id"], scene["last_modified_by"]) == (None, None)
     assert scene["open_slot_count"] is None
     (owned,) = site.listed("autrice")
     assert owned["owner_username"] == "autrice"
-    assert owned["share_count"] == 1
     assert owned["guest_visible"] is True
 
 
@@ -192,11 +190,9 @@ def test_the_guest_plays_with_the_traits_of_the_opened_scene_only(site: Site, tm
 
 
 def test_only_the_owner_or_an_administrator_opens_a_scene(site: Site) -> None:
-    """Un co-éditeur écrit la scène, il ne décide pas de la publier."""
+    """Tout compte écrit la scène ; un autre que son propriétaire ne décide pas de la publier."""
     site.write("fermee")
     assert site.open_to_guests("fermee", who="invite").status_code == 403
-    assert site.open_to_guests("fermee", who="voisin").status_code == 403
-    site.ask("autrice", "POST", f"{DIALOGUES}/fermee/shares", json={"username": "voisin"})
     assert site.open_to_guests("fermee", who="voisin").status_code == 403
     assert site.listed() == []
 
@@ -206,9 +202,8 @@ def test_only_the_owner_or_an_administrator_opens_a_scene(site: Site) -> None:
 
 
 def test_every_account_that_reads_the_scene_sees_whether_it_is_open(site: Site) -> None:
-    """Le co-éditeur doit savoir que ce qu'il écrit est public."""
+    """Un collègue doit savoir que ce qu'il écrit est public."""
     site.write("ouverte")
-    site.ask("autrice", "POST", f"{DIALOGUES}/ouverte/shares", json={"username": "voisin"})
     before = site.ask("voisin", "GET", f"{DIALOGUES}/ouverte/permissions").json()
     site.open_to_guests("ouverte")
     after = site.ask("voisin", "GET", f"{DIALOGUES}/ouverte/permissions").json()
@@ -216,7 +211,7 @@ def test_every_account_that_reads_the_scene_sees_whether_it_is_open(site: Site) 
 
 
 def test_a_scene_older_than_the_index_opens_without_any_preparation(site: Site) -> None:
-    """Seul l'administrateur la voit ; il l'ouvre, sans devenir son propriétaire ni changer sa date."""
+    """Sans propriétaire, seul l'administrateur l'ouvre, sans la prendre ni changer sa date."""
     path = site.scenes / "historique.json"
     path.write_text(json.dumps({"schemaVersion": "1.2.0", "nodes": []}), encoding="utf-8")
     (before,) = site.listed("admin")
@@ -227,27 +222,13 @@ def test_a_scene_older_than_the_index_opens_without_any_preparation(site: Site) 
     assert permissions.json()["guest_visible"] is False
     assert site.open_to_guests("historique", who="autrice").status_code == 403
 
-    assert site.open_to_guests("historique", who="admin").json()["owner"]["user_id"] == "unknown"
+    assert site.open_to_guests("historique", who="admin").json()["guest_visible"] is True
 
     (after,) = site.listed("admin")
     assert after["owner_id"] is None
     assert after["created_at"][:19] == before["created_at"][:19]
     assert [scene["filename"] for scene in site.listed()] == ["historique.json"]
-    assert site.listed("autrice") == []
-
-
-def test_a_scene_older_than_the_index_can_be_shared_too(site: Site) -> None:
-    """La même fenêtre partage et ouvre : l'un n'échoue pas là où l'autre passe."""
-    path = site.scenes / "historique.json"
-    path.write_text(json.dumps({"schemaVersion": "1.2.0", "nodes": []}), encoding="utf-8")
-
-    shared = site.ask(
-        "admin", "POST", f"{DIALOGUES}/historique/shares", json={"username": "voisin"}
-    )
-
-    assert shared.status_code == 201
-    assert [scene["filename"] for scene in site.listed("voisin")] == ["historique.json"]
-    assert site.listed() == []
+    assert site.listed("autrice")[0]["owner_id"] is None
 
 
 def test_a_deleted_scene_written_again_is_closed(site: Site) -> None:

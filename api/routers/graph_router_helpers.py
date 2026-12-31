@@ -19,7 +19,6 @@ from services.document_id_validation import validate_document_id
 from services.dialogue_access import (
     SAMPLE_SCENE_READ_ONLY,
     DialogueAccessDeniedError,
-    refuse_sample_scene,
 )
 from services.document_persistence_service import DocumentPersistenceService
 from services.generation_stream import describe_generation_error
@@ -42,11 +41,9 @@ async def require_generation_rights(
     dialogue_id: Optional[str],
     request_id: Optional[str],
 ) -> None:
-    """Refuse, avant tout appel facturé, de générer dans le dialogue d'un autre.
+    """Refuse, avant tout appel facturé, de générer dans une scène que l'acteur ne peut pas écrire.
 
-    Un graphe jamais enregistré n'a pas de propriétaire : sans identifiant, ou sous un nom
-    encore inconnu, la génération reste permise. La scène d'exemple n'est jamais enregistrée non
-    plus, mais personne ne l'écrit.
+    Un graphe jamais enregistré n'a pas d'identifiant : la génération y reste permise.
 
     Raises:
         APIException: 403 ``dialogue_access_denied``.
@@ -55,10 +52,7 @@ async def require_generation_rights(
         return
 
     def _check() -> None:
-        document_id = validate_document_id(dialogue_id)
-        refuse_sample_scene(document_id)
-        if persistence_service.access.is_registered(document_id):
-            persistence_service.access.require_edit(document_id, current_user)
+        persistence_service.access.require_edit(validate_document_id(dialogue_id), current_user)
 
     try:
         await asyncio.to_thread(_check)
@@ -83,9 +77,7 @@ async def require_dialogue_edit(
     *,
     message: str,
 ) -> None:
-    """Refuse un appel facturé sur un dialogue que l'auteur ne peut pas écrire.
-
-    Contrairement à :func:`require_generation_rights`, le dialogue doit être enregistré.
+    """Comme :func:`require_generation_rights`, pour un appel qui nomme toujours sa scène.
 
     Raises:
         APIException: 403 ``dialogue_access_denied``, avec ``message``.
@@ -287,10 +279,9 @@ def annotate_generated_nodes(
     chaque nœud est annoté sur l'appel qui l'a produit, jamais sur un autre appel de la
     même requête. Un nœud sans appel connu (client sans suivi d'usage) est ignoré.
 
-    L'annotation n'a lieu que si l'utilisateur peut **éditer** le dialogue visé : le record
-    annoté devient la génération qu'une conversation IA rejoue (instructions comprises),
-    un tiers ne doit pas pouvoir en planter une dans le dialogue d'un autre. Refus ou
-    identifiant invalide : rien n'est annoté (warning), la génération reste servie.
+    L'annotation n'a lieu que si l'utilisateur peut **éditer** la scène visée : le record
+    annoté devient la génération qu'une conversation IA rejoue (instructions comprises).
+    Refus ou identifiant invalide : rien n'est annoté (warning), la génération reste servie.
 
     Fonction bloquante (fichiers d'usage, SQLite) : l'appeler via ``asyncio.to_thread``.
 

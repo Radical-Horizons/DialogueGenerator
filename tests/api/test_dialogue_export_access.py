@@ -36,6 +36,9 @@ def _as(user: dict[str, object]) -> None:
     app.dependency_overrides[get_current_user] = lambda: user
 
 
+GUEST = {"id": "guest-1", "username": "invite", "role": "guest", "is_active": True}
+
+
 def _writer(user_id: str) -> dict[str, object]:
     return {"id": user_id, "username": user_id, "role": "writer", "is_active": True}
 
@@ -71,9 +74,10 @@ def unity_dir(tmp_path: Path, isolated_app_database: DatabaseConnection) -> Iter
 
 @pytest.mark.parametrize("filenames", [["prive.json"], ["a-moi.json", "prive.json"], ["prive"]])
 def test_batch_download_refuses_the_whole_lot_when_one_dialogue_is_denied(
-    unity_dir: Path, filenames: list[str]
+    unity_dir: Path, filenames: list[str], isolated_app_database: DatabaseConnection
 ) -> None:
     """Comme ``batch-export`` : un seul refus, aucune archive."""
+    isolated_app_database.execute("UPDATE dialogues_index SET storage_path = 'ailleurs' WHERE document_id = 'prive'")
     _as(_writer("writer-b"))
     client = TestClient(app)
 
@@ -89,8 +93,9 @@ def test_batch_download_refuses_the_whole_lot_when_one_dialogue_is_denied(
     assert response.headers["content-type"].startswith("application/json")
 
 
-def test_batch_download_serves_the_owner(unity_dir: Path) -> None:
-    _as(_writer("writer-a"))
+@pytest.mark.parametrize("who", ["writer-a", "writer-b"])
+def test_batch_download_serves_every_account(unity_dir: Path, who: str) -> None:
+    _as(_writer(who))
 
     response = TestClient(app).post(
         "/api/v1/dialogues/batch-download", json={"filenames": ["prive.json"]}
@@ -101,13 +106,14 @@ def test_batch_download_serves_the_owner(unity_dir: Path) -> None:
         assert archive.namelist() == ["prive.json"]
 
 
-def test_validate_schema_refuses_a_dialogue_of_someone_else(unity_dir: Path) -> None:
+def test_validate_schema_refuses_a_guest(unity_dir: Path) -> None:
     """Le rapport de validation cite le contenu : même droit que la lecture."""
-    _as(_writer("writer-b"))
+    _as(GUEST)
 
     response = TestClient(app).post("/api/v1/dialogues/prive/validate-schema")
 
-    assert response.status_code == 403
+    assert response.status_code in (403, 404)
+    assert "Secret de writer-a" not in response.text
 
 
 @pytest.mark.parametrize("asked", ["a-moi.json", "a-moi.json.json", " a-moi.json "])

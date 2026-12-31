@@ -32,6 +32,7 @@ EXPECTED_MIGRATION_VERSIONS = [
     ("016",),
     ("017",),
     ("018",),
+    ("019",),
 ]
 
 

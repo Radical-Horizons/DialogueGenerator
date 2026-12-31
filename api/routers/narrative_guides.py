@@ -1,7 +1,7 @@
 """Router de synchronisation des guides narratifs depuis Notion."""
 import logging
 from typing import Annotated
-from datetime import datetime
+from datetime import datetime, timezone
 from fastapi import APIRouter, Depends, status
 
 from api.authz import require_admin_user
@@ -47,21 +47,23 @@ async def sync_narrative_guides(
     try:
         logger.info(f"Démarrage de la synchronisation des guides depuis Notion (request_id: {request_id})")
         
-        # Synchroniser les deux guides en parallèle
         dialogue_guide_id = NotionImportService.get_dialogue_guide_page_id()
         narrative_guide_id = NotionImportService.get_narrative_guide_page_id()
         
         dialogue_content = await notion_service.sync_guide(dialogue_guide_id)
         narrative_content = await notion_service.sync_guide(narrative_guide_id)
         
-        # Sauvegarder dans le cache
+        last_sync = datetime.now(timezone.utc).isoformat()
         cache = get_notion_cache()
-        if dialogue_content:
-            cache.set("dialogue_guide", {"content": dialogue_content})
-        if narrative_content:
-            cache.set("narrative_guide", {"content": narrative_content})
-        
-        last_sync = datetime.now().isoformat()
+        unread = []
+        for key, label, content in (
+            ("dialogue_guide", "Guide des dialogues", dialogue_content),
+            ("narrative_guide", "Guide de narration", narrative_content),
+        ):
+            if content:
+                cache.set(key, {"content": content, "synced_at": last_sync})
+            else:
+                unread.append(label)
         
         logger.info(
             f"Synchronisation terminée: dialogue ({len(dialogue_content) if dialogue_content else 0} chars), "
@@ -70,11 +72,11 @@ async def sync_narrative_guides(
         )
         
         return NarrativeGuidesSyncResponse(
-            success=True,
+            success=not unread,
             dialogue_guide_length=len(dialogue_content) if dialogue_content else 0,
             narrative_guide_length=len(narrative_content) if narrative_content else 0,
-            last_sync=last_sync,
-            error=None
+            last_sync=None if unread else last_sync,
+            error=f"Page Notion illisible ou vide : {', '.join(unread)}." if unread else None
         )
         
     except ValueError as e:

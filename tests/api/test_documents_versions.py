@@ -133,18 +133,6 @@ def test_naming_changes_neither_revision_nor_date(scene_client: Storage) -> None
     assert client.get(URL).json()["revision"] == 2
 
 
-def test_other_writer_has_no_access(scene_client: Storage) -> None:
-    """Un compte qui ne lit pas la scène ne lit pas ses versions."""
-    client, _ = scene_client
-    _put(client, _document("Un."), 1)
-    version_id = _versions(client)[0]["id"]
-    app.dependency_overrides[get_current_user] = lambda: _user("writer-b")
-
-    assert client.get(f"{URL}/versions").status_code == 403
-    assert client.get(f"{URL}/versions/{version_id}").status_code == 403
-    assert client.patch(f"{URL}/versions/{version_id}", json={"name": "Non"}).status_code == 403
-
-
 def test_damaged_version_answers_with_its_own_code(scene_client: Storage) -> None:
     """Fichier abîmé : 422 à code dédié, la scène ne bouge pas."""
     client, root = scene_client

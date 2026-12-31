@@ -308,7 +308,6 @@ def test_reader_of_the_scene_is_refused_before_any_turn(client: TestClient, api:
     """Scène ouverte en lecture seule : 403, ni contrôle du budget ni tour."""
     model = api.play([choose()])
     persistence = MagicMock()
-    persistence.access.is_registered.return_value = True
     persistence.access.require_edit.side_effect = DialogueAccessDeniedError("lecture seule")
     app.dependency_overrides[dependencies.get_document_persistence_service] = lambda: persistence
     try:

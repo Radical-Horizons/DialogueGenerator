@@ -68,16 +68,10 @@ export function SceneWindowFocus({
       const top = open[open.length - 1]
       if (!top) return
       if (event.key === 'Escape') {
-        // Permissions ouvertes depuis les métadonnées : elles se ferment seules.
-        const nestedClose =
-          open.length > 1
-            ? top.querySelector<HTMLElement>('[data-testid="dialogue-permissions-close"]')
-            : null
-        if (!nestedClose && !escapeRef.current) return
+        if (!escapeRef.current) return
         event.preventDefault()
         event.stopImmediatePropagation()
-        if (nestedClose) nestedClose.click()
-        else escapeRef.current?.()
+        escapeRef.current()
         return
       }
       if (event.key !== 'Tab') {

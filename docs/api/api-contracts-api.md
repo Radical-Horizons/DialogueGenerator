@@ -156,11 +156,10 @@ Invalid range (`start_date` > `end_date`) → `422`.
 ```
 
 MVP actions: `user.created`, `user.role_status.updated`, `dialogue.saved`,
-`dialogue.copied`, `dialogue.deleted`, `dialogue.share.granted`, `dialogue.share.revoked`, `dialogue.guests.opened`,
-`dialogue.guests.closed`.
+`dialogue.copied`, `dialogue.deleted`, `dialogue.guests.opened`, `dialogue.guests.closed`. Older entries may
+carry `dialogue.share.granted` and `dialogue.share.revoked` (per-person sharing, removed).
 Autosave writes `dialogue.saved` once per author, scene and ten-minute window (a creation is always
-logged). Deleting a scene logs one `dialogue.share.revoked` per co-editor, with
-`metadata.reason = "dialogue_deleted"`.
+logged).
 
 ### GET `/audit-logs/export` (Story 7.8 / FR71)
 Same filters as list. Query `format=json|csv` (default `json`). Returns a
@@ -289,67 +288,24 @@ Clé absente ou `null` : contexte identique à celui d'avant, à l'octet près. 
 
 ## Dialogue Generation Endpoints (`/api/v1/dialogues`)
 
-### Dialogue Shares (Story 7.6 / FR69)
+### Ouverture aux invités
 
-Owner or admin only. Guests receive `403`. Target must be an active `writer`
-account invited by `username`. Co-editors get `can_edit` without `can_delete`.
-
-#### GET `/dialogues/{document_id}/shares`
-List active co-editors as `DialogueShareResponse[]`.
-
-#### POST `/dialogues/{document_id}/shares`
-Invite a writer. Body: `{ "username": "writer-b" }`. Returns `201`.
-Unknown/inactive/non-writer → `404`. Duplicate → `409`. Self/owner share → `400`.
-Non-owner non-admin → `403`.
-
-#### DELETE `/dialogues/{document_id}/shares/{user_id}`
-Revoke a share. Returns `204`, or `404` if absent.
-
-```json
-{
-  "document_id": "shared-doc",
-  "user_id": "writer-b",
-  "username": "writer-b",
-  "permission": "writer",
-  "created_at": "2026-07-17T10:00:00"
-}
-```
-
-### Dialogue Permissions (Story 7.7 / FR70)
+Tout compte lit et modifie toutes les scènes : il n'y a pas de partage par personne.
 
 #### GET `/dialogues/{document_id}/permissions`
-Retourne le propriétaire, les co-éditeurs, `can_manage` et `guest_visible` à tout
-compte qui lit la scène. `can_manage` vaut `true` pour le propriétaire ou un
-administrateur ; `guest_visible`, si la scène est ouverte aux invités. Invité ou compte
-sans lecture → `403` ; scène absente → `404`. Une scène d'avant l'index, que seul
-l'administrateur voit, répond sans propriétaire (`user_id: "unknown"`).
+Dit à tout compte si la scène est ouverte aux invités (`guest_visible`) et s'il peut le changer
+(`can_manage`, vrai pour le propriétaire et l'administrateur). Invité → `403` ; scène absente → `404`.
 
 ```json
-{
-  "owner": {
-    "user_id": "writer-a",
-    "username": "writer-a"
-  },
-  "co_editors": [
-    {
-      "document_id": "shared-doc",
-      "user_id": "writer-b",
-      "username": "writer-b",
-      "permission": "writer",
-      "created_at": "2026-07-17T10:00:00"
-    }
-  ],
-  "can_manage": true,
-  "guest_visible": false
-}
+{ "can_manage": true, "guest_visible": false }
 ```
 
 #### PUT `/dialogues/{document_id}/guest-visibility`
 Ouvre la scène aux invités, donc à tout visiteur du site, ou la referme. Propriétaire ou
 administrateur (`403` sinon). Corps : `{ "visible": true }`. Répond comme `GET …/permissions`.
 Toute scène est fermée tant qu'on ne l'ouvre pas ; supprimée puis recréée, ou revenue d'une
-sauvegarde, elle est de nouveau fermée. Une scène d'avant l'index y entre à la première ouverture
-(ou au premier partage), sans propriétaire. Un changement s'inscrit au journal d'audit.
+sauvegarde, elle est de nouveau fermée. Une scène d'avant l'index y entre à la première
+ouverture, sans propriétaire. Un changement s'inscrit au journal d'audit.
 
 ### POST `/dialogues/batch-export`
 Validate persisted documents before download (FR50); validation cannot be skipped. Writes nothing: the dialogue files keep everything the author created.
@@ -597,9 +553,9 @@ Préfixe `/api`, sans `v1`. Le contenu (termes, texte des guides) ne sort pas pa
 
 | Méthode | Chemin | Rôle |
 |--------|--------|------|
-| `GET` | `/api/vocabulary/stats` | `VocabularyStatsResponse` : `total` et nombre de termes par popularité (`by_popularité`) |
+| `GET` | `/api/vocabulary/stats` | `VocabularyStatsResponse` : `total` et nombre de termes par popularité (`by_popularité`), `last_sync` et `guides_last_sync` (`null` : jamais), `token_configured` |
 | `POST` | `/api/vocabulary/sync` | Relit le vocabulaire dans Notion ; administrateur seulement. `VocabularySyncResponse` : `success`, `terms_count`, `last_sync`, `error` |
-| `POST` | `/api/narrative-guides/sync` | Relit les guides dans Notion ; administrateur seulement. `NarrativeGuidesSyncResponse` : `success`, longueur de chaque guide, `last_sync`, `error` |
+| `POST` | `/api/narrative-guides/sync` | Relit les guides dans Notion ; administrateur seulement. `NarrativeGuidesSyncResponse` : `success`, longueur de chaque guide, `last_sync`, `error`. Un guide non lu : `success` faux, nommé dans `error`, son ancien texte et sa date restent |
 
 ---
 
@@ -755,8 +711,9 @@ Même corps, plus `revisions: {document_id: revision}` lues par l'aperçu : seul
 
 Persistance des dialogues canoniques (blob JSON source de vérité + révision
 `.meta`, layout sidecar et index propriétaire SQLite). Toutes les lectures et
-mutations exigent le propriétaire ou un administrateur. Un fichier historique
-non indexé reste administrable mais n'est jamais attribué implicitement.
+mutations sont ouvertes à tout compte ; la suppression, au propriétaire et à
+l'administrateur. Un fichier historique non indexé suit la même règle : il entre
+à l'index à la première écriture, sans propriétaire.
 `DISABLE_AUTH=true` conserve le bypass administrateur local.
 
 Le layout vit dans `Assets/Layouts/`, à part du dialogue (`Assets/Dialogue/`). Code :
@@ -779,8 +736,7 @@ de ses nœuds, et sa fiche réduite à la distribution et au lieu (`services/gue
 
 ### POST `/documents/{document_id}/copy`
 Copie une scène, ou la scène d'exemple, dans une scène neuve de l'appelant, « <titre> (copie) » : dialogue, fiche et
-positions ; ni versions, ni partages, ni ouverture aux invités, ni collections, ni coûts. Demande un compte, et le droit
-d'écrire l'original sauf pour l'exemple.
+positions ; ni versions, ni ouverture aux invités, ni collections, ni coûts. Demande un compte.
 
 **Response:** `201` `CopySceneResponse` — `documentId`, `title`. Refus : `403`, `404`, `422` (fichier abîmé).
 
@@ -820,7 +776,7 @@ Codes diagnostic sociaux possibles dans `validationReport` :
 
 ### DELETE `/documents/{document_id}`
 Supprime le document, ses fichiers associés (`.meta`, layout, journal d'édition, versions de la scène) et son
-entrée dans l'index des propriétaires.
+entrée dans l'index des propriétaires. Propriétaire ou administrateur, sinon `403` (`DIALOGUE_DELETE_DENIED`).
 
 **Response:** `204 No Content`
 
@@ -884,7 +840,7 @@ contenu d'une scène présente.
 - **GET `/scene-backups`** → `SceneBackupsResponse` — `{ archives: [{ id, created_at, size_bytes, readable,
   scene_count, unreadable_scene_count, kept_as }], late, late_days, failure, running, remote: { status, at,
   reason } }`, de la plus récente à la plus ancienne ; `kept_as` ∈ `daily|monthly|null`, `remote.status` ∈
-  `off|pending|sending|sent|failed`.
+  `off|missing|pending|sending|sent|failed` (`missing` : jamais réglée, en production).
 - **POST `/scene-backups`** → `201`, l'archive créée ; une sauvegarde déjà en cours rend son résultat aux deux
   demandes. `507` disque plein, `500` autre échec (`SCENE_BACKUP_FAILED`), sans archive partielle.
 - **GET `/scene-backups/{archive_id}/scenes`** → `{ scenes: [{ document_id, title, reply_count, version_count,
@@ -1018,10 +974,8 @@ All routes require JWT (`Authorization: Bearer <token>`). Schémas : `api/schema
 ## Unity Dialogues Endpoints (`/api/v1/unity-dialogues`)
 
 ### GET `/unity-dialogues`
-Liste uniquement les dialogues lisibles par l'utilisateur courant. Chaque item
-expose les capacités serveur et `share_count` (entier ≥ 0, nombre de
-co-éditeurs) et `guest_visible` ; les scènes d'avant l'index sont visibles aux admins. Le comptage
-est agrégé en une requête batch. Un invité reçoit les scènes ouvertes, sans comptes, coûts ni chemins.
+Liste toutes les scènes à un compte, celles d'avant l'index comprises. Chaque item
+expose les capacités serveur et `guest_visible`. Un invité reçoit les scènes ouvertes, sans comptes, coûts ni chemins.
 `sample` décrit à part la scène d'exemple (`services/sample_scene/`), lisible par tous et en lecture seule pour tous,
 administrateur compris : elle n'entre ni dans `dialogues`, ni dans `total`.
 
@@ -1067,12 +1021,10 @@ Les mêmes appels, un par ligne.
 
 **Response:** `records`, `total`, `total_pages`. Chaque ligne porte `action`, `action_label`, `account_label`,
 `outcome` (`success`, `failure`, `interrupted`) et `reply` : `null` si l'appel n'a écrit aucune réplique, sinon
-`state` `present` (avec identifiants et titres), `missing` ou `forbidden` (scène non partagée : titre de la scène et de la
-réplique s'ils en ont un, sans identifiant ni extrait du texte).
+`state` `present` (avec identifiants et titres) ou `missing`.
 Une option pas encore gardée mène à sa réplique, d'après le journal d'édition de la scène ; dès qu'une option plus
 récente de la même réplique est gardée, l'appel est `missing`, quels que soient la période et les filtres.
-Un appel coupé par l'arrêt du serveur est un `failure` avec sa raison dans `error_message`, champ réservé à l'auteur
-de l'appel et à l'administrateur (`null` pour les autres : il peut citer la réponse du modèle).
+Un appel coupé par l'arrêt du serveur est un `failure` avec sa raison dans `error_message`, lisible par tout compte.
 
 ### GET `/llm-usage/export`
 Les mêmes appels en fichier CSV, du plus récent au plus ancien, sans pagination.
@@ -1226,9 +1178,10 @@ Routes non détaillées ci-dessus. Corps et réponses : `/api/docs`, généré d
 
 | Méthode | Chemin | Rôle |
 |--------|--------|------|
-| `GET` | `/costs/budget` | Quota et dépense du mois du compte connecté |
+| `GET` | `/costs/budget` | Quota et dépense du mois du compte connecté ; `own_quota` (faux : il suit l'équipe) et `team_quota` |
 | `GET` | `/costs/budgets` | Budget du mois de chaque compte actif ; administrateur seulement |
-| `PUT` | `/costs/budget` | Change le quota du compte `username`, ou de l'administrateur si absent ; administrateur seulement |
+| `PUT` | `/costs/budget` | Change le quota du compte `username`, ou de l'administrateur si absent ; `quota: null` : suivre celui de l'équipe ; administrateur seulement |
+| `PUT` | `/costs/team-quota` | Change le quota des comptes sans quota propre, mois en cours compris ; administrateur seulement. Rend son `BudgetResponse` |
 | `GET` | `/llm-usage/dialogues/costs` | Coût de chaque dialogue que le compte peut ouvrir |
 | `GET` | `/llm-usage/dialogue/{dialogue_id}/costs` | Coûts d'un dialogue, par nœud |
 | `GET` | `/llm-usage/dialogue/{dialogue_id}/context-relevance-history` | Pertinence du contexte, dans le temps |

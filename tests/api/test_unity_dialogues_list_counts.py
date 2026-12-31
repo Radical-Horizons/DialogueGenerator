@@ -462,18 +462,17 @@ def test_listing_suit_la_fiche_de_scene_quand_la_scene_ne_change_pas(dialogues_d
 
 
 def test_listing_ne_garde_jamais_les_droits(dialogues_dir: Path) -> None:
-    """Une scène déjà lue pour un compte reste invisible à celui qui n'y a pas droit."""
+    """Une scène déjà lue pour l'administrateur garde pour chacun ses propres droits."""
     (dialogues_dir / "forgeron.json").write_text(json.dumps(SCENE_DOCUMENT), encoding="utf-8")
     client = TestClient(app)
 
-    def listed_as(role: str) -> list[dict[str, Any]]:
+    def deletable_as(role: str) -> list[bool]:
         user = {"id": role, "username": role, "role": role, "is_active": True}
         app.dependency_overrides[get_current_user] = lambda: user
         try:
-            return client.get("/api/v1/unity-dialogues").json()["dialogues"]
+            listed = client.get("/api/v1/unity-dialogues").json()["dialogues"]
+            return [scene["capabilities"]["can_delete"] for scene in listed]
         finally:
             app.dependency_overrides.pop(get_current_user, None)
 
-    assert [d["capabilities"]["can_edit"] for d in listed_as("admin")] == [True]
-    assert listed_as("writer") == []
-    assert listed_as("guest") == []
+    assert (deletable_as("admin"), deletable_as("writer"), deletable_as("guest")) == ([True], [False], [])

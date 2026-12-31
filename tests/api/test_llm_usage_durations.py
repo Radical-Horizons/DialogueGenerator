@@ -9,9 +9,8 @@ from unittest.mock import MagicMock
 import pytest
 
 from models.llm_usage import REWRITE_SPAN_ENDPOINT, SELECT_CONTEXT_ENDPOINT, LLMUsageRecord
-from services.dialogue_access import DialogueAccessDeniedError
 from services.repositories.llm_usage_repository import LLMUsageCostLine
-from tests.api.llm_usage_support import NOON, USAGE, Usage, node, option, usage_user
+from tests.api.llm_usage_support import NOON, USAGE, Usage, node, option
 
 
 @pytest.mark.p1
@@ -227,32 +226,6 @@ def test_periode_par_defaut(usage: Usage, monkeypatch: pytest.MonkeyPatch) -> No
     usage.call(timestamp=NOON - timedelta(days=30))
     stats = usage.client.get(f"{USAGE}/statistics").json()
     assert (stats["start_date"], stats["end_date"], stats["calls_count"]) == ("2026-11-11", "2026-12-10", 1)
-
-
-@pytest.mark.p0
-def test_scene_non_partagee_nommee_sans_lien(usage: Usage) -> None:
-    """Une seule équipe : la scène d'un autre se nomme, mais rien n'y mène et aucun texte n'en sort."""
-    usage.scene("id-du-lac", "Le lac", node("n1", title="Le prix"), node("n2", line="Texte de la réplique"))
-    usage.call(dialogue_id="id-du-lac", node_id="n1")
-    usage.call(minutes=1, dialogue_id="id-du-lac", node_id="n2")
-    usage.call(minutes=2, dialogue_id="id-du-lac", node_id="partie")
-    variant = usage.call(minutes=3, dialogue_id="id-du-lac", node_id="node-neuf")
-    usage.journal("id-du-lac", "n1", option(variant, "Une autre option"))
-    figures = usage.statistics()
-
-    usage.reader = usage_user("auteur-b")
-    named = {"state": "forbidden", "dialogue_id": None, "node_id": None, "scene_title": "Le lac"}
-    assert usage.replies() == [
-        {**named, "node_title": "Le prix"},
-        {**named, "node_title": None},
-        {"state": "missing", "dialogue_id": None, "node_id": None, "scene_title": None, "node_title": None},
-        {**named, "node_title": "Le prix"},
-    ]
-    served = json.dumps(usage.history(), ensure_ascii=False)
-    assert "id-du-lac" not in served and "Texte de la réplique" not in served and "Une autre option" not in served
-    assert usage.statistics() == figures
-    with pytest.raises(DialogueAccessDeniedError):
-        usage.persistence.read_document(usage.scenes, "id-du-lac", usage.reader)
 
 
 @pytest.mark.p1

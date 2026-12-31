@@ -160,6 +160,7 @@ def _install_stubs(box: Sandbox) -> None:
             f"  sed -n 's/.*\"\\(.*\\)\"/\\1/p' \"{server}/api/app_version.py\" > \"{state}/version\" ;;\n"
             "*) echo service ;;\nesac\n"
         ),
+        "python": f'{head}exec "{_posix(Path(sys.executable))}" "$@"\n',
         "curl": (
             # Une ligne par lecture, la dernière reste : un compte, ou « sortie N », le code d'un échec.
             f'{head}COMPTE=""\nif [ -s "{state}/en-cours" ]; then\n'
@@ -175,6 +176,9 @@ def _install_stubs(box: Sandbox) -> None:
         _write(stubs / name, content, executable=True)
         if sys.platform == "win32":
             _write(stubs / f"{name}.cmd", f'@"{BASH}" "{_posix(stubs / name)}" %*\n')
+    if sys.platform == "win32":
+        # Sans passer par bash, qui remettrait le vrai ssh de Git devant la doublure.
+        _write(stubs / "python.cmd", f'@"{sys.executable}" %*\n')
     _write(
         box.server / ".venv/bin/python",
         f'{head}exec "{_posix(Path(sys.executable))}" "$@"\n',
@@ -218,13 +222,15 @@ def sandbox(tmp_path: Path) -> Iterator[Sandbox]:
     (local / "scripts").mkdir(parents=True)
     shutil.copy(SCRIPT, local / "scripts")
     shutil.copy(ROOT / "scripts/verify-app-version.js", local / "scripts")
-    shutil.copy(ROOT / "scripts/keep_server_config.py", local / "scripts")
+    for tool in ("keep_server_config.py", "send_notion_data.py", "getPythonPath.js"):
+        shutil.copy(ROOT / "scripts" / tool, local / "scripts")
     (local / "services").mkdir()
     for module in ("layered_config.py", "atomic_io.py"):
         shutil.copy(ROOT / "services" / module, local / "services")
     _write(
         local / ".gitignore",
-        "dist/\ndist.next/\n/data/app.db\n.env\n.venv/\n__pycache__/\nconfig/*.local.json\n",
+        "dist/\ndist.next/\n/data/app.db\n.env\n.venv/\n__pycache__/\nconfig/*.local.json\n"
+        "data/notion_cache/\ndata/gdd_images/\n",
     )
     _write(local / "config/llm_config.json", json.dumps({"default_model": "a", "temperature": 0.7}))
     _write(local / "requirements.lock", "")
@@ -303,6 +309,7 @@ def test_dry_run_shows_the_remote_commands_in_order_and_contacts_nothing() -> No
         "npm run build", "scp -r", "active_operations", "'.backup app.db'",
         "$OUTIL/scripts/keep_server_config.py", "git reset --hard --quiet", "pip install -r",
         "systemctl restart", "Attente de /health", "Nouveau frontend en ligne",
+        "send_notion_data.py envoyer",
     ]  # fmt: skip
     positions = [run.stdout.index(step) for step in steps]
     assert positions == sorted(positions)
@@ -462,3 +469,43 @@ def test_preflight_refuses_what_is_not_on_origin(sandbox: Sandbox) -> None:
 
     assert not sandbox.backups.exists()
     assert not (sandbox.server / "frontend/dist.next").exists()
+
+
+@pytest.mark.slow
+def test_newer_notion_data_reaches_the_server_and_nothing_else(sandbox: Sandbox) -> None:
+    """Un guide neuf part, un vocabulaire plus récent en ligne reste, le reste de ``data/`` ne bouge pas."""
+    _write(sandbox.local / "data/notion_cache/dialogue_guide.json", '{"content": "neuf"}')
+    _write(sandbox.local / "data/notion_cache/vocabulary.json", '{"terms": ["poste"]}')
+    os.utime(sandbox.local / "data/notion_cache/vocabulary.json", (1, 1))
+    _write(sandbox.server / "data/notion_cache/vocabulary.json", '{"terms": ["serveur"]}')
+    _write(sandbox.local / "data/app.db", "base du poste")
+
+    run = sandbox.deploy()
+
+    assert run.returncode == 0, run.stdout + run.stderr
+    assert "Envoye, empreinte verifiee : notion_cache/dialogue_guide.json" in run.stdout
+    assert "Garde sur le serveur : notion_cache/vocabulary.json" in run.stdout
+    cache = sandbox.server / "data/notion_cache"
+    assert {path.name: path.read_text() for path in cache.iterdir()} == {
+        "dialogue_guide.json": '{"content": "neuf"}',
+        "vocabulary.json": '{"terms": ["serveur"]}',
+    }
+    assert (sandbox.server / "data/app.db").read_bytes().startswith(b"SQLite")
+
+    again = sandbox.deploy()
+
+    assert "Rien a envoyer : 1 element(s) identique(s)" in again.stdout, again.stdout + again.stderr
+
+
+@pytest.mark.slow
+def test_failed_notion_data_warns_without_failing_the_deploy(sandbox: Sandbox) -> None:
+    """La version est déjà en ligne : l'échec de cette étape se dit, et ne la fait pas passer pour ratée."""
+    _write(sandbox.local / "data/notion_cache/vocabulary.json", '{"terms": []}')
+    _write(sandbox.server / "data/notion_cache", "un fichier a la place du dossier")
+
+    run = sandbox.deploy()
+
+    assert run.returncode == 0, run.stdout + run.stderr
+    assert "NON mis a jour sur le serveur" in run.stdout
+    assert run.stdout.index("Deploiement termine") < run.stdout.index("NON mis a jour")
+    assert sandbox.online("index.html") == "nouveau"

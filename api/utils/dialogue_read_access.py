@@ -29,7 +29,7 @@ def require_dialogue_read(
 
     Raises:
         ValueError: Identifiant invalide.
-        DialogueAccessDeniedError: Dialogue d'un autre, non partagé.
+        DialogueAccessDeniedError: Scène indexée dans un autre dossier.
     """
     resolved_id = validate_document_id(document_id)
     configured_path = config_service.get_unity_dialogues_path()

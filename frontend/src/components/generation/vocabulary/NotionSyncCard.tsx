@@ -3,12 +3,19 @@ import { selectIsActiveAdmin } from '../../../store/authSelectors'
 import { useSyncStore } from '../../../store/syncStore'
 import { useVocabularyStore } from '../../../store/vocabularyStore'
 import { theme } from '../../../theme'
+import { NOTION_TOKEN_MISSING_REASON, SYNC_RUNNING_REASON } from '../../../utils/inactiveReasons'
 import { AdminOnlyNote } from '../../shared/AdminOnlyNote'
+import { InactiveAction } from '../../shared/InactiveAction'
 import { vocabularyCard } from './vocabularyStyles'
+
+/** « le 25/12/2026 10:00:00 », ou « jamais ». */
+function syncDate(date: string | null): string {
+  return date ? `le ${new Date(date).toLocaleString('fr-FR')}` : 'jamais'
+}
 
 /** Relit vocabulaire et guides depuis Notion, puis les comptes de termes. */
 export function NotionSyncCard({ statsLoading }: { statsLoading: boolean }) {
-  const { lastSyncTime, isSyncing, syncFromNotion } = useSyncStore()
+  const { isSyncing, syncFromNotion } = useSyncStore()
   const canSync = useAuthStore(selectIsActiveAdmin)
   const loadStats = useVocabularyStore((s) => s.loadStats)
 
@@ -17,6 +24,18 @@ export function NotionSyncCard({ statsLoading }: { statsLoading: boolean }) {
     await loadStats()
   }
 
+  const lastSync = useVocabularyStore((s) => s.lastSync)
+  const guidesLastSync = useVocabularyStore((s) => s.guidesLastSync)
+  const tokenConfigured = useVocabularyStore((s) => s.tokenConfigured)
+  const inactiveReason =
+    tokenConfigured === false
+      ? NOTION_TOKEN_MISSING_REASON
+      : isSyncing
+        ? SYNC_RUNNING_REASON
+        : statsLoading
+          ? 'Lecture du vocabulaire en cours.'
+          : null
+
   return (
     <div style={vocabularyCard}>
       <h3 style={{ margin: '0 0 0.75rem 0', color: theme.text.primary }}>Synchronisation Notion</h3>
@@ -24,28 +43,19 @@ export function NotionSyncCard({ statsLoading }: { statsLoading: boolean }) {
         Synchronise le vocabulaire Alteir et les guides narratifs depuis Notion.
       </p>
       {canSync ? (
-        <button
-          onClick={() => void sync()}
-          disabled={isSyncing || statsLoading}
-          style={{
-            padding: '0.5rem 1rem',
-            border: `1px solid ${theme.button.default.border}`,
-            borderRadius: '6px',
-            backgroundColor: 'transparent',
-            color: theme.button.default.color,
-            cursor: isSyncing ? 'not-allowed' : 'pointer',
-            opacity: isSyncing ? 0.6 : 1,
-            fontWeight: 500,
-          }}
-        >
-          {isSyncing ? 'Synchronisation...' : 'Synchroniser depuis Notion'}
-        </button>
+        <InactiveAction reason={inactiveReason}>
+          <button onClick={() => void sync()} style={{ padding: '0.5rem 1rem', fontWeight: 500 }}>
+            {isSyncing ? 'Synchronisation...' : 'Synchroniser depuis Notion'}
+          </button>
+        </InactiveAction>
       ) : (
         <AdminOnlyNote>Seul l&apos;administrateur lance cette synchronisation.</AdminOnlyNote>
       )}
-      {lastSyncTime && (
+      {tokenConfigured !== null && (
         <p style={{ margin: '0.5rem 0 0 0', color: theme.text.secondary, fontSize: '0.85rem' }}>
-          Dernière synchronisation : {new Date(lastSyncTime).toLocaleString('fr-FR')}
+          Dernière synchronisation du vocabulaire : {syncDate(lastSync)}
+          <br />
+          Dernière synchronisation des guides : {syncDate(guidesLastSync)}
         </p>
       )}
     </div>

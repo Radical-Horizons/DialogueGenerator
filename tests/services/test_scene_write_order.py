@@ -18,8 +18,7 @@ import pytest
 
 from services.document_persistence_service import DocumentPersistenceService
 from services.repositories.sqlite.connection import DatabaseConnection
-from services.repositories.sqlite.dialogue_shares_repository import DialogueSharesRepository
-from tests.fixtures.scene_backup_library import LEA, MARC, SceneLibrary, document
+from tests.fixtures.scene_backup_library import MARC, SceneLibrary, document
 
 
 class Steps:
@@ -90,7 +89,6 @@ def library(
     bookkeeping: Any = Bookkeeping(steps)
     library.persistence = DocumentPersistenceService(
         library.index,
-        DialogueSharesRepository(isolated_app_database),
         bookkeeping,
         bookkeeping,
         library.versions,
@@ -167,13 +165,6 @@ def _write_journal(library: SceneLibrary) -> None:
     )
 
 
-def _share(library: SceneLibrary) -> None:
-    _written(library)
-    DialogueSharesRepository(library.database).create(
-        document_id="forgeron", user_id=str(LEA["id"]), permission="writer"
-    )
-
-
 def _recover(library: SceneLibrary) -> None:
     [archive] = library.backups.glob("*.zip")
     library.service.recover(archive.stem, "forgeron", MARC)
@@ -219,7 +210,7 @@ CASES: dict[str, tuple[Act, Act, list[str], list[str]]] = {
         [],
     ),
     "suppression": (
-        _share,
+        _written,
         lambda library: library.delete(),
         [
             f"efface {DIALOGUE}",
@@ -232,7 +223,7 @@ CASES: dict[str, tuple[Act, Act, list[str], list[str]]] = {
             f"efface {JOURNAL_META}",
             "index",
         ],
-        ["versions", "recherche forgeron", "audit dialogue.deleted", "audit dialogue.share.revoked"],
+        ["versions", "recherche forgeron", "audit dialogue.deleted"],
     ),
     "récupération": (
         _deleted_after_a_backup,
@@ -281,11 +272,10 @@ def test_scene_files_are_written_in_this_order(
 def test_a_failing_step_puts_everything_back(
     library: SceneLibrary, steps: Steps, case: str, failing: int
 ) -> None:
-    """Quelle que soit l'étape qui échoue : mêmes fichiers, même index, même partage, puis ça repasse."""
+    """Quelle que soit l'étape qui échoue : mêmes fichiers, même index, puis ça repasse."""
     prepare, act, undone, after = CASES[case]
     prepare(library)
     files, entry = library.tree(), library.index.find_by_document_id("forgeron")
-    shares = DialogueSharesRepository(library.database).list_for_document("forgeron")
     steps.restart(fail_at=failing)
 
     with pytest.raises(OSError, match="panne"):
@@ -295,7 +285,6 @@ def test_a_failing_step_puts_everything_back(
     assert not set(steps.seen) & (set(after) - set(undone))
     assert library.tree() == files
     assert library.index.find_by_document_id("forgeron") == entry
-    assert DialogueSharesRepository(library.database).list_for_document("forgeron") == shares
 
     steps.restart()
     act(library)

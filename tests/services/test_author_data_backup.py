@@ -54,6 +54,7 @@ SENT_AS_IS = {
     "dialogues_index",
     "dialogues_search_meta",
     "schema_migrations",
+    "team_settings",
     "user_settings",
 }
 REDUCED = {"users", "audit_logs", "dialogues_search_fts"}

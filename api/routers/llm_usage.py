@@ -180,14 +180,8 @@ def _reply_response(reply: Optional[UsageReply]) -> Optional[UsageReplyResponse]
     return None if reply is None else UsageReplyResponse(**asdict(reply))
 
 
-def _call_response(
-    call: UsageCall, reply: Optional[UsageReply], *, shows_error: bool
-) -> LLMUsageRecordResponse:
-    """Ligne d'historique d'un appel.
-
-    ``shows_error`` : le message d'un échec peut citer la réponse du modèle, donc le texte d'une
-    scène ; seuls l'auteur de l'appel et l'administrateur le lisent.
-    """
+def _call_response(call: UsageCall, reply: Optional[UsageReply]) -> LLMUsageRecordResponse:
+    """Ligne d'historique d'un appel."""
     record = call.record
     return LLMUsageRecordResponse(
         request_id=record.request_id,
@@ -201,7 +195,7 @@ def _call_response(
         success=record.success,
         endpoint=record.endpoint,
         k_variants=record.k_variants,
-        error_message=record.error_message if shows_error else None,
+        error_message=record.error_message,
         action=call.action,
         action_label=action_label(call.action),
         account_label=account_label(call.account),
@@ -278,8 +272,7 @@ def get_usage_history(
 ) -> LLMUsageHistoryResponse:
     """Appels d'une période, tous comptes confondus, triés puis paginés.
 
-    Chaque compte voit les mêmes lignes ; seuls dépendent du lecteur la réplique (droit de lire sa
-    scène) et le message d'un échec (auteur de l'appel).
+    Chaque compte voit les mêmes lignes, message d'un échec compris.
 
     Args:
         current_user: Lecteur (droit d'ouvrir la scène d'une réplique).
@@ -307,16 +300,8 @@ def get_usage_history(
         calls = sort_calls(filter_calls(period_calls, model, account), sort)
         served = calls[(page - 1) * page_size : page * page_size]
         replies = _reply_resolver(persistence_service, config_service, usage_service, current_user)
-        reader = None if current_user.get("role") == "admin" else get_billable_user_id()
         return LLMUsageHistoryResponse(
-            records=[
-                _call_response(
-                    call,
-                    replies.resolve(call.record),
-                    shows_error=reader is None or call.record.billable_user_id == reader,
-                )
-                for call in served
-            ],
+            records=[_call_response(call, replies.resolve(call.record)) for call in served],
             total=len(calls),
             page=page,
             page_size=page_size,
@@ -589,7 +574,7 @@ def get_all_dialogues_costs(
     ],
     request_id: Annotated[str, Depends(get_request_id)],
 ) -> AllDialoguesCostResponse:
-    """Coûts agrégés des dialogues que l'utilisateur peut lire, triés par coût décroissant (AC#3).
+    """Coûts agrégés des scènes que l'utilisateur peut lire (toutes, pour un compte), triés par coût décroissant (AC#3).
 
     Args:
         current_user: Lecteur ; un dialogue qui ne lui est pas ouvert n'est pas nommé.
@@ -633,7 +618,7 @@ def _editable_dialogue_id(
     """Identifiant normalisé d'un dialogue que l'utilisateur peut écrire (bloquant).
 
     Raises:
-        AuthorizationException: Identifiant invalide, dialogue inconnu ou d'un autre auteur.
+        AuthorizationException: Identifiant invalide, ou scène que l'acteur ne peut pas écrire.
     """
     try:
         document_id = validate_document_id(dialogue_id)

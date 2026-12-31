@@ -20,14 +20,20 @@ export async function listAccountBudgets(): Promise<AccountBudgetResponse[]> {
   return response.data
 }
 
-/** Change le quota de l'administrateur connecté. */
-export async function updateBudget(quota: number): Promise<BudgetResponse> {
+/** Change le quota de l'administrateur connecté ; `null` : suivre celui de l'équipe. */
+export async function updateBudget(quota: number | null): Promise<BudgetResponse> {
   const response = await apiClient.put('/api/v1/costs/budget', { quota })
   return response.data
 }
 
-/** Change le quota d'un compte. Réservé à l'administrateur. */
-export async function updateAccountBudget(username: string, quota: number): Promise<BudgetResponse> {
+/** Change le quota des comptes sans quota propre ; rend le budget de l'administrateur. */
+export async function updateTeamQuota(quota: number): Promise<BudgetResponse> {
+  const response = await apiClient.put('/api/v1/costs/team-quota', { quota })
+  return response.data
+}
+
+/** Change le quota d'un compte ; `null` : suivre celui de l'équipe. Réservé à l'administrateur. */
+export async function updateAccountBudget(username: string, quota: number | null): Promise<BudgetResponse> {
   const response = await apiClient.put('/api/v1/costs/budget', { quota, username })
   return response.data
 }

@@ -160,7 +160,7 @@ class SceneCopyService:
         """Copie une scène que le compte peut écrire, ou l'exemple ; il devient propriétaire de la copie.
 
         Repris : dialogue avec ses identifiants, fiche de scène, positions des deux dispositions.
-        Laissés : versions, journal, discussions, partages, ouverture aux invités, collections,
+        Laissés : versions, journal, discussions, ouverture aux invités, collections,
         consignes de génération et coûts, tous rangés sous l'identifiant de l'original.
 
         Args:
@@ -225,7 +225,7 @@ class SceneCopyService:
         )
 
     def _taken_titles(self, base_dir: Path, current_user: Mapping[str, object]) -> set[str]:
-        """Titres des scènes que voit ce compte : les numéros des autres n'ont pas de sens pour lui."""
+        """Titres déjà portés par les scènes que voit ce compte."""
         titles: set[str] = set()
         for path in base_dir.glob("*.json"):
             if not self._access.can_list(path.stem, current_user, path):

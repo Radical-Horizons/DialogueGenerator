@@ -2,6 +2,7 @@
 import os
 import json
 import logging
+from datetime import datetime, timezone
 from typing import Any, Optional
 from pathlib import Path
 
@@ -56,6 +57,24 @@ class NotionCache:
             logger.warning(f"Erreur lors du chargement du cache {key}: {e}")
             return None
     
+    def synced_at(self, key: str) -> Optional[str]:
+        """Date de la synchronisation qui a rempli ce cache.
+
+        Args:
+            key: Clé de cache.
+
+        Returns:
+            Date ISO rangée avec les données (``synced_at``) ; pour un cache qui n'en porte pas,
+            celle du fichier. None s'il n'y a rien de lisible.
+        """
+        data = self.get(key)
+        if data is None:
+            return None
+        if isinstance(data, dict) and data.get("synced_at"):
+            return str(data["synced_at"])
+        written = (self.cache_dir / f"{key}.json").stat().st_mtime
+        return datetime.fromtimestamp(written, timezone.utc).isoformat()
+
     def set(self, key: str, data: Any) -> None:
         """Stocke des données dans le cache.
         

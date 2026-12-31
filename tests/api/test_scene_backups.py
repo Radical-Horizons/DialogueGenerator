@@ -77,6 +77,15 @@ def test_empty_then_first_archive(client: TestClient, library: SceneLibrary) -> 
     assert (listed["late"], listed["late_days"], listed["running"]) == (False, 0, False)
 
 
+def test_a_copy_never_set_up_is_missing_in_production(
+    client: TestClient, library: SceneLibrary, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Ailleurs qu'en production, une copie hors du serveur n'est pas attendue."""
+    monkeypatch.setattr("api.routers.scene_backups.is_production_environment", lambda: True)
+
+    assert client.get(BASE).json()["remote"]["status"] == "missing"
+
+
 def test_deleted_scene_is_listed_absent_then_recovered(
     client: TestClient, library: SceneLibrary
 ) -> None:

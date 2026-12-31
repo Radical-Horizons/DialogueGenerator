@@ -111,17 +111,17 @@ def test_search_miss_and_delete_removes(
     assert "quest-beta" not in after.json()["document_ids"]
 
 
-def test_search_rbac_hides_private_doc(
+def test_search_finds_the_scene_of_a_colleague(
     search_client: tuple[TestClient, Path],
 ) -> None:
-    """Writer B ne voit pas le document privé de A via search."""
+    """La recherche rend à writer-b la scène de writer-a, comme son Accueil."""
     client, _ = search_client
     _put_doc(client, "private-a", "Mot clef unique xyz", "Npc")
     app.dependency_overrides[get_current_user] = lambda: _user("writer-b")
     app.dependency_overrides[get_current_user_or_none] = lambda: _user("writer-b")
     found = client.get("/api/v1/unity-dialogues/search", params={"q": "xyz"})
     assert found.status_code == 200
-    assert "private-a" not in found.json()["document_ids"]
+    assert found.json()["document_ids"] == ["private-a"]
 
 
 def test_search_empty_query_rejected(

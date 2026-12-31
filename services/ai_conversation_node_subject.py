@@ -159,8 +159,8 @@ class DialogueNodeSubjectResolver:
         """Droit d'édition, traduit en erreur de sujet.
 
         Ouvrir une conversation copie dans la graine le prompt de la génération : ses
-        instructions et le contexte GDD envoyés par l'auteur. Un simple lecteur d'un
-        dialogue partagé n'y a pas accès, comme pour l'annotation des nœuds générés.
+        instructions et le contexte GDD. Un invité, simple lecteur d'une scène ouverte, n'y a
+        pas accès, comme pour l'annotation des nœuds générés.
         """
         try:
             self._persistence.access.require_edit(dialogue_id, current_user)
@@ -172,7 +172,7 @@ class DialogueNodeSubjectResolver:
         subject: Mapping[str, Any],
         current_user: Mapping[str, object],
     ) -> None:
-        """Revérifie la lecture du dialogue (un partage a pu être révoqué)."""
+        """Revérifie la lecture de la scène."""
         dialogue_id, _ = self._normalize(subject)
         self._require_access(dialogue_id, current_user)
 

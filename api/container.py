@@ -38,9 +38,9 @@ from services.repositories.sqlite import (
     AuditLogsRepository,
     CollectionsRepository,
     DatabaseConnection,
-    DialogueSharesRepository,
     DialoguesIndexRepository,
     DialoguesSearchRepository,
+    TeamSettingsRepository,
     UserRepository,
     UserSettingsRepository,
 )
@@ -149,8 +149,8 @@ class ServiceContainer:
         self._database_connection: Optional[DatabaseConnection] = database_connection
         self._user_repository: Optional[UserRepository] = None
         self._user_settings_repository: Optional[UserSettingsRepository] = None
+        self._team_settings_repository: Optional[TeamSettingsRepository] = None
         self._dialogues_index_repository: Optional[DialoguesIndexRepository] = None
-        self._dialogue_shares_repository: Optional[DialogueSharesRepository] = None
         self._collections_repository: Optional[CollectionsRepository] = None
         self._collection_service: Optional[CollectionService] = None
         self._ai_conversations_repository: Optional[AIConversationsRepository] = None
@@ -211,6 +211,14 @@ class ServiceContainer:
                 logger.info("UserSettingsRepository initialisé dans le container.")
             return self._user_settings_repository
 
+    @_created_once
+    def get_team_settings_repository(self) -> TeamSettingsRepository:
+        """Retourne le repository des réglages communs à l'équipe."""
+        if self._team_settings_repository is None:
+            self._team_settings_repository = TeamSettingsRepository(self.get_database_connection())
+            logger.info("TeamSettingsRepository initialisé dans le container.")
+        return self._team_settings_repository
+
     def get_dialogues_index_repository(self) -> DialoguesIndexRepository:
         """Retourne le repository d'index des dialogues partagé."""
         with self._creation_lock:
@@ -220,16 +228,6 @@ class ServiceContainer:
                 )
                 logger.info("DialoguesIndexRepository initialisé dans le container.")
             return self._dialogues_index_repository
-
-    def get_dialogue_shares_repository(self) -> DialogueSharesRepository:
-        """Retourne le repository des partages co-édition."""
-        with self._creation_lock:
-            if self._dialogue_shares_repository is None:
-                self._dialogue_shares_repository = DialogueSharesRepository(
-                    self.get_database_connection()
-                )
-                logger.info("DialogueSharesRepository initialisé dans le container.")
-            return self._dialogue_shares_repository
 
     def get_template_ab_testing_service(self) -> TemplateABTestingService:
         """Retourne le service A/B testing de templates."""
@@ -283,11 +281,16 @@ class ServiceContainer:
             if self._ai_conversation_service is None:
                 usage_service = self.get_llm_usage_service()
                 config_service = self.get_config_service()
-                cost_governance = getattr(usage_service, "cost_governance_service", None)
-                if not isinstance(cost_governance, CostGovernanceService):
+                recorder = getattr(usage_service, "cost_governance_service", None)
+                if isinstance(recorder, CostGovernanceService):
+                    budgets = recorder.repository
+                else:
                     from api.dependencies import get_cost_budget_repository
 
-                    cost_governance = CostGovernanceService(get_cost_budget_repository())
+                    budgets = get_cost_budget_repository()
+                cost_governance = CostGovernanceService(
+                    budgets, self.get_team_settings_repository()
+                )
                 self._ai_conversation_service = AIConversationService(
                     repository=self.get_ai_conversations_repository(),
                     usage_service=usage_service,
@@ -430,7 +433,6 @@ class ServiceContainer:
             if self._document_persistence_service is None:
                 self._document_persistence_service = DocumentPersistenceService(
                     self.get_dialogues_index_repository(),
-                    self.get_dialogue_shares_repository(),
                     audit_log_service=self.get_audit_log_service(),
                     dialogue_index_service=self.get_dialogue_index_service(),
                     scene_versions=SceneVersionService(
@@ -465,14 +467,12 @@ class ServiceContainer:
             return self._scene_backup_service
 
     def get_dialogue_sharing_service(self) -> DialogueSharingService:
-        """Retourne le service de partage co-édition entre writers."""
+        """Retourne le service d'ouverture des scènes aux invités."""
         with self._creation_lock:
             if self._dialogue_sharing_service is None:
                 self._dialogue_sharing_service = DialogueSharingService(
-                    shares_repository=self.get_dialogue_shares_repository(),
                     dialogues_index_repository=self.get_dialogues_index_repository(),
-                    user_repository=self.get_user_repository(),
-                    access=self.get_document_persistence_service().access,
+                    persistence_service=self.get_document_persistence_service(),
                     audit_log_service=self.get_audit_log_service(),
                 )
                 logger.info("DialogueSharingService initialisé dans le container.")
@@ -912,8 +912,8 @@ class ServiceContainer:
             self._database_connection = None
             self._user_repository = None
             self._user_settings_repository = None
+            self._team_settings_repository = None
             self._dialogues_index_repository = None
-            self._dialogue_shares_repository = None
             self._collections_repository = None
             self._collection_service = None
             self._ai_conversations_repository = None

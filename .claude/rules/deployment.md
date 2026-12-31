@@ -6,6 +6,7 @@ description: >-
   production, nginx, or health checks — même sans ouvrir les scripts deploy.
 paths:
   - "scripts/deploy*"
+  - "scripts/send_notion_data.py"
   - "docs/deployment/**"
   - "gunicorn.conf.py"
   - "api/{startup,app_version}.py"
@@ -17,11 +18,13 @@ paths:
 
 - **`deploy-production.ps1` (paramètres utiles)** : `-SkipBuild`, `-SkipRestart`, `-SkipNginx`, `-SkipGitPull`, `-SkipPipInstall`, `-SkipPreflight`, `-DryRun`, `-GitUseAutostash` (remplace le défaut git), `-GitRemoteBranch` (défaut `main`), `-HealthTimeoutSeconds` (défaut 90), `-GenerationWaitSeconds` (défaut 600), `-ServerHost` / `-ServerUser` / `-ServerPath`, `-HealthCheckHost` (défaut `demo.auto-diffusion.net` pour le health HTTP avec en-tête `Host`), `-SkipDistPermissions`.
 
-- **Ordre et arrêts** : préalables (arbre propre hors `data/` GDD, HEAD local = `origin/<branche>`, versions alignées) → build → `frontend/dist.next` → nginx → fin des générations en cours → sauvegarde → réglages du serveur → git → pip → générations lancées entre-temps → redémarrage → `/health` → bascule de `dist` → contrôle à travers nginx. **Tout échec sort en code 1** ; un pip raté ne redémarre rien ; tant que `/health` ne rend pas l'`app_version` de `package.json` (et que `ActiveEnterTimestamp` n'a pas changé), l'ancien frontend reste en ligne.
+- **Ordre et arrêts** : préalables (arbre propre hors `data/` GDD, HEAD local = `origin/<branche>`, versions alignées) → build → `frontend/dist.next` → nginx → fin des générations en cours → sauvegarde → réglages du serveur → git → pip → générations lancées entre-temps → redémarrage → `/health` → bascule de `dist` → contrôle à travers nginx → données de Notion. **Tout échec sort en code 1**, sauf à cette dernière étape ; un pip raté ne redémarre rien ; tant que `/health` ne rend pas l'`app_version` de `package.json` (et que `ActiveEnterTimestamp` n'a pas changé), l'ancien frontend reste en ligne.
 
 - **Sauvegarde avant `reset --hard`** : `/opt/DialogueGeneratorV2-backups/<horodatage>/` (10 gardées) — `app.db` copiée à chaud par SQLite, `fichiers/` (suivis modifiés, et non suivis que la cible écraserait), `supprimes.txt`, `commit.txt` (commit d'avant, pour revenir en arrière). Jamais `.env`.
 
 - **Réglages faits sur le serveur** : **avant** le `reset`, `scripts/keep_server_config.py` (joué depuis la cible, l'ancienne version peut ne pas l'avoir) compare les fichiers de `LAYERED_FILES` (modèles, tarifs, synchro) au commit en place et garde les différences dans leur surcharge locale, que git ignore ; une surcharge déjà là l'emporte. Après le `reset`, une liaison coupée entre les deux les perdrait : tout ce que le `reset` détruit se met à l'abri avant lui. Sans effet dès que le serveur n'écrit plus dans les fichiers versionnés.
+
+- **Données de Notion** (`scripts/send_notion_data.py`, dernière étape) : images des fiches, vocabulaire et guides sont hors de git et le serveur n'a pas de jeton Notion ; seuls ces fichiers partent (`CACHE_ITEMS`, `IMAGE_FILES`), depuis le `data/` du dossier d'où l'on déploie. Un élément part s'il manque sur le serveur ou s'il y est plus ancien : `synced_at` / `updated_at` du contenu, sinon la date du fichier. Une image déposée à la main sur le serveur ne cède jamais à une copie de Notion. Empreintes relues sur le disque du serveur après l'écriture. Un échec avertit sans faire échouer le déploiement et affiche la commande qui rejoue l'étape seule. Une donnée de plus à envoyer s'ajoute à ces listes, jamais par un `scp` à la main.
 
 - **Générations en cours** : le script attend que `active_operations` (`/health` public) tombe à zéro avant le `reset` (l'ancien processus importe encore des modules, il ne doit pas en trouver de nouveaux), puis de nouveau juste avant de redémarrer ; `-GenerationWaitSeconds` borne les deux attentes ensemble, et la coupure est annoncée. Seules une connexion refusée et une réponse sans le compte dispensent d'attendre : un délai dépassé, c'est une API occupée. Le compte = requêtes autres que GET (`ActiveRequestsMiddleware`) + tâches des gestionnaires de `api/startup.py` : une génération lancée hors requête passe par l'un d'eux, sinon elle est coupée.
 

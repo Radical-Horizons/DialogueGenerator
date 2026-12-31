@@ -1,10 +1,9 @@
 /**
- * Quota mensuel d'un compte : il s'enregistre seul, 800 ms après la dernière frappe valide et au
+ * Quota mensuel, d'un compte ou de l'équipe : il s'enregistre seul, 800 ms après la dernière frappe valide et au
  * blur, sans bouton. Invalide, il est dit sous le champ, sans envoi. L'état d'enregistrement
  * remonte à l'écran (`onSaveStateChange`).
  */
 import { useCallback, useEffect, useId, useRef, useState } from 'react'
-import type { BudgetResponse } from '../../types/costs'
 import { theme } from '../../theme'
 import { getErrorMessage } from '../../types/errors'
 import {
@@ -20,26 +19,40 @@ import { validateQuota, type SettingsSaveState } from '../../utils/settingsModel
 
 export const BUDGET_SAVE_DELAY_MS = 800
 
-interface QuotaFieldProps {
+interface QuotaFieldProps<Saved extends { quota: number }> {
   label: string
   /** Sous le champ tant que la saisie est valide. */
   hint: string
-  /** Quota enregistré à l'ouverture ; ensuite, le champ suit ses propres envois. */
-  initialQuota: number
-  save: (quota: number) => Promise<BudgetResponse>
-  onSaved: (budget: BudgetResponse) => void
+  /** Quota enregistré ; changé d'ailleurs (quota de l'équipe), il remplace un champ sans saisie en attente. */
+  savedQuota: number
+  /** `savedQuota` vient de l'équipe : la même valeur, retapée, s'enregistre et fixe le quota du compte. */
+  inherited?: boolean
+  save: (quota: number) => Promise<Saved>
+  onSaved: (saved: Saved) => void
   onSaveStateChange?: (state: SettingsSaveState) => void
 }
 
-export function QuotaField({ label, hint, initialQuota, save: send, onSaved, onSaveStateChange }: QuotaFieldProps) {
+export function QuotaField<Saved extends { quota: number }>({
+  label,
+  hint,
+  savedQuota,
+  inherited = false,
+  save: send,
+  onSaved,
+  onSaveStateChange,
+}: QuotaFieldProps<Saved>) {
   const fieldId = useId()
   const errorId = `${fieldId}-erreur`
-  const [quota, setQuota] = useState(() => initialQuota.toString())
+  const [quota, setQuota] = useState(() => savedQuota.toString())
   const [fieldError, setFieldError] = useState<string | null>(null)
 
   // Lus par le minuteur, le blur et le démontage : toujours la dernière valeur.
   const quotaRef = useRef(quota)
-  const savedQuotaRef = useRef(initialQuota)
+  const savedQuotaRef = useRef(savedQuota)
+  const inheritedRef = useRef(inherited)
+  inheritedRef.current = inherited
+  /** Saisie pas encore enregistrée. */
+  const dirtyRef = useRef(false)
   const inFlightRef = useRef<number | null>(null)
   const pendingRef = useRef<number | null>(null)
   const requestSeqRef = useRef(0)
@@ -47,6 +60,22 @@ export function QuotaField({ label, hint, initialQuota, save: send, onSaved, onS
   const mountedRef = useRef(true)
   const callbacksRef = useRef({ send, onSaved, onSaveStateChange })
   callbacksRef.current = { send, onSaved, onSaveStateChange }
+
+  useEffect(() => {
+    if (savedQuota === savedQuotaRef.current) return
+    savedQuotaRef.current = savedQuota
+    if (dirtyRef.current) return
+    quotaRef.current = savedQuota.toString()
+    setQuota(quotaRef.current)
+  }, [savedQuota])
+
+  const alreadySaved = useCallback(
+    (value: number) =>
+      inFlightRef.current === null &&
+      value === savedQuotaRef.current &&
+      !(inheritedRef.current && dirtyRef.current),
+    [],
+  )
 
   // Le pied de l'écran Réglages reste monté quand la section change : l'issue d'un envoi lui
   // est toujours dite, même composant démonté ; seuls les états locaux sont alors ignorés.
@@ -57,7 +86,7 @@ export function QuotaField({ label, hint, initialQuota, save: send, onSaved, onS
     }
     pendingRef.current = null
     if (value === inFlightRef.current) return
-    if (inFlightRef.current === null && value === savedQuotaRef.current) return
+    if (alreadySaved(value)) return
     inFlightRef.current = value
     const seq = ++requestSeqRef.current
     callbacksRef.current.onSaveStateChange?.({ status: 'saving' })
@@ -68,6 +97,7 @@ export function QuotaField({ label, hint, initialQuota, save: send, onSaved, onS
       savedQuotaRef.current = updated.quota
       if (mountedRef.current) callbacksRef.current.onSaved(updated)
       if (parseFloat(quotaRef.current) !== updated.quota) return
+      dirtyRef.current = false
       if (mountedRef.current) setFieldError(null)
       callbacksRef.current.onSaveStateChange?.({ status: 'saved', at: new Date() })
     } catch (err: unknown) {
@@ -78,7 +108,7 @@ export function QuotaField({ label, hint, initialQuota, save: send, onSaved, onS
     } finally {
       if (seq === requestSeqRef.current) inFlightRef.current = null
     }
-  }, [])
+  }, [alreadySaved])
 
   useEffect(() => {
     mountedRef.current = true
@@ -100,16 +130,18 @@ export function QuotaField({ label, hint, initialQuota, save: send, onSaved, onS
       return null
     }
     setFieldError(null)
-    if (inFlightRef.current === null && value === savedQuotaRef.current) {
+    if (alreadySaved(value)) {
+      dirtyRef.current = false
       callbacksRef.current.onSaveStateChange?.({ status: 'idle' })
       return null
     }
     return value
-  }, [])
+  }, [alreadySaved])
 
   const handleChange = (raw: string) => {
     setQuota(raw)
     quotaRef.current = raw
+    dirtyRef.current = true
     if (timerRef.current !== null) {
       clearTimeout(timerRef.current)
       timerRef.current = null
@@ -132,7 +164,7 @@ export function QuotaField({ label, hint, initialQuota, save: send, onSaved, onS
     }
     // Rien en attente : une valeur valide restée non enregistrée (échec précédent) repart.
     const value = parseFloat(quotaRef.current)
-    if (!validateQuota(value) && value !== savedQuotaRef.current) void save(value)
+    if (dirtyRef.current && !validateQuota(value)) void save(value)
   }
 
   return (

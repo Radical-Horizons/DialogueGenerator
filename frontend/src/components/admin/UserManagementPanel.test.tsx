@@ -50,7 +50,7 @@ const writer = {
   updated_at: '2026-07-15T00:00:00Z',
 }
 
-const budget = { quota: 10, amount: 3.2, percentage: 32, remaining: 6.8 }
+const budget = { quota: 10, amount: 3.2, percentage: 32, remaining: 6.8, own_quota: true, team_quota: 50 }
 
 describe('UserManagementPanel', () => {
   beforeEach(() => {
@@ -105,6 +105,18 @@ describe('UserManagementPanel', () => {
 
     expect(await screen.findByText(/ENREGISTRÉ · \d{2}:\d{2}/)).toBeInTheDocument()
     expect(costsApi.updateAccountBudget).toHaveBeenCalledExactlyOnceWith('writer', 25)
+  })
+
+  it('« Suivre le quota de l’équipe » retire le quota propre, puis dit pourquoi il est inactif', async () => {
+    vi.mocked(costsApi.updateAccountBudget).mockResolvedValue({ ...budget, quota: 50, own_quota: false })
+    render(<UserManagementPanel />)
+
+    const follow = await screen.findByRole('button', { name: "Suivre le quota de l'équipe" })
+    fireEvent.click(follow)
+
+    await waitFor(() => expect(screen.getByLabelText('Quota mensuel de writer (USD)')).toHaveValue(50))
+    expect(costsApi.updateAccountBudget).toHaveBeenCalledExactlyOnceWith('writer', null)
+    expect(follow).toHaveAccessibleDescription("Ce compte suit déjà le quota de l'équipe.")
   })
 
   it('compte inactif : aucun quota ; budgets illisibles : les comptes restent gérables', async () => {

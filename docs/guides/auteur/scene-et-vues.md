@@ -18,16 +18,7 @@ Titre, PNJ, PJ, lieu, teinte, brief, tons, profil d'auteur et fiches liées : co
 
 Locuteur d'une suite générée : PNJ de la réplique précédente s'il est dans la fiche, sinon premier PNJ de la fiche.
 
-**fiche de scène ▾** : versions, flags, templates, métadonnées, partage, permissions, duplication, suppression.
-
-## Partager une scène
-
-1. **fiche de scène ▾**, puis **Partager** (propriétaire ou administrateur).
-2. Saisir le nom d'utilisateur et cliquer sur **Inviter**.
-
-Co-éditeur : lecture et écriture, sans suppression ni partage. **Révoquer** : retirer l'accès. Pas de partage en lecture seule. Seule scène en lecture seule pour tous : la [scène d'exemple](accueil.md#scene-d-exemple).
-
-**Permissions** : propriétaire et co-éditeurs de la scène.
+**fiche de scène ▾** : versions, flags, templates, métadonnées, partage, duplication, suppression.
 
 ## Les trois vues
 
@@ -83,6 +74,8 @@ Fiche de scène : annulable, sauf le titre.
 
 ## Écrire à deux dans la même scène
 
+Tout compte de l'équipe lit et modifie toutes les scènes. Supprimer une scène : propriétaire ou administrateur. **Métadonnées** : propriétaire et dernier éditeur. Seule scène en lecture seule pour tous : la [scène d'exemple](accueil.md#scene-d-exemple).
+
 Écriture possible à deux personnes, ou dans deux onglets. Texte de l'autre reçu au prochain enregistrement, avec un message :
 
 - « LES DEUX VERSIONS SONT RÉUNIES » : aucune action requise.
@@ -113,4 +106,4 @@ CTRL+\ ou **Focus** dans la barre du Script : classeur, fiche et fil masqués. �
 
 Invité : visiteur sans compte. Lecture des vues Script, Graphe et Jouer. Brief, fiches liées, versions et consignes de génération masqués.
 
-« OUVERTE AUX INVITÉS » : scènes ouvertes, sur l'Accueil (propriétaire et administrateur). Scène supprimée puis récupérée : de nouveau fermée.
+« OUVERTE AUX INVITÉS » : scènes ouvertes, sur l'Accueil. Scène supprimée puis récupérée : de nouveau fermée.

@@ -1,23 +1,14 @@
-"""Schémas Pydantic pour la vue agrégée des permissions dialogue."""
+"""Schémas de l'ouverture d'une scène aux invités."""
 
 from pydantic import BaseModel, Field
 
-from api.schemas.dialogue_shares import DialogueShareResponse
-
-
-class DialoguePermissionUserResponse(BaseModel):
-    """Identité publique minimale d'un utilisateur."""
-
-    user_id: str
-    username: str
-
 
 class DialoguePermissionsResponse(BaseModel):
-    """Propriétaire, co-éditeurs, ouverture aux invités et capacité de gestion du demandeur."""
+    """Ouverture aux invités, et droit du demandeur de la changer."""
 
-    owner: DialoguePermissionUserResponse
-    co_editors: list[DialogueShareResponse]
-    can_manage: bool
+    can_manage: bool = Field(
+        ..., description="Vrai pour le propriétaire et l'administrateur : ils changent l'ouverture aux invités."
+    )
     guest_visible: bool = Field(
         ..., description="Vrai si la scène est ouverte aux invités, donc à tout visiteur du site."
     )

@@ -295,7 +295,6 @@ test.describe('Fenêtres modales : clavier et audit', () => {
       'Appliquer un template…',
       'Métadonnées',
       'Partager',
-      'Permissions',
     ]) {
       await page.getByRole('button', { name: /fiche de scène/ }).click()
       await page.getByRole('menuitem', { name: entry }).click()

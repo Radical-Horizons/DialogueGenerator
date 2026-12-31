@@ -1,9 +1,17 @@
 /** Alerte de sauvegarde, la même sur Réglages › Sauvegardes et sur l'Accueil des scènes. */
-import type { ReactNode } from 'react'
+import type { CSSProperties, ReactNode } from 'react'
 import { redesignState, redesignText } from '../../theme/redesignTokens'
 import type { BackupAlert } from './backupsModel'
 
-export function BackupAlertBlock({ alert, children }: { alert: BackupAlert; children?: ReactNode }) {
+export function BackupAlertBlock({
+  alert,
+  style,
+  children,
+}: {
+  alert: BackupAlert
+  style?: CSSProperties
+  children?: ReactNode
+}) {
   return (
     <div
       role="alert"
@@ -15,6 +23,7 @@ export function BackupAlertBlock({ alert, children }: { alert: BackupAlert; chil
         padding: '9px 14px',
         background: redesignState.pendingBg,
         boxShadow: `inset 2px 0 0 ${redesignState.pending}`,
+        ...style,
       }}
     >
       <span style={{ fontSize: '13.5px', fontWeight: 500, color: redesignText.strong }}>

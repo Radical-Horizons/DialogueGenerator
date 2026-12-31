@@ -13,7 +13,6 @@ from fastapi.testclient import TestClient
 from api.dependencies import (
     get_config_service,
     get_dialogue_metadata_service,
-    get_dialogue_sharing_service,
     get_document_persistence_service,
     get_user_repository,
 )
@@ -270,11 +269,8 @@ def test_unity_listing_contains_cost_and_last_editor(
             last_modified_by_username="marc",
         )
     }
-    sharing = MagicMock()
-    sharing.count_shares_by_document_ids.return_value = {"scene": 0}
     users = MagicMock()
     users.find_by_id.return_value = {"username": "alice"}
-    app.dependency_overrides[get_dialogue_sharing_service] = lambda: sharing
     app.dependency_overrides[get_user_repository] = lambda: users
 
     response = client.get("/api/v1/unity-dialogues")

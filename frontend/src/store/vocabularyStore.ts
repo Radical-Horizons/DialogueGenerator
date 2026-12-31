@@ -27,6 +27,10 @@ interface VocabularyState {
   vocabularyConfig: VocabularyConfig
   termsByPopularity: Record<string, number> | null
   totalTerms: number
+  lastSync: string | null
+  guidesLastSync: string | null
+  /** `null` tant que le serveur n'a pas répondu. */
+  tokenConfigured: boolean | null
   
   // Actions
   setLevelMode: (level: PopularityLevel, mode: VocabularyMode) => void
@@ -65,6 +69,9 @@ export const useVocabularyStore = create<VocabularyState>()(
       vocabularyConfig: DEFAULT_VOCABULARY_CONFIG,
       termsByPopularity: null,
       totalTerms: 0,
+      lastSync: null,
+      guidesLastSync: null,
+      tokenConfigured: null,
       error: null,
 
       setLevelMode: (level, mode) => {
@@ -83,6 +90,9 @@ export const useVocabularyStore = create<VocabularyState>()(
           set({
             termsByPopularity: stats.by_popularité,
             totalTerms: stats.total,
+            lastSync: stats.last_sync,
+            guidesLastSync: stats.guides_last_sync,
+            tokenConfigured: stats.token_configured,
           })
         } catch (err) {
           const errorMessage =

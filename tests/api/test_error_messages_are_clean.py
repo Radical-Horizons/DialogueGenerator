@@ -266,7 +266,7 @@ def test_a_link_diagnostic_names_the_reply(site: Site) -> None:
     assert "La rive" in loop["message"]
 
 
-def test_a_co_editor_learns_who_can_delete(site: Site) -> None:
+def test_a_colleague_learns_who_can_delete(site: Site) -> None:
     """La suppression refusée a son code : l'accès à la scène, lui, n'est pas en cause."""
     error = _stranger_deletes(site).json()["error"]
 

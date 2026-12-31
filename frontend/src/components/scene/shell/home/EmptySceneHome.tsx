@@ -43,7 +43,7 @@ export function EmptySceneHome({
       }}
     >
       {notice && <NoticeLine message={notice} />}
-      <HomeBackupAlert compact={compact} />
+      <HomeBackupAlert compact={compact} style={{ marginBottom: 20 }} />
       <h1
         style={{
           margin: '0 0 9px',

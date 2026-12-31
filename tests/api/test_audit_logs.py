@@ -106,10 +106,10 @@ def test_user_create_persists_audit_entry(audit_client: TestClient) -> None:
     assert entry["metadata"]["username"] == "new-writer"
 
 
-def test_dialogue_save_and_share_produce_audit_entries(
+def test_dialogue_save_produces_an_audit_entry(
     audit_client: TestClient,
 ) -> None:
-    """Save + grant/revoke partages journalisent les actions dialogue.*."""
+    """Enregistrer une scène laisse une ligne au journal d'audit."""
     app.dependency_overrides[get_current_user] = _writer_user
     app.dependency_overrides[get_current_user_or_none] = _writer_user
     put = audit_client.put(
@@ -121,14 +121,6 @@ def test_dialogue_save_and_share_produce_audit_entries(
     )
     assert put.status_code == 200
 
-    share = audit_client.post(
-        "/api/v1/dialogues/audit-doc/shares",
-        json={"username": "writer-b"},
-    )
-    assert share.status_code == 201
-    revoke = audit_client.delete("/api/v1/dialogues/audit-doc/shares/writer-b")
-    assert revoke.status_code == 204
-
     app.dependency_overrides[get_current_user] = _admin_user
     app.dependency_overrides[get_current_user_or_none] = _admin_user
 
@@ -139,18 +131,6 @@ def test_dialogue_save_and_share_produce_audit_entries(
     assert saved.status_code == 200
     assert saved.json()["total"] >= 1
     assert saved.json()["items"][0]["target_id"] == "audit-doc"
-
-    granted = audit_client.get(
-        "/api/v1/audit-logs",
-        params={"action": "dialogue.share.granted"},
-    )
-    assert granted.json()["total"] >= 1
-
-    revoked = audit_client.get(
-        "/api/v1/audit-logs",
-        params={"action": "dialogue.share.revoked"},
-    )
-    assert revoked.json()["total"] >= 1
 
 
 def test_role_update_and_dialogue_delete_persist_audit(

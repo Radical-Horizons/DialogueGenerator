@@ -1,7 +1,8 @@
 """Service pour gérer les guides narratifs (Guide des dialogues + Guide de narration)."""
 import logging
 import re
-from typing import Dict
+from datetime import datetime
+from typing import Dict, Optional
 
 from services.notion_cache import get_notion_cache
 
@@ -25,6 +26,13 @@ class NarrativeGuidesService:
         self.cache = cache
         logger.info("NarrativeGuidesService initialisé")
     
+    def last_sync(self) -> Optional[str]:
+        """Date ISO du guide synchronisé il y a le plus longtemps, None si l'un ne l'a jamais été."""
+        cache = get_notion_cache() if self.cache is None else self.cache
+        dates = [cache.synced_at(key) for key in ("dialogue_guide", "narrative_guide")]
+        known = [date for date in dates if date is not None]
+        return min(known, key=datetime.fromisoformat) if len(known) == len(dates) else None
+
     def load_guides(self) -> Dict[str, str]:
         """Charge les guides depuis le cache.
         

@@ -38,7 +38,7 @@ SCENE: dict[str, Any] = {
 
 @pytest.fixture
 def scene(site: Site) -> Site:
-    """« Le guet » de l'autrice : versions, positions, ouverture aux invités, partage au voisin."""
+    """« Le guet » de l'autrice : versions, positions, ouverture aux invités."""
     site.write("guet", nodes=[NODE], scene=SCENE)
     url = f"{DOCUMENTS}/guet"
     document = site.ask("autrice", "GET", url).json()
@@ -50,9 +50,6 @@ def scene(site: Site) -> Site:
         "autrice", "PUT", f"{url}/layout", json={"layout": layout, "revision": revision}
     ).status_code == 200
     assert site.open_to_guests("guet").status_code == 200
-    assert site.ask(
-        "autrice", "POST", f"{DIALOGUES}/guet/shares", json={"username": "voisin"}
-    ).status_code in (200, 201)
     return site
 
 
@@ -88,15 +85,14 @@ def test_copy_takes_dialogue_sheet_and_layouts(scene: Site) -> None:
     assert {path: after[path] for path in before} == before
 
 
-def test_copy_leaves_history_shares_and_visibility(scene: Site) -> None:
-    """La copie n'a ni version, ni journal, ni partage, ni ouverture, et rien ne la suit."""
+def test_copy_leaves_history_and_visibility(scene: Site) -> None:
+    """La copie n'a ni version, ni journal, ni ouverture aux invités ; elle est à qui l'a faite."""
     scene_id = _copy(scene, "voisin", "guet")["documentId"]
     url = f"{DOCUMENTS}/{scene_id}"
     assert scene.ask("voisin", "GET", f"{url}/versions").json()["versions"] == []
     assert not (scene.scenes.parent / "Journal" / f"{scene_id}.journal.json").exists()
-    assert scene.ask("voisin", "GET", f"{DIALOGUES}/{scene_id}/shares").json() == []
-    # L'autrice de l'original n'y a aucun droit : la copie est au voisin.
-    assert scene.ask("autrice", "GET", url).status_code == 403
+    owners = {item["filename"]: item["owner_username"] for item in scene.listed("autrice")}
+    assert owners == {"guet.json": "autrice", f"{scene_id}.json": "voisin"}
     assert scene.ask("invite", "GET", url).status_code == 404
     assert [item["filename"] for item in scene.listed("invite")] == ["guet.json"]
 
@@ -135,12 +131,11 @@ def test_writing_the_copy_leaves_the_original(scene: Site) -> None:
     assert {path: after[path] for path in before} == before
 
 
-@pytest.mark.parametrize("who", ["invite", "voisin"])
-def test_copy_needs_an_account_and_the_right_to_write(site: Site, who: str) -> None:
-    """Ni l'invité, ni un compte sans droit sur la scène."""
+def test_copy_needs_an_account(site: Site) -> None:
+    """L'invité n'écrit rien."""
     site.write("guet")
     before = _snapshot(site)
-    assert site.ask(who, "POST", f"{DOCUMENTS}/guet/copy").status_code == 403
+    assert site.ask("invite", "POST", f"{DOCUMENTS}/guet/copy").status_code == 403
     assert _snapshot(site) == before
 
 

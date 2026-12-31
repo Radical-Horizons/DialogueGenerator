@@ -111,7 +111,7 @@ Détail : [structure du prompt](../prompts/PROMPT_STRUCTURE.md),
 | Support | Contenu |
 |---|---|
 | `Assets/` | scènes (JSON Unity) et leurs compagnons : positions, fiche de scène, versions, journal d'édition |
-| `data/app.db` (SQLite) | comptes, partages, collections, réglages par compte, conversations, audit, index de recherche |
+| `data/app.db` (SQLite) | comptes, collections, réglages par compte, conversations, audit, index de recherche |
 | `data/GDD_categories/`, `data/Vision.json` | GDD extrait de Notion ([sync](../guides/GDD_NOTION_SYNC.md)) |
 | `data/UnityData/*.csv` | catalogues de flags, compétences et traits |
 | autres dossiers de `data/` | templates, profils d'auteur, usage et budget, lots, images, journaux |
@@ -126,8 +126,8 @@ des préférences d'affichage.
 
 L'application s'ouvre en session **invité**, qui lit les scènes qu'on lui a ouvertes et rien
 d'autre : toute route hors des listes blanches d'`api/authz.py` lui est refusée. Jeton d'accès court
-dans `localStorage`, jeton de renouvellement dans un cookie `httpOnly`. Les droits sur une scène
-viennent du propriétaire, des partages et de cette ouverture. Détail : [SECURITY.md](../guides/SECURITY.md).
+dans `localStorage`, jeton de renouvellement dans un cookie `httpOnly`. Tout compte lit et
+modifie toutes les scènes ; les supprimer et les ouvrir aux invités revient au propriétaire et à l'administrateur. Détail : [SECURITY.md](../guides/SECURITY.md).
 
 ## Observabilité
 
