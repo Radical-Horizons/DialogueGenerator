@@ -42,7 +42,7 @@ AUTHORED: dict[str, Any] = {
             **{field: "éditeur" for field in EDITOR_ONLY_NODE_FIELDS},
             "choices": [
                 {"choiceId": "c0", "text": "Partir", "targetNode": "END", "intendedEnd": True},
-                {"choiceId": "c1", "text": "Convaincre", "test": "Raison+Rhétorique:8"},
+                {"choiceId": "c1", "text": "Convaincre", "test": "Intelligence+Rhétorique:8"},
             ],
         }
     ],
@@ -146,7 +146,7 @@ def test_no_route_leaks_an_editor_field(
     assert not EDITOR_ONLY_CHOICE_FIELDS & leaving.keys()
     assert (exported["title"], node["line"]) == ("La taverne", "Bonjour")
     assert leaving["targetNode"] == "END"
-    assert tested["test"] == "Raison+Rhétorique:8"
+    assert tested["test"] == "Intelligence+Rhétorique:8"
 
 
 def test_saving_keeps_what_the_export_drops(client: TestClient, dialogue_dir: Path) -> None:

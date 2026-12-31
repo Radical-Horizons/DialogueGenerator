@@ -40,7 +40,7 @@ const FIXTURE_DOC = {
         {
           choiceId: 'b',
           text: 'Devinez.',
-          test: 'Raison+Diplomatie:10',
+          test: 'Intelligence+Diplomatie:10',
           testCriticalFailureNode: 'END',
           testFailureNode: 'node-c',
           testSuccessNode: 'node-d',

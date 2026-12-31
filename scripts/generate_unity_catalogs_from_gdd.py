@@ -10,6 +10,7 @@ from pathlib import Path
 from services.flag_catalog_service import FlagCatalogService
 from services.gdd_flag_definitions import flag_definitions_from_gdd
 from services.gdd_system_pages import FLAGS, GddSystemPagesReader
+from services.skill_check_catalog import skills_in_game
 
 ROOT = Path(__file__).resolve().parent.parent
 UNITY = ROOT / "data" / "UnityData"
@@ -25,11 +26,9 @@ def gen_skills() -> int:
     out = UNITY / "SkillCatalog.csv"
     rows: list[dict[str, str]] = []
     seen: set[str] = set()
-    for rec in records:
-        if not isinstance(rec, dict):
-            continue
-        name = str(rec.get("Nom") or "").strip()
-        if not name or name in seen:
+    for rec in skills_in_game(records):
+        name = str(rec["Nom"]).strip()
+        if name in seen:
             continue
         seen.add(name)
         famille = str((rec.get("values") or {}).get("Famille") or "").strip()

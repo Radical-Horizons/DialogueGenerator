@@ -62,6 +62,9 @@ Voulu, figé tel quel :
 - **Nef centrale refusée** : artefact de l'ancien stockage `data/interactions/` (obsolète),
   un seul nœud à id uuid dont `line` contient tout le dialogue en chaîne JSON. Le refus
   vient de l'id ; l'exporter produirait un nœud illisible dans Unity.
+- **Noms de test périmés** (`Raison`, `Force`…, absents de Notion) : l'export réel refuse ces scènes.
+  Le pytest neutralise le catalogue pour ne figer que le format ; le refus est testé par
+  `test_unity_export_integrity.py`.
 - **Choix testé et ciblé** : les 4 issues routent le choix, sa `targetNode` n'est qu'un
   champ requis par le schéma (`END`). La copie livrée garde la cible d'un fichier source
   jamais réédité : elle part du document tel quel.

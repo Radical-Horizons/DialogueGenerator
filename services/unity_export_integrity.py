@@ -8,7 +8,8 @@ from __future__ import annotations
 
 from collections import Counter
 from dataclasses import dataclass, field
-from typing import Any, Dict, Iterator, List, Optional, Set, Tuple
+from difflib import get_close_matches
+from typing import Any, Dict, Iterable, Iterator, List, Set, Tuple
 
 from services.graph_choice_slots import (
     TEST_OUTCOMES,
@@ -16,7 +17,7 @@ from services.graph_choice_slots import (
     choice_is_empty,
     choice_is_unwritten,
 )
-from services.skill_check_catalog import load_attribute_entries, load_skill_entries
+from services.skill_check_catalog import SkillCheckCatalogEntry, load_attribute_entries, load_skill_entries
 from services.unity_export_normalizer import normalize_unity_flag_token, split_legacy_condition
 from services.unity_export_validation_service import SchemaValidationIssue
 from utils.french_text import counted
@@ -158,33 +159,42 @@ def _renamed_flag_warnings(nodes: List[Dict[str, Any]]) -> Iterator[SchemaValida
         )
 
 
-def _tests_of(node: Dict[str, Any]) -> Iterator[str]:
-    """Tests au format ``Caractéristique+Compétence:DD`` de la réplique et de ses réponses."""
-    for holder in (node, *(choice for _, choice in _written_choices(node))):
+def _tests_of(node: Dict[str, Any]) -> Iterator[Tuple[str, str]]:
+    """Tests ``Caractéristique+Compétence:DD`` : ceux des réponses, puis celui de la réplique."""
+    holders = [(f"{answer_label(index)} : ", choice) for index, choice in _written_choices(node)]
+    for place, holder in (*holders, ("", node)):
         test = holder.get("test")
         if isinstance(test, str) and "+" in test:
-            yield test
+            yield place, test
 
 
-def _out_of_catalog_warnings(nodes: List[Dict[str, Any]]) -> Iterator[SchemaValidationIssue]:
-    """Un avertissement par caractéristique ou compétence de test que le catalogue n'a pas."""
-    catalogs = (
-        ("Caractéristique", {comparable_name(entry.id) for entry in load_attribute_entries()}),
-        ("Compétence", {comparable_name(entry.id) for entry in load_skill_entries()}),
-    )
-    found: Dict[Tuple[str, str], List[Optional[str]]] = {}
+def _known_names(entries: Iterable[SkillCheckCatalogEntry]) -> Dict[str, str]:
+    """Identifiant du jeu par nom comparable, écrit sous l'identifiant ou sous le libellé."""
+    return {comparable_name(name): entry.id for entry in entries for name in (entry.id, entry.label)}
+
+
+def _unknown_name_errors(nodes: List[Dict[str, Any]]) -> Iterator[SchemaValidationIssue]:
+    """Caractéristique ou compétence de test que Notion n'a pas : le jeu ne saurait pas quoi comparer."""
+    attributes = load_attribute_entries()
+    skills = _known_names(load_skill_entries())
+    catalogs = (("caractéristique", _known_names(attributes)), ("compétence", skills))
     for node in nodes:
-        for test in _tests_of(node):
+        for place, test in _tests_of(node):
             for (kind, known), name in zip(catalogs, test.split(":")[0].split("+")):
+                wanted = comparable_name(name)
                 # Catalogue absent : rien à comparer, `/health` le signale.
-                if known and name.strip() and comparable_name(name) not in known:
-                    found.setdefault((kind, name.strip()), []).append(node.get("id"))
-    for (kind, name), node_ids in found.items():
-        yield SchemaValidationIssue(
-            code="test_out_of_catalog",
-            message=f"{kind} « {name} » absente du catalogue du jeu ({counted(len(node_ids), 'test')}).",
-            node_id=node_ids[0],
-        )
+                if not known or not wanted or wanted in known:
+                    continue
+                if known is skills:
+                    close = [known[match] for match in get_close_matches(wanted, known, n=1, cutoff=0.85)]
+                    advice = f"Au catalogue : {close[0]}." if close else "En choisir une au catalogue."
+                else:
+                    advice = f"Choisir parmi {', '.join(entry.id for entry in attributes)}."
+                yield SchemaValidationIssue(
+                    code="test_out_of_catalog",
+                    message=f"{place}{kind} « {name.strip()} » absente du GDD. {advice}",
+                    node_id=node.get("id"),
+                )
 
 
 def check_export_integrity(document: Dict[str, Any]) -> IntegrityReport:
@@ -197,7 +207,7 @@ def check_export_integrity(document: Dict[str, Any]) -> IntegrityReport:
         Erreurs qui empêchent la livraison et avertissements.
     """
     nodes = document_nodes(document)
-    report = IntegrityReport(errors=list(_broken_scene_errors(nodes)))
+    report = IntegrityReport(errors=[*_broken_scene_errors(nodes), *_unknown_name_errors(nodes)])
     if nodes and not any(node.get("id") == "START" for node in nodes):
         report.warnings.append(
             SchemaValidationIssue(
@@ -208,5 +218,4 @@ def check_export_integrity(document: Dict[str, Any]) -> IntegrityReport:
         )
     report.warnings.extend(_missing_text_warnings(nodes))
     report.warnings.extend(_renamed_flag_warnings(nodes))
-    report.warnings.extend(_out_of_catalog_warnings(nodes))
     return report

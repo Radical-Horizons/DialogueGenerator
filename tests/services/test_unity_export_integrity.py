@@ -104,21 +104,50 @@ def test_what_the_game_never_reads_is_not_an_error() -> None:
     assert _codes(document) == []
 
 
-def test_warnings_name_the_flags_rewritten_and_the_names_out_of_the_catalog() -> None:
+def test_warnings_name_the_flags_rewritten() -> None:
     warnings = _warnings(
         _scene(
             _node(
                 "node-a",
                 consequences={"flag": "MetGrish"},
-                choices=[_choice(condition="NOT porte_ouverte", test="Raison+Rhétorique:8")],
+                choices=[_choice(condition="NOT porte_ouverte", test="Volonté+Rhétorique:8")],
             )
         )
     )
     assert warnings["flags_renamed"] == (
         "2 flags mis au format du jeu dans le fichier : MetGrish → METGRISH, porte_ouverte → PORTE_OUVERTE."
     )
-    assert warnings["test_out_of_catalog"] == "Caractéristique « Raison » absente du catalogue du jeu (1 test)."
     assert "missing_start" in warnings
+
+
+def test_a_name_unknown_to_notion_is_an_error_on_each_answer() -> None:
+    """Notion fait foi : ni l'ancienne caractéristique, ni la compétence retirée ne partent au jeu."""
+    report = check_export_integrity(
+        _scene(
+            _node(
+                choices=[
+                    _choice(test="Raison+Rhétorique:8"),
+                    _choice(choiceId="c2", test="Volonté+Acrobatie:8"),
+                    _choice(choiceId="c3", test="Volonté+Horlogerie:8"),
+                ]
+            )
+        )
+    )
+    assert {(issue.code, issue.node_id) for issue in report.errors} == {("test_out_of_catalog", "START")}
+    assert [issue.message for issue in report.errors] == [
+        "Réponse 01 : caractéristique « Raison » absente du GDD. Choisir parmi Puissance, Agilité, Perception, "
+        "Intelligence, Créativité, Sociabilité, Technique, Volonté.",
+        "Réponse 02 : compétence « Acrobatie » absente du GDD. Au catalogue : Acrobaties.",
+        "Réponse 03 : compétence « Horlogerie » absente du GDD. En choisir une au catalogue.",
+    ]
+
+
+def test_a_scene_of_the_old_generator_is_refused(stored: Any) -> None:
+    source = Path(__file__).resolve().parents[1] / "fixtures/unity_dialogues/inputs/forgeron-itinerant.json"
+    config = stored(json.loads(source.read_text(encoding="utf-8")))
+    with pytest.raises(UnityExportRefusedError) as refused:
+        render_deliverable_export(config, "scene")
+    assert any("« Raison » absente du GDD" in message for message in refused.value.errors)
 
 
 def test_a_defect_stops_the_delivery_and_a_warning_does_not(stored: Any) -> None:
