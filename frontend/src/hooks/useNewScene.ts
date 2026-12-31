@@ -13,7 +13,7 @@ import { failureMessage, readApiError } from '../types/errors'
 import { createScene, type NewSceneSource } from '../utils/createScene'
 import { SCENE_PATH, buildSceneHref } from '../utils/sceneRoute'
 import { useToast } from './useToast'
-import { SCENE_BINDER_QUERY_KEY } from '../utils/sceneBinderQuery'
+import { reloadSceneList } from '../utils/sceneBinderQuery'
 
 interface NewSceneState {
   creating: boolean
@@ -69,7 +69,7 @@ export function useNewScene() {
       const { documentId } = await createScene(source)
       // Toutes les copies du classeur, même hors écran : sinon `/scene` s'ouvrirait sur une
       // liste périmée et dirait la scène introuvable le temps de la relire.
-      await queryClient.invalidateQueries({ queryKey: SCENE_BINDER_QUERY_KEY, refetchType: 'all' })
+      await reloadSceneList(queryClient, 'all')
       if (!source) useNewSceneStore.setState({ titleToWrite: documentId })
       navigate(buildSceneHref(documentId))
     } catch (createError) {
