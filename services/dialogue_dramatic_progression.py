@@ -17,15 +17,13 @@ DEFAULT_NODE_SCENE_INSTRUCTIONS = (
 # Lignes injectées dans le prompt XML Unity (prompt_builder).
 DIALOGUE_ORALITY_PROMPT_LINES: tuple[str, ...] = (
     "Format `line` (dialogue + didascalie) :",
-    "- Paroles du PNJ entre guillemets français « … » ; au nœud START, fixer tu ou vous "
-    "dès la première réplique (cohérent sur tout le sous-arbre ; s'appuyer sur la fiche voix "
-    "du PNJ et les instructions de scène).",
+    "- Paroles du PNJ entre guillemets français « … ».",
     "- Didascalies autorisées : *en italique* (markdown *…*), hors guillemets, phrases courtes "
     "et claires (gestes, lieu, réaction visible). Le narrateur désigne le PNJ à la 3e personne "
     "et le PJ à la 2e personne (« vous ») ; jamais « le PJ », « le joueur » ni « le personnage ». "
     "Compensent l'absence d'images en jeu.",
-    "- Exemple : *Voknir pose la Carte sur l'autel et vous tend la main.* « Donne-moi ta main. "
-    "Le prix est fixé. »",
+    "- Exemple : *L'aubergiste pose une clé sur le comptoir et vous tend la main.* « Une nuit, "
+    "pas deux. Le prix est fixé. »",
     "- Interdit dans les guillemets : commentaire de ses propres gestes à la 1re personne "
     "(« je plante », « j'attends que tu… ») — mettre le geste en *italique* narrateur.",
     "- `consequences` (flag) : seulement pour un fait durable qui change la suite du jeu "
@@ -70,11 +68,19 @@ _BEAT_BY_PHASE = {
     ),
 }
 
-DIALOGUE_GENERATION_GLOBAL_CONSTRAINTS = (
-    "\n\nContraintes de génération:\n"
+# Tutoiement : l'ouverture choisit, une suite garde. Donné partout, le choix faisait changer d'adresse en
+# cours de scène quand la fiche en proposait une autre.
+_OPENING_ADDRESS_RULE = (
+    "- Tu ou vous entre PNJ et PJ : à choisir dans cette première réplique, d'après la fiche voix du PNJ "
+    "et la consigne de scène ; toute la scène le gardera.\n"
+)
+_WRITTEN_DIALOGUE_RULE = (
     "- Le dialogue déjà écrit fait foi : même personne grammaticale pour le PJ, même tu/vous "
     "entre PJ et PNJ, mêmes conventions d'écriture ; ne contredire aucun fait qu'il établit. "
-    "S'il diverge d'une fiche (nom, pronom, apparence, état du personnage), suivre le dialogue.\n"
+    "S'il diverge d'une fiche (tu/vous, nom, pronom, apparence, état du personnage), suivre le dialogue.\n"
+)
+
+_COMMON_CONSTRAINTS = (
     "- Format `line` : paroles « … » ; didascalies *italique* hors guillemets, PNJ à la 3e personne, "
     "PJ à la 2e (« vous »).\n"
     "- Didascalies : claires, concises ; pas de jargon opaque ni rituel commenté dans les guillemets.\n"
@@ -87,7 +93,7 @@ DIALOGUE_GENERATION_GLOBAL_CONSTRAINTS = (
     "- `choices.test` autorisé avec parcimonie quand le choix comporte risque, incertitude, "
     "pression sociale ou effort notable (format Attribut+Compétence:DD) ; éviter d'en mettre partout. "
     "Jamais un test qui rejoue la compétence que le PJ vient de rater sur ce chemin.\n"
-    "- 1 à 4 phrases (didascalie + réplique comptées ensemble) ; même tu/vous que le START.\n"
+    "- 1 à 4 phrases (didascalie + réplique comptées ensemble).\n"
     "- Ne pas répéter formulations déjà dans l'historique.\n"
 )
 
@@ -176,5 +182,6 @@ def compose_generation_instructions(
 
     composed = "\n\n".join(parts)
     if include_global_constraints:
-        composed = f"{composed}{DIALOGUE_GENERATION_GLOBAL_CONSTRAINTS}"
+        address_rule = _OPENING_ADDRESS_RULE if is_start else _WRITTEN_DIALOGUE_RULE
+        composed = f"{composed}\n\nContraintes de génération:\n{address_rule}{_COMMON_CONSTRAINTS}"
     return composed

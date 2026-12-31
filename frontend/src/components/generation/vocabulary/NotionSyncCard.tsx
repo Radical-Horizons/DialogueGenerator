@@ -1,20 +1,22 @@
 import { useAuthStore } from '../../../store/authStore'
 import { selectIsActiveAdmin } from '../../../store/authSelectors'
+import { useNarrativeGuidesStore } from '../../../store/narrativeGuidesStore'
 import { useSyncStore } from '../../../store/syncStore'
 import { useVocabularyStore } from '../../../store/vocabularyStore'
 import { theme } from '../../../theme'
 import { AdminOnlyNote } from '../../shared/AdminOnlyNote'
 import { vocabularyCard } from './vocabularyStyles'
 
-/** Relit vocabulaire et guides depuis Notion, puis les comptes de termes. */
+/** Relit vocabulaire et guides depuis Notion, puis les comptes de termes et l'état des guides. */
 export function NotionSyncCard({ statsLoading }: { statsLoading: boolean }) {
   const { lastSyncTime, isSyncing, syncFromNotion } = useSyncStore()
   const canSync = useAuthStore(selectIsActiveAdmin)
   const loadStats = useVocabularyStore((s) => s.loadStats)
+  const loadGuides = useNarrativeGuidesStore((s) => s.loadGuides)
 
   const sync = async () => {
     await syncFromNotion()
-    await loadStats()
+    await Promise.all([loadStats(), loadGuides()])
   }
 
   return (

@@ -146,6 +146,13 @@ class ElementResolver:
         
         return self._element_repository.get_names(element_category)
     
+    def get_all(self, category_key: str) -> List[Dict[str, Any]]:
+        """Toutes les fiches d'une catégorie (vide si le repository manque ou si elle est inconnue)."""
+        element_category = self.get_category_element_category(category_key)
+        if self._element_repository is None or element_category is None:
+            return []
+        return self._element_repository.get_all(element_category)
+
     def get_by_name(self, category_key: str, name: str) -> Optional[Dict[str, Any]]:
         """Récupère les détails d'un élément par catégorie et nom.
         

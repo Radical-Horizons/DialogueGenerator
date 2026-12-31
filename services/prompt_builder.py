@@ -5,13 +5,21 @@ de la structure XML des prompts, séparant cette responsabilité de PromptEngine
 qui orchestre la construction complète (structure + enrichissements + tokens).
 """
 import logging
-from typing import Optional, TYPE_CHECKING, List, Dict, Any
+import re
+from typing import Optional, TYPE_CHECKING, List, Dict, Any, Tuple
 import xml.etree.ElementTree as ET
 
 from utils.xml_utils import clean_xml_text
 from services.dialogue_dramatic_progression import DIALOGUE_ORALITY_PROMPT_LINES
 from services.prompt_reference_xml import build_narrative_guides_xml, build_vocabulary_xml
-from services.context_budget_allocator import BudgetAllocation, allocate_context_budget_with_cuts
+from services.context_budget_allocator import (
+    BudgetAllocation,
+    allocate_context_budget_with_cuts,
+    cut_text,
+    fair_shares,
+    plain_label,
+    section_lines,
+)
 from services.context_truncator import cap_context_text_to_budget, get_shared_truncator
 from services.context_serializer.text_serializer import TextSerializer
 from services.gdd_relation_resolver import resolve_scene_location_labels
@@ -47,6 +55,20 @@ SPEAKER_VOICE_TICS_RULE = (
     "scène et seulement quand le moment l'appelle. La plupart des répliques n'en ont aucune ; "
     "jamais une formule déjà présente dans le dialogue."
 )
+
+# Champs de voix d'une fiche, le plus utile à la réplique d'abord.
+_VOICE_FIELDS = tuple(
+    re.compile(pattern)
+    for pattern in (
+        r"^pronoms?\b",
+        r"\b(registre|langage|style de dialogue|voix et style)\b",
+        r"\bexemples? de dialogues?\b",
+        r"\b(expressions? courantes?|champs? lexica(l|ux))\b",
+        r"\b(voix|pre ?sence)\b",
+    )
+)
+# Environ 1 000 tokens, hors du budget du contexte.
+_VOICE_MAX_CHARS = 4000
 
 if TYPE_CHECKING:
     from core.prompt.prompt_engine import PromptInput
@@ -160,8 +182,10 @@ class PromptBuilder:
         priority_text = (
             "En cas de conflit entre les instructions, l'ordre de priorité est :\n"
             "1. Instructions de scène (section scene_instructions) — prévalent sur tout\n"
-            "2. Directives d'auteur (section author_directives) — modulent le style global\n"
-            "3. Règles de génération (section generation_instructions) et system prompt"
+            "2. Réglages de l'auteur (author_directives, game_rules, narrative_tone) — modulent le style global\n"
+            "3. Format et règles de génération (output_format, generation_instructions) et system prompt\n"
+            "4. Guides et vocabulaire (narrative_guides, vocabulary) — repères d'écriture, qui ne changent "
+            "ni le format ni les réglages"
         )
         if priority_text.strip():
             priority_elem = ET.SubElement(contract_elem, "priority_rules")
@@ -183,13 +207,6 @@ class PromptBuilder:
         # Ne retourner que si au moins un élément a du contenu
         return contract_elem if has_content else None
     
-    # Titres de sections et mots-clés signalant des champs de voix du speaker.
-    _VOICE_SECTION_TITLES: tuple[str, ...] = ("VOIX ET STYLE",)
-    _VOICE_FIELD_KEYWORDS: tuple[str, ...] = (
-        "Voix", "Style de dialogue", "Expressions courantes",
-        "Présence physique", "Registre", "Langage",
-    )
-
     @staticmethod
     def _speaker_sheet(structured_context: 'PromptStructure', npc_name: str) -> Optional['ContextItem']:
         """Fiche du PNJ parmi les personnages du contexte, nommée en clair ou numérotée."""
@@ -212,18 +229,27 @@ class PromptBuilder:
             None,
         )
 
-    def _voice_text(self, sheet: 'ContextItem') -> str:
-        """Section de voix d'une fiche, sinon ses sections qui en parlent dès les premiers mots."""
-        titled: List[str] = []
-        mentions: List[str] = []
+    @staticmethod
+    def _voice_text(sheet: 'ContextItem') -> str:
+        """Champs de voix d'une fiche, lus à leur nom, dans l'ordre de ``_VOICE_FIELDS``.
+
+        Le nom, pas la rubrique : l'organisation narrative seule range la voix à part. Chaque champ a sa
+        part du plafond : lus à la suite, la présence physique de Valkazer ne laissait plus rien à son
+        registre ni à ses exemples de dialogue.
+        """
+        found: List[Tuple[int, str]] = []
         for section in sheet.sections:
-            text = section.content.strip() or TextSerializer._raw_content_to_text(section.raw_content).strip()
-            opening = text.lower()[:120]
-            if section.title.strip().upper() in self._VOICE_SECTION_TITLES:
-                titled.append(text)
-            elif any(keyword.lower() in opening for keyword in self._VOICE_FIELD_KEYWORDS):
-                mentions.append(text)
-        return "\n\n".join(filter(None, titled)) or "\n\n".join(mentions)
+            if section.content.strip() or not isinstance(section.raw_content, dict):
+                lines = [(section.title, section.content or TextSerializer._raw_content_to_text(section.raw_content))]
+            else:
+                lines = section_lines(section)
+            for label, text in lines:
+                rank = next((i for i, field in enumerate(_VOICE_FIELDS) if field.search(plain_label(label))), None)
+                if rank is not None and text.strip():
+                    found.append((rank, text.strip()))
+        texts = [text for _, text in sorted(found, key=lambda entry: entry[0])]
+        shares = fair_shares([len(text) for text in texts], _VOICE_MAX_CHARS)
+        return "\n\n".join(cut_text(text, share, len) for text, share in zip(texts, shares))
 
     def _build_speaker_voice_section(self, input: 'PromptInput') -> Optional[ET.Element]:
         """Extrait les champs voix du NPC speaker depuis structured_context et les injecte.
@@ -245,12 +271,6 @@ class PromptBuilder:
         voice = self._voice_text(sheet) if sheet else ""
         if not voice:
             return None
-
-        # Limiter à 400 tokens (≈ 1600 caractères) pour rester hors budget contexte
-        if len(voice) > 1600:
-            cut = voice[:1600]
-            last_nl = cut.rfind("\n")
-            voice = (cut[:last_nl] if last_nl > 1200 else cut) + "\n... (extrait)"
 
         voice_elem = ET.Element("speaker_voice")
         voice_elem.text = clean_xml_text(
@@ -282,8 +302,10 @@ class PromptBuilder:
         gen_parts = [
             "Règles de contenu :",
             f"- Speaker (répliques `line`) : {input.npc_speaker_id} — interlocuteur de la scène",
-            f"- Choix (`choices`) : voix du PJ {input.player_character_id}",
-            "- L'Éthérée ne doit jamais apparaître comme speaker ; ses répliques passent par les choices.",
+            f"- Choix (`choices`) : voix du PJ {input.player_character_id}, qui parle en son propre nom et ne "
+            "parle jamais de soi comme d'un tiers",
+            f"- {input.player_character_id} ne doit jamais apparaître comme speaker ; ses répliques passent par "
+            "les choices.",
             "- Tests d'attributs : Format 'Caractéristique+Compétence:DD' (ex. 'Intelligence+Rhétorique:8'). Utilisez exactement les identifiants listés ci-dessous (sans espace).",
         ]
         gen_parts.extend(DIALOGUE_ORALITY_PROMPT_LINES)

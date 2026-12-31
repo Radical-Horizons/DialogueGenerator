@@ -34,6 +34,28 @@ class TestContextOrganizer:
         assert organizer._categorize_field("Background.Histoire", "character") == "background"
         assert organizer._categorize_field("Pouvoirs", "character") == "mechanics"
 
+def test_sections_carry_their_notion_title() -> None:
+    """Le modèle lisait « Re Sume De La Fiche » ; deux sections de même titre restent toutes les deux."""
+    data = {
+        "Nom": "Ambre",
+        "notion_page_id": "titres",
+        "sections": {"re_sume": "Une veilleuse.", "guides": "Premier.", "guides_2": "Second, plus long.", "a_b": "Nu."},
+        "section_titles": {"re_sume": "**Résumé** de la fiche", "guides": "Guides", "guides_2": "Guides", "a_b": "═══"},
+    }
+
+    item = ContextOrganizer().organize_context_json(
+        data, "character", ["sections.re_sume", "sections._general.guides", "sections.guides_2", "sections.a_b"]
+    )
+
+    assert item is not None
+    assert item.sections[0].raw_content == {
+        "Résumé de la fiche": "Une veilleuse.",
+        "Guides": "Premier.",
+        "Guides (2)": "Second, plus long.",
+        "A B": "Nu.",
+    }
+
+
 @pytest.mark.parametrize("mode", ["default", "narrative", "minimal"])
 def test_json_follows_the_fiche_after_a_gdd_reload(mode: str) -> None:
     """Même fiche, mêmes champs, texte modifié dans le GDD : le rendu gardé en mémoire ne ressert pas."""

@@ -40,6 +40,10 @@ class EstimateCostRequest(GraphGenerationSettings):
         None,
         description="Nœuds du graphe pour reconstruire le chemin ancêtre dans le prompt",
     )
+    choices_mode: Optional[Literal["free", "capped"]] = Field(
+        None,
+        description="Mode choix de la génération. Si absent : capped si max_choices défini, sinon free.",
+    )
 
 
 class EstimateCostPerNodeBreakdown(BaseModel):

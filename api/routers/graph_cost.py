@@ -281,6 +281,7 @@ def _preview_from_request(
             total_tokens=prompt_tokens,
             model_id=model_id,
             user_instructions=request_data.user_instructions,
+            composed_instructions=prompt.instructions,
             request_selections=request_data.context_selections or {},
             enriched_selections=enriched,
             dramatis=prompt.dramatis,

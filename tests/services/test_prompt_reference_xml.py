@@ -12,8 +12,8 @@ from services.vocabulary_service import VocabularyService
 
 GUIDES = {
     "dialogue_guide": (
-        "# Guide des dialogues\n\n## Habillage\nNaturels, <callout>Ton : registre du personnage</callout>\n\n"
-        "## Technique des dialogues\n- Varier la longueur\n\t- sans filler\n### Détail\nligne  \n"
+        "# Guide des dialogues\n\n## Habillage\nNaturels, Ton : registre du personnage\n\n"
+        "## Technique\n- Varier la longueur\n\t- sans filler\n### Détail\nligne \n"
         "## Interactivité et choix\n## Effets répétés\nFin"
     ),
     "narrative_guide": "# Guide de narration\n\n## Structure\nPar scènes.",
@@ -30,7 +30,7 @@ def _guides_service(**guides: str) -> NarrativeGuidesService:
 
 def _xml(**guides: str) -> str:
     """Guides tels que le prompt les porte, avant l'indentation du document."""
-    section = build_narrative_guides_xml(_guides_service(**guides).load_for_prompt())
+    section = build_narrative_guides_xml(guides)
     assert section is not None
     return ET.tostring(section, encoding="unicode")
 
@@ -43,7 +43,7 @@ def test_guides_as_the_prompt_builder_sends_them() -> None:
         "<guide_des_dialogues />"
         "<habillage>Naturels, Ton : registre du personnage</habillage>"
         "<technique>- Varier la longueur\n\t- sans filler\n### Détail\nligne </technique>"
-        "<interactivity />"
+        "<interactivite_et_choix />"
         "<effets_repetes>Fin</effets_repetes>"
         "</dialogue_guide>"
         "<narrative_guide># Guide de narration\n\n## Structure\nPar scènes.</narrative_guide>"
@@ -129,7 +129,7 @@ def test_the_prompt_carries_the_references_it_is_asked_for(asked: bool) -> None:
     """Guides et vocabulaire synchronisés arrivent dans le prompt, ou n'y sont pas si l'auteur les écarte."""
     engine = PromptEngine(
         system_prompt_template="système",
-        guides_service=_guides_service(**GUIDES),
+        guides_service=_guides_service(dialogue_guide="## Niveau de langue\nNaturels"),
         vocab_service=VocabularyService(
             cache=_Cache(vocabulary={"terms": [{"term": "Seuil", "definition": "Étoffes", "popularité": "Mondialement"}]})
         ),
@@ -144,4 +144,4 @@ def test_the_prompt_carries_the_references_it_is_asked_for(asked: bool) -> None:
         )
     )
 
-    assert ("<habillage>" in built.raw_prompt, 'name="Seuil"' in built.raw_prompt) == (asked, asked)
+    assert ("<niveau_de_langue>" in built.raw_prompt, 'name="Seuil"' in built.raw_prompt) == (asked, asked)
