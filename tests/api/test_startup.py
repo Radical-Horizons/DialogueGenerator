@@ -15,6 +15,7 @@ from api.main import app
 from api.services.batch_validation_job_manager import BatchValidationJobManager
 from core.context.context_builder import ContextBuilder
 from services import config_manager, gdd_catalog
+from services.configuration_service import ConfigurationService
 from services.context_field_validator import ContextFieldValidator
 from services.gdd_loader import GDDLoader
 
@@ -84,6 +85,40 @@ def test_unexpected_failure_of_an_optional_step_is_said_by_health(
     failed = next(check for check in detailed["checks"] if check["name"] == "startup")
     assert failed["details"]["failed_steps"][0] == "lecture du GDD"
     assert "disque /srv/gdd perdu" in caplog.text
+
+
+def test_scenes_of_a_moved_project_come_back_at_startup(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Avant, une scène enregistrée sous l'ancien dossier manquait à l'Accueil, sans rien dire."""
+    scenes = tmp_path / "Assets" / "Dialogue"
+    scenes.mkdir(parents=True)
+    (scenes / "rescapee.json").write_text(
+        '{"schemaVersion": "1.2.0", "nodes": []}', encoding="utf-8"
+    )
+    monkeypatch.setattr(
+        ConfigurationService, "get_unity_dialogues_path", lambda self: scenes
+    )
+
+    def listed() -> list[str]:
+        login = {"username": "admin", "password": "test12345"}
+        token = client.post("/api/v1/auth/login", json=login).json()["access_token"]
+        response = client.get(
+            "/api/v1/unity-dialogues", headers={"Authorization": f"Bearer {token}"}
+        )
+        return [scene["filename"] for scene in response.json()["dialogues"]]
+
+    with TestClient(app) as client:
+        app.state.container.get_dialogues_index_repository().create(
+            document_id="rescapee",
+            owner_id=None,
+            storage_path=tmp_path / "ancien" / "rescapee.json",
+            last_modified_by=None,
+        )
+        assert listed() == []
+
+    with TestClient(app) as client:
+        assert listed() == ["rescapee.json"]
 
 
 def test_one_broken_step_leaves_the_others_running(monkeypatch: pytest.MonkeyPatch) -> None:

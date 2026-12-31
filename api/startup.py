@@ -83,6 +83,8 @@ class ApiLifecycle:
             _report_unknown_context_fields(container, context_builder)
         with self._optional_step("presets et fiches importés en templates"):
             _converge_templates(container)
+        with self._optional_step("scènes d'un dossier déplacé"):
+            _follow_moved_scenes(container)
         await self._start_job_cleanup(container)
         self._background_tasks = [
             asyncio.create_task(_sync_gdd_periodically(container)),
@@ -196,6 +198,16 @@ def _report_unknown_context_fields(
     )
     if _env_flag("STARTUP_REPORT"):
         logger.warning("Champs de contexte :\n%s", validator.get_validation_report(context_config))
+
+
+def _follow_moved_scenes(container: ServiceContainer) -> None:
+    """Remet à jour l'index quand le dossier des scènes a changé de place."""
+    unity_path = container.get_config_service().get_unity_dialogues_path()
+    if not unity_path:
+        return
+    moved = container.get_dialogues_index_repository().follow_moved_folder(Path(unity_path))
+    if moved:
+        logger.info("%d scène(s) rattachée(s) au dossier actuel : %s", len(moved), ", ".join(moved))
 
 
 def _converge_templates(container: ServiceContainer) -> None:
