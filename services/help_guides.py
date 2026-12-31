@@ -54,6 +54,8 @@ SCREEN_SECTIONS: dict[str, str] = {
     "fiches": "fiches-du-gdd",
     "reglages": "reglages",
     "profils": "profils-d-auteur",
+    "usage": "usage-et-couts",
+    "administration": "administration",
     "aide": "aide",
 }
 

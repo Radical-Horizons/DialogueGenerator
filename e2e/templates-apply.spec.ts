@@ -17,6 +17,7 @@ import {
   deleteScene,
   deleteTemplateFilesByName,
   deleteTemplateViaApi,
+  openTemplateDetail,
   openTemplateScene,
   openTemplatesSection,
   seedTemplateScene,
@@ -74,7 +75,8 @@ test.describe('Templates — application [6.3]', () => {
     await openTemplatesSection(page)
     const row = templateRow(page, templateName)
     await expect(row).toBeVisible({ timeout: E2E_MS.graphField })
-    await row.getByTestId('template-item-edit-btn').click()
+    const detail = await openTemplateDetail(page, templateName)
+    await detail.getByTestId('template-item-edit-btn').click()
     await expect(page.getByTestId('template-editor-modal')).toBeVisible({ timeout: E2E_MS.short })
     await page.getByTestId('template-editor-close-btn').click()
     await expect(page.getByTestId('template-editor-modal')).not.toBeVisible({ timeout: E2E_MS.short })

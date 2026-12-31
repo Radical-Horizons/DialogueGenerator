@@ -1,35 +1,31 @@
-import { theme } from '../../theme'
+import { useAppPageSize } from '../../hooks/useAppPageSize'
+import { useMediaQuery } from '../../hooks/useMediaQuery'
+import { redesignSpacing } from '../../theme/redesignTokens'
+import { adminBlock, adminBlockTitle, adminError } from './adminStyles'
 import { CreateUserForm } from './CreateUserForm'
-import { UserAccountRow } from './UserAccountRow'
+import { UserAccountRow, type AccountRowLayout } from './UserAccountRow'
 import { useAccountBudgets } from './useAccountBudgets'
 import { useUserAccounts } from './useUserAccounts'
 
+/** Colonne de l'écran déduite, il reste alors 890 px : la largeur d'un compte sur une rangée. */
+const ONE_LINE_QUERY = '(min-width: 1280px)'
+
 export function UserManagementPanel() {
+  const { compact } = useAppPageSize()
+  const oneLine = useMediaQuery(ONE_LINE_QUERY)
+  const layout: AccountRowLayout = compact ? 'phone' : oneLine ? 'wide' : 'medium'
   const { users, isLoading, error, updatingIds, createUser, updateUser } = useUserAccounts()
   const activeUsernames = users.filter((user) => user.is_active).map((user) => user.username).join('\n')
   const { budgets, failed: budgetsFailed, setBudget } = useAccountBudgets(activeUsernames)
 
   return (
-    <section aria-labelledby="user-management-title" style={{ boxSizing: 'border-box', color: theme.text.primary }}>
-      <h2 id="user-management-title" style={{ marginTop: 0, fontSize: '1.15rem' }}>
-        Gestion des utilisateurs
-      </h2>
-
+    <>
       <CreateUserForm disabled={isLoading} onCreate={createUser} />
 
       {error && (
-        <div
-          role="alert"
-          style={{
-            padding: '0.75rem',
-            marginBottom: '1rem',
-            color: theme.state.error.color,
-            background: theme.state.error.background,
-            border: `1px solid ${theme.state.error.border}`,
-          }}
-        >
+        <p role="alert" style={adminError}>
           {error}
-        </div>
+        </p>
       )}
 
       {budgetsFailed && <p role="status">Quotas des comptes illisibles. Recharger la page.</p>}
@@ -39,19 +35,24 @@ export function UserManagementPanel() {
       ) : users.length === 0 ? (
         <p>Aucun utilisateur.</p>
       ) : (
-        <div aria-label="Comptes utilisateurs" style={{ display: 'grid', gap: '0.75rem' }}>
+        <section aria-labelledby="user-accounts-title" style={{ ...adminBlock, display: 'grid', gap: redesignSpacing.sm }}>
+          <h2 id="user-accounts-title" style={{ ...adminBlockTitle, margin: 0 }}>
+            COMPTES
+          </h2>
           {users.map((user) => (
             <UserAccountRow
               key={user.id}
               user={user}
               budget={budgets[user.username]}
+              budgetPending={!budgetsFailed && !budgets[user.username]}
+              layout={layout}
               updating={updatingIds.has(user.id)}
               onUpdate={(patch) => void updateUser(user.id, patch)}
               onBudgetChanged={(budget) => setBudget(user.username, budget)}
             />
           ))}
-        </div>
+        </section>
       )}
-    </section>
+    </>
   )
 }

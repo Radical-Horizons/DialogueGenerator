@@ -1,52 +1,11 @@
 import { FormEvent, useCallback, useEffect, useState } from 'react'
-
-
 import * as auditLogsApi from '../../api/auditLogs'
 import type { AuditLogEntry } from '../../types/api'
-import { TOUCH_TARGET_MIN_PX } from '../../constants'
-import { theme } from '../../theme'
+import { redesignFont, redesignText } from '../../theme/redesignTokens'
 import { failureMessage } from '../../types/errors'
-
-const fieldStyle: React.CSSProperties = {
-  minHeight: TOUCH_TARGET_MIN_PX,
-  boxSizing: 'border-box',
-  padding: '0.55rem 0.7rem',
-  color: theme.input.color,
-  background: theme.input.background,
-  border: `1px solid ${theme.input.border}`,
-  borderRadius: 4,
-}
-
-const ACTION_OPTIONS = [
-  '',
-  'user.created',
-  'user.role_status.updated',
-  'user.password.changed',
-  'user.tokens.revoked',
-  'dialogue.saved',
-  'dialogue.deleted',
-  'dialogue.share.granted',
-  'dialogue.share.revoked',
-  'dialogue.guests.opened',
-  'dialogue.guests.closed',
-] as const
-
-
-/** Actions en clair ; le code du serveur reste la valeur du filtre, et s'affiche s'il est inconnu. */
-const ACTION_LABELS: Record<string, string> = {
-  'user.created': 'Compte créé',
-  'user.role_status.updated': 'Rôle ou activation modifiés',
-  'user.password.changed': 'Mot de passe changé',
-  'user.tokens.revoked': 'Sessions fermées',
-  'dialogue.saved': 'Scène enregistrée',
-  'dialogue.deleted': 'Scène supprimée',
-  'dialogue.copied': 'Scène copiée',
-  'dialogue.recovered': 'Scène récupérée',
-  'dialogue.share.granted': 'Partage ajouté',
-  'dialogue.share.revoked': 'Partage retiré',
-  'dialogue.guests.opened': 'Scène ouverte aux invités',
-  'dialogue.guests.closed': 'Scène fermée aux invités',
-}
+import { adminButton, adminError, adminField, adminFieldLabel, adminNumberField, adminPrimaryButton } from './adminStyles'
+import { AUDIT_ACTION_LABELS, AUDIT_ACTION_OPTIONS } from './auditActions'
+import { AuditLogsTable } from './AuditLogsTable'
 
 function downloadBlob(blob: Blob, filename: string): void {
   const url = URL.createObjectURL(blob)
@@ -147,195 +106,129 @@ export function AuditLogsPanel() {
   const totalPages = Math.max(1, Math.ceil(total / pageSize))
 
   return (
-    <section aria-labelledby="audit-logs-title">
-      <h2
-        id="audit-logs-title"
-        style={{ color: theme.text.primary, margin: '0 0 1rem', fontSize: '1.15rem' }}
-      >
-        Journaux d’audit
-      </h2>
-
+    <>
       <form
         onSubmit={handleFilterSubmit}
         style={{
           display: 'grid',
-          gap: '0.75rem',
+          gap: 14,
           gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))',
-          marginBottom: '1rem',
+          marginBottom: 14,
           alignItems: 'end',
         }}
       >
-        <label style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-          <span style={{ color: theme.text.secondary, fontSize: 14 }}>Utilisateur</span>
+        <label style={adminFieldLabel}>
+          Utilisateur
           <input
             aria-label="Filtrer par utilisateur"
             value={username}
             onChange={(event) => setUsername(event.target.value)}
-            style={fieldStyle}
+            style={adminField}
           />
         </label>
-        <label style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-          <span style={{ color: theme.text.secondary, fontSize: 14 }}>Action</span>
+        <label style={adminFieldLabel}>
+          Action
           <select
             aria-label="Filtrer par action"
             value={action}
             onChange={(event) => setAction(event.target.value)}
-            style={fieldStyle}
+            style={adminField}
           >
-            {ACTION_OPTIONS.map((option) => (
+            {AUDIT_ACTION_OPTIONS.map((option) => (
               <option key={option || 'all'} value={option}>
-                {option ? ACTION_LABELS[option] : 'Toutes'}
+                {option ? AUDIT_ACTION_LABELS[option] : 'Toutes'}
               </option>
             ))}
           </select>
         </label>
-        <label style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-          <span style={{ color: theme.text.secondary, fontSize: 14 }}>Début</span>
+        <label style={adminFieldLabel}>
+          Début
           <input
             aria-label="Date de début"
             type="date"
             value={startDate}
             onChange={(event) => setStartDate(event.target.value)}
-            style={fieldStyle}
+            style={adminNumberField}
           />
         </label>
-        <label style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-          <span style={{ color: theme.text.secondary, fontSize: 14 }}>Fin</span>
+        <label style={adminFieldLabel}>
+          Fin
           <input
             aria-label="Date de fin"
             type="date"
             value={endDate}
             onChange={(event) => setEndDate(event.target.value)}
-            style={fieldStyle}
+            style={adminNumberField}
           />
         </label>
         <button
           type="submit"
           className="dg-btn-primary"
-          style={{ minHeight: TOUCH_TARGET_MIN_PX, padding: '0.55rem 0.7rem', borderRadius: 4 }}
+          style={adminPrimaryButton}
         >
           Filtrer
         </button>
       </form>
 
-      <div style={{ display: 'flex', gap: '0.5rem', marginBottom: '1rem', flexWrap: 'wrap' }}>
+      <div style={{ display: 'flex', gap: 9, marginBottom: 14, flexWrap: 'wrap' }}>
         <button
           type="button"
           onClick={() => void handleExport('json')}
-          style={{
-            minHeight: TOUCH_TARGET_MIN_PX,
-            padding: '0.5rem 0.75rem',
-            cursor: 'pointer',
-            background: theme.button.default.background,
-            color: theme.button.default.color,
-            border: `1px solid ${theme.border.primary}`,
-            borderRadius: 4,
-          }}
+          style={adminButton}
         >
           Exporter JSON
         </button>
         <button
           type="button"
           onClick={() => void handleExport('csv')}
-          style={{
-            minHeight: TOUCH_TARGET_MIN_PX,
-            padding: '0.5rem 0.75rem',
-            cursor: 'pointer',
-            background: theme.button.default.background,
-            color: theme.button.default.color,
-            border: `1px solid ${theme.border.primary}`,
-            borderRadius: 4,
-          }}
+          style={adminButton}
         >
           Exporter CSV
         </button>
       </div>
 
       {error && (
-        <p role="alert" style={{ color: theme.state.error.color, marginBottom: '1rem' }}>
+        <p role="alert" style={adminError}>
           {error}
         </p>
       )}
 
       {isLoading ? (
-        <p style={{ color: theme.text.secondary }}>Chargement…</p>
+        <p style={{ margin: 0, fontSize: '13px', color: redesignText.secondary }}>Chargement…</p>
       ) : items.length === 0 ? (
-        <p style={{ color: theme.text.secondary }}>Aucune entrée d’audit.</p>
+        <p style={{ margin: 0, fontSize: '13px', color: redesignText.secondary }}>Aucune entrée d’audit.</p>
       ) : (
-        <div style={{ overflowX: 'auto' }}>
-          <table
-            style={{
-              width: '100%',
-              borderCollapse: 'collapse',
-              color: theme.text.primary,
-            }}
-          >
-            <thead>
-              <tr>
-                <th style={{ textAlign: 'left', padding: '0.5rem', borderBottom: `1px solid ${theme.border.primary}` }}>Date</th>
-                <th style={{ textAlign: 'left', padding: '0.5rem', borderBottom: `1px solid ${theme.border.primary}` }}>Acteur</th>
-                <th style={{ textAlign: 'left', padding: '0.5rem', borderBottom: `1px solid ${theme.border.primary}` }}>Action</th>
-                <th style={{ textAlign: 'left', padding: '0.5rem', borderBottom: `1px solid ${theme.border.primary}` }}>Cible</th>
-              </tr>
-            </thead>
-            <tbody>
-              {items.map((entry) => (
-                <tr key={entry.id}>
-                  <td style={{ padding: '0.5rem', borderBottom: `1px solid ${theme.border.primary}` }}>
-                    {new Date(entry.created_at).toLocaleString('fr-FR')}
-                  </td>
-                  <td style={{ padding: '0.5rem', borderBottom: `1px solid ${theme.border.primary}` }}>
-                    {entry.actor_username}
-                  </td>
-                  <td style={{ padding: '0.5rem', borderBottom: `1px solid ${theme.border.primary}` }}>
-                    {ACTION_LABELS[entry.action] ?? entry.action}
-                  </td>
-                  <td style={{ padding: '0.5rem', borderBottom: `1px solid ${theme.border.primary}` }}>
-                    {entry.target_type}/{entry.target_id}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <AuditLogsTable items={items} />
       )}
 
       <div
         style={{
           display: 'flex',
-          gap: '0.75rem',
+          gap: 14,
           alignItems: 'center',
-          marginTop: '1rem',
+          marginTop: 14,
         }}
       >
         <button
           type="button"
           disabled={page <= 1}
           onClick={() => setPage((current) => Math.max(1, current - 1))}
-          style={{
-            minHeight: TOUCH_TARGET_MIN_PX,
-            padding: '0.4rem 0.75rem',
-            cursor: page <= 1 ? 'not-allowed' : 'pointer',
-          }}
+          style={adminButton}
         >
           Précédent
         </button>
-        <span style={{ color: theme.text.secondary }}>
+        <span style={{ fontFamily: redesignFont.mono, fontSize: '11px', color: redesignText.secondary }}>
           Page {page} / {totalPages} ({total} entrée{total === 1 ? '' : 's'})
         </span>
         <button
           type="button"
           disabled={page >= totalPages}
           onClick={() => setPage((current) => current + 1)}
-          style={{
-            minHeight: TOUCH_TARGET_MIN_PX,
-            padding: '0.4rem 0.75rem',
-            cursor: page >= totalPages ? 'not-allowed' : 'pointer',
-          }}
+          style={adminButton}
         >
           Suivant
         </button>
       </div>
-    </section>
+    </>
   )
 }

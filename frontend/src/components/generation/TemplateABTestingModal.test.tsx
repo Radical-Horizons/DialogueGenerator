@@ -352,8 +352,8 @@ describe('TemplateABTestingModal', () => {
       target: { value: 'tpl-a' },
     })
     const bars = screen.getAllByTestId('ab-test-score-bar')
-    expect(bars[0]).toHaveTextContent('7.0')
-    expect(bars[1]).toHaveTextContent('9.0')
+    expect(bars[0]).toHaveTextContent('7,0')
+    expect(bars[1]).toHaveTextContent('9,0')
   })
 
   const historyItem = {

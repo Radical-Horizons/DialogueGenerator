@@ -1,16 +1,43 @@
 /**
  * Formulaire de connexion.
  */
-import { useState, useEffect } from 'react'
+import { useState, useEffect, type CSSProperties, type ReactNode } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useAuthStore } from '../../store/authStore'
 import { getErrorMessage } from '../../types/errors'
 import { theme } from '../../theme'
+import { TOUCH_TARGET_MIN_PX } from '../../constants'
+import { redesignControl, redesignRadius, redesignState, redesignText } from '../../theme/redesignTokens'
 import { PasswordInput } from '../shared/PasswordInput'
 import { SCENE_HOME_HREF } from '../scene/shell/legacyRoutes'
 import { useLoginDestination } from './loginReturn'
 
-export function LoginForm() {
+const labelStyle: CSSProperties = { display: 'flex', flexDirection: 'column', gap: 5, margin: 0, fontSize: '13px', color: redesignText.secondary }
+
+const fieldStyle: CSSProperties = {
+  width: '100%',
+  minHeight: TOUCH_TARGET_MIN_PX,
+  boxSizing: 'border-box',
+  padding: '9px 14px',
+  backgroundColor: theme.input.background,
+  border: `1px solid ${theme.input.border}`,
+  borderRadius: redesignRadius.control,
+  color: theme.input.color,
+  // Sous 16 px, un téléphone zoome sur le champ.
+  fontSize: '16px',
+}
+
+const buttonStyle: CSSProperties = {
+  width: '100%',
+  minHeight: TOUCH_TARGET_MIN_PX,
+  padding: '0 20px',
+  borderRadius: redesignRadius.control,
+  fontFamily: 'inherit',
+  fontSize: '14px',
+}
+
+/** @param children Titre de l'écran. */
+export function LoginForm({ children }: { children?: ReactNode }) {
   const [username, setUsername] = useState('')
   const [password, setPassword] = useState('')
   const [error, setError] = useState<string | null>(null)
@@ -69,92 +96,66 @@ export function LoginForm() {
     }
   }
 
+  const failure = error || bootError
   return (
-    <form onSubmit={handleSubmit} style={{ maxWidth: '400px', margin: '0 auto' }}>
-      <h1 style={{ margin: '0.83em 0', fontSize: '1.5em', lineHeight: 'inherit', color: theme.text.primary }}>Connexion</h1>
-      {(error || bootError) && (
-        <div style={{ color: theme.state.error.color, marginBottom: '1rem' }}>
-          {error || bootError}
+    <form
+      onSubmit={handleSubmit}
+      style={{ width: '100%', maxWidth: 400, margin: '0 auto', display: 'flex', flexDirection: 'column', gap: 20 }}
+    >
+      {children}
+      {failure && (
+        <div role="alert" style={{ color: redesignState.error, fontSize: '13px', lineHeight: 1.5 }}>
+          {failure}
         </div>
       )}
-      <div style={{ marginBottom: '1rem' }}>
-        <label htmlFor="username" style={{ color: theme.text.primary }}>
-          Nom d'utilisateur:
-          <input
-            id="username"
-            name="username"
-            type="text"
-            autoComplete="username"
-            value={username}
-            onChange={(e) => setUsername(e.target.value)}
-            required
-            style={{ 
-              width: '100%', 
-              padding: '0.5rem', 
-              marginTop: '0.5rem',
-              backgroundColor: theme.input.background,
-              border: `1px solid ${theme.input.border}`,
-              color: theme.input.color,
-            }}
-          />
-        </label>
+      <label htmlFor="username" style={labelStyle}>
+        Nom d'utilisateur
+        <input
+          id="username"
+          name="username"
+          type="text"
+          autoComplete="username"
+          value={username}
+          onChange={(e) => setUsername(e.target.value)}
+          required
+          style={fieldStyle}
+        />
+      </label>
+      <label htmlFor="password" style={labelStyle}>
+        Mot de passe
+        <PasswordInput
+          id="password"
+          name="password"
+          autoComplete="current-password"
+          value={password}
+          onChange={(e) => setPassword(e.target.value)}
+          required
+          style={fieldStyle}
+        />
+      </label>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 9 }}>
+        <button type="submit" disabled={isLoading} className="dg-btn-primary" style={buttonStyle}>
+          {isLoading ? 'Connexion…' : 'Se connecter'}
+        </button>
+        <button
+          type="button"
+          data-testid="continue-as-guest"
+          disabled={isLoading}
+          onClick={() => void handleGuest()}
+          style={{
+            ...buttonStyle,
+            background: 'transparent',
+            color: redesignText.row,
+            border: `1px solid ${redesignControl.border}`,
+            cursor: isLoading ? 'wait' : 'pointer',
+          }}
+        >
+          Continuer en invité
+        </button>
+        <p style={{ margin: 0, fontSize: '12.5px', lineHeight: 1.5, color: redesignText.secondary }}>
+          Un invité lit les scènes ouvertes à tous, sans compte.
+        </p>
       </div>
-      <div style={{ marginBottom: '1rem' }}>
-        <label htmlFor="password" style={{ color: theme.text.primary }}>
-          Mot de passe:
-          <PasswordInput
-            id="password"
-            name="password"
-            autoComplete="current-password"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            required
-            containerStyle={{ marginTop: '0.5rem' }}
-            style={{
-              padding: '0.5rem',
-              backgroundColor: theme.input.background,
-              border: `1px solid ${theme.input.border}`,
-              color: theme.input.color,
-            }}
-          />
-        </label>
-      </div>
-      <button
-        type="submit"
-        disabled={isLoading}
-        className="dg-btn-primary"
-        style={{ width: '100%', padding: '0.75rem' }}
-      >
-        {isLoading ? 'Connexion...' : 'Se connecter'}
-      </button>
-      <button
-        type="button"
-        data-testid="continue-as-guest"
-        disabled={isLoading}
-        onClick={() => void handleGuest()}
-        style={{
-          width: '100%',
-          marginTop: '0.75rem',
-          padding: '0.75rem',
-          backgroundColor: theme.button.default.background,
-          color: theme.button.default.color,
-          border: `1px solid ${theme.border.primary}`,
-          cursor: isLoading ? 'wait' : 'pointer',
-        }}
-      >
-        Continuer en invité
-      </button>
-      <p
-        style={{
-          marginTop: '0.75rem',
-          color: theme.text.secondary,
-          fontSize: '0.85rem',
-          textAlign: 'center',
-        }}
-      >
-        Un invité lit les scènes ouvertes à tous, sans compte.
-      </p>
     </form>
   )
 }
-

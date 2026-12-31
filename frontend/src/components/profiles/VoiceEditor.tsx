@@ -31,7 +31,7 @@ import { VOICE_CONTENT_MAX_LENGTH, VOICE_NAME_REQUIRED, VOICE_SAVE_DELAY_MS } fr
 
 type Visibility = AuthorProfile['visibility']
 
-interface Draft {
+export interface VoiceDraft {
   name: string
   content: string
   visibility: Visibility
@@ -39,6 +39,10 @@ interface Draft {
 
 export interface VoiceEditorProps {
   profile: AuthorProfile
+  /** Saisie quittée sans être enregistrée : reprise telle quelle. */
+  unsaved?: VoiceDraft
+  /** Au départ de l'éditeur, ce qui n'est pas enregistré ; `null` quand le serveur l'a rendu. */
+  onUnsaved?: (id: string, draft: VoiceDraft | null) => void
   /** Cibles de 44 px (sous 1024 px). */
   touch?: boolean
   /** Écriture acquittée : la liste reprend la voix renvoyée par le serveur. */
@@ -51,7 +55,7 @@ export interface VoiceEditorProps {
   onNameAutoFocused?: () => void
 }
 
-function diff(draft: Draft, saved: Draft): AuthorProfileUpdate | null {
+function diff(draft: VoiceDraft, saved: VoiceDraft): AuthorProfileUpdate | null {
   const body: AuthorProfileUpdate = {}
   if (draft.name.trim() !== saved.name) body.name = draft.name.trim()
   if (draft.content !== saved.content) body.content = draft.content
@@ -66,6 +70,8 @@ function refreshSceneVoices() {
 
 export function VoiceEditor({
   profile,
+  unsaved,
+  onUnsaved,
   touch = false,
   onChanged,
   onDeleted,
@@ -73,25 +79,25 @@ export function VoiceEditor({
   autoFocusName = false,
   onNameAutoFocused,
 }: VoiceEditorProps) {
-  const [name, setName] = useState(profile.name)
-  const [content, setContent] = useState(profile.content)
-  const [visibility, setVisibility] = useState<Visibility>(profile.visibility)
+  const [name, setName] = useState((unsaved ?? profile).name)
+  const [content, setContent] = useState((unsaved ?? profile).content)
+  const [visibility, setVisibility] = useState<Visibility>((unsaved ?? profile).visibility)
   const [nameError, setNameError] = useState(false)
   const [confirmDelete, setConfirmDelete] = useState(false)
   const [deleteError, setDeleteError] = useState<string | null>(null)
   const [deleting, setDeleting] = useState(false)
 
   // Lus par le minuteur, le blur et le démontage : toujours la dernière saisie.
-  const draftRef = useRef<Draft>({ name: profile.name, content: profile.content, visibility: profile.visibility })
-  const savedRef = useRef<Draft>({ name: profile.name, content: profile.content, visibility: profile.visibility })
+  const savedRef = useRef<VoiceDraft>({ name: profile.name, content: profile.content, visibility: profile.visibility })
+  const draftRef = useRef<VoiceDraft>(unsaved ?? savedRef.current)
   const inFlightRef = useRef(false)
   const queuedRef = useRef(false)
   /** Envoi en cours (et ceux en file derrière lui) : la suppression l'attend. */
   const inFlightPromiseRef = useRef<Promise<void> | null>(null)
   const deletingRef = useRef(false)
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
-  const callbacksRef = useRef({ onChanged, onSaveStateChange })
-  callbacksRef.current = { onChanged, onSaveStateChange }
+  const callbacksRef = useRef({ onChanged, onSaveStateChange, onUnsaved })
+  callbacksRef.current = { onChanged, onSaveStateChange, onUnsaved }
   const profileId = profile.id
 
   const clearTimer = () => {
@@ -129,6 +135,7 @@ export function VoiceEditor({
         callbacksRef.current.onChanged(updated)
         refreshSceneVoices()
         if (!diff(draftRef.current, savedRef.current)) {
+          callbacksRef.current.onUnsaved?.(profileId, null)
           callbacksRef.current.onSaveStateChange?.({ status: 'saved', at: new Date() })
         }
       } catch (err) {
@@ -157,10 +164,13 @@ export function VoiceEditor({
   // Changer de voix ou quitter l'écran n'abandonne pas la frappe (minuteur en cours ou envoi raté).
   useEffect(
     () => () => {
-      const draft = draftRef.current
-      if (draft.name.trim() && diff(draft, savedRef.current)) void saveRef.current()
+      // Un nom vide est refusé : le reste de la saisie part avec l'ancien nom.
+      if (!draftRef.current.name.trim()) draftRef.current = { ...draftRef.current, name: savedRef.current.name }
+      const dirty = !deletingRef.current && diff(draftRef.current, savedRef.current) !== null
+      callbacksRef.current.onUnsaved?.(profileId, dirty ? draftRef.current : null)
+      if (dirty) void saveRef.current()
     },
-    [],
+    [profileId],
   )
 
   const nameInputRef = useRef<HTMLInputElement>(null)
@@ -172,7 +182,7 @@ export function VoiceEditor({
     }
   }, [autoFocusName, onNameAutoFocused])
 
-  const scheduleText = (patch: Partial<Draft>) => {
+  const scheduleText = (patch: Partial<VoiceDraft>) => {
     draftRef.current = { ...draftRef.current, ...patch }
     clearTimer()
     if (!draftRef.current.name.trim()) {

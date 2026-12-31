@@ -4,6 +4,7 @@ import { useSaveStateAnnouncement } from '../../hooks/useSaveStateAnnouncement'
 import { formatCost, formatPercent } from '../../utils/formatCurrency'
 import { settingsSaveLabel, type SettingsSaveState } from '../../utils/settingsModel'
 import { OwnQuotaField } from '../settings/OwnQuotaField'
+import { adminMeta } from './adminStyles'
 
 /** Plafond mensuel d'un compte, avec sa dépense du mois puis l'état de l'enregistrement. */
 export function AccountQuota({
@@ -22,7 +23,9 @@ export function AccountQuota({
   return (
     <OwnQuotaField
       label={`Quota mensuel de ${username} (USD)`}
-      hint={saveState.status === 'idle' ? spent : `${spent} · ${settingsSaveLabel(saveState)}`}
+      hint={
+        <span style={adminMeta}>{saveState.status === 'idle' ? spent : `${spent} · ${settingsSaveLabel(saveState)}`}</span>
+      }
       budget={budget}
       save={(quota) => updateAccountBudget(username, quota)}
       onSaved={onChanged}

@@ -98,7 +98,7 @@ test.describe('Palette CTRL+K (story 20.25)', () => {
   test('pages hors scène : la même palette sur Usage et Administration', async ({ page }) => {
     for (const url of ['/usage', '/admin']) {
       await page.goto(url)
-      await expect(page.getByRole('button', { name: 'Rechercher une action, un personnage, un lieu' })).toBeVisible({
+      await expect(page.getByTestId('scene-header-search')).toBeVisible({
         timeout: E2E_MS.graphLoad,
       })
       await page.keyboard.press('Control+K')

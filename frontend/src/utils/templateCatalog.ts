@@ -7,9 +7,10 @@
  *
  * La seule chose qui qualifie un template est son **statut** : partagé (toute l'équipe
  * le voit) ou privé (brouillon de son auteur). Ce que je peux en faire se voit aux
- * boutons de la ligne, pas dans une pastille de plus.
+ * boutons de son détail, pas dans une pastille de plus.
  */
 import type { Template } from '../types/template'
+import { foldSearchQuery, foldSearchText } from './paletteSearch'
 import { snapshotContextTokens, templateCategoryKey } from './templateGroups'
 
 /** Le seul statut d'un template. */
@@ -22,19 +23,17 @@ export interface CatalogueItem {
   name: string
   description: string
   category: string
-  icon: string
   visibility: TemplateVisibility
   /** Ce que lit l'utilisateur : « partagé » ou « privé ». */
   badge: string
-  /** L'objet d'origine, pour les actions de la ligne. */
+  /** L'objet d'origine, pour son détail et ses actions. */
   template: Template
 }
 
 /** Critères de restriction de la liste. */
 export interface CatalogueFilter {
-  name?: string
-  category?: string
-  context?: string
+  /** Mots cherchés dans le nom, la description, la catégorie et le contexte GDD. */
+  query?: string
   /** `'tous'` ou l'un des deux statuts. */
   visibility?: 'tous' | TemplateVisibility
 }
@@ -62,7 +61,6 @@ export function buildTemplateCatalog(templates: Template[]): CatalogueItem[] {
       name: template.name,
       description: template.description,
       category: template.category,
-      icon: template.icon,
       visibility,
       badge: badgeFor(visibility),
       template,
@@ -70,31 +68,37 @@ export function buildTemplateCatalog(templates: Template[]): CatalogueItem[] {
   })
 }
 
-function includesInsensitive(haystack: string | undefined, needle: string): boolean {
-  return (haystack ?? '').toLowerCase().includes(needle.toLowerCase())
+/** Dernière modification, au format ISO ; absente des très anciens fichiers. */
+export function templateModifiedAt(template: Template): string | undefined {
+  return template.history?.at(-1)?.at ?? template.metadata?.modified ?? template.metadata?.created
+}
+
+/** Texte où cherche le champ de recherche. L'espace double sépare les morceaux. */
+function searchableText(item: CatalogueItem): string {
+  return foldSearchText(
+    [
+      item.name,
+      item.description,
+      templateCategoryKey(item.template),
+      ...snapshotContextTokens(item.template),
+    ].join('  '),
+  )
 }
 
 /**
  * Restreint la liste aux éléments correspondant aux critères.
  *
- * Un critère vide ne filtre rien : revenir à « tous » restaure la liste complète.
+ * Chaque mot doit se trouver quelque part, sans casse ni accents : « salut forge » trouve le
+ * template « Salutation » qui se passe à la forge. Un critère vide ne filtre rien.
  */
 export function filterCatalog(items: CatalogueItem[], filtre: CatalogueFilter): CatalogueItem[] {
-  const name = filtre.name?.trim() ?? ''
-  const category = filtre.category?.trim() ?? ''
-  const context = filtre.context?.trim() ?? ''
+  const words = foldSearchQuery(filtre.query ?? '').split(' ').filter(Boolean)
   const visibility = filtre.visibility ?? 'tous'
 
   return items.filter((item) => {
     if (visibility !== 'tous' && item.visibility !== visibility) return false
-    if (name && !includesInsensitive(item.name, name)) return false
-    if (category && !includesInsensitive(templateCategoryKey(item.template), category)) return false
-    if (
-      context &&
-      !snapshotContextTokens(item.template).some((token) => includesInsensitive(token, context))
-    ) {
-      return false
-    }
-    return true
+    if (words.length === 0) return true
+    const text = searchableText(item)
+    return words.every((word) => text.includes(word))
   })
 }

@@ -1,7 +1,5 @@
-import { TOUCH_TARGET_MIN_PX } from '../../constants'
-import { theme } from '../../theme'
-import { redesignAccent } from '../../theme/redesignTokens'
-import { useTemplateEditorChrome } from './templateEditorChrome'
+import { redesignText } from '../../theme/redesignTokens'
+import { templateMono, useTemplateWindowStyles } from './templateWindowStyles'
 import type { TemplateEditor } from './useTemplateEditor'
 
 function formatHistoryDate(isoString: string): string {
@@ -24,19 +22,13 @@ export function TemplateHistoryBlock({
 }: {
   editor: TemplateEditor
 }) {
-  const { isNarrow, chrome } = useTemplateEditorChrome()
+  const { buttonStyle, labelStyle, blockStyle } = useTemplateWindowStyles()
   return (
     <div
       data-testid="template-editor-history"
-      style={{
-        marginBottom: `${chrome.controlGapRem}rem`,
-        fontSize: `${chrome.labelFontRem}rem`,
-        color: theme.text.secondary,
-      }}
+      style={{ ...blockStyle, paddingBottom: 0, color: redesignText.secondary }}
     >
-      <div style={{ fontWeight: 600, marginBottom: '0.35rem', color: theme.text.primary }}>
-        Historique
-      </div>
+      <span style={labelStyle}>Historique</span>
       {(history ?? []).length === 0 ? (
         <div>Aucune entrée</div>
       ) : (
@@ -47,28 +39,27 @@ export function TemplateHistoryBlock({
               : entry.action === 'restored'
                 ? 'Restauré'
                 : 'Modifié'}{' '}
-            le {formatHistoryDate(entry.at)}
+            le <span style={templateMono}>{formatHistoryDate(entry.at)}</span>
           </div>
         ))
       )}
       {versions.length > 0 ? (
-        <div data-testid="template-versions" style={{ marginTop: '0.75rem' }}>
-          <div style={{ fontWeight: 600, marginBottom: '0.35rem', color: theme.text.primary }}>
-            Versions
-          </div>
+        <div data-testid="template-versions" style={{ marginTop: 14 }}>
+          <span style={labelStyle}>Versions</span>
           {versions.map((version) => (
             <div
               key={version.id}
               data-testid={`template-version-${version.id}`}
               style={{
                 display: 'flex',
+                alignItems: 'center',
                 justifyContent: 'space-between',
-                gap: '0.5rem',
-                marginBottom: '0.35rem',
+                gap: 14,
+                marginBottom: 5,
               }}
             >
-              <span>
-                {version.name} — {formatHistoryDate(version.at)}
+              <span style={{ minWidth: 0, overflowWrap: 'anywhere' }}>
+                {version.name} — <span style={templateMono}>{formatHistoryDate(version.at)}</span>
               </span>
               <button
                 type="button"
@@ -78,11 +69,9 @@ export function TemplateHistoryBlock({
                   void restore(version.id)
                 }}
                 style={{
-                  border: 'none',
-                  background: 'transparent',
-                  color: redesignAccent.text,
+                  ...buttonStyle,
+                  flex: 'none',
                   cursor: restoring ? 'progress' : 'pointer',
-                  minHeight: isNarrow ? TOUCH_TARGET_MIN_PX : undefined,
                 }}
               >
                 Restaurer

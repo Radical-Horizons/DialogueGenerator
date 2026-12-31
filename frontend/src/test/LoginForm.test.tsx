@@ -30,7 +30,6 @@ describe('LoginForm', () => {
       </BrowserRouter>
     )
 
-    expect(screen.getByText('Connexion')).toBeInTheDocument()
     expect(screen.getByLabelText(/nom d'utilisateur/i)).toBeInTheDocument()
     expect(screen.getByLabelText(/mot de passe/i)).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /afficher en clair/i })).toBeInTheDocument()
@@ -103,7 +102,7 @@ describe('LoginForm', () => {
     })
   })
 
-  it('affiche Connexion... et désactive les boutons pendant isLoading', () => {
+  it('affiche « Connexion… » et désactive les boutons pendant isLoading', () => {
     vi.mocked(useAuthStore).mockReturnValue({
       login: vi.fn(),
       loginAsGuest: vi.fn(),
@@ -121,7 +120,7 @@ describe('LoginForm', () => {
       </BrowserRouter>
     )
 
-    expect(screen.getByRole('button', { name: /connexion\.\.\./i })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Connexion…' })).toBeDisabled()
     expect(screen.getByRole('button', { name: /continuer en invité/i })).toBeDisabled()
   })
 })

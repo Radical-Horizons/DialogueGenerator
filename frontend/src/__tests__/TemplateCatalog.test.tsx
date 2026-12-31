@@ -4,7 +4,6 @@
 import { describe, it, expect, vi, beforeEach, Mock } from 'vitest';
 import { render, screen, waitFor, fireEvent, act, within } from '@testing-library/react';
 import { TemplateCatalog } from '../components/generation/TemplateCatalog';
-import { TemplatesNarrowProvider } from '../components/generation/TemplatesNarrowContext';
 import { useTemplateStore } from '../store/templateStore';
 import { useGraphStore } from '../store/graphStore';
 import { suggestTemplatesApi } from '../api/templates';
@@ -44,6 +43,21 @@ vi.mock('../api/graph', () => ({
     schema_version: '1.0',
   }),
 }));
+
+/** Choisit une ligne ; ses actions sont dans le détail. */
+function selectRow(name: string): HTMLElement {
+  const row = screen
+    .getAllByTestId('template-item')
+    .find((el) => el.getAttribute('data-template-name') === name);
+  expect(row).toBeDefined();
+  fireEvent.click(row as HTMLElement);
+  return screen.getByTestId('template-detail');
+}
+
+const rowNames = () => screen.queryAllByTestId('template-item').map((el) => el.getAttribute('data-template-name'));
+const search = (query: string) =>
+  fireEvent.change(screen.getByRole('searchbox', { name: 'Filtrer les templates' }), { target: { value: query } });
+
 describe('TemplateCatalog', () => {
   const mockLoadTemplates = vi.fn();
   const mockLoadPrebuiltTemplates = vi.fn();
@@ -102,11 +116,11 @@ describe('TemplateCatalog', () => {
     },
   ];
 
-  function mockTemplateStore(templates: Template[] = mockTemplates): void {
+  function mockTemplateStore(templates: Template[] = mockTemplates, isLoading = false): void {
     const state = {
       templates,
       prebuiltTemplates: [] as PrebuiltTemplate[],
-      isLoading: false,
+      isLoading,
       error: null,
       prebuiltError: null,
       prebuiltLoading: false,
@@ -156,7 +170,7 @@ describe('TemplateCatalog', () => {
           typeof selector === 'function' ? selector(state) : state
       );
 
-      render(<TemplateCatalog />);
+      render(<TemplateCatalog stacked={false} />);
 
       expect(screen.getByTestId('mes-templates-error')).toHaveTextContent(
         'Templates illisibles : serveur injoignable.'
@@ -196,7 +210,7 @@ describe('TemplateCatalog', () => {
           },
         },
       ]);
-      render(<TemplateCatalog />);
+      render(<TemplateCatalog stacked={false} />);
 
       const ligne = screen
         .getAllByTestId('template-item')
@@ -207,14 +221,14 @@ describe('TemplateCatalog', () => {
 
       // Ce qui est partagé appartient à l'équipe qui le voit : elle l'édite. Un verrou
       // de propriété par-dessus rendait la moitié de la liste inerte, admin compris.
-      const dansLaLigne = within(ligne as HTMLElement);
-      expect(dansLaLigne.getByTestId('template-item-edit-btn')).toBeInTheDocument();
-      expect(dansLaLigne.getByTestId('template-item-delete-btn')).toBeInTheDocument();
-      expect(dansLaLigne.getByTestId('template-visibility-toggle')).toBeInTheDocument();
+      const detail = within(selectRow('Négociation collègue'));
+      expect(detail.getByRole('button', { name: 'Éditer' })).toBeEnabled();
+      expect(detail.getByRole('button', { name: 'Supprimer' })).toBeEnabled();
+      expect(detail.getByRole('group', { name: 'Statut du template' })).toBeInTheDocument();
     });
 
     it('groupe les templates par catégorie dans la liste unique', () => {
-      render(<TemplateCatalog />);
+      render(<TemplateCatalog stacked={false} />);
 
       // Plus de titre de section : la visibilité est un statut, pas un découpage.
       expect(screen.queryByText('Mes templates')).not.toBeInTheDocument();
@@ -222,20 +236,64 @@ describe('TemplateCatalog', () => {
       expect(screen.getByTestId('template-catalog')).toBeInTheDocument();
       const groups = screen.getAllByTestId('template-category-group');
       expect(groups).toHaveLength(2);
-      expect(groups[0]).toHaveAttribute('data-category', 'Salutation');
-      expect(groups[1]).toHaveAttribute('data-category', 'Confrontation');
-      expect(screen.getByText('Salut A')).toBeInTheDocument();
-      expect(screen.getByText('Combat B')).toBeInTheDocument();
-      expect(screen.getByText('Salut C')).toBeInTheDocument();
-      expect(screen.getByText(/Contexte : char-alpha/i)).toBeInTheDocument();
-      expect(screen.getAllByTestId('template-item-modified')).toHaveLength(3);
-      expect(screen.getAllByTestId('template-item-modified')[0]).toHaveTextContent(/Modifié le/i);
+      expect(groups[0]).toHaveAttribute('data-category', 'Confrontation');
+      expect(groups[1]).toHaveAttribute('data-category', 'Salutation');
+      expect(groups[1]).toHaveTextContent('SALUTATION · 2');
+      expect(rowNames()).toEqual(['Combat B', 'Salut A', 'Salut C']);
+      for (const row of screen.getAllByTestId('template-item')) expect(row).toHaveTextContent('PARTAGÉ16/08/26');
+    });
+
+    it('une ligne choisie ouvre son détail, sans emoji ni champ vide', () => {
+      render(<TemplateCatalog stacked={false} />);
+      expect(screen.getByTestId('template-empty-detail')).toBeInTheDocument();
+
+      const detail = selectRow('Salut A');
+      expect(within(detail).getByRole('heading', { name: 'Salut A' })).toBeInTheDocument();
+      expect(within(detail).getByText('Première rencontre')).toBeInTheDocument();
+      expect(within(detail).getByTestId('template-item-modified')).toHaveTextContent(/Modifié le 16\/08\/2026/i);
+      expect(within(detail).getAllByRole('term').map((el) => el.textContent)).toEqual(['PERSONNAGES', 'LIEU', 'BRIEF']);
+      expect(within(detail).getAllByRole('definition').map((el) => el.textContent)).toEqual([
+        'char-alpha',
+        'loc-alpha',
+        'Brief A',
+      ]);
+      expect(screen.getByRole('button', { current: true })).toHaveAttribute('data-template-name', 'Salut A');
+
+      expect(within(selectRow('Combat B')).getAllByRole('term').map((el) => el.textContent)).toEqual([
+        'PERSONNAGES',
+        'BRIEF',
+      ]);
+      expect(screen.getByTestId('template-catalog')).not.toHaveTextContent(/[👋⚔🙂]|—/u);
+    });
+
+    it('colonnes empilées : le détail s’ouvre sous sa ligne et s’y referme, cibles de 44 px', () => {
+      render(<TemplateCatalog stacked />);
+      expect(screen.queryByTestId('template-empty-detail')).not.toBeInTheDocument();
+
+      const detail = selectRow('Salut A');
+      const row = screen.getByRole('button', { name: /^Salut A/ });
+      expect(row).toHaveAttribute('aria-expanded', 'true');
+      expect(row.closest('li')).toContainElement(detail);
+      expect(row).toHaveStyle({ minHeight: '44px' });
+      expect(within(detail).getByRole('button', { name: 'Éditer' })).toHaveStyle({ minHeight: '44px' });
+      expect(screen.getByTestId('template-filter-query')).toHaveStyle({ height: '44px' });
+
+      fireEvent.click(row);
+      expect(row).toHaveAttribute('aria-expanded', 'false');
+      expect(screen.queryByTestId('template-detail')).not.toBeInTheDocument();
+    });
+
+    it('pendant la première lecture, la liste ne se dit pas vide', () => {
+      mockTemplateStore([], true);
+      render(<TemplateCatalog stacked={false} />);
+      expect(screen.getByTestId('template-catalog-empty')).toHaveTextContent('Chargement des templates…');
     });
 
     it('ouvre l’éditeur prérempli au clic Éditer', () => {
-      render(<TemplateCatalog />);
+      render(<TemplateCatalog stacked={false} />);
 
-      fireEvent.click(screen.getAllByTestId('template-item-edit-btn')[0]);
+      selectRow('Salut A');
+      fireEvent.click(screen.getByTestId('template-item-edit-btn'));
 
       expect(screen.getByTestId('template-editor-modal')).toBeInTheDocument();
       expect(screen.getByTestId('template-edit-name')).toHaveValue('Salut A');
@@ -243,20 +301,22 @@ describe('TemplateCatalog', () => {
     });
 
     it('annuler la suppression laisse l’item', () => {
-      render(<TemplateCatalog />);
+      render(<TemplateCatalog stacked={false} />);
 
-      fireEvent.click(screen.getAllByTestId('template-item-delete-btn')[0]);
+      selectRow('Salut A');
+      fireEvent.click(screen.getByTestId('template-item-delete-btn'));
       expect(screen.getByTestId('confirm-dialog')).toBeInTheDocument();
       fireEvent.click(screen.getByTestId('confirm-dialog-cancel'));
 
       expect(mockDeleteTemplate).not.toHaveBeenCalled();
-      expect(screen.getByText('Salut A')).toBeInTheDocument();
+      expect(rowNames()).toContain('Salut A');
     });
 
     it('confirmer la suppression appelle deleteTemplate', async () => {
-      render(<TemplateCatalog />);
+      render(<TemplateCatalog stacked={false} />);
 
-      fireEvent.click(screen.getAllByTestId('template-item-delete-btn')[0]);
+      selectRow('Salut A');
+      fireEvent.click(screen.getByTestId('template-item-delete-btn'));
       fireEvent.click(screen.getByTestId('confirm-dialog-confirm'));
 
       await waitFor(() => {
@@ -273,9 +333,10 @@ describe('TemplateCatalog', () => {
           }),
       );
 
-      render(<TemplateCatalog />);
+      render(<TemplateCatalog stacked={false} />);
 
-      fireEvent.click(screen.getAllByTestId('template-item-delete-btn')[0]);
+      selectRow('Salut A');
+      fireEvent.click(screen.getByTestId('template-item-delete-btn'));
       fireEvent.click(screen.getByTestId('confirm-dialog-confirm'));
       fireEvent.click(screen.getByTestId('confirm-dialog-confirm'));
 
@@ -289,14 +350,13 @@ describe('TemplateCatalog', () => {
 
   describe('Mes templates suite', () => {
     it('reset les filtres après un enregistrement de l’éditeur', async () => {
-      render(<TemplateCatalog />);
+      render(<TemplateCatalog stacked={false} />);
 
-      fireEvent.change(screen.getByTestId('template-filter-name'), {
-        target: { value: 'Salut A' },
-      });
-      expect(screen.queryByText('Combat B')).not.toBeInTheDocument();
+      search('Salut A');
+      expect(rowNames()).not.toContain('Combat B');
 
-      fireEvent.click(screen.getAllByTestId('template-item-edit-btn')[0]);
+      selectRow('Salut A');
+      fireEvent.click(screen.getByTestId('template-item-edit-btn'));
       // L'éditeur s'enregistre seul (story 20.27 lot B) : au blur, sans bouton.
       fireEvent.change(screen.getByTestId('template-edit-name'), { target: { value: 'Salut A bis' } });
       fireEvent.blur(screen.getByTestId('template-edit-name'));
@@ -309,149 +369,115 @@ describe('TemplateCatalog', () => {
   });
 
   describe('Statut', () => {
-    it('la pastille bascule le statut ; un template sans statut enregistré est partagé', async () => {
+    it('le détail change le statut ; un template sans statut enregistré est partagé', async () => {
       mockTemplateStore([
         { ...mockTemplates[0], visibility: undefined },
         { ...mockTemplates[1], visibility: 'private' },
       ]);
-      render(<TemplateCatalog />);
+      render(<TemplateCatalog stacked={false} />);
 
-      const [salut, combat] = screen.getAllByTestId('template-visibility-toggle');
-      fireEvent.click(salut);
+      let detail = within(selectRow('Salut A'));
+      expect(detail.getByRole('button', { name: 'PARTAGÉ' })).toHaveAttribute('aria-pressed', 'true');
+      fireEvent.click(detail.getByRole('button', { name: 'PARTAGÉ' }));
+      expect(mockUpdateTemplate).not.toHaveBeenCalled();
+      fireEvent.click(detail.getByRole('button', { name: 'PRIVÉ' }));
       await waitFor(() => expect(mockUpdateTemplate).toHaveBeenLastCalledWith('tpl-1', { visibility: 'private' }));
-      fireEvent.click(combat);
+
+      detail = within(selectRow('Combat B'));
+      expect(detail.getByText('Visible de vous seul.')).toBeInTheDocument();
+      fireEvent.click(detail.getByRole('button', { name: 'PARTAGÉ' }));
       await waitFor(() => expect(mockUpdateTemplate).toHaveBeenLastCalledWith('tpl-2', { visibility: 'shared' }));
     });
 
-    it('le filtre de statut survit à un enregistrement de l’éditeur, les filtres de texte non', async () => {
+    it('la puce de statut survit à un enregistrement de l’éditeur, la recherche non', async () => {
       mockTemplateStore([mockTemplates[0], { ...mockTemplates[1], visibility: 'private' }]);
-      render(<TemplateCatalog />);
-      fireEvent.change(screen.getByTestId('template-filter-visibility'), { target: { value: 'shared' } });
-      fireEvent.change(screen.getByTestId('template-filter-name'), { target: { value: 'Salut' } });
-      expect(screen.queryByText('Combat B')).not.toBeInTheDocument();
+      render(<TemplateCatalog stacked={false} />);
+      fireEvent.click(screen.getByRole('button', { name: 'PARTAGÉS 1' }));
+      search('Salut');
+      expect(rowNames()).toEqual(['Salut A']);
 
+      selectRow('Salut A');
       fireEvent.click(screen.getByTestId('template-item-edit-btn'));
       fireEvent.change(screen.getByTestId('template-edit-name'), { target: { value: 'Salut A bis' } });
       fireEvent.blur(screen.getByTestId('template-edit-name'));
 
-      await waitFor(() => expect(screen.getByTestId('template-filter-name')).toHaveValue(''));
-      expect(screen.getByTestId('template-filter-visibility')).toHaveValue('shared');
-      expect(screen.queryByText('Combat B')).not.toBeInTheDocument();
+      await waitFor(() => expect(screen.getByTestId('template-filter-query')).toHaveValue(''));
+      expect(screen.getByTestId('template-filter-shared')).toHaveAttribute('aria-pressed', 'true');
+      expect(rowNames()).toEqual(['Salut A']);
+    });
+
+    it('un template sorti de la puce choisie garde son détail ouvert', () => {
+      mockTemplateStore([mockTemplates[0], { ...mockTemplates[1], visibility: 'private' }]);
+      render(<TemplateCatalog stacked={false} />);
+      selectRow('Combat B');
+      fireEvent.click(screen.getByRole('button', { name: 'PARTAGÉS 1' }));
+      expect(rowNames()).toEqual(['Salut A']);
+      expect(screen.getByTestId('template-detail')).toHaveAttribute('data-template-name', 'Combat B');
     });
   });
 
-  describe('Template filters', () => {
-    it('filtre par nom (saisie partielle)', () => {
-      render(<TemplateCatalog />);
+  describe('Lignes', () => {
+    it('le survol est à la classe : aucun fond en ligne, la ligne choisie est marquée', () => {
+      render(<TemplateCatalog stacked={false} />);
+      selectRow('Salut A');
+      const rows = screen.getAllByTestId('template-item');
+      for (const row of rows) {
+        expect(row).toHaveClass('dg-list-row');
+        expect(row.style.background).toBe('');
+        expect(row).toHaveAttribute('data-selected', String(row.dataset.templateName === 'Salut A'));
+      }
+    });
 
-      fireEvent.change(screen.getByTestId('template-filter-name'), { target: { value: 'salut' } });
+    it('empilées : un statut changé sous une puce garde la ligne et son détail', () => {
+      const own = [mockTemplates[0], { ...mockTemplates[1], visibility: 'private' as const }];
+      mockTemplateStore(own);
+      const { rerender } = render(<TemplateCatalog stacked />);
+      fireEvent.click(screen.getByRole('button', { name: 'PARTAGÉS 1' }));
+      selectRow('Salut A');
 
-      expect(screen.getByText('Salut A')).toBeInTheDocument();
-      expect(screen.getByText('Salut C')).toBeInTheDocument();
-      expect(screen.queryByText('Combat B')).not.toBeInTheDocument();
+      mockTemplateStore([{ ...own[0], visibility: 'private' }, own[1]]);
+      rerender(<TemplateCatalog stacked />);
+      expect(rowNames()).toEqual(['Salut A']);
+      expect(screen.getByTestId('template-detail')).toHaveAttribute('data-template-name', 'Salut A');
+
+      // La puce suivante relit la liste.
+      fireEvent.click(screen.getByRole('button', { name: 'PRIVÉS 2' }));
+      expect(rowNames()).toEqual(['Combat B', 'Salut A']);
+      expect(screen.queryByTestId('template-detail')).toBeNull();
+    });
+  });
+
+  describe('Recherche', () => {
+    it.each([
+      ['le nom, sans casse', 'salut', ['Salut A', 'Salut C']],
+      ['la catégorie', 'Confrontation', ['Combat B']],
+      ['la description, sans accents', 'premiere', ['Salut A']],
+      ['un personnage', 'char-alpha', ['Salut A']],
+      ['un nom et un lieu', 'salut loc-beta', ['Salut C']],
+    ])('trouve par %s', (_libelle, query, expected) => {
+      render(<TemplateCatalog stacked={false} />);
+      search(query);
+      expect(rowNames()).toEqual(expected);
       expect(screen.getAllByTestId('template-category-group')).toHaveLength(1);
     });
 
-    it('filtre par catégorie → une section', () => {
-      render(<TemplateCatalog />);
-
-      fireEvent.change(screen.getByTestId('template-filter-category'), {
-        target: { value: 'Confrontation' },
-      });
-
-      expect(screen.getByText('Combat B')).toBeInTheDocument();
-      expect(screen.queryByText('Salut A')).not.toBeInTheDocument();
-      const groups = screen.getAllByTestId('template-category-group');
-      expect(groups).toHaveLength(1);
-      expect(groups[0]).toHaveAttribute('data-category', 'Confrontation');
-    });
-
-    it('filtre par contexte GDD (ID personnage)', () => {
-      render(<TemplateCatalog />);
-
-      fireEvent.change(screen.getByTestId('template-filter-context'), {
-        target: { value: 'char-alpha' },
-      });
-
-      expect(screen.getByText('Salut A')).toBeInTheDocument();
-      expect(screen.queryByText('Combat B')).not.toBeInTheDocument();
-      expect(screen.queryByText('Salut C')).not.toBeInTheDocument();
-    });
-
-    it('filtre par nom et contexte en ET', () => {
-      render(<TemplateCatalog />);
-
-      fireEvent.change(screen.getByTestId('template-filter-name'), { target: { value: 'salut' } });
-      fireEvent.change(screen.getByTestId('template-filter-context'), {
-        target: { value: 'loc-beta' },
-      });
-
-      expect(screen.getByText('Salut C')).toBeInTheDocument();
-      expect(screen.queryByText('Salut A')).not.toBeInTheDocument();
-      expect(screen.queryByText('Combat B')).not.toBeInTheDocument();
-    });
-
-    it('statut seul sans résultat : le rappel des filtres le nomme', () => {
-      mockTemplateStore(mockTemplates.map((template) => ({ ...template, visibility: 'shared' as const })));
-      render(<TemplateCatalog />);
-
-      fireEvent.change(screen.getByTestId('template-filter-visibility'), { target: { value: 'private' } });
-
-      expect(screen.getByTestId('template-catalog-active-filters')).toHaveTextContent('Filtres : statut « Privés »');
-    });
-
-    it('aucun match → liste vide dédiée, pas « Aucun template sauvegardé »', () => {
-      render(<TemplateCatalog />);
-
-      fireEvent.change(screen.getByTestId('template-filter-name'), {
-        target: { value: 'zzzz-inexistant' },
-      });
-
-      expect(screen.getByTestId('template-catalog-no-match')).toHaveTextContent('Aucun résultat');
-      expect(screen.getByTestId('mes-templates-filters')).toBeInTheDocument();
-      expect(screen.getByTestId('template-catalog-active-filters')).toHaveTextContent(
-        'Filtres : nom « zzzz-inexistant »',
-      );
+    it('aucun résultat : la recherche et le statut sont rappelés, « Tout afficher » les retire', () => {
+      render(<TemplateCatalog stacked={false} />);
+      search('zzzz-inexistant');
+      expect(screen.getByTestId('template-catalog-no-match')).toHaveTextContent('Aucun template pour « zzzz-inexistant ».');
       expect(screen.queryByTestId('template-catalog-empty')).not.toBeInTheDocument();
-      expect(screen.queryByTestId('template-item')).not.toBeInTheDocument();
-    });
+      expect(rowNames()).toEqual([]);
 
-    it('ouvre un drawer de filtres en narrow avec cible tactile 44px', () => {
-      render(
-        <TemplatesNarrowProvider value={true}>
-          <TemplateCatalog />
-        </TemplatesNarrowProvider>
+      fireEvent.click(screen.getByRole('button', { name: 'PRIVÉS 0' }));
+      expect(screen.getByTestId('template-catalog-no-match')).toHaveTextContent(
+        'Aucun template privé pour « zzzz-inexistant ».',
       );
+      search('');
+      expect(screen.getByTestId('template-catalog-no-match')).toHaveTextContent('Aucun template privé.');
 
-      expect(screen.queryByTestId('mes-templates-filters')).not.toBeInTheDocument();
-      const openBtn = screen.getByTestId('template-filters-open-btn');
-      expect(openBtn).toHaveStyle({ minHeight: '44px' });
-      fireEvent.click(openBtn);
-
-      const filters = screen.getByTestId('mes-templates-filters');
-      expect(filters).toHaveStyle({ flexDirection: 'column' });
-      expect(screen.getByTestId('template-filter-name')).toHaveStyle({ minHeight: '44px' });
-      expect(screen.getByTestId('narrow-drawer-right')).toBeInTheDocument();
-    });
-
-    it('narrow + drawer fermé : les critères actifs restent visibles si aucun match', () => {
-      render(
-        <TemplatesNarrowProvider value={true}>
-          <TemplateCatalog />
-        </TemplatesNarrowProvider>
-      );
-
-      fireEvent.click(screen.getByTestId('template-filters-open-btn'));
-      fireEvent.change(screen.getByTestId('template-filter-name'), {
-        target: { value: 'zzzz-inexistant' },
-      });
-      fireEvent.click(screen.getByRole('button', { name: 'Fermer les filtres' }));
-
-      expect(screen.queryByTestId('mes-templates-filters')).not.toBeInTheDocument();
-      expect(screen.getByTestId('template-catalog-no-match')).toHaveTextContent('Aucun résultat');
-      expect(screen.getByTestId('template-catalog-active-filters')).toHaveTextContent(
-        'Filtres : nom « zzzz-inexistant »',
-      );
+      fireEvent.click(screen.getByRole('button', { name: 'Tout afficher' }));
+      expect(rowNames()).toHaveLength(3);
+      expect(screen.getByRole('button', { name: 'TOUS 3' })).toHaveAttribute('aria-pressed', 'true');
     });
   });
 
@@ -469,7 +495,7 @@ describe('TemplateCatalog', () => {
       vi.mocked(suggestTemplatesApi).mockResolvedValueOnce([
         { source: 'custom', id: 'tpl-1', name: 'Salut A', score: 80, reasons: ['Personnage'], relation: 'owned' } as never,
       ]);
-      render(<TemplateCatalog />);
+      render(<TemplateCatalog stacked={false} />);
       fireEvent.click(screen.getByTestId('suggestions-open-btn'));
       expect(await screen.findByTestId('suggestion-item')).toBeInTheDocument();
       expect(suggestTemplatesApi).toHaveBeenCalledWith({

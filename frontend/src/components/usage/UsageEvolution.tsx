@@ -38,7 +38,7 @@ export function UsageEvolution({ statistics }: { statistics: LLMUsageStatistics 
   const dayLabel = useMemo(() => dayLabeler(days), [days])
   if (days.length === 0) return null
   return (
-    <section className="usage__section usage__charts" aria-label="Évolution par jour">
+    <section id="evolution" className="usage__section usage__charts" aria-label="Évolution par jour">
       <DurationChart days={days} dayLabel={dayLabel} />
       <CallsChart days={days} dayLabel={dayLabel} />
       <CostChart days={days} dayLabel={dayLabel} oneModel={Boolean(statistics.model_name)} />

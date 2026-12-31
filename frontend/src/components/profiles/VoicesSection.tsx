@@ -1,9 +1,11 @@
 /**
  * Section « Voix d'écriture » de `/profils` (story 20.27 lot B) : trois groupes mono (MES VOIX,
  * ÉQUIPE, VOIX FOURNIES) et l'éditeur de la voix choisie. « Nouvelle voix » crée et ouvre
- * l'éditeur ; une voix fournie se lit et se duplique (« Dupliquer en voix »), sans s'éditer.
+ * l'éditeur ; une voix fournie se lit et se duplique (« Dupliquer en voix »), sans s'éditer. Sous
+ * 1024 px, la voix choisie s'ouvre sous sa ligne : après la liste, elle s'ouvrait hors de l'écran.
  */
-import { useCallback, useEffect, useMemo, useState, type CSSProperties, type ReactNode } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
+import { createPortal } from 'react-dom'
 import {
   createAuthorProfileApi,
   listAuthorProfilesApi,
@@ -25,7 +27,9 @@ import {
 } from '../../theme/redesignTokens'
 import type { SettingsSaveState } from '../../utils/settingsModel'
 import { settingsHairline, settingsMonoLabel, settingsOutlineButton } from '../settings/settingsStyles'
-import { VoiceEditor } from './VoiceEditor'
+import { useVoiceDetailHost } from './useVoiceDetailHost'
+import { VoiceDetailSlot } from './VoiceDetailSlot'
+import { VoiceEditor, type VoiceDraft } from './VoiceEditor'
 import { duplicatedVoiceName, groupVoices, type VoiceSelection } from './profilesModel'
 
 export const NEW_VOICE_NAME = 'Nouvelle voix'
@@ -43,15 +47,20 @@ interface VoiceRowProps {
   touch: boolean
   testId: string
   onSelect: () => void
+  /** Colonnes empilées : la voix choisie, ouverte sous sa ligne. */
+  children?: ReactNode
 }
 
-function VoiceRow({ label, sub, selected, touch, testId, onSelect }: VoiceRowProps) {
+function VoiceRow({ label, sub, selected, touch, testId, onSelect, children }: VoiceRowProps) {
   return (
     <li>
       <button
         type="button"
+        className="dg-list-row"
+        data-selected={selected}
         data-testid={testId}
-        aria-current={selected ? 'true' : undefined}
+        aria-current={!touch && selected ? 'true' : undefined}
+        aria-expanded={touch ? selected : undefined}
         onClick={onSelect}
         style={{
           width: '100%',
@@ -61,10 +70,10 @@ function VoiceRow({ label, sub, selected, touch, testId, onSelect }: VoiceRowPro
           justifyContent: 'space-between',
           gap: 9,
           minHeight: touch ? TOUCH_TARGET_MIN_PX : 32,
-          padding: '7px 14px',
+          padding: touch ? '13px 14px' : '7px 14px',
           border: 'none',
           borderTop: settingsHairline,
-          background: selected ? redesignAccent.selectedBg : 'transparent',
+          borderRadius: 0,
           boxShadow: selected ? `inset 2px 0 0 ${redesignAccent.base}` : 'none',
           textAlign: 'left',
           fontFamily: 'inherit',
@@ -80,6 +89,7 @@ function VoiceRow({ label, sub, selected, touch, testId, onSelect }: VoiceRowPro
           </span>
         )}
       </button>
+      {touch && selected && <div style={{ padding: '14px 14px 20px' }}>{children}</div>}
     </li>
   )
 }
@@ -90,7 +100,15 @@ export function VoicesSection({ stacked, onSaveStateChange }: VoicesSectionProps
   const [loading, setLoading] = useState(true)
   const [loadError, setLoadError] = useState<string | null>(null)
   const [selection, setSelection] = useState<VoiceSelection | null>(null)
+  const [openedName, setOpenedName] = useState('')
   const [justCreatedId, setJustCreatedId] = useState<string | null>(null)
+  const detailHost = useVoiceDetailHost()
+  /** Saisies que le serveur n'a pas encore rendues : une voix rouverte trop vite, ou après un échec, les retrouve. */
+  const unsavedRef = useRef(new Map<string, VoiceDraft>())
+  const keepUnsaved = useCallback((id: string, draft: VoiceDraft | null) => {
+    if (draft) unsavedRef.current.set(id, draft)
+    else unsavedRef.current.delete(id)
+  }, [])
   const clearJustCreated = useCallback(() => setJustCreatedId(null), [])
   const [busy, setBusy] = useState(false)
   const [actionError, setActionError] = useState<string | null>(null)
@@ -113,14 +131,29 @@ export function VoicesSection({ stacked, onSaveStateChange }: VoicesSectionProps
       })
   }, [reload])
 
-  const groups = useMemo(() => groupVoices(profiles, prebuilt), [profiles, prebuilt])
+  // Ouverte sous sa ligne, une voix renommée garde sa place jusqu'à sa fermeture : la liste retriée
+  // déplacerait le champ en cours de frappe, qui perdrait le focus.
+  const groups = useMemo(() => {
+    const placed = profiles.map((p) => (stacked && p.id === selection?.id ? { ...p, name: openedName } : p))
+    return groupVoices(placed, prebuilt)
+  }, [profiles, prebuilt, stacked, selection, openedName])
+  const currentName = (voice: AuthorProfile) => profiles.find((p) => p.id === voice.id)?.name ?? voice.name
   const selectedOwn = selection?.kind === 'own' ? profiles.find((p) => p.id === selection.id) ?? null : null
   const selectedPrebuilt =
     selection?.kind === 'prebuilt' ? prebuilt.find((p) => p.id === selection.id) ?? null : null
 
+  const open = (kind: VoiceSelection['kind'], voice: { id: string; name: string }) => {
+    setOpenedName(voice.name)
+    setSelection({ kind, id: voice.id })
+  }
+  const isOpen = (kind: VoiceSelection['kind'], id: string) => selection?.kind === kind && selection.id === id
+  /** Colonnes empilées : un second clic referme la voix. */
+  const toggle = (kind: VoiceSelection['kind'], voice: { id: string; name: string }) =>
+    stacked && isOpen(kind, voice.id) ? setSelection(null) : open(kind, voice)
+
   const afterCreate = (created: AuthorProfile) => {
     setProfiles((current) => [...current.filter((p) => p.id !== created.id), created])
-    setSelection({ kind: 'own', id: created.id })
+    open('own', created)
     setJustCreatedId(created.id)
     onSaveStateChange({ status: 'saved', at: new Date() })
     void useSceneProfileStore.getState().load()
@@ -169,6 +202,61 @@ export function VoicesSection({ stacked, onSaveStateChange }: VoicesSectionProps
   const groupLabel: CSSProperties = { ...settingsMonoLabel, display: 'block', padding: '14px 14px 5px' }
   const groupEmpty: CSSProperties = { margin: 0, padding: '5px 14px 9px', fontSize: '12.5px', color: redesignText.secondary }
 
+  let detail: ReactNode
+  if (selectedOwn) {
+    detail = (
+      <VoiceEditor
+        key={selectedOwn.id}
+        profile={selectedOwn}
+        unsaved={unsavedRef.current.get(selectedOwn.id)}
+        onUnsaved={keepUnsaved}
+        touch={touch}
+        autoFocusName={justCreatedId === selectedOwn.id}
+        onNameAutoFocused={clearJustCreated}
+        onChanged={(updated) =>
+          setProfiles((current) => current.map((p) => (p.id === updated.id ? { ...p, ...updated } : p)))
+        }
+        onDeleted={(id) => {
+          setProfiles((current) => current.filter((p) => p.id !== id))
+          setSelection(null)
+        }}
+        onSaveStateChange={onSaveStateChange}
+      />
+    )
+  } else if (selectedPrebuilt) {
+    detail = (
+      <section data-testid="prebuilt-voice-view" aria-label={`Voix fournie ${selectedPrebuilt.name}`}>
+        {!stacked && (
+          <h2 style={{ margin: '0 0 5px', fontSize: '17px', fontWeight: 500, color: redesignText.strong }}>
+            {selectedPrebuilt.name}
+          </h2>
+        )}
+        <span style={settingsMonoLabel}>VOIX FOURNIE · LECTURE SEULE</span>
+        {selectedPrebuilt.description && (
+          <p style={{ margin: '9px 0 0', fontSize: '13px', color: redesignText.secondary }}>{selectedPrebuilt.description}</p>
+        )}
+        <p style={{ margin: '14px 0', whiteSpace: 'pre-wrap', fontSize: '14px', lineHeight: 1.55, color: redesignText.body }}>
+          {selectedPrebuilt.content}
+        </p>
+        <button
+          type="button"
+          data-testid="prebuilt-voice-duplicate"
+          onClick={() => void handleDuplicate(selectedPrebuilt)}
+          disabled={busy}
+          style={{ ...settingsOutlineButton, minHeight: touch ? TOUCH_TARGET_MIN_PX : 32, cursor: busy ? 'progress' : 'pointer' }}
+        >
+          Dupliquer en voix
+        </button>
+      </section>
+    )
+  } else {
+    detail = (
+      <p data-testid="voices-empty-detail" style={{ margin: 0, fontSize: '13px', color: redesignText.secondary }}>
+        {VOICES_EMPTY_TEXT}
+      </p>
+    )
+  }
+
   const list = (
     <nav aria-label="Voix" data-testid="voices-list" style={{ display: 'flex', flexDirection: 'column' }}>
       <div style={{ padding: '0 14px 9px' }}>
@@ -213,12 +301,14 @@ export function VoicesSection({ stacked, onSaveStateChange }: VoicesSectionProps
                 <VoiceRow
                   key={voice.id}
                   testId="voice-row"
-                  label={voice.name}
+                  label={currentName(voice)}
                   sub={voice.visibility === 'private' ? 'PRIVÉE' : 'PARTAGÉE'}
-                  selected={selection?.kind === 'own' && selection.id === voice.id}
+                  selected={isOpen('own', voice.id)}
                   touch={touch}
-                  onSelect={() => setSelection({ kind: 'own', id: voice.id })}
-                />
+                  onSelect={() => toggle('own', voice)}
+                >
+                  <VoiceDetailSlot host={detailHost} />
+                </VoiceRow>
               ))}
             </ul>
           )}
@@ -233,11 +323,13 @@ export function VoicesSection({ stacked, onSaveStateChange }: VoicesSectionProps
                 <VoiceRow
                   key={voice.id}
                   testId="voice-row"
-                  label={voice.name}
-                  selected={selection?.kind === 'own' && selection.id === voice.id}
+                  label={currentName(voice)}
+                  selected={isOpen('own', voice.id)}
                   touch={touch}
-                  onSelect={() => setSelection({ kind: 'own', id: voice.id })}
-                />
+                  onSelect={() => toggle('own', voice)}
+                >
+                  <VoiceDetailSlot host={detailHost} />
+                </VoiceRow>
               ))}
             </ul>
           )}
@@ -253,10 +345,12 @@ export function VoicesSection({ stacked, onSaveStateChange }: VoicesSectionProps
                   key={voice.id}
                   testId="prebuilt-voice-row"
                   label={voice.name}
-                  selected={selection?.kind === 'prebuilt' && selection.id === voice.id}
+                  selected={isOpen('prebuilt', voice.id)}
                   touch={touch}
-                  onSelect={() => setSelection({ kind: 'prebuilt', id: voice.id })}
-                />
+                  onSelect={() => toggle('prebuilt', voice)}
+                >
+                  <VoiceDetailSlot host={detailHost} />
+                </VoiceRow>
               ))}
             </ul>
           )}
@@ -264,57 +358,6 @@ export function VoicesSection({ stacked, onSaveStateChange }: VoicesSectionProps
       )}
     </nav>
   )
-
-  let detail: ReactNode
-  if (selectedOwn) {
-    detail = (
-      <VoiceEditor
-        key={selectedOwn.id}
-        profile={selectedOwn}
-        touch={touch}
-        autoFocusName={justCreatedId === selectedOwn.id}
-        onNameAutoFocused={clearJustCreated}
-        onChanged={(updated) =>
-          setProfiles((current) => current.map((p) => (p.id === updated.id ? { ...p, ...updated } : p)))
-        }
-        onDeleted={(id) => {
-          setProfiles((current) => current.filter((p) => p.id !== id))
-          setSelection(null)
-        }}
-        onSaveStateChange={onSaveStateChange}
-      />
-    )
-  } else if (selectedPrebuilt) {
-    detail = (
-      <section data-testid="prebuilt-voice-view" aria-label={`Voix fournie ${selectedPrebuilt.name}`}>
-        <h2 style={{ margin: '0 0 5px', fontSize: '17px', fontWeight: 500, color: redesignText.strong }}>
-          {selectedPrebuilt.name}
-        </h2>
-        <span style={settingsMonoLabel}>VOIX FOURNIE · LECTURE SEULE</span>
-        {selectedPrebuilt.description && (
-          <p style={{ margin: '9px 0 0', fontSize: '13px', color: redesignText.secondary }}>{selectedPrebuilt.description}</p>
-        )}
-        <p style={{ margin: '14px 0', whiteSpace: 'pre-wrap', fontSize: '14px', lineHeight: 1.55, color: redesignText.body }}>
-          {selectedPrebuilt.content}
-        </p>
-        <button
-          type="button"
-          data-testid="prebuilt-voice-duplicate"
-          onClick={() => void handleDuplicate(selectedPrebuilt)}
-          disabled={busy}
-          style={{ ...settingsOutlineButton, minHeight: touch ? TOUCH_TARGET_MIN_PX : 32, cursor: busy ? 'progress' : 'pointer' }}
-        >
-          Dupliquer en voix
-        </button>
-      </section>
-    )
-  } else {
-    detail = (
-      <p data-testid="voices-empty-detail" style={{ margin: 0, fontSize: '13px', color: redesignText.secondary }}>
-        {VOICES_EMPTY_TEXT}
-      </p>
-    )
-  }
 
   return (
     <div
@@ -333,12 +376,16 @@ export function VoicesSection({ stacked, onSaveStateChange }: VoicesSectionProps
           boxSizing: 'border-box',
           paddingTop: 14,
           borderRight: stacked ? 'none' : settingsHairline,
-          borderBottom: stacked ? settingsHairline : 'none',
         }}
       >
         {list}
       </div>
-      <div style={{ flex: 1, minWidth: 0, padding: stacked ? '20px 0' : '20px 0 20px 34px', maxWidth: 720 }}>{detail}</div>
+      {!stacked && (
+        <div style={{ flex: 1, minWidth: 0, padding: '20px 0 20px 34px', maxWidth: 720 }}>
+          <VoiceDetailSlot host={detailHost} />
+        </div>
+      )}
+      {createPortal(detail, detailHost.element)}
     </div>
   )
 }

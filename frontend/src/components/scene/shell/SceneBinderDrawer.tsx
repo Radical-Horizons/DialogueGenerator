@@ -2,9 +2,11 @@
  * Classeur en tiroir sous 1024 px (story 20.5, lot D ; README § 11 et § 12) : panneau par-dessus
  * la scène avec voile. ÉCHAP ou clic sur le voile ferment ; le focus entre dans le tiroir à
  * l'ouverture, y reste tant qu'il est ouvert et revient au bouton « Classeur » à la fermeture ;
- * le reste de l'enveloppe est `inert` pendant ce temps.
+ * le reste de l'enveloppe est `inert` pendant ce temps. Changer d'adresse le ferme aussi : « Toutes les
+ * scènes » et « Précédent » restent sur `/scene`, donc rien d'autre ne le démonterait.
  */
-import { useRef, type ReactNode, type RefObject } from 'react'
+import { useEffect, useRef, type ReactNode, type RefObject } from 'react'
+import { useLocation } from 'react-router-dom'
 import { redesignBackdrop, redesignHairline, redesignSurface } from '../../../theme/redesignTokens'
 import { layer } from '../../../theme/layers'
 import { useModalDrawer } from '../../../hooks/useModalDrawer'
@@ -23,6 +25,11 @@ export function SceneBinderDrawer({ onClose, returnFocusRef, inertRootRef, child
   const onCloseRef = useRef(onClose)
   onCloseRef.current = onClose
   useModalDrawer({ panelRef, onClose, returnFocusRef, inertRootRef })
+  const { key } = useLocation()
+  const openedAtRef = useRef(key)
+  useEffect(() => {
+    if (key !== openedAtRef.current) onCloseRef.current()
+  }, [key])
 
   return (
     <div style={{ position: 'fixed', inset: 0, zIndex: layer.drawer }}>

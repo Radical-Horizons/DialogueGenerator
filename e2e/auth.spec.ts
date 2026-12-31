@@ -295,7 +295,7 @@ test.describe('Authentification, jetons exigés comme en production', () => {
       await page.evaluate(() => Object.assign(window, { samePage: true }))
       await page.getByTestId('header-login-button').click()
       await expect(page.getByRole('heading', { name: 'Connexion' })).toBeVisible()
-      await expect(page.getByTestId('header-settings-link')).toHaveCount(0)
+      await expect(page.getByRole('navigation', { name: 'Autour des scènes' })).toHaveCount(0)
       await signIn(page)
       await expect(portraitOf(closed)).toHaveJSProperty('naturalWidth', 192, { timeout: E2E_MS.sceneList })
 

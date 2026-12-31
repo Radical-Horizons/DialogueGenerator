@@ -1,6 +1,6 @@
 # Templates de génération et profils d'auteur
 
-**Dernière mise à jour :** 2026-08-23
+**Dernière mise à jour :** 2026-12-31
 **Référence d'implémentation :** le code et les tests font foi (`services/owned_item_access.py`,
 `services/template_service.py`, `services/author_profile_service.py`, `api/routers/templates.py`,
 `api/routers/author_profiles.py`, `frontend/src/components/generation/TemplateCatalog.tsx`).
@@ -154,8 +154,9 @@ partagés. Détail, obligations et pièges : `.claude/rules/guest_first_auth.md`
 ## Ce que l'écran affiche
 
 L'écran Profils d'auteur (`TemplateCatalog.tsx`) affiche **une seule liste** de templates, groupée
-par catégorie, avec une pastille de statut par ligne et un filtre `Statut` / `Nom` / `Catégorie` /
-`Contexte`. Aucune section : un statut est une propriété d'un élément, pas un découpage d'écran.
+par catégorie : nom, statut et date par ligne, un champ de recherche (nom, description, catégorie,
+contexte ; tous les mots, sans accents) et trois puces de statut. Le détail du template choisi
+(`TemplateDetail`) porte le statut, « Éditer » et « Supprimer ». Aucune section : un statut est une propriété d'un élément, pas un découpage d'écran.
 
 Un template naît et s'applique dans la **fiche de scène** (`SceneSheetMenu`, story 20.4) :
 « Enregistrer comme template » garde distribution, lieu, brief et fiches liées (ni tons ni
@@ -180,14 +181,14 @@ est relu avant chaque génération (`sceneProfileStore`).
   clic, Supprimer après confirmation ; un nom vide est dit en place, sans envoi. Une voix fournie
   se lit et se duplique (copie privée). Après chaque écriture, `sceneProfileStore.load()` : le
   sélecteur de la fiche de scène voit la voix aussitôt.
-- **Templates** : `TemplateCatalog` — filtres, statut, suppression confirmée,
+- **Templates** : `TemplateCatalog` — recherche, statut, suppression confirmée,
   Suggestions (lecture, sans « Charger »), A/B, édition ; ni application, ni création (un template
   naît de la fiche de scène), ni « Remplacer par la config actuelle ».
 - **Essai A/B** : chaque arbre se lit dans la fenêtre (« Lire l'arbre » : un chemin, un clic sur une
   réponse le suit) ; « Garder comme scène » en crée une vraie scène, titrée du nom du template, et
   l'ouvre. Rien n'est chargé dans le graphe ouvert.
 - **Éditeur de template** (`TemplateEditorModal`) : il s'enregistre
-  seul — nom, description, catégorie, icône et instructions à 800 ms et au blur ; configuration,
+  seul — nom, description, catégorie et instructions à 800 ms et au blur ; configuration,
   règles et Restaurer au changement. Plus de bouton Enregistrer ni Annuler : « Fermer » envoie ce
   qui reste. État mono dans la fenêtre (« ENREGISTRÉ · HH:MM »).
 - **Invité** : « Cet écran demande un compte. », rien ne se charge.

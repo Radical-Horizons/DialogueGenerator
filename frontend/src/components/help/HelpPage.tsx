@@ -8,11 +8,8 @@ import { useLocation, useNavigate, useNavigationType, useSearchParams } from 're
 import { listHelpGuides, type HelpGuide } from '../../api/help'
 import { TOUCH_TARGET_MIN_PX } from '../../constants'
 import { useAppPageSize } from '../../hooks/useAppPageSize'
-import { useKeyboardShortcuts } from '../../hooks/useKeyboardShortcuts'
 import { useMediaQuery } from '../../hooks/useMediaQuery'
-import { useNewScene } from '../../hooks/useNewScene'
 import { useAskStore } from '../../store/askStore'
-import type { PaletteCommand } from '../../store/commandPaletteStore'
 import { useDrawerStore } from '../../store/drawerStore'
 import { redesignDisclosureArrow, redesignFont, redesignText } from '../../theme/redesignTokens'
 import {
@@ -25,16 +22,12 @@ import {
   helpHref,
   readHelpOrigin,
 } from '../../utils/helpRoute'
-import { FICHES_PATH } from '../fiches/gddFichesModel'
 import { AppPageShell } from '../layout/AppPageShell'
-import { profilesHref } from '../profiles/profilesModel'
-import { openScenePaletteUnlessSelection } from '../scene/palette/paletteCommands'
 import { failureMessage } from '../../types/errors'
-import { settingsHref } from '../../utils/settingsModel'
 import { settingsHairline, settingsMonoLabel } from '../settings/settingsStyles'
 import { RetryNotice } from '../shared/RetryNotice'
 import { HelpGuideArticle, HelpSummary } from './HelpGuideArticle'
-import { HelpGuideList, HelpGuidesColumn, HelpReturnLink } from './HelpGuidesColumn'
+import { HelpGuideList, HelpGuidesColumn } from './HelpGuidesColumn'
 import { HelpNoResult, HelpResults, HelpSearchBar } from './HelpSearchView'
 import { buildHelpIndex, searchHelp, summarySections } from './helpSearch'
 import { useReadingSection } from './useReadingSection'
@@ -56,7 +49,6 @@ export function HelpPage() {
   const { stacked, compact } = useAppPageSize()
   const summaryRail = useMediaQuery(HELP_SUMMARY_RAIL_QUERY)
   const askAllowed = useDrawerStore((s) => s.allowed.ask)
-  const { canCreate, createNewScene } = useNewScene()
 
   const guideId = searchParams.get(HELP_GUIDE_PARAM) || HELP_DEFAULT_GUIDE
   const query = searchParams.get(HELP_QUERY_PARAM) ?? ''
@@ -151,25 +143,6 @@ export function HelpPage() {
     useDrawerStore.getState().closeDrawer('ask')
   }, [location.key])
 
-  useKeyboardShortcuts(
-    [
-      { key: 'ctrl+k', handler: openScenePaletteUnlessSelection, description: 'Ouvrir la palette de commandes' },
-      { key: 'ctrl+,', handler: () => navigate(settingsHref()), description: 'Ouvrir les réglages' },
-    ],
-    [navigate],
-  )
-  const commands = useMemo<PaletteCommand[]>(() => {
-    const list: PaletteCommand[] = []
-    if (canCreate) {
-      list.push({ id: 'scene.new', label: 'Nouvelle scène', shortcut: 'alt+n', run: () => void createNewScene() })
-    }
-    list.push({ id: 'nav.fiches', label: 'Fiches du GDD', run: () => navigate(FICHES_PATH) })
-    list.push({ id: 'nav.profiles', label: "Profils d'auteur", run: () => navigate(profilesHref()) })
-    list.push({ id: 'nav.usage', label: 'Usage et coûts', run: () => navigate('/usage') })
-    list.push({ id: 'nav.settings', label: 'Réglages', shortcut: 'ctrl+,', run: () => navigate(settingsHref()) })
-    return list
-  }, [canCreate, createNewScene, navigate])
-
   const askAI = askAllowed ? () => useAskStore.getState().open({ mode: 'ui', text: query.trim(), screen: 'aide' }) : undefined
   const currentId = searching ? null : guideId
   const summary = (layout: 'rail' | 'list') =>
@@ -240,14 +213,9 @@ export function HelpPage() {
       sectionLabel={searching ? 'Recherche' : (guide?.title ?? 'Guides')}
       sectionTestId="help-breadcrumb-guide"
       column={
-        stacked ? (
-          <HelpReturnLink origin={origin} stacked />
-        ) : (
-          <HelpGuidesColumn origin={origin} guides={guides} currentId={currentId} linkState={linkState} />
-        )
+        <HelpGuidesColumn origin={origin} guides={guides} currentId={currentId} linkState={linkState} stacked={stacked} />
       }
       status={<span>AIDE</span>}
-      commands={commands}
       askScreen="aide"
       bare
       ownSearch

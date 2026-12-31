@@ -42,3 +42,7 @@ Ne jamais supprimer une entrée à la main, ni réécrire une entrée ouverte po
 - source_plan: `_bmad-output/initiative-dialoguegenerator/tickets/epic-accessibilite/tickets/story-utiliser-l-application-avec-un-lecteur-d-ecran-result.md`
   summary: "Trancher le contraste de l'en-tête en mode Focus, au contraste normal."
   evidence: "Constaté par l'audit de la 14.4 : l'en-tête atténué exprès (opacité 0,4) passe sous le seuil de contraste. Le contraste élevé retire l'atténuation, et c'est dans cet état que `e2e/scene-accessibility.spec.ts` audite le mode Focus."
+
+- source_spec: audit de polish du 2026-12-30
+  summary: "Signaler un fait de lore absent des fiches envoyées (nom, lieu, lien ou événement inventé par le modèle) dans une réplique générée."
+  evidence: "Proposé par l'audit de polish du 2026-12-30, écarté des six lots : c'est une fonction nouvelle, pas une finition. Elle demande un appel de plus par réplique, ou une comparaison de noms propres avec les fiches, et une façon de le montrer sans crier au loup."

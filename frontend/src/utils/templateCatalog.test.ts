@@ -77,7 +77,7 @@ describe('buildTemplateCatalog', () => {
     expect(item.badge).toBe('partagé')
   })
 
-  it('conserve le template d’origine pour les actions de la ligne', () => {
+  it('conserve le template d’origine pour son détail et ses actions', () => {
     const [item] = buildTemplateCatalog([template()])
 
     expect(item.template.id).toBe('uuid-1')
@@ -117,19 +117,25 @@ describe('filterCatalog', () => {
     expect(filterCatalog(items, { visibility: 'tous' })).toHaveLength(3)
   })
 
-  it('filtre par nom sans tenir compte de la casse', () => {
-    expect(filterCatalog(items, { name: 'CONFRONTATION' })).toHaveLength(3)
-    expect(filterCatalog(items, { name: 'introuvable' })).toEqual([])
+  it('cherche le nom et la description sans casse ni accents', () => {
+    expect(filterCatalog(items, { query: 'CONFRONTATION' })).toHaveLength(3)
+    expect(filterCatalog(items, { query: 'cônflit  TENDU' })).toHaveLength(3)
+    expect(filterCatalog(items, { query: 'introuvable' })).toEqual([])
   })
 
-  it('filtre par contexte GDD', () => {
-    expect(filterCatalog(items, { context: 'char-alpha' })).toHaveLength(3)
-    expect(filterCatalog(items, { context: 'char-inconnu' })).toEqual([])
+  it('cherche dans le contexte GDD', () => {
+    expect(filterCatalog(items, { query: 'char-alpha' })).toHaveLength(3)
+    expect(filterCatalog(items, { query: 'char-inconnu' })).toEqual([])
   })
 
-  it('filtre « Général » sur un template sans catégorie', () => {
+  it('demande tous les mots, chacun où il se trouve', () => {
+    expect(filterCatalog(items, { query: 'port loc-alpha' })).toHaveLength(3)
+    expect(filterCatalog(items, { query: 'port loc-beta' })).toEqual([])
+  })
+
+  it('trouve sous « Général » un template sans catégorie', () => {
     const [sansCategorie] = buildTemplateCatalog([template({ id: 'sans', category: '  ' })])
-    expect(cle(filterCatalog([sansCategorie, ...items], { category: 'général' }))).toEqual(['sans'])
+    expect(cle(filterCatalog([sansCategorie, ...items], { query: 'général' }))).toEqual(['sans'])
   })
 
   const configuration = template().configuration
@@ -175,15 +181,15 @@ describe('filterCatalog', () => {
       { contextSelections: { ...contextSelections, scene_location: { sous_lieu: 'Atelier de Voknir' } } },
       'Atelier de',
     ],
-  ])('le filtre contexte lit %s', (_libelle, extra, context) => {
+  ])('la recherche lit %s', (_libelle, extra, context) => {
     const avec = buildTemplateCatalog([
       template({ id: 'avec', configuration: { ...configuration, ...extra } }),
     ])
-    expect(cle(filterCatalog([...avec, ...items], { context }))).toEqual(['avec'])
+    expect(cle(filterCatalog([...avec, ...items], { query: context }))).toEqual(['avec'])
   })
 
-  it('combine statut et nom', () => {
-    expect(cle(filterCatalog(items, { visibility: 'private', name: 'confrontation' }))).toEqual([
+  it('combine statut et recherche', () => {
+    expect(cle(filterCatalog(items, { visibility: 'private', query: 'confrontation' }))).toEqual([
       'mien-brouillon',
     ])
   })

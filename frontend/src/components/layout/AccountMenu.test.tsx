@@ -24,7 +24,7 @@ function setup() {
   render(
     <MemoryRouter>
       <button type="button">Ailleurs</button>
-      <AccountMenu variant="scene" />
+      <AccountMenu />
     </MemoryRouter>,
   )
   return userEvent.setup()
@@ -95,6 +95,25 @@ describe('AccountMenu', () => {
     fireEvent.click(trigger())
     expect(heard().map(([type]) => type)).toEqual(['pointerdown'])
     add.mockRestore()
+  })
+
+  it('Administration : pour l’administrateur seulement', async () => {
+    useAuthStore.setState({ user: { id: '1', username: 'marc', role: 'writer', is_active: true } as never })
+    const user = setup()
+    await user.click(trigger())
+    expect(screen.getAllByRole('menuitem').map((item) => item.textContent)).toEqual([
+      'Changer mon mot de passe',
+      'Déconnexion',
+    ])
+  })
+
+  it('invité : « Connexion », sauf sur l’écran de connexion', () => {
+    useAuthStore.setState({ user: { id: 'g', username: 'guest', role: 'guest', is_active: true } as never })
+    const { unmount } = render(<MemoryRouter initialEntries={['/scene']}><AccountMenu /></MemoryRouter>)
+    expect(screen.getByRole('button', { name: 'Connexion' })).toBeInTheDocument()
+    unmount()
+    render(<MemoryRouter initialEntries={['/login']}><AccountMenu /></MemoryRouter>)
+    expect(screen.queryByRole('button')).toBeNull()
   })
 
   it('aucun bouton n’enverrait un formulaire', async () => {

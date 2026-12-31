@@ -8,6 +8,7 @@ import * as costsApi from '../../api/costs'
 import * as usersApi from '../../api/users'
 import type { UserResponse } from '../../types/api'
 import { networkFailure } from '../../testFixtures/apiErrors'
+import { mockViewportWidth } from '../../test/mockViewportWidth'
 
 const navigateMock = vi.fn()
 vi.mock('react-router-dom', async () => {
@@ -132,6 +133,46 @@ describe('UserManagementPanel', () => {
     expect(screen.queryByLabelText(/Quota mensuel/)).toBeNull()
   })
 
+  it('la place du quota est tenue pendant sa lecture, et rendue si elle échoue', async () => {
+    let answer: (rows: Awaited<ReturnType<typeof costsApi.listAccountBudgets>>) => void = () => {}
+    vi.mocked(costsApi.listAccountBudgets).mockReturnValue(new Promise((resolve) => (answer = resolve)))
+    vi.mocked(usersApi.listUsers).mockResolvedValue([writer, { ...writer, id: 'off', username: 'parti', is_active: false }])
+    const { unmount } = render(<UserManagementPanel />)
+    await screen.findByText('writer')
+    const slot = screen.getByTestId('account-quota')
+    const reserved = slot.style.minHeight
+    expect(parseInt(reserved, 10)).toBeGreaterThan(60)
+    expect(slot).toBeEmptyDOMElement()
+
+    answer([{ username: 'writer', ...budget }])
+    expect(await screen.findByLabelText('Quota mensuel de writer (USD)')).toBeInTheDocument()
+    expect(screen.getByTestId('account-quota').style.minHeight).toBe(reserved)
+    unmount()
+
+    vi.mocked(costsApi.listAccountBudgets).mockRejectedValue(networkFailure())
+    render(<UserManagementPanel />)
+    await screen.findByText(/Quotas des comptes illisibles/)
+    expect(screen.queryByTestId('account-quota')).toBeNull()
+  })
+
+  it.each([
+    [375, 2, '1 / -1'],
+    [1024, 4, '1 / -1'],
+    [1440, 5, ''],
+  ])('à %i px : %i colonnes fixes, aucune vide', async (width, columns, quotaColumn) => {
+    const viewport = mockViewportWidth(width)
+    try {
+      render(<UserManagementPanel />)
+      const quota = await screen.findByTestId('account-quota')
+      const grid = quota.closest('article')!.style.gridTemplateColumns
+      expect(grid).not.toContain('auto-fill')
+      expect(grid.match(/minmax\([^)]*\)|\d+px/g)).toHaveLength(columns)
+      expect(quota.style.gridColumn).toBe(quotaColumn)
+    } finally {
+      viewport.restore()
+    }
+  })
+
   it('confirme promotion admin et désactivation avant mutation', async () => {
     const interaction = userEvent.setup()
     const confirmSpy = vi.spyOn(window, 'confirm').mockReturnValue(true)
@@ -254,7 +295,7 @@ describe('UserManagementPanel', () => {
     await interaction.type(screen.getByLabelText('Mot de passe initial'), 'strong-pass-123')
     await interaction.click(screen.getByRole('button', { name: 'Créer le compte' }))
 
-    const list = screen.getByLabelText('Comptes utilisateurs')
+    const list = screen.getByRole('region', { name: 'COMPTES' })
     const names = [...list.querySelectorAll('strong')]
     expect(names.map((node) => node.textContent)).toEqual(['Alpha', 'Zulu'])
   })

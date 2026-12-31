@@ -48,7 +48,7 @@ Ce skill couvre :
 
 1. **Identifier l’axe** : viewport (`useViewportMode` &lt;768 / &lt;1024) **ou** conteneur (`useNarrowInlineSize` + seuils `responsiveChrome.ts`).
 2. **Tokens** : importer depuis `frontend/src/theme/responsiveChrome.ts` — pas de magic numbers.
-3. **Patterns existants** : `SceneShell` (`useSceneBinderLayout`, `useScenePhone`, tiroirs), `GraphEditorHeader` (tri-state), `NarrowOverlayDrawer`.
+3. **Patterns existants** : `SceneShell` (`useSceneBinderLayout`, `useScenePhone`, tiroirs), `GraphEditorHeader` (tri-state), `DrawerFrame` (tiroirs).
 4. **Montage tardif** : callback ref du hook (17.8) — jamais `useEffect([ref.current])`.
 5. **Tactile** : `TOUCH_TARGET_MIN_PX` (44) + `fr119-touch.chrome.test.tsx` pour nouveau chrome.
 6. **Tests** : narrow **et** confort si `isNarrow` change le rendu ; seuils = constantes importées.
@@ -82,7 +82,7 @@ Hooks DOM : voir `frontend_testing.md` (callback ref 17.8, `style.width` en RTL)
 
 - `frontend/src/theme/responsiveChrome.ts` — seuils + tokens chrome
 - `frontend/src/hooks/useNarrowInlineSize.ts`, `useViewportMode.ts`
-- `frontend/src/components/scene/shell/` (`SceneShell.tsx`), `frontend/src/hooks/useSceneBinderLayout.ts`, `frontend/src/components/layout/NarrowOverlayDrawer.tsx`
+- `frontend/src/components/scene/shell/` (`SceneShell.tsx`), `frontend/src/hooks/useSceneBinderLayout.ts`, `frontend/src/components/scene/shell/DrawerFrame.tsx`
 - `frontend/src/components/graph/GraphEditorHeader.tsx`, `graphViewportInteraction.ts`
 - Spec produit : `_bmad-output/initiative-dialoguegenerator/ux-design-specification/responsive-design-accessibility.md`
 - Epic : `_bmad-output/initiative-dialoguegenerator/archive-v6/epics/epic-17.md`

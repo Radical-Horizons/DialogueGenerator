@@ -46,8 +46,8 @@ test.describe('Profils d’auteur (story 20.27 lot B)', () => {
     try {
       await page.setViewportSize({ width: 1440, height: 900 })
       await page.goto(`/scene?scene=${encodeURIComponent(id)}&vue=graphe`)
-      await expect(page.getByTestId('scene-binder-profiles')).toBeVisible({ timeout: E2E_MS.graphLoad })
-      await page.getByTestId('scene-binder-profiles').click()
+      await expect(page.getByTestId('app-nav-profils')).toBeVisible({ timeout: E2E_MS.graphLoad })
+      await page.getByTestId('app-nav-profils').click()
       await expect(page).toHaveURL(/\/profils\?section=voix$/)
       await expect(page.getByTestId('profiles-breadcrumb-section')).toHaveText("Voix d'écriture")
       await expect(page.getByTestId('voices-group-mine')).toBeVisible({ timeout: E2E_MS.ui })
@@ -69,6 +69,21 @@ test.describe('Profils d’auteur (story 20.27 lot B)', () => {
       await expect
         .poll(() => readVoice(request, createdId), { timeout: E2E_MS.ui })
         .toMatchObject({ name: voiceName, content: 'Phrases courtes. Aucun adverbe.', visibility: 'shared' })
+
+      // Tablette pivotée en pleine frappe : l'éditeur passe sous sa ligne puis revient, texte et focus gardés.
+      const content = page.getByTestId('voice-editor-content')
+      await content.press('End')
+      await content.pressSequentially(' Un')
+      for (const [width, ending] of [[820, ' silence'], [1180, ' ici.']] as const) {
+        await page.setViewportSize({ width, height: 900 })
+        await expect(page.getByTestId('voices-section')).toHaveCSS('flex-direction', width < 1024 ? 'column' : 'row')
+        await expect(content).toBeFocused()
+        await page.keyboard.type(ending)
+      }
+      await expect(content).toHaveValue('Phrases courtes. Aucun adverbe. Un silence ici.')
+      await expect
+        .poll(async () => (await readVoice(request, createdId))?.content, { timeout: E2E_MS.ui })
+        .toBe('Phrases courtes. Aucun adverbe. Un silence ici.')
 
       await page.getByTestId('voice-editor-visibility-private').click()
       await expect
@@ -110,7 +125,8 @@ test.describe('Profils d’auteur (story 20.27 lot B)', () => {
       await expect(page.getByTestId('profiles-breadcrumb-section')).toHaveText('Templates')
       const row = page.locator(`[data-testid="template-item"][data-template-name="${original}"]`)
       await expect(row).toBeVisible({ timeout: E2E_MS.ui })
-      await row.getByTestId('template-item-edit-btn').click()
+      await row.click()
+      await page.getByTestId('template-detail').getByTestId('template-item-edit-btn').click()
       await expect(page.getByTestId('template-editor-modal')).toBeVisible({ timeout: E2E_MS.short })
 
       await page.getByTestId('template-edit-name').fill(renamed)

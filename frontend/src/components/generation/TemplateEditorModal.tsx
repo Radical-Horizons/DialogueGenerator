@@ -9,19 +9,17 @@
  * Le brouillon et ses envois sont dans `useTemplateEditor`.
  */
 import type { CSSProperties } from 'react'
-import { TOUCH_TARGET_MIN_PX } from '../../constants'
-import { theme } from '../../theme'
-import { layer } from '../../theme/layers'
-import { redesignAccent, redesignBackdrop, redesignFont, redesignRadius, redesignState, redesignText } from '../../theme/redesignTokens'
+import { redesignAccent, redesignFont, redesignState, redesignText } from '../../theme/redesignTokens'
 import type { Template } from '../../types/template'
 import { useSaveStateAnnouncement } from '../../hooks/useSaveStateAnnouncement'
 import { settingsSaveLabel } from '../../utils/settingsModel'
 import { ModalFocusTrap } from '../shared/ModalFocusTrap'
 import { TemplateContextPreview } from './TemplateContextPreview'
-import { useTemplateEditorChrome } from './templateEditorChrome'
 import { TemplateHistoryBlock } from './TemplateHistoryBlock'
 import { TemplateRulesBlock } from './TemplateRulesBlock'
 import { TemplateTextFields } from './TemplateTextFields'
+import { TemplateWindow } from './TemplateWindow'
+import { useTemplateWindowStyles } from './templateWindowStyles'
 import { useTemplateEditor } from './useTemplateEditor'
 
 export interface TemplateEditorModalProps {
@@ -33,6 +31,7 @@ export interface TemplateEditorModalProps {
 }
 
 const saveStateStyle: CSSProperties = {
+  flex: 1,
   display: 'flex',
   alignItems: 'center',
   gap: 7,
@@ -43,7 +42,7 @@ const saveStateStyle: CSSProperties = {
 }
 
 export function TemplateEditorModal({ isOpen, template, onClose, onSaved }: TemplateEditorModalProps) {
-  const { isNarrow, chrome, type } = useTemplateEditorChrome()
+  const { buttonStyle } = useTemplateWindowStyles()
   const editor = useTemplateEditor({ isOpen, template, onClose, onSaved })
   const { draft, saveState, close } = editor
   useSaveStateAnnouncement(saveState)
@@ -54,60 +53,13 @@ export function TemplateEditorModal({ isOpen, template, onClose, onSaved }: Temp
 
   return (
     <ModalFocusTrap onClose={close}>
-      <div
-        data-testid="template-editor-modal"
-        role="dialog"
-        aria-modal="true"
-        aria-label="Éditer le template"
-        style={{
-          position: 'fixed',
-          inset: 0,
-          backgroundColor: redesignBackdrop.a70,
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          zIndex: layer.modal,
-          padding: isNarrow ? '0.6rem' : '1rem',
-        }}
-        onClick={close}
-      >
-        <div
-          onClick={(event) => event.stopPropagation()}
-          style={{
-            backgroundColor: theme.background.panel,
-            padding: chrome.cardPadding,
-            borderRadius: `${redesignRadius.node}px`,
-            width: isNarrow ? '100%' : 'min(32rem, 92vw)',
-            maxWidth: '500px',
-            maxHeight: '90vh',
-            overflowY: 'auto',
-            border: `1px solid ${theme.border.primary}`,
-          }}
-        >
-          <h3
-            style={{
-              marginTop: 0,
-              color: theme.text.primary,
-              fontSize: `${type.titleFontRem}rem`,
-            }}
-          >
-            Éditer le template
-          </h3>
-
-          <TemplateTextFields draft={draft} editor={editor} />
-          <TemplateContextPreview configuration={draft.configuration} />
-          <TemplateRulesBlock rules={draft.configuration.contextDroppingRules} editor={editor} />
-          <TemplateHistoryBlock editor={editor} />
-
-          <div
-            style={{
-              display: 'flex',
-              flexWrap: 'wrap',
-              alignItems: 'center',
-              gap: `${chrome.controlGapRem}rem`,
-              justifyContent: 'space-between',
-            }}
-          >
+      <TemplateWindow
+        testId="template-editor-modal"
+        title="Éditer le template"
+        maxWidth={560}
+        onClose={close}
+        footer={
+          <>
             <span data-testid="template-editor-save-state" style={saveStateStyle}>
               <span
                 aria-hidden="true"
@@ -125,27 +77,17 @@ export function TemplateEditorModal({ isOpen, template, onClose, onSaved }: Temp
               />
               {settingsSaveLabel(saveState)}
             </span>
-            <button
-              type="button"
-              data-testid="template-editor-close-btn"
-              onClick={close}
-              style={{
-                minHeight: isNarrow ? TOUCH_TARGET_MIN_PX : undefined,
-                padding: chrome.buttonPadding,
-                backgroundColor: 'transparent',
-                border: `1px solid ${theme.border.primary}`,
-                borderRadius: `${redesignRadius.control}px`,
-                color: theme.text.primary,
-                cursor: 'pointer',
-                fontSize: `${chrome.buttonFontRem}rem`,
-                flex: isNarrow ? '1 1 auto' : undefined,
-              }}
-            >
+            <button type="button" data-testid="template-editor-close-btn" onClick={close} style={buttonStyle}>
               Fermer
             </button>
-          </div>
-        </div>
-      </div>
+          </>
+        }
+      >
+        <TemplateTextFields draft={draft} editor={editor} />
+        <TemplateContextPreview configuration={draft.configuration} />
+        <TemplateRulesBlock rules={draft.configuration.contextDroppingRules} editor={editor} />
+        <TemplateHistoryBlock editor={editor} />
+      </TemplateWindow>
     </ModalFocusTrap>
   )
 }

@@ -21,6 +21,7 @@ import {
 import { useEscapeLayer } from '../../hooks/useEscapeLayer'
 import { lastInteractionWasKeyboard } from '../../utils/inputModality'
 import { FloatingNote } from './FloatingNote'
+import { StyledSelect } from './StyledSelect'
 
 interface ControlProps extends AriaAttributes {
   role?: string
@@ -69,7 +70,7 @@ export function InactiveAction({
   })
 
   const described = [children.props['aria-describedby'], descriptionId].filter(Boolean).join(' ')
-  const isSelect = children.type === 'select'
+  const isSelect = children.type === 'select' || children.type === StyledSelect
   const control = cloneElement(children as ReactElement<Record<string, unknown>>, {
     disabled: undefined,
     title: undefined,

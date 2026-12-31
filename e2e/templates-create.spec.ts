@@ -10,6 +10,7 @@ import {
   deleteOrphanE2eTemplateFiles,
   deleteScene,
   deleteTemplateFilesByName,
+  openTemplateDetail,
   openTemplateScene,
   openTemplatesSection,
   seedTemplateScene,
@@ -35,7 +36,7 @@ test.describe('Templates — création [6.1.1]', () => {
     await deleteScene(request, sceneId)
   })
 
-  test('ouvre le modal, remplit 4 champs, sauvegarde, voit l’item groupé', async ({ page }) => {
+  test('ouvre le modal, remplit 3 champs, sauvegarde, voit l’item groupé', async ({ page }) => {
     await openTemplateScene(page, sceneId)
     await chooseSceneSheetEntry(page, 'Enregistrer comme template')
     await expect(page.getByRole('heading', { name: /enregistrer comme template/i })).toBeVisible({
@@ -47,7 +48,6 @@ test.describe('Templates — création [6.1.1]', () => {
     await page.getByTestId('template-form-name').fill(uniqueName)
     await page.getByTestId('template-form-description').fill('Description E2E')
     await page.getByTestId('template-form-category').fill('Confrontation')
-    await page.getByTestId('template-form-icon').fill('⚔️')
 
     await expect(page.getByTestId('template-form-preview')).toBeVisible()
     await expect(page.getByTestId('template-form-preview')).toContainText(/lecture seule/i)
@@ -61,9 +61,9 @@ test.describe('Templates — création [6.1.1]', () => {
     await openTemplatesSection(page)
     const createdItem = templateRow(page, uniqueName)
     await expect(createdItem).toBeVisible({ timeout: E2E_MS.graphField })
-    await expect(createdItem.getByText('Description E2E')).toBeVisible()
     const group = page.locator('[data-testid="template-category-group"][data-category="Confrontation"]')
     await expect(group).toBeVisible()
     await expect(group.getByText(uniqueName)).toBeVisible()
+    await expect((await openTemplateDetail(page, uniqueName)).getByText('Description E2E')).toBeVisible()
   })
 })

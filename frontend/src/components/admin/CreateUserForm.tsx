@@ -1,20 +1,19 @@
 import { useState, type FormEvent, type InputHTMLAttributes } from 'react'
-import { theme } from '../../theme'
+import { redesignFont, redesignState, redesignText } from '../../theme/redesignTokens'
 import { PasswordInput } from '../shared/PasswordInput'
-import { accountField } from './userAccountStyles'
+import { adminField, adminFieldLabel, adminPrimaryButton } from './adminStyles'
 import type { AccountField, AccountFieldErrors } from './useUserAccounts'
 
 const PASSWORD_MAX_BYTES = 72
 const EMPTY_ACCOUNT: Record<AccountField, string> = { username: '', email: '', password: '' }
 
-const inputStyle: React.CSSProperties = { ...accountField, width: '100%', display: 'block' }
+const inputStyle: React.CSSProperties = { ...adminField, width: '100%' }
 /** Hauteur tenue même vide : une erreur qui apparaît ne décale pas le formulaire. */
 const helperStyle: React.CSSProperties = {
   display: 'block',
-  minHeight: '1.25em',
-  marginTop: '0.25rem',
-  lineHeight: 1.25,
-  fontSize: '0.8rem',
+  minHeight: 15,
+  lineHeight: '15px',
+  fontSize: '12px',
 }
 
 /** Création d'un compte writer ; le formulaire se vide une fois le compte créé. */
@@ -63,18 +62,14 @@ export function CreateUserForm({
       style={{
         display: 'grid',
         gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))',
-        gap: '0.75rem',
+        gap: 14,
         alignItems: 'end',
-        padding: '1rem',
-        marginBottom: '1.5rem',
-        background: theme.background.panel,
-        border: `1px solid ${theme.border.primary}`,
-        borderRadius: 8,
+        paddingBottom: 14,
       }}
     >
       <TextField label="Nom d’utilisateur" errorId="username-error" error={errors.username} minLength={3} {...field('username')} />
       <TextField label="Email" errorId="email-error" error={errors.email} type="email" {...field('email')} />
-      <label>
+      <label style={adminFieldLabel}>
         Mot de passe initial
         <PasswordInput
           {...field('password')}
@@ -88,34 +83,23 @@ export function CreateUserForm({
           id="password-byte-feedback"
           style={{
             ...helperStyle,
-            color: passwordTooLong || errors.password ? theme.state.error.color : theme.text.secondary,
+            // Un compte d'octets, ou une phrase d'erreur.
+            ...(errors.password ? {} : { fontFamily: redesignFont.mono, fontSize: '11px' }),
+            color: passwordTooLong || errors.password ? redesignState.error : redesignText.secondary,
           }}
         >
           {errors.password ?? `${passwordBytes}/${PASSWORD_MAX_BYTES} octets UTF-8`}
         </small>
       </label>
-      <div style={{ display: 'flex', flexDirection: 'column' }}>
-        <span aria-hidden="true" style={{ visibility: 'hidden', userSelect: 'none' }}>
-          Créer
-        </span>
-        <button
-          type="submit"
-          disabled={waiting}
-          className="dg-btn-primary"
-          style={{
-            width: '100%',
-            minHeight: 44,
-            padding: '0.55rem 0.7rem',
-            borderRadius: 4,
-            cursor: waiting ? 'wait' : undefined,
-          }}
-        >
-          {isCreating ? 'Création…' : 'Créer le compte'}
-        </button>
-        <small style={{ ...helperStyle, color: theme.text.secondary }} aria-hidden="true">
-          {'\u00a0'}
-        </small>
-      </div>
+      <button
+        type="submit"
+        disabled={waiting}
+        className="dg-btn-primary"
+        // À hauteur des champs : sous eux, l'écart de 5 px et la ligne d'aide de 15 px.
+        style={{ ...adminPrimaryButton, marginBottom: 20, cursor: waiting ? 'wait' : undefined }}
+      >
+        {isCreating ? 'Création…' : 'Créer le compte'}
+      </button>
     </form>
   )
 }
@@ -127,7 +111,7 @@ function TextField({
   ...input
 }: { label: string; errorId: string; error: string | undefined } & InputHTMLAttributes<HTMLInputElement>) {
   return (
-    <label>
+    <label style={adminFieldLabel}>
       {label}
       <input
         {...input}
@@ -137,7 +121,7 @@ function TextField({
       />
       <small
         id={error ? errorId : undefined}
-        style={{ ...helperStyle, color: error ? theme.state.error.color : theme.text.secondary }}
+        style={{ ...helperStyle, color: error ? redesignState.error : redesignText.secondary }}
       >
         {error ?? '\u00a0'}
       </small>

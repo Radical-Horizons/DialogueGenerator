@@ -213,7 +213,9 @@ test.describe('Contraste', () => {
           await check('reglages')
 
           await page.goto('/profils?section=templates')
-          await expect(page.getByRole('combobox').or(page.getByRole('searchbox')).first()).toBeVisible({ timeout: E2E_MS.ui })
+          // Un template choisi : la mesure couvre aussi le détail, son statut et le bouton plein.
+          await page.getByTestId('template-item').first().click({ timeout: E2E_MS.ui })
+          await expect(page.getByTestId('template-detail')).toBeVisible()
           await check('templates')
 
           await page.goto('/aide#ajouter-les-reponses')

@@ -5,7 +5,7 @@ import { memo, useCallback, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { theme } from '../../theme'
 import { layer } from '../../theme/layers'
-import { redesignBackdrop, redesignRadius, redesignState } from '../../theme/redesignTokens'
+import { redesignBackdrop, redesignFont, redesignRadius, redesignState } from '../../theme/redesignTokens'
 import { useNarrowInlineSize } from '../../hooks/useNarrowInlineSize'
 import { modalTypography } from '../../theme/responsiveChrome'
 import { formatBytes } from '../../utils/formatBytes'
@@ -227,7 +227,7 @@ export const ExportPreviewModal = memo(function ExportPreviewModal({
 
           {mode === 'single' && singlePreview && !isLoading && (
             <div data-testid="export-preview-single-meta">
-              <p style={{ fontSize: `${typo.bodyFontRem}rem`, color: theme.text.secondary }}>
+              <p style={{ fontFamily: redesignFont.mono, fontSize: `${typo.smallFontRem}rem`, color: theme.text.secondary }}>
                 <span data-testid="export-preview-node-count">{singlePreview.node_count}</span> réplique
                 {singlePreview.node_count !== 1 ? 's' : ''} ·{' '}
                 <span data-testid="export-preview-size">{formatBytes(singlePreview.size_bytes)}</span> ·{' '}
@@ -261,7 +261,7 @@ export const ExportPreviewModal = memo(function ExportPreviewModal({
 
           {mode === 'batch' && batchPreview && !isLoading && (
             <div data-testid="export-preview-batch-summary">
-              <p style={{ fontSize: `${typo.bodyFontRem}rem`, color: theme.text.secondary }}>
+              <p style={{ fontFamily: redesignFont.mono, fontSize: `${typo.smallFontRem}rem`, color: theme.text.secondary }}>
                 <span data-testid="export-preview-batch-count">{batchPreview.dialogue_count}</span>{' '}
                 scène{batchPreview.dialogue_count !== 1 ? 's' : ''} · Total{' '}
                 <span data-testid="export-preview-batch-total-size">
@@ -294,8 +294,10 @@ export const ExportPreviewModal = memo(function ExportPreviewModal({
                         }}
                         onClick={() => toggleBatchItem(item.document_id)}
                       >
-                        {expanded ? '▼' : '▶'} {item.filename} — {formatBytes(item.size_bytes)} —{' '}
-                        {item.node_count} réplique{item.node_count !== 1 ? 's' : ''}
+                        {expanded ? '▼' : '▶'} {item.filename}{' '}
+                        <span style={{ fontFamily: redesignFont.mono, fontSize: '0.92em', color: theme.text.secondary }}>
+                          — {formatBytes(item.size_bytes)} — {item.node_count} réplique{item.node_count !== 1 ? 's' : ''}
+                        </span>
                       </button>
                       <SchemaRefusal
                         validation={item.validation}

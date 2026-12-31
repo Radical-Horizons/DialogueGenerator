@@ -1,32 +1,42 @@
 /**
- * Catalogue des templates de Profils d'auteur (story 20.27 lot B) : filtres, statut, édition,
- * suppression, Suggestions pour la scène ouverte et Essai A/B. Rien ne s'applique d'ici : un
- * template s'applique depuis la fiche de scène, et s'y crée.
+ * Catalogue des templates de Profils d'auteur, sur le modèle des voix d'écriture : liste dense
+ * groupée par catégorie, détail et actions du template choisi, Suggestions pour la scène ouverte
+ * et Essai A/B. Rien ne s'applique d'ici : un template s'applique depuis la fiche de scène, et
+ * s'y crée.
  */
 import { useEffect, useState, type CSSProperties } from 'react';
-import { useTemplateStore } from '../../store/templateStore';
-import { migrateLocalBriefsToTemplates } from '../../utils/migrateLocalBriefsToTemplates';
-import type { Template, TemplateSuggestionRequest } from '../../types/template';
-import { theme } from '../../theme';
-import { ConfirmDialog } from '../shared';
-import { RetryNotice } from '../shared/RetryNotice';
-import { TemplateEditorModal } from './TemplateEditorModal';
-import { TemplateSuggestionsModal } from './TemplateSuggestionsModal';
-import { TemplateABTestingModal } from './TemplateABTestingModal';
-import { NarrowOverlayDrawer } from '../layout/NarrowOverlayDrawer';
-import { TemplateCatalogRow } from './TemplateCatalogRow';
-import { CatalogueFilterFields } from './catalog/CatalogueFilterFields';
-import { CatalogueNoMatch } from './catalog/CatalogueNoMatch';
-import { useCatalogChrome } from './catalog/catalogChrome';
-import { useCatalogueFilters } from './catalog/useCatalogueFilters';
-import { useTemplateRowActions } from './catalog/useTemplateRowActions';
+import { TOUCH_TARGET_MIN_PX } from '../../constants';
+import { useHeldFailure } from '../../hooks/useHeldFailure';
 import { useGraphStore } from '../../store/graphStore';
 import { effectiveSceneSheet } from '../../store/slices/sceneSlice';
+import { useTemplateStore } from '../../store/templateStore';
+import { redesignText } from '../../theme/redesignTokens';
+import type { Template, TemplateSuggestionRequest } from '../../types/template';
+import { migrateLocalBriefsToTemplates } from '../../utils/migrateLocalBriefsToTemplates';
+import { buildTemplateCatalog } from '../../utils/templateCatalog';
 import { sceneSuggestionRequest } from '../../utils/templateSuggestionRequest';
-import { useHeldFailure } from '../../hooks/useHeldFailure';
+import { settingsHairline, settingsMonoLabel, settingsOutlineButton } from '../settings/settingsStyles';
+import { ConfirmDialog } from '../shared';
+import { RetryNotice } from '../shared/RetryNotice';
+import { CatalogueFilterBar } from './catalog/CatalogueFilterBar';
+import { CatalogueNoMatch } from './catalog/CatalogueNoMatch';
+import { TemplateDetail } from './catalog/TemplateDetail';
+import { useCatalogueFilters } from './catalog/useCatalogueFilters';
+import { useTemplateRowActions } from './catalog/useTemplateRowActions';
+import { TemplateABTestingModal } from './TemplateABTestingModal';
+import { TemplateCatalogRow } from './TemplateCatalogRow';
+import { TemplateEditorModal } from './TemplateEditorModal';
+import { TemplateSuggestionsModal } from './TemplateSuggestionsModal';
 
-export function TemplateCatalog() {
-  const { isNarrow, chrome, gap, buttonStyle, labelStyle } = useCatalogChrome();
+const noteStyle: CSSProperties = {
+  margin: 0,
+  padding: '14px',
+  fontSize: '13px',
+  lineHeight: 1.5,
+  color: redesignText.secondary,
+};
+
+export function TemplateCatalog({ stacked }: { stacked: boolean }) {
   const {
     templates,
     prebuiltTemplates,
@@ -39,10 +49,13 @@ export function TemplateCatalog() {
   } = useTemplateStore();
   const templateFailure = useHeldFailure(error, isLoading);
   const prebuiltFailure = useHeldFailure(prebuiltError, prebuiltLoading);
-  const { filters, changeFilter, clearTextFilters, groups, categoryOptions } = useCatalogueFilters(templates);
-  const { toggleVisibility, toDelete, askDelete, cancelDelete, confirmDelete } = useTemplateRowActions();
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const { filters, changeFilter, clearQuery, clearFilters, groups, counts } = useCatalogueFilters(
+    templates,
+    stacked ? selectedId : null,
+  );
+  const { changeVisibility, toDelete, askDelete, cancelDelete, confirmDelete } = useTemplateRowActions();
   const [editing, setEditing] = useState<Template | null>(null);
-  const [filtersOpen, setFiltersOpen] = useState(false);
   /** Scénario cherché, lu à l'ouverture des Suggestions ; `null` : fenêtre fermée. */
   const [suggestionRequest, setSuggestionRequest] = useState<TemplateSuggestionRequest | null>(null);
   const [isAbTestOpen, setIsAbTestOpen] = useState(false);
@@ -59,139 +72,160 @@ export function TemplateCatalog() {
       });
   }, [loadTemplates, loadPrebuiltTemplates]);
 
-  const toolStyle: CSSProperties = {
-    ...buttonStyle,
-    whiteSpace: 'nowrap',
-    flex: isNarrow ? '1 1 auto' : undefined,
+  // Une autre puce relit la liste : le template ouvert sous sa ligne se referme.
+  const handleFilter: typeof changeFilter = (change) => {
+    if (stacked && change.visibility) setSelectedId(null);
+    changeFilter(change);
   };
-  const filterFields = (
-    <CatalogueFilterFields filters={filters} onChange={changeFilter} categoryOptions={categoryOptions} />
+
+  const buttonStyle: CSSProperties = {
+    ...settingsOutlineButton,
+    minHeight: stacked ? TOUCH_TARGET_MIN_PX : settingsOutlineButton.minHeight,
+    whiteSpace: 'nowrap',
+  };
+
+  // Lu dans la liste entière : passé en privé sous la puce PARTAGÉS, un template garde son détail ouvert.
+  const selectedTemplate = templates.find((template) => template.id === selectedId);
+  const detail = selectedTemplate && (
+    <TemplateDetail
+      item={buildTemplateCatalog([selectedTemplate])[0]}
+      stacked={stacked}
+      onChangeVisibility={(template, next) => void changeVisibility(template, next)}
+      onEdit={setEditing}
+      onDelete={askDelete}
+    />
   );
 
   return (
-    <div style={{ marginBottom: '1rem' }}>
+    <>
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 9, alignItems: 'center', marginBottom: 14 }}>
+        <CatalogueFilterBar filters={filters} counts={counts} onChange={handleFilter} touch={stacked} />
+        <div style={{ display: 'flex', gap: 9, marginLeft: stacked ? 0 : 'auto' }}>
+          <button
+            type="button"
+            data-testid="suggestions-open-btn"
+            onClick={() =>
+              setSuggestionRequest(sceneSuggestionRequest(effectiveSceneSheet(useGraphStore.getState())))
+            }
+            style={buttonStyle}
+          >
+            Suggestions
+          </button>
+          <button
+            type="button"
+            data-testid="ab-test-open-btn"
+            onClick={() => setIsAbTestOpen(true)}
+            style={buttonStyle}
+          >
+            Essai A/B
+          </button>
+        </div>
+      </div>
+
       {templateFailure && (
         <RetryNotice
           testId="mes-templates-error"
           message={templateFailure}
           onRetry={() => void loadTemplates()}
           busy={isLoading}
-          style={{ marginBottom: '0.5rem' }}
+          style={{ marginBottom: 14 }}
+        />
+      )}
+      {prebuiltFailure && (
+        <RetryNotice
+          testId="prebuilt-templates-error"
+          message={prebuiltFailure}
+          onRetry={() => void loadPrebuiltTemplates()}
+          busy={prebuiltLoading}
+          style={{ marginBottom: 14 }}
         />
       )}
 
-      <div style={{ display: 'flex', flexWrap: isNarrow ? 'wrap' : 'nowrap', gap, alignItems: 'center' }}>
-        <button
-          type="button"
-          data-testid="suggestions-open-btn"
-          onClick={() =>
-            setSuggestionRequest(sceneSuggestionRequest(effectiveSceneSheet(useGraphStore.getState())))
-          }
-          style={toolStyle}
+      <div data-testid="template-catalog" style={{ display: 'flex', alignItems: 'stretch', borderTop: settingsHairline }}>
+        <nav
+          aria-label="Templates"
+          style={{
+            flex: stacked ? '1 1 auto' : '0 0 min(52%, 400px)',
+            minWidth: 0,
+            paddingBottom: 20,
+            borderRight: stacked ? 'none' : settingsHairline,
+          }}
         >
-          Suggestions
-        </button>
-        <button
-          type="button"
-          data-testid="ab-test-open-btn"
-          onClick={() => setIsAbTestOpen(true)}
-          style={toolStyle}
-        >
-          Essai A/B
-        </button>
+          {/* Une erreur de chargement se dit une fois, en haut : ne pas la doubler d'un
+              « rien à afficher » qui laisserait croire que la liste est simplement vide. */}
+          {templates.length === 0 && !templateFailure && (
+            <p data-testid="template-catalog-empty" style={noteStyle}>
+              {isLoading ? 'Chargement des templates…' : "Les vôtres et ceux de l'équipe s'affichent ici."}
+            </p>
+          )}
+          {templates.length > 0 && groups.length === 0 && (
+            <CatalogueNoMatch filters={filters} buttonStyle={buttonStyle} onClear={clearFilters} />
+          )}
+          {groups.map(([category, items]) => (
+            <div key={category} data-testid="template-category-group" data-category={category}>
+              <span style={{ ...settingsMonoLabel, display: 'block', padding: '14px 14px 5px' }}>
+                {category.toUpperCase()} · {items.length}
+              </span>
+              <ul aria-label={category} style={{ listStyle: 'none', margin: 0, padding: 0 }}>
+                {items.map((item) => {
+                  const selected = item.id === selectedId;
+                  return (
+                    <TemplateCatalogRow
+                      key={item.key}
+                      item={item}
+                      selected={selected}
+                      stacked={stacked}
+                      onSelect={() => setSelectedId(stacked && selected ? null : item.id)}
+                    >
+                      {stacked && selected && <div style={{ padding: '14px 14px 20px' }}>{detail}</div>}
+                    </TemplateCatalogRow>
+                  );
+                })}
+              </ul>
+            </div>
+          ))}
+        </nav>
+        {!stacked && (
+          // Collé en haut : une ligne choisie en bas de liste montre son détail sans remonter.
+          <div
+            style={{
+              flex: 1,
+              minWidth: 0,
+              maxWidth: 754,
+              position: 'sticky',
+              top: 0,
+              alignSelf: 'flex-start',
+              maxHeight: 'calc(100vh - 110px)',
+              overflowY: 'auto',
+              boxSizing: 'border-box',
+              padding: '20px 5px 20px 34px',
+            }}
+          >
+            {detail ?? (
+              <p data-testid="template-empty-detail" style={{ ...noteStyle, padding: 0 }}>
+                Choisir un template pour le lire, l'éditer ou le supprimer.
+              </p>
+            )}
+          </div>
+        )}
       </div>
 
       <TemplateEditorModal
         key={editing?.id ?? 'closed'}
         isOpen={editing != null}
         template={editing}
-        onSaved={clearTextFilters}
+        onSaved={clearQuery}
         onClose={() => setEditing(null)}
       />
-
       {suggestionRequest && (
         <TemplateSuggestionsModal request={suggestionRequest} onClose={() => setSuggestionRequest(null)} />
       )}
-
       <TemplateABTestingModal
         isOpen={isAbTestOpen}
         onClose={() => setIsAbTestOpen(false)}
         templates={templates}
         prebuiltTemplates={prebuiltTemplates}
       />
-
-      <section data-testid="template-catalog" style={{ marginTop: gap }}>
-        {isNarrow ? (
-          <>
-            <button
-              type="button"
-              data-testid="template-filters-open-btn"
-              onClick={() => setFiltersOpen(true)}
-              style={{ ...buttonStyle, marginBottom: gap, width: '100%' }}
-            >
-              Filtrer
-            </button>
-            <NarrowOverlayDrawer
-              open={filtersOpen}
-              titleId="template-catalog-filters-title"
-              title="Filtrer les templates"
-              closeLabel="Fermer les filtres"
-              onClose={() => setFiltersOpen(false)}
-            >
-              {filterFields}
-            </NarrowOverlayDrawer>
-          </>
-        ) : (
-          filterFields
-        )}
-
-        {prebuiltFailure && (
-          <RetryNotice
-            testId="prebuilt-templates-error"
-            message={prebuiltFailure}
-            onRetry={() => void loadPrebuiltTemplates()}
-            busy={prebuiltLoading}
-          />
-        )}
-
-        {/* Le catalogue fourni arrive après les templates : on montre ce qu'on a déjà
-            plutôt que de remplacer la liste par un indicateur. */}
-        {prebuiltLoading && !prebuiltFailure && (
-          <div data-testid="template-catalog-loading" style={{ color: theme.text.secondary }}>
-            Chargement…
-          </div>
-        )}
-
-        {/* Une erreur de chargement se dit une fois, en haut : ne pas la doubler d'un
-            « rien à afficher » qui laisserait croire que la liste est simplement vide. */}
-        {templates.length === 0 && !templateFailure && !prebuiltFailure && (
-          <div data-testid="template-catalog-empty" style={{ color: theme.text.secondary }}>
-            Les vôtres et ceux de l'équipe s'affichent ici.
-          </div>
-        )}
-        {templates.length > 0 && groups.length === 0 && <CatalogueNoMatch filters={filters} />}
-        {groups.map(([category, items]) => (
-          <div
-            key={category}
-            data-testid="template-category-group"
-            data-category={category}
-            style={{ marginBottom: gap }}
-          >
-            <div style={{ ...labelStyle, marginBottom: '0.35rem', fontWeight: 600 }}>{category}</div>
-            {items.map((item) => (
-              <TemplateCatalogRow
-                key={item.key}
-                item={item}
-                chrome={chrome}
-                onToggleVisibility={(template) => void toggleVisibility(template)}
-                onEdit={setEditing}
-                onDelete={askDelete}
-              />
-            ))}
-          </div>
-        ))}
-      </section>
-
       <ConfirmDialog
         isOpen={toDelete != null}
         title="Supprimer ce template ?"
@@ -202,6 +236,6 @@ export function TemplateCatalog() {
         onConfirm={() => void confirmDelete()}
         onCancel={cancelDelete}
       />
-    </div>
+    </>
   );
 }

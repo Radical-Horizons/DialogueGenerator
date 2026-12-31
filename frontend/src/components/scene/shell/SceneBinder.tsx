@@ -1,11 +1,9 @@
 /**
  * Classeur 252 px d'une scène ouverte (boards `Main` et `Graphe`) : une ligne par
- * dialogue, la plus récente en haut ; liens « Usage et coûts » et « Réglages » (`/reglages`, 20.27).
- * « + » (lot C) crée une scène ; « Fiches du GDD » ouvre `/fiches` (20.25 lot B) ; « Profils d'auteur » ouvre `/profils` (20.27 lot B).
+ * dialogue, la plus récente en haut ; autres écrans en pied (`AppNavFooter`). « + » crée une scène.
  * Lot D : « Replier le classeur » en tête ; le même contenu sert le tiroir (< 1024 px), cibles 44 px.
  */
 import { BinderLotLine } from '../lot/BinderLotLine'
-import { Link } from 'react-router-dom'
 import type { CSSProperties } from 'react'
 import type { UnityDialogueMetadata } from '../../../types/api'
 import { getDialogueDisplayTitle } from '../../../utils/formatDialogueTitle'
@@ -15,10 +13,7 @@ import { useAmbianceLevel } from '../../../hooks/useSceneAmbiance'
 import { placeTint, tintAccent, type PlaceLike } from '../../../utils/sceneAmbiance'
 import { RetryNotice } from '../../shared/RetryNotice'
 import { SCENE_TOUCH_TARGET_PX, binderIconButtonStyle } from './binderStyles'
-import { HelpLink } from '../../help/HelpLink'
-import { FICHES_PATH } from '../../fiches/gddFichesModel'
-import { settingsHref } from '../../../utils/settingsModel'
-import { profilesHref } from '../../profiles/profilesModel'
+import { AppNavFooter } from '../../layout/AppNavFooter'
 import {
   redesignAccent,
   redesignFont,
@@ -35,8 +30,6 @@ export interface SceneBinderProps {
   retryingLoad?: boolean
   currentSceneId: string | null
   onOpenScene: (scene: UnityDialogueMetadata) => void
-  /** Faux pour l'invité : ces écrans demandent un compte. */
-  showAccountLinks?: boolean
   /** Absent pour l'invité : pas de « + ». */
   onCreateScene?: () => void
   creating?: boolean
@@ -55,23 +48,6 @@ const monoLabel: CSSProperties = {
   fontSize: '10px',
   letterSpacing: '0.12em',
   color: redesignText.label,
-}
-
-const footerLinkStyle: CSSProperties = {
-  display: 'flex',
-  justifyContent: 'space-between',
-  alignItems: 'center',
-  padding: '7px 20px',
-  fontSize: '13px',
-  color: redesignText.secondary,
-  textDecoration: 'none',
-  border: 'none',
-  background: 'transparent',
-  fontFamily: 'inherit',
-  textAlign: 'left',
-  cursor: 'pointer',
-  width: '100%',
-  boxSizing: 'border-box',
 }
 
 /**
@@ -106,7 +82,6 @@ export function SceneBinder({
   retryingLoad = false,
   currentSceneId,
   onOpenScene,
-  showAccountLinks = false,
   onCreateScene,
   creating = false,
   createError = null,
@@ -282,41 +257,7 @@ export function SceneBinder({
           </ul>
         )}
       </div>
-      {showAccountLinks && (
-        <nav
-          aria-label="Autour des scènes"
-          style={{
-            display: 'flex',
-            flexDirection: 'column',
-            padding: '9px 0 14px',
-            borderTop: `1px solid ${redesignHairline.standard}`,
-          }}
-        >
-          <Link to={FICHES_PATH} data-testid="scene-binder-fiches" style={{ ...footerLinkStyle, ...touchRow }}>
-            Fiches du GDD
-          </Link>
-          <Link to={profilesHref()} data-testid="scene-binder-profiles" style={{ ...footerLinkStyle, ...touchRow }}>
-            Profils d'auteur
-          </Link>
-          <Link to="/usage" style={{ ...footerLinkStyle, ...touchRow }}>
-            Usage et coûts
-          </Link>
-          <Link
-            to={settingsHref()}
-            data-testid="scene-binder-settings"
-            aria-keyshortcuts="Control+,"
-            style={{ ...footerLinkStyle, ...touchRow }}
-          >
-            Réglages
-            <span style={{ fontFamily: redesignFont.mono, fontSize: '10px', color: redesignText.label }}>
-              CTRL+,
-            </span>
-          </Link>
-          <HelpLink data-testid="scene-binder-help" style={{ ...footerLinkStyle, ...touchRow }}>
-            Aide
-          </HelpLink>
-        </nav>
-      )}
+      <AppNavFooter touch={drawer} />
     </aside>
   )
 }

@@ -2,7 +2,8 @@
  * Barre « Filtrer et trier » de l'Accueil (story 20.26 lot B, board `Bibliotheque`).
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { fireEvent, render, screen, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, within } from '@testing-library/react'
+import type { DialogueCollection } from '../../../api/collections'
 import { resetSceneHomeStore, useSceneHomeStore } from '../../../store/sceneHomeStore'
 import { SceneHomeFilterBar, type SceneHomeFilterBarProps } from './SceneHomeFilterBar'
 
@@ -81,6 +82,32 @@ describe('SceneHomeFilterBar', () => {
     fireEvent.keyDown(document, { key: 'Escape' })
     expect(screen.queryByRole('group', { name: 'Plus de filtres' })).toBeNull()
     expect(more).toHaveFocus()
+  })
+
+  it('Collection, Personnage et Plus : même cadre et même flèche, au repos et quand ils filtrent', () => {
+    const collection: DialogueCollection = {
+      id: 'c1', name: 'Acte I', description: null, icon: null, owner_id: 'u1', created_at: '', updated_at: '', dialogue_ids: [],
+    }
+    renderBar({ collections: [collection] })
+    const frames = () => ['scene-home-collection-skin', 'scene-home-character-skin', 'scene-home-more'].map((id) => screen.getByTestId(id))
+    const frameOf = ({ style }: HTMLElement) => [
+      style.height, style.padding, style.gap, style.border, style.borderRadius, style.background, style.color, style.fontSize, style.fontWeight,
+    ]
+    const arrowOf = (frame: HTMLElement) => (frame.lastElementChild as HTMLElement).outerHTML
+    const expectAlike = () => {
+      const [first, ...others] = frames()
+      for (const other of others) {
+        expect(frameOf(other)).toEqual(frameOf(first))
+        expect(arrowOf(other)).toBe(arrowOf(first))
+      }
+      return frameOf(first)
+    }
+    const idle = expectAlike()
+    expect(screen.getByTestId('scene-home-more').lastElementChild).toHaveTextContent('▾')
+
+    act(() => useSceneHomeStore.getState().setFilters({ collectionId: 'c1', character: 'korga', datePeriod: 'week' }))
+    expect(expectAlike()).not.toEqual(idle)
+    expect(screen.getByRole('button', { name: 'Plus de filtres, 1 actif' })).toBeInTheDocument()
   })
 
   it('« Plus ▾ » : un clic dehors referme', () => {

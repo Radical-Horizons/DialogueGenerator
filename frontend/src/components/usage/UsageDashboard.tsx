@@ -3,19 +3,22 @@
  * toute l'équipe, leur évolution et leur export, sur un même jeu d'appels filtré. Écran `/usage` et bloc
  * de Réglages.
  */
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { keepPreviousData, useMutation, useQuery } from '@tanstack/react-query'
 import {
   exportUsage,
   getUsageHistory,
   getUsageStatistics,
+  type LLMUsageStatistics,
   type UsageFilters,
   type UsageSort,
 } from '../../api/llmUsage'
 import { getBudget } from '../../api/costs'
+import { useAppPageSize } from '../../hooks/useAppPageSize'
 import { useAuthStore } from '../../store/authStore'
 import { failureMessage } from '../../types/errors'
 import { triggerBlobDownload } from '../../utils/downloadBlob'
+import { AppPageTitle } from '../layout/AppPageShell'
 import { RetryNotice } from '../shared/RetryNotice'
 import { StyledSelect } from '../shared/StyledSelect'
 import { UsageDurationTables } from './UsageDurationTables'
@@ -28,24 +31,30 @@ import './UsageDashboard.css'
 
 export const USAGE_EMPTY_TEXT = 'Aucun appel pour cette période, ce modèle et ce compte.'
 
-/** @param embedded Dans une autre page, qui a déjà son titre principal. */
-export function UsageDashboard({ embedded = false }: { embedded?: boolean }) {
+export interface UsageDashboardProps {
+  /** Dans une autre page, qui a déjà son titre principal. */
+  embedded?: boolean
+  /** Chiffres de la période affichée ; `null` tant qu'ils ne sont pas lus. */
+  onStatistics?: (statistics: LLMUsageStatistics | null) => void
+}
+
+export function UsageDashboard({ embedded = false, onStatistics }: UsageDashboardProps) {
   const reader = useAuthStore((state) => state.user?.id ?? '')
   return (
     <div className="usage" role="region" aria-label="Usage et coûts">
       <div className="usage__inner">
         {/* `key` : `keepPreviousData` garderait sinon les lignes du compte précédent. */}
-        <UsageContent key={reader} reader={reader} embedded={embedded} />
+        <UsageContent key={reader} reader={reader} embedded={embedded} onStatistics={onStatistics} />
       </div>
     </div>
   )
 }
 
 function UsageHeading({ embedded }: { embedded: boolean }) {
-  const Title = embedded ? 'h2' : 'h1'
+  const { compact } = useAppPageSize()
   return (
     <div className="usage__heading">
-      <Title>Usage et coûts</Title>
+      {embedded ? <h2>Usage et coûts</h2> : <AppPageTitle compact={compact}>Usage et coûts</AppPageTitle>}
       <span className="usage__secondary">Les appels au modèle de toute l&apos;équipe.</span>
     </div>
   )
@@ -58,7 +67,7 @@ interface UsageView {
 }
 
 /** @param reader Compte connecté, dans les clés de requête : chacun lit ses propres appels. */
-function UsageContent({ reader, embedded }: { reader: string; embedded: boolean }) {
+function UsageContent({ reader, embedded, onStatistics }: UsageDashboardProps & { reader: string; embedded: boolean }) {
   const [view, setView] = useState<UsageView>(() => {
     const { start, end } = defaultPeriod()
     return { filters: { startDate: start, endDate: end, model: '', account: '' }, sort: 'date_desc', page: 1 }
@@ -97,6 +106,7 @@ function UsageContent({ reader, embedded }: { reader: string; embedded: boolean 
   const stats = statistics.isError ? undefined : statistics.data
   const calls = history.isError ? undefined : history.data
   const refreshing = statistics.isPlaceholderData || history.isPlaceholderData
+  useEffect(() => onStatistics?.(stats ?? null), [onStatistics, stats])
 
   return (
     <>

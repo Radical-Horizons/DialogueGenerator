@@ -1,6 +1,6 @@
 /**
- * Réglages › Compte (story 20.27) : identifiant, « Changer mon mot de passe », Déconnexion, et
- * le lien Administration pour l'admin actif (l'Administration elle-même ne change pas).
+ * Réglages › Compte (story 20.27) : identifiant, « Changer mon mot de passe », Déconnexion, lien
+ * Administration pour l'admin actif, version de l'app.
  */
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
@@ -76,6 +76,11 @@ export function SettingsAccountSection() {
             Se déconnecter de tous les appareils
           </button>
         </div>
+      </SettingsBlock>
+      <SettingsBlock id="version" title="VERSION">
+        <p style={{ margin: 0, fontFamily: redesignFont.mono, fontSize: '12px', color: redesignText.secondary }}>
+          {__APP_VERSION__} · COMPILÉE LE {new Date(__BUILD_DATE__).toLocaleString('fr-FR')}
+        </p>
       </SettingsBlock>
       <ChangePasswordModal isOpen={passwordOpen} onClose={() => setPasswordOpen(false)} />
     </>

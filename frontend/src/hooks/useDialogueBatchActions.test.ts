@@ -4,6 +4,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, renderHook } from '@testing-library/react'
 import * as collectionsAPI from '../api/collections'
+import { batchValidateSync } from '../api/batchValidation'
 import * as dialoguesAPI from '../api/dialogues'
 import { useGraphStore } from '../store/graphStore'
 import type { UnityDialogueMetadata } from '../types/api'
@@ -14,6 +15,10 @@ import { renderedExport } from '../testFixtures/unityExport'
 import { useDialogueBatchActions, type UseDialogueBatchActionsOptions } from './useDialogueBatchActions'
 import { apiRefusal } from '../testFixtures/apiErrors'
 
+vi.mock('../api/batchValidation', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../api/batchValidation')>()),
+  batchValidateSync: vi.fn(),
+}))
 vi.mock('../api/collections', () => ({
   createCollection: vi.fn(),
   updateCollection: vi.fn(),
@@ -170,12 +175,16 @@ describe('useDialogueBatchActions — export', () => {
   })
 
   it('valider ouvre le rapport ; le fermer le retire', async () => {
+    vi.mocked(batchValidateSync).mockResolvedValue({
+      items: [{ document_id: 'a', status: 'valid', issues: [], validated_at: '' }],
+      cancelled: false, started_at: '', finished_at: '', valid_count: 1, invalid_count: 0, skipped_count: 0,
+    })
     const { result } = setup()
     act(() => result.current.setChecked('a', true))
     await act(() => result.current.startValidate())
-    expect(result.current.showValidationReport).toBe(true)
+    expect(result.current.batchValidation.report?.valid_count).toBe(1)
     act(() => result.current.closeValidationReport())
-    expect(result.current.showValidationReport).toBe(false)
+    expect(result.current.batchValidation.report).toBeNull()
   })
 })
 

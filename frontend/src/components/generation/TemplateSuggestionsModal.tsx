@@ -1,25 +1,16 @@
 /**
- * Modal plein écran des suggestions de templates (Story 6.9) : on consulte, rien ne s'applique.
+ * Suggestions de templates pour la scène ouverte (Story 6.9) : on consulte, rien ne s'applique.
  */
-import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react'
-import { theme } from '../../theme'
-import { generationPanelChrome, modalTypography } from '../../theme/responsiveChrome'
-import {
-  redesignBackdrop,
-  redesignControl,
-  redesignRadius,
-  redesignSpacing,
-  redesignSurface,
-  redesignText,
-} from '../../theme/redesignTokens'
-import { layer } from '../../theme/layers'
-import { TOUCH_TARGET_MIN_PX } from '../../constants'
-import { useTemplatesNarrow } from './TemplatesNarrowContext'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { redesignFont, redesignSpacing, redesignText } from '../../theme/redesignTokens'
 import { suggestTemplatesApi } from '../../api/templates'
 import type { TemplateSuggestion, TemplateSuggestionRequest } from '../../types/template'
 import { failureMessage } from '../../types/errors'
 import { ModalFocusTrap } from '../shared/ModalFocusTrap'
 import { RetryNotice } from '../shared/RetryNotice'
+import { settingsHairline, settingsMonoLabel } from '../settings/settingsStyles'
+import { TemplateWindow } from './TemplateWindow'
+import { templateNote, useTemplateWindowStyles } from './templateWindowStyles'
 
 export interface TemplateSuggestionsModalProps {
   onClose: () => void
@@ -40,9 +31,7 @@ function sourceLabel(item: TemplateSuggestion): string {
 }
 
 export function TemplateSuggestionsModal({ onClose, request }: TemplateSuggestionsModalProps) {
-  const isNarrow = useTemplatesNarrow()
-  const chrome = isNarrow ? generationPanelChrome.narrow : generationPanelChrome.comfortable
-  const type = isNarrow ? modalTypography.narrow : modalTypography.comfortable
+  const { buttonStyle } = useTemplateWindowStyles()
   const [items, setItems] = useState<TemplateSuggestion[]>([])
   const [isLoading, setIsLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
@@ -75,141 +64,75 @@ export function TemplateSuggestionsModal({ onClose, request }: TemplateSuggestio
     void loadSuggestions()
   }, [loadSuggestions])
 
-  const buttonStyle: CSSProperties = {
-    padding: chrome.buttonPadding,
-    minHeight: TOUCH_TARGET_MIN_PX,
-    backgroundColor: theme.button.default.background,
-    border: `1px solid ${theme.border.secondary}`,
-    borderRadius: `${redesignRadius.control}px`,
-    color: theme.button.default.color,
-    cursor: 'pointer',
-    fontSize: `${chrome.buttonFontRem}rem`,
-  }
-
   return (
     <ModalFocusTrap onClose={onClose}>
-      <div
-        data-testid="template-suggestions-modal"
-        role="dialog"
-        aria-modal="true"
-        aria-label="Suggestions de templates"
-        style={{
-          position: 'fixed',
-          inset: 0,
-          backgroundColor: redesignBackdrop.a70,
-          display: 'flex',
-          alignItems: 'flex-start',
-          justifyContent: 'center',
-          paddingTop: '5vh',
-          paddingBottom: '5vh',
-          overflowY: 'auto',
-          boxSizing: 'border-box',
-          zIndex: layer.modal,
-        }}
-        onClick={onClose}
+      <TemplateWindow
+        testId="template-suggestions-modal"
+        title="Suggestions de templates"
+        maxWidth={720}
+        onClose={onClose}
+        action={
+          <button type="button" data-testid="suggestions-close-btn" onClick={onClose} style={buttonStyle}>
+            Fermer
+          </button>
+        }
       >
-        <div
-          style={{
-            backgroundColor: redesignSurface.panel,
-            border: `1px solid ${redesignControl.border}`,
-            borderRadius: redesignRadius.frame,
-            width: '90%',
-            maxWidth: '1200px',
-            maxHeight: 'min(90vh, calc(100vh - 10vh))',
-            display: 'flex',
-            flexDirection: 'column',
-            overflow: 'hidden',
-          }}
-          onClick={(event) => event.stopPropagation()}
-        >
-          <div
-            style={{
-              padding: `${redesignSpacing.md}px ${redesignSpacing.lg}px`,
-              borderBottom: `1px solid ${theme.border.secondary}`,
-              display: 'flex',
-              justifyContent: 'space-between',
-              alignItems: 'center',
-              gap: '0.75rem',
-            }}
-          >
-            <h2
-              style={{
-                margin: 0,
-                fontSize: `${type.titleFontRem}rem`,
-                color: redesignText.strong,
-              }}
-            >
-              Suggestions
-            </h2>
-            <button
-              type="button"
-              data-testid="suggestions-close-btn"
-              onClick={onClose}
-              style={buttonStyle}
-            >
-              Fermer
-            </button>
-          </div>
-
-          <div
-            style={{
-              flex: 1,
-              overflow: 'auto',
-              padding: `${redesignSpacing.md}px ${redesignSpacing.lg}px`,
-            }}
-          >
-            {isLoading ? (
-              <div data-testid="suggestions-loading">Chargement…</div>
-            ) : error ? (
-              <RetryNotice testId="suggestions-error" message={error} onRetry={() => void loadSuggestions()} />
-            ) : items.length === 0 ? (
-              <div data-testid="suggestions-empty">
-                Aucune suggestion. Ajouter un brief, un personnage ou un lieu.
-              </div>
-            ) : (
-              items.map((item) => (
-                <div
-                  key={`${item.source}-${item.id}`}
-                  data-testid="suggestion-item"
-                  data-suggestion-source={item.source}
-                  data-suggestion-id={item.id}
-                  style={{
-                    padding: chrome.dropdownOptionPadding,
-                    border: `1px solid ${theme.border.secondary}`,
-                    borderRadius: `${redesignRadius.control}px`,
-                    marginBottom: '0.5rem',
-                    display: 'flex',
-                    flexDirection: isNarrow ? 'column' : 'row',
-                    alignItems: isNarrow ? 'stretch' : 'flex-start',
-                    gap: '0.75rem',
-                  }}
-                >
-                  <div style={{ flex: 1 }}>
-                    <div
-                      style={{
-                        display: 'flex',
-                        flexWrap: 'wrap',
-                        gap: '0.5rem',
-                        alignItems: 'center',
-                      }}
-                    >
-                      <strong data-testid="suggestion-name">{item.name}</strong>
-                      <span data-testid="suggestion-badge">Suggéré pour votre contexte</span>
-                      <span data-testid="suggestion-score">{item.score}%</span>
-                      <span data-testid="suggestion-source">{sourceLabel(item)}</span>
-                    </div>
-                    <ul data-testid="suggestion-reasons" style={{ margin: '0.35rem 0 0', paddingLeft: '1.1rem' }}>
-                      {item.reasons.map((reason) => (
-                        <li key={reason}>{reason}</li>
-                      ))}
-                    </ul>
-                  </div>
+        {isLoading ? (
+          <p data-testid="suggestions-loading" style={templateNote}>
+            Chargement…
+          </p>
+        ) : error ? (
+          <RetryNotice testId="suggestions-error" message={error} onRetry={() => void loadSuggestions()} />
+        ) : items.length === 0 ? (
+          <p data-testid="suggestions-empty" style={templateNote}>
+            Aucune suggestion. Ajouter un brief, un personnage ou un lieu à la scène ouverte.
+          </p>
+        ) : (
+          <ul style={{ listStyle: 'none', margin: 0, padding: 0 }}>
+            {items.map((item, index) => (
+              <li
+                key={`${item.source}-${item.id}`}
+                data-testid="suggestion-item"
+                data-suggestion-source={item.source}
+                data-suggestion-id={item.id}
+                style={{
+                  padding: `${index === 0 ? 0 : redesignSpacing.md}px 0 ${redesignSpacing.md}px`,
+                  borderTop: index === 0 ? 'none' : settingsHairline,
+                }}
+              >
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '5px 14px', alignItems: 'baseline' }}>
+                  <strong
+                    data-testid="suggestion-name"
+                    style={{ flex: '1 1 auto', fontSize: '14px', fontWeight: 500, color: redesignText.strong }}
+                  >
+                    {item.name}
+                  </strong>
+                  <span data-testid="suggestion-source" style={{ ...settingsMonoLabel, textTransform: 'uppercase' }}>
+                    {sourceLabel(item)}
+                  </span>
+                  <span
+                    data-testid="suggestion-score"
+                    style={{ fontFamily: redesignFont.mono, fontSize: '12px', color: redesignText.strong }}
+                  >
+                    {item.score}%
+                  </span>
                 </div>
-              ))
-            )}
-          </div>
-        </div>
-      </div>
+                <span data-testid="suggestion-badge" style={{ fontSize: '12px', color: redesignText.muted }}>
+                  Suggéré pour votre contexte
+                </span>
+                <ul
+                  data-testid="suggestion-reasons"
+                  style={{ margin: '5px 0 0', paddingLeft: 20, lineHeight: 1.5, color: redesignText.secondary }}
+                >
+                  {item.reasons.map((reason) => (
+                    <li key={reason}>{reason}</li>
+                  ))}
+                </ul>
+              </li>
+            ))}
+          </ul>
+        )}
+      </TemplateWindow>
     </ModalFocusTrap>
   )
 }

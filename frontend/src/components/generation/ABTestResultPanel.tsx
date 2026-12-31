@@ -1,9 +1,33 @@
-import { redesignText } from '../../theme/redesignTokens'
-import { AB_TEST_STATUS_LABELS, costBarPercents, isAbTestActive, scoreBarPercent, winnerLabel } from '../../utils/abTestCharts'
+import { redesignSpacing, redesignState, redesignText } from '../../theme/redesignTokens'
+import type { ABTestResult } from '../../types/template'
+import {
+  AB_TEST_STATUS_LABELS,
+  costBarPercents,
+  formatScore,
+  isAbTestActive,
+  scoreBarPercent,
+  winnerLabel,
+} from '../../utils/abTestCharts'
+import { formatCurrency } from '../../utils/formatCurrency'
+import { settingsHairline } from '../settings/settingsStyles'
 import { ABTestBar } from './ABTestBar'
-import { useAbTestChrome } from './abTestChrome'
 import { ABTestGeneration } from './ABTestGeneration'
+import { templateMono, templateNote, useTemplateWindowStyles } from './templateWindowStyles'
 import type { AbTests } from './useAbTests'
+
+const cost = (value: number | undefined) => formatCurrency(value ?? 0, 'EUR', { maximumFractionDigits: 4 })
+
+function Comparison({ label, result }: { label: string; result: ABTestResult }) {
+  const { templateA, templateB } = result.totals
+  return (
+    <p style={{ margin: 0 }}>
+      {label} : {winnerLabel(result)}{' '}
+      <span style={templateMono}>
+        ({formatScore(templateA?.meanOverall)} / {formatScore(templateB?.meanOverall)})
+      </span>
+    </p>
+  )
+}
 
 /** Essai ouvert : gagnant, scores et coûts, comparaison au run parent, puis chaque génération. */
 export function ABTestResultPanel({
@@ -11,54 +35,52 @@ export function ABTestResultPanel({
 }: {
   tests: AbTests
 }) {
-  const { buttonStyle } = useAbTestChrome()
-  if (!result) return <p>Lancer un essai ou en ouvrir un dans l’historique.</p>
-  const costs = costBarPercents(result.totals.templateA, result.totals.templateB)
+  const { buttonStyle, labelStyle } = useTemplateWindowStyles()
+  if (!result) return <p style={templateNote}>Lancer un essai ou en ouvrir un dans l’historique.</p>
+  const { templateA, templateB } = result.totals
+  const costs = costBarPercents(templateA, templateB)
 
   return (
     <>
-      <p data-testid="ab-test-status">
-        Statut : {AB_TEST_STATUS_LABELS[result.status]}
-        {result.status === 'running' || result.status === 'interrupted'
-          ? ` (${result.current}/${result.total})`
-          : ''}
-      </p>
-      {result.error ? <p data-testid="ab-test-result-error">{result.error}</p> : null}
-      <p data-testid="ab-test-winner">
+      <p data-testid="ab-test-winner" style={{ margin: 0, fontSize: '17px', fontWeight: 500, color: redesignText.strong }}>
         Gagnant : {winnerLabel(result)}
       </p>
-      <p style={{ fontSize: '0.85rem', color: redesignText.secondary }}>
+      <p data-testid="ab-test-status" style={{ ...templateNote, marginTop: redesignSpacing.xs }}>
+        Statut : {AB_TEST_STATUS_LABELS[result.status]}
+        {result.status === 'running' || result.status === 'interrupted' ? (
+          <span style={templateMono}> ({result.current}/{result.total})</span>
+        ) : null}
+      </p>
+      {result.error ? (
+        <p data-testid="ab-test-result-error" style={{ margin: `${redesignSpacing.xs}px 0 0`, color: redesignState.error }}>
+          {result.error}
+        </p>
+      ) : null}
+      <p style={{ ...templateNote, margin: `${redesignSpacing.xs}px 0 ${redesignSpacing.md}px` }}>
         {result.scoreVarianceNote}
       </p>
       <ABTestBar
-        percent={scoreBarPercent(result.totals.templateA?.meanOverall ?? null)}
-        label={`${result.templateAName} : note ${result.totals.templateA?.meanOverall ?? '—'}`}
+        percent={scoreBarPercent(templateA?.meanOverall ?? null)}
+        label={`${result.templateAName} : note`}
+        value={formatScore(templateA?.meanOverall)}
       />
       <ABTestBar
-        percent={scoreBarPercent(result.totals.templateB?.meanOverall ?? null)}
-        label={`${result.templateBName} : note ${result.totals.templateB?.meanOverall ?? '—'}`}
+        percent={scoreBarPercent(templateB?.meanOverall ?? null)}
+        label={`${result.templateBName} : note`}
+        value={formatScore(templateB?.meanOverall)}
       />
-      <ABTestBar
-        percent={costs.a}
-        label={`${result.templateAName} : coût ${result.totals.templateA?.totalCostEur ?? 0} €`}
-      />
-      <ABTestBar
-        percent={costs.b}
-        label={`${result.templateBName} : coût ${result.totals.templateB?.totalCostEur ?? 0} €`}
-      />
+      <ABTestBar percent={costs.a} label={`${result.templateAName} : coût`} value={cost(templateA?.totalCostEur)} />
+      <ABTestBar percent={costs.b} label={`${result.templateBName} : coût`} value={cost(templateB?.totalCostEur)} />
       {parentResult ? (
-        <div data-testid="ab-test-overlay" style={{ marginTop: 16 }}>
-          <h3>Comparaison avec l’essai d’origine</h3>
-          <p>
-            Avant : {winnerLabel(parentResult)} (
-            {parentResult.totals.templateA?.meanOverall ?? '—'} /{' '}
-            {parentResult.totals.templateB?.meanOverall ?? '—'})
-          </p>
-          <p>
-            Après : {winnerLabel(result)} (
-            {result.totals.templateA?.meanOverall ?? '—'} /{' '}
-            {result.totals.templateB?.meanOverall ?? '—'})
-          </p>
+        <div
+          data-testid="ab-test-overlay"
+          style={{ margin: `${redesignSpacing.md}px 0`, padding: `${redesignSpacing.md}px 0`, borderTop: settingsHairline }}
+        >
+          <h3 style={{ ...labelStyle, margin: `0 0 ${redesignSpacing.xs}px`, fontWeight: 400 }}>
+            Comparaison avec l’essai d’origine
+          </h3>
+          <Comparison label="Avant" result={parentResult} />
+          <Comparison label="Après" result={result} />
         </div>
       ) : null}
       <button
@@ -66,11 +88,11 @@ export function ABTestResultPanel({
         data-testid="ab-test-rerun-btn"
         disabled={busy || isAbTestActive(result.status)}
         onClick={() => void rerun()}
-        style={{ ...buttonStyle, marginTop: 12 }}
+        style={{ ...buttonStyle, marginTop: redesignSpacing.xs }}
       >
         Relancer
       </button>
-      <ul style={{ listStyle: 'none', padding: 0, marginTop: 16 }}>
+      <ul style={{ listStyle: 'none', margin: `${redesignSpacing.lg}px 0 0`, padding: 0 }}>
         {result.generations.map((generation) => (
           <ABTestGeneration
             key={generation.id}

@@ -408,6 +408,7 @@ describe('GddFichesPage', () => {
     )
     const commands = within(screen.getByRole('group', { name: 'COMMANDES' }))
     expect(commands.getAllByRole('option').map((o) => o.textContent?.replace('↵', ''))).toEqual([
+      'Toutes les scènes',
       'Nouvelle scèneALT+N',
       "Profils d'auteur",
       'Usage et coûts',

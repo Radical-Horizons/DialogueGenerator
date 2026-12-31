@@ -13,7 +13,8 @@ paths:
   - "tests/api/test_{guest_*,team_rights}.py"
   - "frontend/src/api/{auth,client}.ts"
   - "frontend/src/store/authSelectors.ts"
-  - "frontend/src/components/layout/Header.tsx"
+  - "frontend/src/components/layout/{AppPageShell,AppNavFooter,AccountMenu}.tsx"
+  - "frontend/src/components/auth/*"
   - "api/routers/graph_router_helpers.py"
 ---
 # Auth guest-first (frontend)
@@ -88,7 +89,8 @@ s'affiche pas : sans lieu, la couverture de l'Accueil dit « LIEU ET PORTRAIT À
   images (`gddImageStore`) et les filtres de l'Accueil. Un store qui garde une réponse réduite pour l'invité s'y
   ajoute : le site s'ouvre en invité, l'auteur qui se connecte n'avait que les portraits des scènes ouvertes
   jusqu'au rechargement.
-- **`/login` porte l'en-tête des pages** (`Header`) : un invité le voit, donc aucune entrée vers un écran fermé.
+- **`/login` porte la coque des pages** (`AppPageShell`) : un invité la voit, donc aucune entrée vers un écran fermé
+  (`AppNavFooter`, CTRL+, et « ? RACCOURCIS » absents, palette réduite à « Toutes les scènes »).
 - **Graphe** : verrouillé comme au téléphone (`canvasReadOnly`), ni glisser, ni Suppr, ni menu.
 
 **Seconde barrière** : `require_non_guest(current_user)` reste en première instruction des handlers

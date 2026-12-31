@@ -34,6 +34,12 @@ export function winnerLabel(result: ABTestResult): string {
   return 'Égalité'
 }
 
+/** Note sur 10, à une décimale : « 7,5 ». */
+export function formatScore(score: number | null | undefined): string {
+  if (score == null) return '—'
+  return score.toLocaleString('fr-FR', { minimumFractionDigits: 1, maximumFractionDigits: 1 })
+}
+
 /** Largeur de barre d'une note sur 10. */
 export function scoreBarPercent(mean: number | null): number {
   return mean == null ? 0 : Math.max(0, Math.min(100, mean * 10))

@@ -32,10 +32,7 @@ vi.mock('../components/scene/shell/SceneShell', () => ({
   },
 }))
 vi.mock('../components/scene/shell/NewSceneShortcut', () => ({ NewSceneShortcut: () => null }))
-vi.mock('../components/layout/MainLayout', () => ({
-  MainLayout: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
-}))
-vi.mock('../components/usage/UsageDashboard', () => ({ UsageDashboard: () => <div>écran ouvert</div> }))
+vi.mock('../components/usage/UsagePage', () => ({ UsagePage: () => <div>écran ouvert</div> }))
 vi.mock('../components/fiches/GddFichesPage', () => ({ GddFichesPage: () => <div>écran ouvert</div> }))
 vi.mock('../components/settings/SettingsPage', () => ({ SettingsPage: () => <div>écran ouvert</div> }))
 vi.mock('../components/profiles/ProfilesPage', () => ({ ProfilesPage: () => <div>écran ouvert</div> }))

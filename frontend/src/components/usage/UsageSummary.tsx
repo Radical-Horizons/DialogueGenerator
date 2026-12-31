@@ -12,7 +12,7 @@ export function UsageBudgetRow({ budget }: { budget: BudgetResponse }) {
   const status = budgetStatusOf(budget.percentage)
   const percent = formatPercent(budget.percentage, 0)
   return (
-    <section className="usage__section usage__budget" aria-label="Budget du mois">
+    <section id="budget" className="usage__section usage__budget" aria-label="Budget du mois">
       <h2 className="usage__label">BUDGET DU MOIS · VOTRE COMPTE</h2>
       <span>
         <span className="usage__num usage__strong">{usd(budget.amount)}</span> dépensés sur{' '}
@@ -63,7 +63,7 @@ export function UsageFigures({ statistics }: { statistics: LLMUsageStatistics })
     },
   ]
   return (
-    <section className="usage__section" aria-label="Appels de la période">
+    <section id="appels" className="usage__section" aria-label="Appels de la période">
       <dl className="usage__figures">
         {figures.map((figure, index) => (
           <div key={figure.label}>

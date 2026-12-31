@@ -1,14 +1,6 @@
-/** Modal plein écran A/B testing de templates (Story 6.7). */
+/** Fenêtre des essais A/B de templates (Story 6.7). */
 import { useMemo, useState } from 'react'
-import { theme } from '../../theme'
-import { layer } from '../../theme/layers'
-import {
-  redesignBackdrop,
-  redesignControl,
-  redesignRadius,
-  redesignSpacing,
-  redesignSurface,
-} from '../../theme/redesignTokens'
+import { redesignSpacing } from '../../theme/redesignTokens'
 import type { PrebuiltTemplate, Template } from '../../types/template'
 import { prebuiltAbTestId } from '../../utils/abTestCharts'
 import { ModalFocusTrap } from '../shared/ModalFocusTrap'
@@ -16,8 +8,9 @@ import { RetryNotice } from '../shared/RetryNotice'
 import { ABTestForm } from './ABTestForm'
 import { ABTestHistory } from './ABTestHistory'
 import { ABTestResultPanel } from './ABTestResultPanel'
-import { useAbTestChrome } from './abTestChrome'
 import type { TemplateOption } from './TemplateOptions'
+import { TemplateWindow } from './TemplateWindow'
+import { useTemplateWindowStyles } from './templateWindowStyles'
 import { useAbTests, type ABTestSettings } from './useAbTests'
 
 export interface TemplateABTestingModalProps {
@@ -33,7 +26,7 @@ export function TemplateABTestingModal({
   templates,
   prebuiltTemplates,
 }: TemplateABTestingModalProps) {
-  const { isNarrow, type, buttonStyle } = useAbTestChrome()
+  const { isNarrow, buttonStyle } = useTemplateWindowStyles()
   // Tenus ici et non dans les blocs : fermer la fenêtre garde le réglage pour la prochaine ouverture.
   const [settings, setSettings] = useState<ABTestSettings>({
     templateAId: '',
@@ -62,98 +55,48 @@ export function TemplateABTestingModal({
 
   return (
     <ModalFocusTrap onClose={onClose}>
-      <div
-        data-testid="template-ab-test-modal"
-        role="dialog"
-        aria-modal="true"
-        aria-label="Essai A/B"
-        style={{
-          position: 'fixed',
-          inset: 0,
-          backgroundColor: redesignBackdrop.a70,
-          display: 'flex',
-          alignItems: 'flex-start',
-          justifyContent: 'center',
-          paddingTop: '5vh',
-          paddingBottom: '5vh',
-          overflowY: 'auto',
-          boxSizing: 'border-box',
-          zIndex: layer.modal,
-        }}
-        onClick={onClose}
+      <TemplateWindow
+        testId="template-ab-test-modal"
+        title="Essai A/B"
+        maxWidth={1100}
+        onClose={onClose}
+        action={
+          <button type="button" onClick={onClose} style={buttonStyle}>
+            Fermer
+          </button>
+        }
       >
-        <div
-          style={{
-            backgroundColor: redesignSurface.panel,
-            border: `1px solid ${redesignControl.border}`,
-            borderRadius: redesignRadius.frame,
-            width: '90%',
-            maxWidth: '1200px',
-            maxHeight: 'min(90vh, calc(100vh - 10vh))',
-            display: 'flex',
-            flexDirection: 'column',
-            overflow: 'hidden',
-          }}
-          onClick={(event) => event.stopPropagation()}
-        >
-          <div
-            style={{
-              padding: `${redesignSpacing.md}px ${redesignSpacing.lg}px`,
-              borderBottom: `1px solid ${theme.border.secondary}`,
-              display: 'flex',
-              justifyContent: 'space-between',
-              alignItems: 'center',
-              gap: '0.75rem',
-            }}
-          >
-              <h2 style={{ margin: 0, fontSize: `${type.titleFontRem}rem`, color: theme.text.primary }}>
-              Essai A/B
-            </h2>
-            <button type="button" onClick={onClose} style={buttonStyle}>
-              Fermer
-            </button>
+        <div style={{ display: 'flex', flexDirection: isNarrow ? 'column' : 'row', gap: redesignSpacing.xl }}>
+          <div style={{ flex: isNarrow ? 'none' : '1 1 280px', minWidth: 0 }}>
+            <ABTestForm
+              settings={settings}
+              options={options}
+              busy={tests.busy}
+              error={tests.error}
+              onChange={(patch) => setSettings((current) => ({ ...current, ...patch }))}
+              onLaunch={() => void tests.launch(settings)}
+            />
+            {tests.historyError && (
+              <RetryNotice
+                testId="ab-test-history-error"
+                message={tests.historyError}
+                onRetry={() => void tests.loadHistory()}
+                style={{ marginTop: redesignSpacing.md }}
+              />
+            )}
+            <ABTestHistory
+              history={tests.history}
+              options={options}
+              evolutionId={evolutionId}
+              onEvolution={setEvolutionId}
+              onOpen={(testId) => void tests.open(testId)}
+            />
           </div>
-
-          <div
-            style={{
-              padding: `${redesignSpacing.md}px ${redesignSpacing.lg}px`,
-              overflowY: 'auto',
-              display: 'flex',
-              flexDirection: isNarrow ? 'column' : 'row',
-              gap: `${redesignSpacing.lg}px`,
-            }}
-          >
-            <div style={{ flex: '1 1 320px', minWidth: 0 }}>
-              <ABTestForm
-                settings={settings}
-                options={options}
-                busy={tests.busy}
-                error={tests.error}
-                onChange={(patch) => setSettings((current) => ({ ...current, ...patch }))}
-                onLaunch={() => void tests.launch(settings)}
-              />
-              {tests.historyError && (
-                <RetryNotice
-                  testId="ab-test-history-error"
-                  message={tests.historyError}
-                  onRetry={() => void tests.loadHistory()}
-                  style={{ marginTop: `${redesignSpacing.md}px` }}
-                />
-              )}
-              <ABTestHistory
-                history={tests.history}
-                options={options}
-                evolutionId={evolutionId}
-                onEvolution={setEvolutionId}
-                onOpen={(testId) => void tests.open(testId)}
-              />
-            </div>
-            <div style={{ flex: '2 1 480px', minWidth: 0 }}>
-              <ABTestResultPanel tests={tests} />
-            </div>
+          <div style={{ flex: isNarrow ? 'none' : '2 1 460px', minWidth: 0 }}>
+            <ABTestResultPanel tests={tests} />
           </div>
         </div>
-      </div>
+      </TemplateWindow>
     </ModalFocusTrap>
   )
 }

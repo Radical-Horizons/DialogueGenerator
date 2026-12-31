@@ -21,7 +21,6 @@ import { GraphExportFormatDialog } from '../components/graph/GraphExportFormatDi
 import { GraphFiltersPanel } from '../components/graph/GraphFiltersPanel'
 import { JumpToNodeModal } from '../components/graph/JumpToNodeModal'
 import { OutcomePickerModal } from '../components/graph/OutcomePickerModal'
-import { NarrowOverlayDrawer } from '../components/layout/NarrowOverlayDrawer'
 import { ReplyComparisonWindow } from '../components/scene/compare/ReplyComparisonWindow'
 import { OptionsCompareDialog } from '../components/scene/slot/OptionsCompareDialog'
 import { SceneDialog } from '../components/scene/SceneWindow'
@@ -174,14 +173,6 @@ const WINDOWS: [string, Win][] = [
         onClose={onClose}
         request={{ instructions: '', sceneType: '', characters: [], locations: [] }}
       />
-    ),
-  ],
-  [
-    'Filtres des templates (écran étroit)',
-    (onClose) => (
-      <NarrowOverlayDrawer open titleId="t" title="Filtrer" closeLabel="Fermer les filtres" onClose={onClose}>
-        <input aria-label="Nom" />
-      </NarrowOverlayDrawer>
     ),
   ],
   [

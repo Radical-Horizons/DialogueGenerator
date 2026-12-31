@@ -24,6 +24,8 @@ export type UiHelpScreen =
   | 'fiches'
   | 'reglages'
   | 'profils'
+  | 'usage'
+  | 'administration'
   | 'aide'
 
 /** Question au GDD, telle que tapée dans la palette. */

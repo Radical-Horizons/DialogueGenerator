@@ -292,7 +292,7 @@ test.describe('Aide', () => {
     await seedDocumentWithRetry(request, API_BASE, id, FERRYMAN_SCENE)
     await page.goto(`/scene?scene=${id}&vue=graphe`)
     await expect(page.locator('.react-flow__node[data-id="START"]')).toBeVisible({ timeout: E2E_MS.documentLoad })
-    await page.getByTestId('scene-binder-help').click()
+    await page.getByTestId('app-nav-aide').click()
     await expect(page.getByRole('heading', { level: 1, name: 'Premiers pas' })).toBeVisible({ timeout: E2E_MS.ui })
     await expect(page.getByTestId('help-return')).toContainText('Retour à la scène')
     await expect(page.getByTestId('help-return')).toContainText('Le passeur du lac · Graphe')
@@ -390,7 +390,7 @@ test.describe('Aide', () => {
       const field = page.getByTestId('help-search')
       await expect(field).toBeInViewport({ timeout: E2E_MS.ui })
       expect((await field.boundingBox())!.height).toBeGreaterThanOrEqual(44)
-      expect((await page.getByTestId('help-return').boundingBox())!.height).toBeGreaterThanOrEqual(44)
+      expect((await page.getByTestId('app-nav-scenes').boundingBox())!.height).toBeGreaterThanOrEqual(44)
       const noOverflow = () => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)
       await proof(page, 'telephone')
       for (const guide of ['premiers-pas', 'mecaniques', 'jouer', 'reglages-et-profils', 'ecrire-et-generer']) {

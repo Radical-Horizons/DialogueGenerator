@@ -8,7 +8,7 @@ import type {
   BatchValidationItem,
 } from '../../api/batchValidation'
 import type { BatchValidationProgress } from '../../hooks/useBatchDialogueValidation'
-import { redesignBackdrop } from '../../theme/redesignTokens'
+import { redesignBackdrop, redesignFont } from '../../theme/redesignTokens'
 import { layer } from '../../theme/layers'
 import { popoverLinkStyle } from '../scene/shell/statusBarStyles'
 import { ModalFocusTrap } from '../shared/ModalFocusTrap'
@@ -99,6 +99,8 @@ const STATUS_LABELS: Record<string, string> = {
   denied: 'droits insuffisants',
 }
 
+const monoDigits: CSSProperties = { fontFamily: redesignFont.mono, fontSize: '0.92em' }
+
 const actionStyle: CSSProperties = {
   minHeight: TOUCH_TARGET_MIN_PX,
   padding: '0.45rem 0.8rem',
@@ -158,7 +160,13 @@ export function BatchValidationModal({
         >
           <h2 id="batch-validation-title" style={{ marginTop: 0, fontSize: '1.1rem' }}>
             {isValidating
-              ? `Vérifier l'export Unity : ${progress?.current ?? 0} / ${progress?.total ?? 0} ${(progress?.total ?? 0) > 1 ? 'scènes' : 'scène'}`
+              ? (
+                  <>
+                    Vérifier l&apos;export Unity :{' '}
+                    <span style={monoDigits}>{`${progress?.current ?? 0} / ${progress?.total ?? 0}`}</span>
+                    {(progress?.total ?? 0) > 1 ? ' scènes' : ' scène'}
+                  </>
+                )
               : "Vérifier l'export Unity : rapport"}
           </h2>
 
@@ -172,7 +180,7 @@ export function BatchValidationModal({
 
           {report && (
             <>
-              <p style={{ color: theme.text.secondary, fontSize: remSize('small') }}>
+              <p style={{ ...monoDigits, color: theme.text.secondary }}>
                 {report.valid_count} {report.valid_count > 1 ? 'conformes' : 'conforme'} · {report.invalid_count} à corriger ·{' '}
                 {report.skipped_count} {report.skipped_count > 1 ? 'ignorées' : 'ignorée'}
                 {report.cancelled ? ' · vérification interrompue' : ''}
@@ -261,7 +269,7 @@ export function BatchValidationModal({
                           </li>
                         ))}
                         {item.issues.length > 8 && (
-                          <li style={{ fontSize: remSize('small'), color: theme.text.tertiary }}>
+                          <li style={{ ...monoDigits, color: theme.text.tertiary }}>
                             + {item.issues.length - 8} {item.issues.length - 8 > 1 ? 'autres' : 'autre'}…
                           </li>
                         )}

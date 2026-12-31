@@ -1,9 +1,8 @@
 import { Suspense, useEffect, useState, type ReactNode } from 'react'
 import { BrowserRouter, Routes, Route, Navigate, useLocation, useParams } from 'react-router-dom'
 import { QueryClientProvider } from '@tanstack/react-query'
-import { MainLayout } from './components/layout/MainLayout'
 import { AccountRequiredPage } from './components/auth/AccountRequiredPage'
-import { LoginForm } from './components/auth/LoginForm'
+import { LoginPage } from './components/auth/LoginPage'
 import { LOGIN_PATH, useLoginReturn } from './components/auth/loginReturn'
 import { RootRedirect } from './components/scene/shell/RootRedirect'
 import { SceneShell } from './components/scene/shell/SceneShell'
@@ -13,11 +12,12 @@ import { buildSceneHref } from './utils/sceneRoute'
 import { SETTINGS_PATH } from './utils/settingsModel'
 import { HELP_PATH } from './utils/helpRoute'
 import { PROFILES_PATH } from './components/profiles/profilesModel'
+import { ADMIN_PATH, USAGE_PATH } from './components/layout/pagePaths'
 import { selectIsActiveAdmin, selectIsGuest } from './store/authSelectors'
 import { useAuthStore } from './store/authStore'
 import { useGddImageStore } from './store/gddImageStore'
 import { useSceneHomeStore } from './store/sceneHomeStore'
-import { ToastContainer } from './components/shared'
+import { ToastContainer } from './components/shared/Toast'
 import { Announcer } from './components/shared/Announcer'
 import { SkipLink } from './components/shared/SkipLink'
 import { AppErrorBoundary } from './components/shared/AppErrorBoundary'
@@ -29,12 +29,12 @@ import { createQueryClient } from './utils/queryClient'
 import { theme } from './theme'
 import './App.css'
 
-const UsageDashboard = lazyPage('usage', () => import('./components/usage/UsageDashboard').then((m) => m.UsageDashboard))
+const UsagePage = lazyPage('usage', () => import('./components/usage/UsagePage').then((m) => m.UsagePage))
 const GddFichesPage = lazyPage('fiches', () => import('./components/fiches/GddFichesPage').then((m) => m.GddFichesPage))
 const SettingsPage = lazyPage('reglages', () => import('./components/settings/SettingsPage').then((m) => m.SettingsPage))
 const ProfilesPage = lazyPage('profils', () => import('./components/profiles/ProfilesPage').then((m) => m.ProfilesPage))
 const HelpPage = lazyPage('aide', () => import('./components/help/HelpPage').then((m) => m.HelpPage))
-const AdminPanel = lazyPage('administration', () => import('./components/admin/AdminPanel').then((m) => m.AdminPanel))
+const AdminPage = lazyPage('administration', () => import('./components/admin/AdminPage').then((m) => m.AdminPage))
 
 function ProtectedRoute({ children }: { children: React.ReactNode }) {
   const { isAuthenticated, isLoading, initialize } = useAuthStore()
@@ -132,16 +132,7 @@ function AppRoutes() {
   return (
     <>
       <Routes>
-        <Route
-          path={LOGIN_PATH}
-          element={
-            <MainLayout>
-              <div style={{ padding: '2rem' }}>
-                <LoginForm />
-              </div>
-            </MainLayout>
-          }
-        />
+        <Route path={LOGIN_PATH} element={<LoginPage />} />
         <Route
           path="/"
           element={
@@ -153,12 +144,10 @@ function AppRoutes() {
         {/* Story 20.26, lot C : la liste des dialogues et ses fonctions vivent dans l'Accueil. */}
         <Route path="/unity-dialogues" element={<Navigate to={SCENE_HOME_HREF} replace />} />
         <Route
-          path="/usage"
+          path={USAGE_PATH}
           element={
             <AccountRoute>
-              <MainLayout>
-                <UsageDashboard />
-              </MainLayout>
+              <UsagePage />
             </AccountRoute>
           }
         />
@@ -209,12 +198,10 @@ function AppRoutes() {
           }
         />
         <Route
-          path="/admin"
+          path={ADMIN_PATH}
           element={
             <AdminRoute>
-              <MainLayout>
-                <AdminPanel />
-              </MainLayout>
+              <AdminPage />
             </AdminRoute>
           }
         />

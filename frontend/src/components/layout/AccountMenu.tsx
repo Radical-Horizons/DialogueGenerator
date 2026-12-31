@@ -1,10 +1,10 @@
 /**
  * Pastille de compte et son menu (mot de passe, Administration, Déconnexion), ou
- * « Connexion » pour un invité. Partagé par l'en-tête de `/` et celui de la scène (20.5).
+ * « CONNEXION » pour un invité, sauf sur l'écran de connexion. Même pastille dans tous les en-têtes.
  */
 import { useEffect, useRef, useState } from 'react'
 import type { CSSProperties, KeyboardEvent as ReactKeyboardEvent } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useLocation, useNavigate } from 'react-router-dom'
 import { selectIsActiveAdmin } from '../../store/authSelectors'
 import { useAuthStore } from '../../store/authStore'
 import { ChangePasswordModal } from '../auth/ChangePasswordModal'
@@ -16,21 +16,12 @@ import {
   redesignFont,
   redesignRadius,
   redesignShadow,
-  redesignSpacing,
   redesignSurface,
   redesignText,
 } from '../../theme/redesignTokens'
 import { layer } from '../../theme/layers'
 import { TOUCH_TARGET_MIN_PX } from '../../constants'
 import { moveMenuFocus } from '../../utils/menuKeyboard'
-
-export interface AccountMenuProps {
-  /**
-   * `header` : pastille cerclée de l'écran 1c ; `scene` : pastille pleine 27 px du board
-   * `Main` (« CONNEXION » en mono pour l'invité).
-   */
-  variant?: 'header' | 'scene'
-}
 
 const menuItemStyle: CSSProperties = {
   minHeight: TOUCH_TARGET_MIN_PX,
@@ -40,9 +31,10 @@ const menuItemStyle: CSSProperties = {
   cursor: 'pointer',
 }
 
-export function AccountMenu({ variant = 'header' }: AccountMenuProps) {
+export function AccountMenu() {
   const { user, isAuthenticated, logout } = useAuthStore()
   const navigate = useNavigate()
+  const { pathname } = useLocation()
   const loginReturn = useLoginReturn()
   const [isUserMenuOpen, setIsUserMenuOpen] = useState(false)
   const [isChangePasswordOpen, setIsChangePasswordOpen] = useState(false)
@@ -82,9 +74,8 @@ export function AccountMenu({ variant = 'header' }: AccountMenuProps) {
     moveMenuFocus(event)
   }
 
-  const isScene = variant === 'scene'
-
   if (!(isAuthenticated && user && user.role !== 'guest')) {
+    if (pathname === LOGIN_PATH) return null
     return (
       <button
         type="button"
@@ -102,37 +93,14 @@ export function AccountMenu({ variant = 'header' }: AccountMenuProps) {
           border: 'none',
           cursor: 'pointer',
           fontFamily: redesignFont.mono,
-          fontSize: isScene ? '10px' : '10.5px',
+          fontSize: '10px',
           letterSpacing: '0.08em',
           textTransform: 'uppercase',
-          color: isScene ? redesignText.body : redesignText.label,
+          color: redesignText.body,
           whiteSpace: 'nowrap',
         }}
       >
-        {isScene ? (
-          'Connexion'
-        ) : (
-          /* Bouton secondaire : l'écran a déjà son bouton plein (Générer). La cible
-             tactile reste celle du conteneur, le contour ne dessine que 30 px. */
-          <span
-            style={{
-              display: 'inline-flex',
-              alignItems: 'center',
-              height: 30,
-              padding: `0 ${redesignSpacing.md}px`,
-              border: `1px solid ${theme.button.default.border}`,
-              borderRadius: redesignRadius.control,
-              fontFamily: redesignFont.sans,
-              fontSize: '13px',
-              fontWeight: 500,
-              letterSpacing: 0,
-              textTransform: 'none',
-              color: redesignText.body,
-            }}
-          >
-            Connexion
-          </span>
-        )}
+        Connexion
       </button>
     )
   }
@@ -146,33 +114,6 @@ export function AccountMenu({ variant = 'header' }: AccountMenuProps) {
   ]
 
   const initial = user.username ? user.username.charAt(0).toUpperCase() : '?'
-  const triggerStyle: CSSProperties = isScene
-    ? {
-        // Board `Main` : pastille pleine 27 px ; la cible tactile garde 44 px autour.
-        width: TOUCH_TARGET_MIN_PX,
-        height: TOUCH_TARGET_MIN_PX,
-        padding: 0,
-        border: 'none',
-        background: 'transparent',
-        cursor: 'pointer',
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'flex-end',
-      }
-    : {
-        // Écran 1c : pastille cerclée, initiale à l'accent — le seul
-        // aplat bleu de l'écran reste le bouton Générer.
-        width: TOUCH_TARGET_MIN_PX,
-        height: TOUCH_TARGET_MIN_PX,
-        borderRadius: '50%',
-        cursor: 'pointer',
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        fontSize: '11.5px',
-        fontWeight: 600,
-      }
-
   return (
     <div ref={rootRef} style={{ position: 'relative', display: 'inline-block' }}>
       <button
@@ -188,33 +129,39 @@ export function AccountMenu({ variant = 'header' }: AccountMenuProps) {
         aria-label={`Menu utilisateur ${user.username}`}
         aria-expanded={isUserMenuOpen}
         aria-haspopup="menu"
-        className={isScene ? undefined : 'dg-account-trigger'}
-        style={triggerStyle}
+        // Board `Main` : pastille pleine de 27 px, cible de 44 px autour.
+        style={{
+          width: TOUCH_TARGET_MIN_PX,
+          height: TOUCH_TARGET_MIN_PX,
+          padding: 0,
+          border: 'none',
+          background: 'transparent',
+          cursor: 'pointer',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'flex-end',
+        }}
         title={user.username}
       >
-        {isScene ? (
-          <span
-            aria-hidden
-            style={{
-              width: 27,
-              height: 27,
-              borderRadius: redesignRadius.chip,
-              background: redesignSurface.nodeHeader,
-              border: isUserMenuOpen ? `1px solid ${redesignControl.border}` : 'none',
-              boxSizing: 'border-box',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              fontFamily: redesignFont.mono,
-              fontSize: '11px',
-              color: redesignText.body,
-            }}
-          >
-            {initial}
-          </span>
-        ) : (
-          initial
-        )}
+        <span
+          aria-hidden
+          style={{
+            width: 27,
+            height: 27,
+            borderRadius: redesignRadius.chip,
+            background: redesignSurface.nodeHeader,
+            border: isUserMenuOpen ? `1px solid ${redesignControl.border}` : 'none',
+            boxSizing: 'border-box',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            fontFamily: redesignFont.mono,
+            fontSize: '11px',
+            color: redesignText.body,
+          }}
+        >
+          {initial}
+        </span>
       </button>
       {isUserMenuOpen && (
         <div

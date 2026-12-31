@@ -21,6 +21,8 @@ const SCREEN_CONTEXTS: Record<UiHelpScreen, readonly ShortcutContext[]> = {
   fiches: ['Partout'],
   reglages: ['Partout'],
   profils: ['Partout'],
+  usage: ['Partout'],
+  administration: ['Partout'],
   aide: ['Partout'],
 }
 

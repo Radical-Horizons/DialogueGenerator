@@ -14,7 +14,7 @@ Le layout ne repose pas uniquement sur des media queries CSS. Deux mécanismes c
 | Axe | Mécanisme | Usage typique |
 |-----|-----------|---------------|
 | **Viewport** | `useViewportMode()` — mobile &lt;768px, tablette &lt;1024px, desktop ≥1024px | Classeur et tiroirs de la scène, clavier logiciel mobile, shell |
-| **Conteneur** | `useNarrowInlineSize(seuilPx, options?)` — `ResizeObserver` + mesure `readLayoutWidthPx` | Canvas du graphe, modales, rails segmentés |
+| **Conteneur** | `useNarrowInlineSize(seuilPx, options?)` — `ResizeObserver` + mesure `readLayoutWidthPx` | Canvas du graphe, modales |
 
 **Pourquoi JS et non `@container` seul** : parité entre le navigateur et Vitest/jsdom, où les container queries et `cqw` sont peu fiables. Les tokens de `responsiveChrome.ts` restent la source unique des seuils et densités.
 
@@ -24,7 +24,6 @@ Le layout ne repose pas uniquement sur des media queries CSS. Deux mécanismes c
 
 | Constante (`responsiveChrome.ts`) | px | Rôle |
 |-----------------------------------|-----|------|
-| `SEGMENTED_CHROME_COMFORT_MIN_WIDTH_PX` | 480 | Rails d’onglets segmentés |
 | `GRAPH_CANVAS_COMFORT_MIN_WIDTH_PX` | 640 | Chrome du canvas du graphe (minimap) |
 | Modales | 520 | `useNarrowInlineSize(520)` + `modalTypography` |
 | Viewport desktop | 1024 | `useViewportMode` → `desktop` |
@@ -47,7 +46,7 @@ Le layout ne repose pas uniquement sur des media queries CSS. Deux mécanismes c
 
 | Zone | Fichiers clés | Pattern |
 |------|---------------|---------|
-| Onglets segmentés | `Tabs.tsx` | `segmentedTabTypography` |
+| Écrans hors scène | `AppPageShell.tsx`, `AppSideColumn.tsx`, `AppNavFooter.tsx` (`components/layout/`) | `useAppPageSize()` : sections empilées en tête de page sous 1024 px, en-tête resserré sous 768 px |
 | Toolbar graphe | `GraphEditorHeader.tsx`, `useGraphToolbar.ts` | Une seule rangée au-dessus du canvas, à toute largeur ; tailles : `graphToolbarChrome` |
 | Modales | Divers | `ref` + `useNarrowInlineSize(520)` + `modalTypography` |
 | Graphe tactile | `graphViewportInteraction.ts`, `useGraphContextMenuLongPress` | Pan/zoom/pinch conservés ; équivalent clic droit par appui long |

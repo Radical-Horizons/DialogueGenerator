@@ -4,7 +4,7 @@
  * Sous 1024 px, les trois colonnes s'empilent.
  */
 import { useCallback, useRef, useState } from 'react'
-import { Link, useNavigate, useSearchParams } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   GDD_FICHES_QUERY_KEY,
@@ -13,7 +13,6 @@ import {
   listGddFiches,
   syncGddEntity,
 } from '../../api/gddFiches'
-import { useKeyboardShortcuts } from '../../hooks/useKeyboardShortcuts'
 import { useMediaQuery } from '../../hooks/useMediaQuery'
 import { failureMessage } from '../../types/errors'
 import {
@@ -23,13 +22,11 @@ import {
   redesignText,
 } from '../../theme/redesignTokens'
 import { AccountMenu } from '../layout/AccountMenu'
-import { usePageCommands } from '../layout/usePageCommands'
+import { usePageCommands, usePageShortcuts } from '../layout/usePageCommands'
 import { SCENE_PATH } from '../../utils/sceneRoute'
 import { SceneSearchButton } from '../scene/shell/SceneHeader'
-import { settingsHref } from '../../utils/settingsModel'
 import { ScenePalette } from '../scene/palette/ScenePalette'
 import { AskDrawerHost } from '../scene/discussion/AskDrawerHost'
-import { openScenePaletteUnlessSelection } from '../scene/palette/paletteCommands'
 import { RetryNotice } from '../shared/RetryNotice'
 import { FicheArticle } from './FicheArticle'
 import { FichesCategoryColumn } from './FichesCategoryColumn'
@@ -51,24 +48,8 @@ export function GddFichesPage() {
   const [searchParams, setSearchParams] = useSearchParams()
   const stacked = !useMediaQuery(FICHES_WIDE_QUERY)
   const compact = useMediaQuery(FICHES_COMPACT_QUERY)
-  const navigate = useNavigate()
 
-  useKeyboardShortcuts(
-    [
-      {
-        key: 'ctrl+k',
-        // Une sélection de texte reste intacte : sa réécriture arrive avec 20.13.
-        handler: openScenePaletteUnlessSelection,
-        description: 'Ouvrir la palette de commandes',
-      },
-      {
-        key: 'ctrl+,',
-        handler: () => navigate(settingsHref()),
-        description: 'Ouvrir les réglages',
-      },
-    ],
-    [navigate],
-  )
+  usePageShortcuts()
   // Pas de scène ici : ni répliques, ni commandes du graphe ou de la scène.
   const paletteCommands = usePageCommands()
   const queryClient = useQueryClient()
@@ -167,7 +148,7 @@ export function GddFichesPage() {
           display: 'grid',
           gridTemplateColumns: compact
             ? 'minmax(0, 1fr) auto auto'
-            : 'minmax(0, 1fr) minmax(0, 380px) minmax(0, 1fr)',
+            : 'minmax(0, 1fr) minmax(0, clamp(240px, 27vw, 380px)) minmax(0, 1fr)',
           alignItems: 'center',
           gap: compact ? 9 : 20,
           padding: stacked ? '0 14px' : '0 20px',
@@ -193,7 +174,17 @@ export function GddFichesPage() {
           <nav aria-label="Fil d'Ariane" style={{ display: 'flex', alignItems: 'baseline', gap: 9, minWidth: 0 }}>
             <Link
               to={category ? fichesHref(category.key) : fichesHref(DEFAULT_FICHES_CATEGORY)}
-              style={{ ...fichesMonoLabel, letterSpacing: '0.1em', whiteSpace: 'nowrap', textDecoration: 'none' }}
+              style={{
+                ...fichesMonoLabel,
+                letterSpacing: '0.1em',
+                // À l'étroit, l'étape d'avant se coupe avant le nom de la fiche.
+                flex: '0 1000 auto',
+                minWidth: 60,
+                overflow: 'hidden',
+                textOverflow: 'ellipsis',
+                whiteSpace: 'nowrap',
+                textDecoration: 'none',
+              }}
             >
               FICHES DU GDD
             </Link>

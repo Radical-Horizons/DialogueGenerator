@@ -7,7 +7,7 @@ export function UsageDurationTables({ statistics }: { statistics: LLMUsageStatis
   const { by_action: byAction, by_model: byModel } = statistics
   const scale = durationScale([...byAction, ...byModel])
   return (
-    <div className="usage__section usage__durations">
+    <div id="durees" className="usage__section usage__durations">
       <DurationTable title="DURÉE PAR TYPE D'ACTION" first="ACTION" groups={byAction} scale={scale}>
         « — » : moins de 20 appels réussis, trop peu pour cette mesure. « Autre » : appels sans type enregistré.
       </DurationTable>

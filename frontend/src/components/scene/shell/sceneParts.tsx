@@ -60,6 +60,11 @@ export const AskDrawer = lazyWithReload(
   () => import('../discussion/AskDrawer').then((m) => m.AskDrawer),
   null,
 )
+export const SceneFlagsWindow = lazyWithReload(
+  'flags-scene',
+  () => import('../SceneFlagsWindow').then((m) => m.SceneFlagsWindow),
+  null,
+)
 export const RenameMechanicWindow = lazyWithReload(
   'renommer-mecanique',
   () => import('../mechanics/RenameMechanicWindow').then((m) => m.RenameMechanicWindow),
@@ -92,6 +97,7 @@ export async function preloadSceneExtras(): Promise<void> {
       VersionsDrawer,
       SceneVersionsDrawer,
       AskDrawer,
+      SceneFlagsWindow,
       RenameMechanicWindow,
       ReplyComparisonWindow,
     ].map((part) => part.preload()),

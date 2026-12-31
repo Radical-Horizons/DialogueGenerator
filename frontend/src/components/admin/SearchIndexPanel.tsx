@@ -1,15 +1,17 @@
 /**
  * Panneau admin : index de recherche des scènes (Story 8.6 / FR85).
  */
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useState, type CSSProperties } from 'react'
 import * as dialogueSearchAPI from '../../api/dialogueSearch'
 import type { DialogueSearchStats } from '../../api/dialogueSearch'
-import { theme } from '../../theme'
-import { remSize } from '../../theme/uiTypography'
+import { redesignFont, redesignState, redesignText } from '../../theme/redesignTokens'
 import { getErrorMessage } from '../../types/errors'
 import { formatArchiveLabel, formatArchiveSizeBytes } from '../generation/gddNotionSyncStyles'
+import { adminError, adminPrimaryButton } from './adminStyles'
 
-const STATUS_LABELS: Record<string, string> = { idle: 'Prêt', running: 'Réindexation en cours', error: 'En échec' }
+const figure: CSSProperties = { margin: 0, fontFamily: redesignFont.mono, fontSize: '12px', color: redesignText.strong }
+
+const STATUS_LABELS: Record<string, string> = { idle: 'Prêt', done: 'À jour', running: 'Réindexation en cours', error: 'En échec' }
 
 /**
  * Affiche les stats d'index et permet de lancer une réindexation.
@@ -58,52 +60,53 @@ export function SearchIndexPanel() {
   }
 
   return (
-    <div data-testid="search-index-panel" style={{ padding: '1rem' }}>
-      <h2 style={{ color: theme.text.primary, fontSize: remSize('title') }}>
-        Index de recherche
-      </h2>
-      <p style={{ color: theme.text.secondary, fontSize: remSize('body') }}>
-        Sert à chercher dans le texte des scènes. Réindexation en arrière-plan.
+    <div data-testid="search-index-panel">
+      <p style={{ margin: '0 0 20px', fontSize: '13px', lineHeight: 1.5, color: redesignText.secondary }}>
+        Réindexation en arrière-plan : la recherche reste disponible.
       </p>
       {error && (
         <div
+          role="alert"
           data-testid="search-index-error"
-          style={{ color: theme.state.error.color, marginBottom: '0.75rem' }}
+          style={adminError}
         >
           {error}
         </div>
       )}
       {isLoading && !stats ? (
-        <div style={{ color: theme.text.tertiary }}>Chargement…</div>
+        <div style={{ color: redesignText.muted }}>Chargement…</div>
       ) : stats ? (
         <dl
           data-testid="search-index-stats"
           style={{
             display: 'grid',
             gridTemplateColumns: 'auto 1fr',
-            gap: '0.35rem 1rem',
-            color: theme.text.primary,
-            fontSize: remSize('body'),
+            gap: '9px 20px',
+            margin: 0,
+            fontSize: '13px',
+            color: redesignText.secondary,
           }}
         >
           <dt>Scènes indexées</dt>
-          <dd>{stats.indexed_count}</dd>
+          <dd style={figure}>{stats.indexed_count}</dd>
           <dt>Dernière réindexation</dt>
-          <dd>{stats.last_rebuild_at ? formatArchiveLabel(stats.last_rebuild_at) : '—'}</dd>
+          <dd style={figure}>{stats.last_rebuild_at ? formatArchiveLabel(stats.last_rebuild_at) : '—'}</dd>
           <dt>Taille approximative</dt>
-          <dd>{formatArchiveSizeBytes(stats.index_bytes)}</dd>
+          <dd style={figure}>{formatArchiveSizeBytes(stats.index_bytes)}</dd>
           <dt>Dernière recherche</dt>
-          <dd>
+          <dd style={figure}>
             {stats.last_search_ms != null
-              ? `${stats.last_search_ms.toFixed(1)} ms`
+              ? `${stats.last_search_ms.toLocaleString('fr-FR', { minimumFractionDigits: 1, maximumFractionDigits: 1 })} ms`
               : '—'}
           </dd>
           <dt>Statut</dt>
-          <dd data-testid="search-index-status">{STATUS_LABELS[stats.rebuild_status] ?? stats.rebuild_status}</dd>
+          <dd data-testid="search-index-status" style={{ margin: 0, color: redesignText.strong }}>
+            {STATUS_LABELS[stats.rebuild_status] ?? stats.rebuild_status}
+          </dd>
           {stats.rebuild_error && (
             <>
               <dt>Erreur</dt>
-              <dd style={{ color: theme.state.error.color }}>
+              <dd style={{ margin: 0, color: redesignState.error }}>
                 {stats.rebuild_error}
               </dd>
             </>
@@ -118,7 +121,7 @@ export function SearchIndexPanel() {
           void handleReindex()
         }}
         className="dg-btn-primary"
-        style={{ marginTop: '1rem', padding: '0.45rem 0.8rem', borderRadius: '6px' }}
+        style={{ ...adminPrimaryButton, marginTop: 20 }}
       >
         {stats?.rebuild_status === 'running' || isReindexing
           ? 'Réindexation…'

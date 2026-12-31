@@ -1,5 +1,5 @@
 // Généré par `npm run api:contract` ; ne pas éditer.
-// Schéma : ac3bc9338f070f18
+// Schéma : b9e81c5e158cd1ab
 
 export type paths = Record<string, never>;
 export type webhooks = Record<string, never>;
@@ -2924,7 +2924,7 @@ export interface components {
             kind: "ui_help";
             question: string;
             /** @enum {string} */
-            screen: "scene.script" | "scene.graphe" | "scene.jouer" | "accueil" | "fiches" | "reglages" | "profils" | "aide";
+            screen: "scene.script" | "scene.graphe" | "scene.jouer" | "accueil" | "fiches" | "reglages" | "profils" | "usage" | "administration" | "aide";
             shortcuts?: string[];
         };
         "UiHelpSubject-Output": {
@@ -2935,7 +2935,7 @@ export interface components {
             kind: "ui_help";
             question: string;
             /** @enum {string} */
-            screen: "scene.script" | "scene.graphe" | "scene.jouer" | "accueil" | "fiches" | "reglages" | "profils" | "aide";
+            screen: "scene.script" | "scene.graphe" | "scene.jouer" | "accueil" | "fiches" | "reglages" | "profils" | "usage" | "administration" | "aide";
             shortcuts: string[];
         };
         UnityDialogueListResponse: {

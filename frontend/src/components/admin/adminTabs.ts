@@ -1,21 +1,21 @@
-/**
- * Identifiants d'onglets admin et résolution du paramètre d'URL `tab`.
- *
- * Séparé de `AdminPanel.tsx` : un module qui exporte à la fois un composant et
- * des constantes casse le Fast Refresh de Vite (`react-refresh/only-export-components`).
- */
+/** Sections de l'Administration et lecture du paramètre d'adresse `tab`. */
+import { ADMIN_PATH } from '../layout/pagePaths'
 
-export const ADMIN_TAB_IDS = ['users', 'llm-models', 'audit-logs', 'search-index'] as const
-export type AdminTabId = (typeof ADMIN_TAB_IDS)[number]
+export const ADMIN_SECTIONS = [
+  { id: 'users', label: 'Utilisateurs', hint: 'Comptes, rôles et quotas mensuels.' },
+  { id: 'llm-models', label: 'Modèles LLM', hint: 'Modèles OpenRouter proposés à la génération.' },
+  { id: 'audit-logs', label: 'Journaux d’audit', hint: 'Comptes, scènes et partages : qui a fait quoi, et quand.' },
+  { id: 'search-index', label: 'Index de recherche', hint: 'Sert à chercher dans le texte des scènes.' },
+] as const
+
+export type AdminTabId = (typeof ADMIN_SECTIONS)[number]['id']
 
 export const DEFAULT_ADMIN_TAB: AdminTabId = 'users'
 
-/**
- * Normalise le paramètre d'URL `tab` vers un onglet admin valide.
- */
 export function resolveAdminTabId(raw: string | null): AdminTabId {
-  if (raw && (ADMIN_TAB_IDS as readonly string[]).includes(raw)) {
-    return raw as AdminTabId
-  }
-  return DEFAULT_ADMIN_TAB
+  return ADMIN_SECTIONS.find((section) => section.id === raw)?.id ?? DEFAULT_ADMIN_TAB
+}
+
+export function adminHref(id: AdminTabId): string {
+  return id === DEFAULT_ADMIN_TAB ? ADMIN_PATH : `${ADMIN_PATH}?${new URLSearchParams({ tab: id }).toString()}`
 }

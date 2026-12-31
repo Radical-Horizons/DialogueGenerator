@@ -77,7 +77,7 @@ describe('TemplateCreatorModal', () => {
     )
   })
 
-  it('affiche les 4 champs et l’aperçu lecture seule figé', () => {
+  it('affiche les 3 champs et l’aperçu lecture seule figé', () => {
     render(
       <TemplateCreatorModal snapshot={snapshot} onClose={mockOnClose} />
     )
@@ -85,7 +85,7 @@ describe('TemplateCreatorModal', () => {
     expect(screen.getByTestId('template-form-name')).toBeInTheDocument()
     expect(screen.getByTestId('template-form-description')).toBeInTheDocument()
     expect(screen.getByTestId('template-form-category')).toBeInTheDocument()
-    expect(screen.getByTestId('template-form-icon')).toBeInTheDocument()
+    expect(screen.queryByLabelText(/icône/i)).toBeNull()
 
     const preview = screen.getByTestId('template-form-preview')
     expect(preview).toHaveTextContent('Brief figé')
@@ -109,7 +109,7 @@ describe('TemplateCreatorModal', () => {
     expect(screen.getByTestId('template-form-preview')).toHaveTextContent('char-alpha')
   })
 
-  it('envoie les 4 champs et le snapshot figé au store', async () => {
+  it('envoie les 3 champs, l’icône par défaut et le snapshot figé au store', async () => {
     render(
       <TemplateCreatorModal snapshot={snapshot} onClose={mockOnClose} />
     )
@@ -123,9 +123,6 @@ describe('TemplateCreatorModal', () => {
     fireEvent.change(screen.getByTestId('template-form-category'), {
       target: { value: 'Confrontation' },
     })
-    fireEvent.change(screen.getByTestId('template-form-icon'), {
-      target: { value: '⚔️' },
-    })
     await waitCreateEnabled()
     fireEvent.click(screen.getByTestId('template-modal-create-btn'))
 
@@ -134,7 +131,7 @@ describe('TemplateCreatorModal', () => {
         name: 'Template combat',
         description: 'Une description',
         category: 'Confrontation',
-        icon: '⚔️',
+        icon: '📋',
         configuration: {
           ...snapshot,
           contextDroppingRules: DEFAULT_CONTEXT_DROPPING_RULES,
@@ -165,7 +162,7 @@ describe('TemplateCreatorModal', () => {
     fireEvent.click(screen.getByTestId('template-modal-create-btn'))
 
     await waitFor(() => {
-      expect(screen.getByTestId('template-modal-create-btn')).toHaveTextContent('Création…')
+      expect(screen.getByTestId('template-modal-create-btn')).toHaveTextContent('Enregistrement…')
     })
 
     fireEvent.click(screen.getByTestId('template-creator-modal'))
@@ -220,7 +217,7 @@ describe('TemplateCreatorModal', () => {
     expect(mockOnClose).toHaveBeenCalled()
   })
 
-  it('n’envoie qu’un seul POST si on double-clique Créer', async () => {
+  it('n’envoie qu’un seul POST si on double-clique Enregistrer', async () => {
     let resolveCreate: ((value: { warnings: string[] }) => void) | undefined
     mockCreateTemplate.mockImplementation(
       () =>

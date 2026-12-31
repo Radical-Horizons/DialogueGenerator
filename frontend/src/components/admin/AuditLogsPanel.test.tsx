@@ -35,7 +35,7 @@ describe('AuditLogsPanel', () => {
   it('charge et affiche les entrées d’audit', async () => {
     render(<AuditLogsPanel />)
 
-    expect(await screen.findByRole('heading', { name: /journaux d’audit/i })).toBeInTheDocument()
+    expect(await screen.findByRole('table')).toBeInTheDocument()
     expect(await screen.findByText('user/writer-x')).toBeInTheDocument()
     expect(screen.getAllByText('Compte créé', { selector: 'td' })).toHaveLength(1)
     expect(screen.getByText('admin-a')).toBeInTheDocument()

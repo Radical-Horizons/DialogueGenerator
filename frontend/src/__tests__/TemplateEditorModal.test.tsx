@@ -115,7 +115,8 @@ describe('TemplateEditorModal', () => {
     expect(screen.getByTestId('template-edit-name')).toHaveValue('Template test')
     expect(screen.getByTestId('template-edit-description')).toHaveValue('Desc')
     expect(screen.getByTestId('template-edit-category')).toHaveValue('Confrontation')
-    expect(screen.getByTestId('template-edit-icon')).toHaveValue('⚔️')
+    // L'icône ne s'affiche plus nulle part : elle ne s'édite plus.
+    expect(screen.queryByLabelText(/icône/i)).toBeNull()
     expect(screen.getByTestId('template-edit-instructions')).toHaveValue('Brief figé')
     expect(screen.getAllByTestId('template-history-entry')).toHaveLength(2)
     expect(screen.getByTestId('template-editor-history')).toHaveTextContent(/Modifié le/)

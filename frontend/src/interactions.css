@@ -61,13 +61,14 @@
   color: var(--dg-ui-state-error-color);
 }
 
-/** Ligne de liste cliquable, `data-selected` quand elle est retenue. */
+/** Ligne de liste cliquable, `data-selected` quand elle est retenue : survolée, elle garde sa teinte. */
 .dg-list-row:hover {
   background-color: var(--dg-ui-state-hover-background);
 }
 
-.dg-list-row[data-selected='true'] {
-  background-color: var(--dg-ui-state-selected-background);
+.dg-list-row[data-selected='true'],
+.dg-list-row[data-selected='true']:hover:not(:disabled) {
+  background-color: var(--dg-accent-selected-bg);
 }
 
 /** Ligne sur fond teinté (erreurs et avertissements du graphe) qui mène à un nœud. */
@@ -107,46 +108,6 @@
 
 .dg-section-toggle:hover {
   color: var(--dg-ui-text-primary);
-}
-
-/** Onglet d'un rail segmenté. */
-.dg-segment {
-  background-color: transparent;
-  color: var(--dg-ui-text-secondary);
-  font-weight: 500;
-  transition:
-    background-color var(--dg-motion-base, 160ms) ease,
-    color var(--dg-motion-base, 160ms) ease,
-    box-shadow var(--dg-motion-base, 160ms) ease;
-}
-
-.dg-segment:hover:not(:disabled) {
-  background-color: var(--dg-ui-background-secondary);
-  color: var(--dg-ui-text-primary);
-}
-
-.dg-segment[data-active='true'],
-.dg-segment[data-active='true']:hover:not(:disabled) {
-  background-color: var(--dg-ui-state-selected-background);
-  color: var(--dg-ui-text-primary);
-  font-weight: 600;
-  box-shadow:
-    var(--dg-ui-shadow-card),
-    0 0 0 1px var(--dg-ui-border-primary);
-}
-
-/** Pastille de compte de l'en-tête : cerclée à l'accent sous la souris et menu ouvert. */
-.dg-account-trigger {
-  border: 1px solid var(--dg-ui-button-default-border);
-  background-color: transparent;
-  color: var(--dg-accent-base);
-  transition: border-color var(--dg-motion-base, 160ms);
-}
-
-.dg-account-trigger:hover:not(:disabled),
-.dg-account-trigger[aria-expanded='true'] {
-  border-color: var(--dg-accent-base);
-  background-color: transparent;
 }
 
 /**

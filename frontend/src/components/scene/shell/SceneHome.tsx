@@ -19,10 +19,10 @@
  * et les blocs de l'écran.
  */
 import { useCallback, useEffect, useMemo, useRef } from 'react'
-import { useToast } from '../../shared'
 import { RetryNotice } from '../../shared/RetryNotice'
 import { useCopyScene } from '../../../hooks/useCopyScene'
 import { useDialogueBatchActions } from '../../../hooks/useDialogueBatchActions'
+import { useToast } from '../../../hooks/useToast'
 import { BatchExportSummaryBanner } from '../../unityDialogues/BatchExportSummaryBanner'
 import { DialogueBatchDialogs } from '../../unityDialogues/DialogueBatchDialogs'
 import { DialogueListContextMenu } from '../../unityDialogues/DialogueListContextMenu'
@@ -30,6 +30,7 @@ import { useSceneHomeStore } from '../../../store/sceneHomeStore'
 import type { SampleSceneListing, UnityDialogueMetadata } from '../../../types/api'
 import { dialogueDocumentId, getDialogueDisplayTitle } from '../../../utils/formatDialogueTitle'
 import { hasActiveSceneFilters, sceneHomeShownLabel } from '../../../utils/sceneHomeFilters'
+import { whenIdle } from '../../../utils/whenIdle'
 import type { SceneResume } from '../../../utils/sceneResume'
 import { redesignHairline } from '../../../theme/redesignTokens'
 import { SceneHomeFilterBar, type SceneHomeCollectionActions } from './SceneHomeFilterBar'
@@ -38,6 +39,7 @@ import { sceneHomeSummary } from './sceneHomeModel'
 import { sceneCover } from './sceneCoverModel'
 import { EmptySceneHome } from './home/EmptySceneHome'
 import { homeGutter, secondaryText } from './home/homeStyles'
+import { preloadHomeWindows } from './home/homeWindows'
 import { NoSceneMatches } from './home/NoSceneMatches'
 import { ResumeCard } from './home/ResumeCard'
 import { ResumeLine } from './home/ResumeLine'
@@ -159,6 +161,11 @@ export function SceneHome({
     if (!onShownChange) return
     return () => onShownChange(null)
   }, [onShownChange])
+
+  // L'invité n'a aucune de ces fenêtres.
+  useEffect(() => {
+    if (canWrite && hasList) return whenIdle(() => void preloadHomeWindows())
+  }, [canWrite, hasList])
 
   const sampleGroup = (alone: boolean) =>
     sample && sampleShown && (
