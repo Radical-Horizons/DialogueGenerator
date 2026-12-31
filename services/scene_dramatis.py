@@ -13,7 +13,7 @@ PLAYABLE_CHARACTERS: Tuple[str, ...] = PlayableCharacters.NAMES
 NPC_FORBIDDEN_NAMES: Tuple[str, ...] = (PlayableCharacters.ETHEEREE,)
 DEFAULT_PLAYER_CHARACTER: str = PlayableCharacters.DEFAULT_PLAYER
 UNNAMED_NPC: str = "PNJ"
-"""Interlocuteur quand personne ne peut l'être : aucune fiche ne lui correspond."""
+"""Interlocuteur quand la scène n'en nomme aucun : aucune fiche ne lui correspond."""
 
 
 def normalize_character_name(name: str) -> str:
@@ -145,16 +145,6 @@ def order_scene_character_names(
     return ordered
 
 
-def other_playable_characters(player_character_id: str) -> List[str]:
-    """Autres PJ jouables utilisables comme PNJ interlocuteur."""
-    player_key = normalize_character_name(player_character_id)
-    return [
-        name
-        for name in PLAYABLE_CHARACTERS
-        if normalize_character_name(name) != player_key and not is_forbidden_npc(name)
-    ]
-
-
 @dataclass(frozen=True)
 class SceneDramatis:
     """Distribution PJ (choix) / PNJ (speaker des répliiques)."""
@@ -183,7 +173,11 @@ def resolve_scene_dramatis(
     context_selections: Optional[Dict[str, Any]] = None,
     character_catalog: Optional[Sequence[str]] = None,
 ) -> SceneDramatis:
-    """Résout PJ et PNJ à partir des champs explicites ou scene_protagonists."""
+    """Résout PJ et PNJ à partir des champs explicites ou scene_protagonists.
+
+    Sans PNJ valide : le premier personnage choisi par l'auteur, sinon ``UNNAMED_NPC``. Jamais un autre
+    PJ jouable d'office : sa fiche complète et sa voix partiraient dans une scène qui ne le nomme pas.
+    """
     prot_a, prot_b = _protagonists_from_context(context_selections)
     player = player_character_id or prot_a
     npc = npc_speaker_id or prot_b
@@ -200,20 +194,14 @@ def resolve_scene_dramatis(
             player = resolve_canonical_name_from_catalog(player, character_catalog)
 
     if not npc or not is_valid_npc(npc, player):
-        candidates: List[str] = []
-        candidates.extend(other_playable_characters(player))
-        if context_selections:
-            for name in context_selections.get("characters") or []:
-                if isinstance(name, str) and is_valid_npc(name, player):
-                    candidates.append(name)
-            for name in context_selections.get("characters_full") or []:
-                if isinstance(name, str) and is_valid_npc(name, player):
-                    candidates.append(name)
+        selection = context_selections or {}
+        candidates = [
+            name
+            for name in [*(selection.get("characters") or []), *(selection.get("characters_full") or [])]
+            if isinstance(name, str) and is_valid_npc(name, player)
+        ]
         if character_catalog:
-            candidates = [
-                resolve_canonical_name_from_catalog(name, character_catalog)
-                for name in candidates
-            ]
+            candidates = [resolve_canonical_name_from_catalog(name, character_catalog) for name in candidates]
         npc = candidates[0] if candidates else UNNAMED_NPC
     elif character_catalog:
         npc = resolve_canonical_name_from_catalog(npc, character_catalog)

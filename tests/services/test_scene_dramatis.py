@@ -1,9 +1,12 @@
 """Tests PJ/PNJ et enrichissement contexte scène."""
 from __future__ import annotations
 
+import pytest
+
 from models.context_selection import ContextSelection
 from constants import PlayableCharacters
 from services.scene_dramatis import (
+    UNNAMED_NPC,
     context_has_location,
     enrich_context_selections_for_scene,
     is_forbidden_npc,
@@ -46,13 +49,21 @@ class TestResolveSceneDramatis:
         dramatis = resolve_scene_dramatis()
         assert dramatis.player_character_id == PlayableCharacters.DEFAULT_PLAYER
 
-    def test_picks_other_playable_when_npc_invalid(self) -> None:
+    @pytest.mark.parametrize("npc", [None, PlayableCharacters.ETHEEREE, PlayableCharacters.VETHRAAK])
+    def test_no_npc_is_invented(self, npc: str | None) -> None:
+        """Sans PNJ valide, aucun autre PJ jouable ne parle à sa place, et sa fiche ne part pas."""
+        dramatis = resolve_scene_dramatis(player_character_id=PlayableCharacters.VETHRAAK, npc_speaker_id=npc)
+        assert dramatis.npc_speaker_id == UNNAMED_NPC
+        enriched = enrich_context_selections_for_scene(ContextSelection(), dramatis)
+        assert enriched.characters_full == []
+        assert enriched.characters_excerpt == [PlayableCharacters.VETHRAAK]
+
+    def test_the_first_chosen_character_speaks(self) -> None:
         dramatis = resolve_scene_dramatis(
-            player_character_id=PlayableCharacters.URESAIR,
-            npc_speaker_id=PlayableCharacters.ETHEEREE,
+            player_character_id=PlayableCharacters.ETHEEREE,
+            context_selections={"characters_full": [PlayableCharacters.ETHEEREE, "Korga l'Effritée"]},
         )
-        assert dramatis.npc_speaker_id != PlayableCharacters.ETHEEREE
-        assert dramatis.npc_speaker_id != PlayableCharacters.URESAIR
+        assert dramatis.npc_speaker_id == "Korga l'Effritée"
 
     def test_reads_scene_protagonists_from_context(self) -> None:
         dramatis = resolve_scene_dramatis(
