@@ -4,7 +4,7 @@ paths:
   - "frontend/src/**/*.{tsx,css}"
   - "frontend/src/theme/**"
   - "frontend/src/hooks/{useKeyboardShortcuts,useNarrowInlineSize,useModalDrawer,useEscapeLayer}.ts"
-  - "frontend/src/utils/{menuKeyboard,helpTerms,inactiveReasons,errorCodes,returnFocus,keepFocusInside}.ts"
+  - "frontend/src/utils/{menuKeyboard,helpTerms,inactiveReasons,errorCodes,returnFocus,keepFocusInside,writtenReplies}.ts"
   - "frontend/src/components/scene/sceneStyles.ts"
 ---
 # Charte de l'interface
