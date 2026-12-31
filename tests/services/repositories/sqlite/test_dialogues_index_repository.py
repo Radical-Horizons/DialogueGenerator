@@ -1,5 +1,6 @@
 """Tests transactionnels du repository d'index des dialogues."""
 
+from dataclasses import replace
 from pathlib import Path
 
 from services.repositories.sqlite.connection import DatabaseConnection
@@ -74,3 +75,37 @@ def test_dialogue_index_create_is_atomic_on_duplicate(
         raise AssertionError("Une ligne dupliquée doit être refusée")
 
     assert repository.find_by_document_id("same-id") == original
+
+
+def test_moved_folder_is_followed_but_a_homonym_is_not(
+    isolated_app_database: DatabaseConnection, tmp_path: Path
+) -> None:
+    """Seule la scène dont l'ancien fichier a disparu suit le dossier ; le reste ne bouge pas."""
+    repository = DialoguesIndexRepository(isolated_app_database)
+    _insert_user(isolated_app_database, "writer-a")
+    old, new = tmp_path / "ancien", tmp_path / "nouveau"
+    old.mkdir()
+    new.mkdir()
+    for document_id in ("deplacee", "homonyme", "disparue"):
+        repository.create(
+            document_id=document_id,
+            owner_id="writer-a",
+            storage_path=old / f"{document_id}.json",
+            last_modified_by="writer-a",
+        )
+    repository.set_guest_visible("deplacee", True)
+    before = repository.find_by_document_id("deplacee")
+    (new / "deplacee.json").write_text("{}", encoding="utf-8")
+    (old / "homonyme.json").write_text("{}", encoding="utf-8")
+    (new / "homonyme.json").write_text("{}", encoding="utf-8")
+
+    assert repository.follow_moved_folder(new) == ["deplacee"]
+
+    moved = str((new / "deplacee.json").resolve())
+    assert before is not None
+    assert repository.find_by_document_id("deplacee") == replace(before, storage_path=moved)
+    for untouched in ("homonyme", "disparue"):
+        entry = repository.find_by_document_id(untouched)
+        assert entry is not None
+        assert entry.storage_path == str((old / f"{untouched}.json").resolve())
+    assert repository.follow_moved_folder(new) == []

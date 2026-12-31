@@ -31,6 +31,9 @@ pas d'autre exemplaire.
   ce qu'on a lu », par `transaction(immediate=True)`.
 - Une liste d'identifiants passe en **un** paramètre, par `IN_ID_LIST` et `id_list`
   (`id_list.py`) : un `?` par élément échoue au-delà de 32 766.
+- `dialogues_index.storage_path` est absolu, et un chemin qui diffère ferme la scène à tous, administrateur
+  compris (un homonyme d'un autre dossier n'hérite d'aucun droit). `follow_moved_folder`, au démarrage,
+  rattache les scènes dont l'ancien fichier n'existe plus : sans lui, déplacer le projet les cachait.
 - `audit_logs` refuse `UPDATE` et `DELETE` (déclencheurs, migration 016), et n'a pas de purge. L'inscription
   d'une scène enregistrée passe par `log_dialogue_saved` (une ligne par auteur et par dix minutes).
 - Une base qui ne s'ouvre pas ne bloque pas le démarrage : `/health` le dit, et les routes qui

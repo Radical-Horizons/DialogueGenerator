@@ -131,6 +131,35 @@ class DialoguesIndexRepository:
                 (int(visible), document_id),
             )
 
+    def follow_moved_folder(self, directory: Path) -> list[str]:
+        """Rattache au dossier des scènes celles dont le fichier enregistré n'existe plus ailleurs.
+
+        Le chemin est absolu : après un déplacement du projet, plus aucun droit ne vaudrait sur ces
+        scènes, et l'Accueil les cacherait. Tant que l'ancien fichier existe, son homonyme ici est
+        une autre scène : il garde sa ligne.
+
+        Args:
+            directory: Dossier actuel des scènes.
+
+        Returns:
+            Identifiants des scènes rattachées.
+        """
+        folder = directory.resolve()
+        rows = self._database.execute_fetchall(
+            "SELECT document_id, storage_path FROM dialogues_index"
+        )
+        moved = [
+            (str(folder / f"{document_id}.json"), str(document_id))
+            for document_id, storage_path in rows
+            if not Path(storage_path).exists() and (folder / f"{document_id}.json").is_file()
+        ]
+        if moved:
+            with self._database.transaction(immediate=True) as connection:
+                connection.executemany(
+                    "UPDATE dialogues_index SET storage_path = ? WHERE document_id = ?", moved
+                )
+        return [document_id for _, document_id in moved]
+
     def find_by_document_id(self, document_id: str) -> DialogueIndexEntry | None:
         """Retourne l'entrée d'un document, si elle existe."""
         rows = self._database.execute_fetchall(
