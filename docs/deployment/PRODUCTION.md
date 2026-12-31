@@ -404,6 +404,12 @@ Un compte resté à 10 $ suit désormais le quota de l'équipe : rien ne disting
 Administration pour chaque compte qui doit rester à ce plafond : « Suivre le quota de l'équipe » y devient
 alors actif. Tout autre montant est gardé.
 
+### Au déploiement qui passe les quotas en euros (migration 020)
+
+Rien à faire avant. Les quotas déjà choisis, équipe et comptes, sont convertis à 0,934 € pour 1 $ (50 $
+devient 46,70 €) ; sans quota choisi, le défaut est de 10 €. Les dépenses restent rangées en dollars et
+s'affichent en euros.
+
 ## 🐛 Troubleshooting
 
 ### Le service ne démarre pas

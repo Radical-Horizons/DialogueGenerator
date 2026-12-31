@@ -44,10 +44,11 @@
 | `v1.17.0` | 1.17.0 | #285, #286, #288 | explications sur place des réglages, des refus et des erreurs (story 11.3), scène d'exemple « Le passeur du gué » (11.4), lecteur d'écran (14.4) ; epics 10 à 15 fermés | merge de `release/v1.17.0` | 2026-12-28 |
 | `v1.17.1` | 1.17.1 | #292, #293 | patch — réglages du prompt pris en compte dans les scènes, « Flag posé » accepte les flags du GDD | `732506603` | 2026-12-28 |
 | `v1.18.0` | 1.18.0 | #294–#301 | polish après les epics : prompt recentré sur l'essentiel des fiches, scène au quotidien, un seul vocabulaire, démarrage et graphe plus rapides, droits et quota de l'équipe, Templates en liste, scènes retrouvées après un déplacement du projet | `a0d33723c` | 2026-12-31 |
+| `v1.19.0` | 1.19.0 | #303–#306 | montants, budget et quotas en euros ; export Unity refusé sur un lien mort ou un identifiant en double ; grande scène ouverte sur la dernière réplique travaillée ; une scène sans PNJ n'envoie plus la fiche d'Uresaïr ; session expirée annoncée ; portraits dans Jouer | merge de `release/v1.19.0` | 2026-12-31 |
 
 Baseline : `v1.0.0` → `fe9c3374`. Doc complète : `docs/releases/semver-and-tags.md`.
 
-Prochaine mineure → **1.19.0**. Patches entre deux mineures → **1.18.1**, **1.18.2**, …
+Prochaine mineure → **1.20.0**. Patches entre deux mineures → **1.19.1**, **1.19.2**, …
 
 ```powershell
 git log --oneline --merges --grep="Epic" -20
