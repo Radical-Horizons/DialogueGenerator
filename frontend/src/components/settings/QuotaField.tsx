@@ -3,7 +3,7 @@
  * blur, sans bouton. Invalide, il est dit sous le champ, sans envoi. L'état d'enregistrement
  * remonte à l'écran (`onSaveStateChange`).
  */
-import { useCallback, useEffect, useId, useRef, useState } from 'react'
+import { useCallback, useEffect, useId, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { theme } from '../../theme'
 import { getErrorMessage } from '../../types/errors'
 import {
@@ -21,8 +21,10 @@ export const BUDGET_SAVE_DELAY_MS = 800
 
 interface QuotaFieldProps<Saved extends { quota: number }> {
   label: string
-  /** Sous le champ tant que la saisie est valide. */
-  hint: string
+  /** Après le champ tant que la saisie est valide. */
+  hint: ReactNode
+  /** Geste sur la même rangée que le champ. */
+  action?: ReactNode
   /** Quota enregistré ; changé d'ailleurs (quota de l'équipe), il remplace un champ sans saisie en attente. */
   savedQuota: number
   /** `savedQuota` vient de l'équipe : la même valeur, retapée, s'enregistre et fixe le quota du compte. */
@@ -32,9 +34,13 @@ interface QuotaFieldProps<Saved extends { quota: number }> {
   onSaveStateChange?: (state: SettingsSaveState) => void
 }
 
+/** À côté du champ quand la rangée a la place, sinon dessous. */
+const noteStyle: CSSProperties = { flex: '1 1 220px', minWidth: 0, fontSize: '12px', lineHeight: 1.5 }
+
 export function QuotaField<Saved extends { quota: number }>({
   label,
   hint,
+  action,
   savedQuota,
   inherited = false,
   save: send,
@@ -181,43 +187,47 @@ export function QuotaField<Saved extends { quota: number }>({
       >
         {label}
       </label>
-      <input
-        id={fieldId}
-        type="number"
-        min="0"
-        step="0.01"
-        value={quota}
-        onChange={(e) => handleChange(e.target.value)}
-        onBlur={handleBlur}
-        placeholder="100.00"
-        aria-invalid={fieldError !== null}
-        aria-describedby={fieldError ? errorId : undefined}
-        style={{
-          width: '100%',
-          maxWidth: 240,
-          minHeight: 32,
-          padding: `${redesignSpacing.sm}px ${redesignSpacing.md}px`,
-          fontFamily: redesignFont.mono,
-          fontSize: '13px',
-          border: `1px solid ${fieldError ? theme.state.error.color : redesignControl.inputBorder}`,
-          borderRadius: redesignRadius.control,
-          backgroundColor: redesignSurface.base,
-          color: redesignText.strong,
-          boxSizing: 'border-box',
-        }}
-      />
-      {fieldError ? (
-        <div
-          id={errorId}
-          style={{ marginTop: redesignSpacing.xs, fontSize: '12px', color: theme.state.error.color }}
-        >
-          {fieldError}
-        </div>
-      ) : (
-        <div style={{ marginTop: redesignSpacing.xs, fontSize: '12px', color: redesignText.muted }}>
-          {hint}
-        </div>
-      )}
+      <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: `${redesignSpacing.xs}px ${redesignSpacing.sm}px` }}>
+        <input
+          id={fieldId}
+          type="number"
+          min="0"
+          step="0.01"
+          value={quota}
+          onChange={(e) => handleChange(e.target.value)}
+          onBlur={handleBlur}
+          placeholder="100.00"
+          aria-invalid={fieldError !== null}
+          aria-describedby={fieldError ? errorId : undefined}
+          style={{
+            flex: '1 1 90px',
+            minWidth: 0,
+            maxWidth: 240,
+            minHeight: 32,
+            padding: `${redesignSpacing.sm}px ${redesignSpacing.md}px`,
+            fontFamily: redesignFont.mono,
+            fontSize: '13px',
+            border: `1px solid ${fieldError ? theme.state.error.color : redesignControl.inputBorder}`,
+            borderRadius: redesignRadius.control,
+            backgroundColor: redesignSurface.base,
+            color: redesignText.strong,
+            boxSizing: 'border-box',
+          }}
+        />
+        {action}
+        {fieldError ? (
+          <div
+            id={errorId}
+            style={{ ...noteStyle, color: theme.state.error.color }}
+          >
+            {fieldError}
+          </div>
+        ) : (
+          <div style={{ ...noteStyle, color: redesignText.muted }}>
+            {hint}
+          </div>
+        )}
+      </div>
     </div>
   )
 }

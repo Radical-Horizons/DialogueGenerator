@@ -186,9 +186,12 @@ describe('SettingsPage — coque et sections (story 20.27)', () => {
     expect(around.at(-2)).toHaveTextContent('Réglages')
     expect(around.at(-1)).toHaveTextContent('Aide')
     expect(around.at(-1)).toHaveAttribute('href', '/aide')
-    expect(screen.getByTestId('settings-profiles-link')).toHaveTextContent("Profils d'auteur")
-    expect(screen.getByTestId('settings-profiles-link')).toHaveAttribute('href', '/profils?section=voix')
-    expect(screen.getAllByRole('link', { current: 'page' })).toEqual([screen.getByTestId('settings-nav-modeles')])
+    expect(screen.getByTestId('app-nav-profils')).toHaveTextContent("Profils d'auteur")
+    expect(screen.getByTestId('app-nav-profils')).toHaveAttribute('href', '/profils?section=voix')
+    expect(screen.getAllByRole('link', { current: 'page' })).toEqual([
+      screen.getByTestId('settings-nav-modeles'),
+      screen.getByTestId('app-nav-reglages'),
+    ])
   })
 
   it('palette : « Profils d’auteur » mène à /profils?section=voix', async () => {

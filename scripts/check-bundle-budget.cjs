@@ -9,8 +9,8 @@ const fs = require('fs')
 const path = require('path')
 const { gzipSync } = require('zlib')
 
-/** Mesure du 2026-12-25 (327 Ko) plus 10 %. À remonter seulement pour du code utile dès l'Accueil. */
-const MAX_FIRST_SCREEN_KB = 360
+/** Mesure du 2026-12-31 (334 Ko, fenêtres de l'Accueil différées) plus 5 %. À remonter seulement pour du code utile dès l'Accueil. */
+const MAX_FIRST_SCREEN_KB = 350
 
 const dist = path.join(__dirname, '..', 'frontend', 'dist')
 const indexHtml = path.join(dist, 'index.html')
@@ -43,7 +43,7 @@ if (total > MAX_FIRST_SCREEN_KB * 1000) {
       `Trop de JavaScript au premier écran : ${kb(total - MAX_FIRST_SCREEN_KB * 1000)} Ko au-dessus du plafond.`,
       "Cause habituelle : un écran, une vue, un tiroir ou une fenêtre importé normalement (`import { X } from`)",
       "depuis un fichier que l'Accueil charge. Le passer par `lazyWithReload` ou `lazyPage`",
-      '(frontend/src/utils/lazyWithReload.ts, règle dans .claude/rules/frontend.md).',
+      '(frontend/src/utils/lazyWithReload.ts, règle dans .claude/rules/frontend_loading.md).',
       `Si ce code sert vraiment dès l'Accueil, remonter MAX_FIRST_SCREEN_KB dans ${path.relative(process.cwd(), __filename)}.`,
     ].join('\n'),
   )

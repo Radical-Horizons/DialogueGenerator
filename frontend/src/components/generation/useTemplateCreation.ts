@@ -8,22 +8,21 @@ import { DEFAULT_CONTEXT_DROPPING_RULES } from '../../utils/contextDroppingOverl
 import { useToast } from '../shared'
 
 const DEFAULT_CATEGORY = 'Général'
+/** Champ exigé par le serveur, plus affiché. */
 const DEFAULT_ICON = '📋'
 
+const EMPTY_FIELDS = { name: '', description: '', category: DEFAULT_CATEGORY }
+export type TemplateCreationFields = typeof EMPTY_FIELDS
+
 /**
- * Formulaire de création : quatre champs, plus une copie des règles anti-context-dropping, celles
+ * Formulaire de création : trois champs, plus une copie des règles anti-context-dropping, celles
  * du snapshot ou les règles globales. Tant que ces dernières ne sont pas lues, rien ne se crée :
  * le template emporterait les règles par défaut à leur place.
  */
 export function useTemplateCreation(snapshot: TemplateConfiguration, onClose: () => void) {
   const toast = useToast()
   const createTemplate = useTemplateStore((state) => state.createTemplate)
-  const [fields, setFields] = useState({
-    name: '',
-    description: '',
-    category: DEFAULT_CATEGORY,
-    icon: DEFAULT_ICON,
-  })
+  const [fields, setFields] = useState(EMPTY_FIELDS)
   const [editedRules, setEditedRules] = useState<ContextDroppingRules | null>(null)
   const [inheritedRules, setInheritedRules] = useState(snapshot.contextDroppingRules ?? null)
   const [isCreating, setIsCreating] = useState(false)
@@ -49,7 +48,7 @@ export function useTemplateCreation(snapshot: TemplateConfiguration, onClose: ()
         name: fields.name.trim(),
         description: fields.description.trim(),
         category: fields.category.trim() || DEFAULT_CATEGORY,
-        icon: fields.icon || DEFAULT_ICON,
+        icon: DEFAULT_ICON,
         configuration: { ...snapshot, contextDroppingRules: rules },
       })
       if (warnings.length > 0) {
@@ -67,7 +66,7 @@ export function useTemplateCreation(snapshot: TemplateConfiguration, onClose: ()
 
   return {
     fields,
-    changeFields: (change: Partial<typeof fields>) => setFields((current) => ({ ...current, ...change })),
+    changeFields: (change: Partial<TemplateCreationFields>) => setFields((current) => ({ ...current, ...change })),
     rules,
     changeRules: setEditedRules,
     isCreating,

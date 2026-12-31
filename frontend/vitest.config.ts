@@ -23,6 +23,7 @@ export default defineConfig({
   /** Aligné sur vite.config (Header affiche la date de build). */
   define: {
     __BUILD_DATE__: JSON.stringify('1970-01-01T00:00:00.000Z'),
+    __APP_VERSION__: JSON.stringify('0.0.0'),
   },
   test: {
     environment: 'jsdom',

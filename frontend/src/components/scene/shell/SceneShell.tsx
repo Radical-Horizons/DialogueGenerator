@@ -183,7 +183,6 @@ export function SceneShell() {
     retryingLoad: scenesRetrying,
     currentSceneId: canOpenScene ? sceneId : null,
     onOpenScene: openScene,
-    showAccountLinks: !isGuest,
     onCreateScene: createScene,
     creating: newScene.creating,
     createError: canOpenScene ? newScene.error : null,

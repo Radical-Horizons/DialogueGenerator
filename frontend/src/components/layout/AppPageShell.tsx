@@ -1,14 +1,17 @@
 /**
- * Coque des écrans Réglages, Profils d'auteur et Aide (boards `Reglages`, `Aide`) : en-tête de 48 px avec fil
- * d'Ariane, recherche et compte, colonne de sections, contenu, barre d'état de 28 px, palette et
- * tiroir Demander. L'écran fournit sa colonne, son contenu et ce que dit la barre d'état.
+ * Coque des écrans hors scène (Réglages, Profils d'auteur, Usage, Administration, Aide, connexion ; boards
+ * `Reglages`, `Aide`) : en-tête de 48 px avec fil d'Ariane, recherche et compte, colonne, contenu, barre
+ * d'état de 28 px, palette, raccourcis et tiroir Demander. L'écran fournit sa colonne, son contenu et ce
+ * que dit la barre d'état.
  */
 import { useRef, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import type { UiHelpScreen } from '../../api/aiConversations'
 import { useSaveStateAnnouncement } from '../../hooks/useSaveStateAnnouncement'
-import type { PaletteCommand } from '../../store/commandPaletteStore'
+import { selectIsGuest } from '../../store/authSelectors'
+import { useAuthStore } from '../../store/authStore'
 import { redesignAccent, redesignFont, redesignState, redesignSurface, redesignText } from '../../theme/redesignTokens'
+import { shellSafeAreaCssVars } from '../../theme/responsiveChrome'
 import { SCENE_PATH } from '../../utils/sceneRoute'
 import { settingsHref, settingsSaveLabel, type SettingsSaveState } from '../../utils/settingsModel'
 import { AskDrawerHost } from '../scene/discussion/AskDrawerHost'
@@ -16,6 +19,7 @@ import { ScenePalette } from '../scene/palette/ScenePalette'
 import { SceneSearchButton } from '../scene/shell/SceneHeader'
 import { settingsHairline, settingsMonoLabel } from '../settings/settingsStyles'
 import { AccountMenu } from './AccountMenu'
+import { usePageCommands, usePageShortcuts } from './usePageCommands'
 
 export interface AppPageShellProps {
   testId: string
@@ -27,12 +31,12 @@ export interface AppPageShellProps {
   home: { label: string; to: string; state?: unknown }
   sectionLabel: string
   sectionTestId: string
-  /** Colonne des sections. */
-  column: ReactNode
+  /** Colonne gauche ; absente à la connexion. */
+  column?: ReactNode
   /** Gauche de la barre d'état. */
   status: ReactNode
-  commands: PaletteCommand[]
-  askScreen: UiHelpScreen
+  /** Écran annoncé par « Demander comment faire » ; absent, la palette ne le propose pas. */
+  askScreen?: UiHelpScreen
   /** L'écran pose lui-même ses marges et ses zones qui défilent. */
   bare?: boolean
   /** L'écran a son propre champ de recherche : au téléphone, la loupe de l'en-tête s'efface. */
@@ -49,13 +53,17 @@ export function AppPageShell({
   sectionTestId,
   column,
   status,
-  commands,
   askScreen,
   bare = false,
   ownSearch = false,
   children,
 }: AppPageShellProps) {
   const envelopeRef = useRef<HTMLDivElement>(null)
+  const isGuest = useAuthStore(selectIsGuest)
+  // Sans session (serveur injoignable à la connexion), il n'y a rien à chercher.
+  const isAuthenticated = useAuthStore((state) => state.isAuthenticated)
+  const commands = usePageCommands()
+  usePageShortcuts()
   return (
     <div
       data-testid={testId}
@@ -66,6 +74,11 @@ export function AppPageShell({
         flexDirection: 'column',
         overflow: stacked ? 'visible' : 'hidden',
         overflowX: 'hidden',
+        boxSizing: 'border-box',
+        paddingTop: `var(${shellSafeAreaCssVars.top})`,
+        paddingRight: `var(${shellSafeAreaCssVars.right})`,
+        paddingBottom: `var(${shellSafeAreaCssVars.bottom})`,
+        paddingLeft: `var(${shellSafeAreaCssVars.left})`,
         background: redesignSurface.base,
         color: redesignText.body,
         fontFamily: redesignFont.sans,
@@ -79,7 +92,7 @@ export function AppPageShell({
             flex: 'none',
             boxSizing: 'border-box',
             display: 'grid',
-            gridTemplateColumns: compact ? 'minmax(0, 1fr) auto auto' : 'minmax(0, 1fr) minmax(0, 380px) minmax(0, 1fr)',
+            gridTemplateColumns: compact ? 'minmax(0, 1fr) auto auto' : 'minmax(0, 1fr) minmax(0, clamp(240px, 27vw, 380px)) minmax(0, 1fr)',
             alignItems: 'center',
             gap: compact ? 9 : 20,
             padding: stacked ? '0 14px' : '0 20px',
@@ -103,7 +116,15 @@ export function AppPageShell({
               </Link>
             )}
             <nav aria-label="Fil d'Ariane" style={{ display: 'flex', alignItems: 'baseline', gap: 9, minWidth: 0 }}>
-              <Link to={home.to} state={home.state} style={{ ...settingsMonoLabel, letterSpacing: '0.1em', whiteSpace: 'nowrap', textDecoration: 'none' }}>
+              <Link to={home.to} state={home.state} style={{
+                  ...settingsMonoLabel,
+                  letterSpacing: '0.1em',
+                  minWidth: 0,
+                  whiteSpace: 'nowrap',
+                  overflow: 'hidden',
+                  textOverflow: 'ellipsis',
+                  textDecoration: 'none',
+                }}>
                 {home.label}
               </Link>
               <span aria-hidden="true" style={{ color: redesignText.label }}>
@@ -112,15 +133,24 @@ export function AppPageShell({
               <span
                 aria-current="page"
                 data-testid={sectionTestId}
-                style={{ fontSize: '13px', color: redesignText.strong, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}
+                style={{
+                  // À l'étroit, c'est l'étape d'avant qui se coupe d'abord ; il lui reste au moins 26 px.
+                  flexShrink: 0,
+                  maxWidth: 'calc(100% - 50px)',
+                  fontSize: '13px',
+                  color: redesignText.strong,
+                  whiteSpace: 'nowrap',
+                  overflow: 'hidden',
+                  textOverflow: 'ellipsis',
+                }}
               >
                 {sectionLabel}
               </span>
             </nav>
           </div>
-          {compact && ownSearch ? <span /> : <SceneSearchButton compact={compact} />}
+          {!isAuthenticated || (compact && ownSearch) ? <span /> : <SceneSearchButton compact={compact} />}
           <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
-            <AccountMenu variant="scene" />
+            <AccountMenu />
           </div>
         </header>
 
@@ -158,12 +188,14 @@ export function AppPageShell({
         >
           {status}
           <span style={{ flex: 1 }} />
-          <Link
-            to={settingsHref('raccourcis')}
-            style={{ color: redesignText.muted, textDecoration: 'none', minHeight: 24, display: 'flex', alignItems: 'center' }}
-          >
-            ? RACCOURCIS
-          </Link>
+          {!isGuest && (
+            <Link
+              to={settingsHref('raccourcis')}
+              style={{ color: redesignText.muted, textDecoration: 'none', minHeight: 24, display: 'flex', alignItems: 'center' }}
+            >
+              ? RACCOURCIS
+            </Link>
+          )}
         </footer>
       </div>
       <ScenePalette openSceneId={null} commands={commands} askScreen={askScreen} />

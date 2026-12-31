@@ -19,12 +19,13 @@ import { useSceneDiagnosticsStore } from '../../../store/sceneDiagnosticsStore'
 import { redesignText } from '../../../theme/redesignTokens'
 import { sceneHealthStatus } from '../../../utils/sceneDiagnostics'
 import type { SceneView } from '../../../utils/sceneRoute'
-import { SceneFlagsWindow } from '../SceneFlagsWindow'
+import { DrawerErrorBoundary } from '../../shared/AppErrorBoundary'
 import { HealthErrors } from './health/HealthErrors'
 import { HealthFooter } from './health/HealthFooter'
 import { HealthReview } from './health/HealthReview'
 import { HealthWarnings, type WarningCursor } from './health/HealthWarnings'
 import { SCENE_HEALTH_EMPTY_TEXT, sceneHealthSummary } from './sceneHealth'
+import { SceneFlagsWindow } from './sceneParts'
 import { ShrinkableLabel, StatusBarPopover, StatusPopoverHeader } from './StatusBarPopover'
 import { statusColors } from './statusBarStyles'
 
@@ -80,6 +81,7 @@ export function SceneHealthPopover({ open, onToggle, onClose, compact = false, v
     flagsTrigger.current = document.querySelector<HTMLElement>('[data-testid="scene-health-button"]')
     setFlagsOpen(true)
   }
+  const closeFlags = () => setFlagsOpen(false)
 
   return (
     <>
@@ -116,7 +118,11 @@ export function SceneHealthPopover({ open, onToggle, onClose, compact = false, v
           onOpenFlags={openFlags}
         />
       </StatusBarPopover>
-      {flagsOpen && <SceneFlagsWindow readOnly={readOnly} trigger={flagsTrigger} onClose={() => setFlagsOpen(false)} />}
+      {flagsOpen && (
+        <DrawerErrorBoundary onClose={closeFlags}>
+          <SceneFlagsWindow readOnly={readOnly} trigger={flagsTrigger} onClose={closeFlags} />
+        </DrawerErrorBoundary>
+      )}
     </>
   )
 }

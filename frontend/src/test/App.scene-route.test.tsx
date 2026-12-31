@@ -1,5 +1,5 @@
 /**
- * La route `/scene` monte l'enveloppe de la scène, sans `MainLayout` ; `/` (sections comprises),
+ * La route `/scene` monte l'enveloppe de la scène ; `/` (sections comprises),
  * `/graph-editor(/:id)` et `/unity-dialogues` y mènent, sans entrée d'historique.
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -25,20 +25,16 @@ vi.mock('../utils/logging', () => ({
   initLogging: vi.fn(),
 }))
 
-vi.mock('../components/layout/MainLayout', () => ({
-  MainLayout: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
-}))
-
-vi.mock('../components/auth/LoginForm', () => ({
-  LoginForm: () => <div>login-form</div>,
+vi.mock('../components/auth/LoginPage', () => ({
+  LoginPage: () => <div>login-form</div>,
 }))
 
 vi.mock('../components/fiches/GddFichesPage', () => ({
   GddFichesPage: () => <div>gdd-fiches</div>,
 }))
 
-vi.mock('../components/usage/UsageDashboard', () => ({
-  UsageDashboard: () => <div>usage</div>,
+vi.mock('../components/usage/UsagePage', () => ({
+  UsagePage: () => <div>usage</div>,
 }))
 
 vi.mock('../components/admin/UserManagementPanel', () => ({
@@ -49,7 +45,7 @@ vi.mock('../components/admin/AuditLogsPanel', () => ({
   AuditLogsPanel: () => <div>audit</div>,
 }))
 
-vi.mock('../components/shared', () => ({
+vi.mock('../components/shared/Toast', () => ({
   ToastContainer: () => null,
 }))
 
@@ -66,7 +62,7 @@ describe('Route /scene', () => {
     useGraphStore.getState().resetGraph()
   })
 
-  it('monte l’enveloppe de la scène, hors du layout principal', async () => {
+  it('monte l’enveloppe de la scène, et garde l’adresse', async () => {
     window.history.pushState({}, '', '/scene?scene=forgeron&vue=graphe')
     render(<App />)
     expect(await screen.findByText('scene-shell')).toBeInTheDocument()

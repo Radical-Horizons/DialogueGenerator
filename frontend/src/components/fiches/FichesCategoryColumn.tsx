@@ -1,16 +1,10 @@
 /**
- * Colonne gauche du board `Fiches` (252 px) : catégories comptées, source, navigation
- * « Autour des scènes ».
+ * Colonne gauche du board `Fiches` : catégories comptées et source.
  */
 import { Link } from 'react-router-dom'
-import type { CSSProperties } from 'react'
-import { TOUCH_TARGET_MIN_PX } from '../../constants'
 import { redesignAccent, redesignFont, redesignText } from '../../theme/redesignTokens'
 import type { GddFicheCategory } from '../../types/gddFiches'
-import { SCENE_PATH } from '../../utils/sceneRoute'
-import { settingsHref } from '../../utils/settingsModel'
-import { HelpLink } from '../help/HelpLink'
-import { profilesHref } from '../profiles/profilesModel'
+import { AppSideColumn } from '../layout/AppSideColumn'
 import { fichesHref } from './gddFichesModel'
 import { fichesHairline, fichesMonoLabel } from './fichesStyles'
 
@@ -21,35 +15,14 @@ export interface FichesCategoryColumnProps {
   stacked: boolean
 }
 
-const navLinkStyle: CSSProperties = {
-  display: 'flex',
-  justifyContent: 'space-between',
-  padding: '7px 20px',
-  fontSize: '13px',
-  color: redesignText.secondary,
-  textDecoration: 'none',
-}
-
 export function FichesCategoryColumn({ total, categories, currentKey, stacked }: FichesCategoryColumnProps) {
   return (
-    <aside
-      aria-label="Catégories de fiches"
-      style={{
-        width: stacked ? '100%' : 252,
-        flex: 'none',
-        boxSizing: 'border-box',
-        borderRight: stacked ? 'none' : fichesHairline,
-        borderBottom: stacked ? fichesHairline : 'none',
-        display: 'flex',
-        flexDirection: 'column',
-        minHeight: 0,
-      }}
+    <AppSideColumn
+      label="Catégories de fiches"
+      title={`FICHES DU GDD${total !== null ? ` — ${total}` : ''}`}
+      titleTestId="fiches-total"
+      stacked={stacked}
     >
-      <div style={{ display: 'flex', alignItems: 'center', height: 51, boxSizing: 'border-box', padding: '14px 20px 9px' }}>
-        <span data-testid="fiches-total" style={fichesMonoLabel}>
-          FICHES DU GDD{total !== null ? ` — ${total}` : ''}
-        </span>
-      </div>
       <nav aria-label="Catégories" style={{ display: 'flex', flexDirection: 'column' }}>
         {categories.map((category) => {
           const current = category.key === currentKey
@@ -99,34 +72,6 @@ export function FichesCategoryColumn({ total, categories, currentKey, stacked }:
           Lu depuis Notion. Les fiches se modifient dans Notion ; ici, elles nourrissent le contexte des générations.
         </span>
       </div>
-      {!stacked && <span style={{ flex: 1 }} />}
-      <nav
-        aria-label="Autour des scènes"
-        style={{ display: 'flex', flexDirection: 'column', padding: '9px 0 14px', borderTop: fichesHairline }}
-      >
-        <Link to={SCENE_PATH} style={navLinkStyle}>
-          ‹ Toutes les scènes
-        </Link>
-        <Link to={fichesHref(currentKey)} aria-current="page" style={{ ...navLinkStyle, color: redesignText.strong }}>
-          Fiches du GDD
-        </Link>
-        <Link to={profilesHref()} data-testid="fiches-profiles-link" style={navLinkStyle}>
-          Profils d'auteur
-        </Link>
-        <Link to="/usage" style={navLinkStyle}>
-          Usage et coûts
-        </Link>
-        <Link to={settingsHref()} aria-keyshortcuts="Control+," data-testid="fiches-settings-link" style={navLinkStyle}>
-          Réglages
-          <span style={{ fontFamily: redesignFont.mono, fontSize: '10px', color: redesignText.label }}>CTRL+,</span>
-        </Link>
-        <HelpLink
-          data-testid="fiches-help-link"
-          style={stacked ? { ...navLinkStyle, minHeight: TOUCH_TARGET_MIN_PX, boxSizing: 'border-box', alignItems: 'center' } : navLinkStyle}
-        >
-          Aide
-        </HelpLink>
-      </nav>
-    </aside>
+    </AppSideColumn>
   )
 }

@@ -3,7 +3,7 @@
  * complètes, distribution et « REPRENDRE » (story 20.26, lot A) ; barre « Filtrer et trier »,
  * état vide et pied (lot B) ; sélection, gestes de lot, collections, menu d'une scène (lot C).
  */
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { useState } from 'react'
 import { MemoryRouter } from 'react-router-dom'
@@ -17,6 +17,7 @@ import { resetSceneHomeStore, useSceneHomeStore } from '../../../store/sceneHome
 import type { UnityDialogueMetadata } from '../../../types/api'
 import { SCENE_RESUME_STORAGE_KEY, type SceneResume } from '../../../utils/sceneResume'
 import { SCENE_HOME_EMPTY_TEXT, SCENE_HOME_GUEST_EMPTY_TEXT } from './home/EmptySceneHome'
+import { preloadHomeWindows } from './home/homeWindows'
 import { SceneHome, type SceneHomeProps } from './SceneHome'
 import { castInitials, sceneCast, sceneExcerptView } from './sceneHomeModel'
 import { formatSceneModified } from '../../../utils/sceneRoute'
@@ -76,6 +77,8 @@ const SCENES = [
   scene('korga.json', '2026-10-01T09:00:00', "Rencontre initiale avec Korga l'Effritée", 6),
   scene('voknir.json', '2026-09-01T09:00:00', "Voknir, l'atelier du cartographe", 48),
 ]
+
+beforeAll(preloadHomeWindows)
 
 beforeEach(() => {
   resetSceneHomeStore()
@@ -1048,12 +1051,18 @@ describe('SceneHome — fonctions de la liste (20.26 lot C)', () => {
     expect(exportsButton).toHaveFocus()
   })
 
-  it('« Exports ▾ » → options de téléchargement, « Fermer » au clic dehors', () => {
+  it('« Exports ▾ » → options de téléchargement, titre, fermée au clic dehors et par « Fermer »', () => {
     renderHome()
     fireEvent.click(screen.getByRole('button', { name: /Exports/ }))
     fireEvent.click(screen.getByRole('menuitem', { name: 'Options de téléchargement' }))
     const dialog = screen.getByRole('dialog', { name: 'Options de téléchargement' })
+    expect(within(dialog).getByRole('heading', { name: 'Options de téléchargement' })).toBeInTheDocument()
     fireEvent.click(dialog)
+    expect(screen.queryByRole('dialog', { name: 'Options de téléchargement' })).toBeNull()
+
+    fireEvent.click(screen.getByRole('button', { name: /Exports/ }))
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Options de téléchargement' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Fermer' }))
     expect(screen.queryByRole('dialog', { name: 'Options de téléchargement' })).toBeNull()
   })
 

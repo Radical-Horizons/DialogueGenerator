@@ -4,7 +4,7 @@ Réglages, voix d'écriture, templates, usage et sauvegardes. Enregistrement aut
 
 ## Ouvrir les réglages
 
-**Réglages** dans le classeur, CTRL+, ou palette (CTRL+K).
+**Réglages** en bas de la colonne de gauche, CTRL+, ou palette (CTRL+K).
 
 ## Apparence
 
@@ -77,11 +77,11 @@ Liste des raccourcis et de l'endroit où ils agissent. Dans une scène : touche 
 
 ## Compte
 
-Identifiant, mot de passe, déconnexion (cet appareil ou tous). Administrateur : lien **Administration** (comptes, quotas).
+Identifiant, mot de passe, déconnexion (cet appareil ou tous), version de l'app. Administrateur : lien **Administration** (comptes, quotas).
 
 ## Profils d'auteur
 
-Ouvrir : classeur ou palette (CTRL+K).
+Ouvrir : colonne de gauche ou palette (CTRL+K).
 
 **Voix d'écriture** : consignes de style envoyées à l'IA.
 
@@ -93,6 +93,8 @@ Ouvrir : classeur ou palette (CTRL+K).
 
 - Créer : **fiche de scène ▾**, puis **Enregistrer comme template**.
 - Utiliser : **fiche de scène ▾**, puis **Appliquer un template…** Répliques, tons et profil conservés.
+- Retrouver : recherche par nom, description, catégorie, personnage, lieu ou fiche liée ; puces **PARTAGÉS** et **PRIVÉS**.
+- Modifier : choisir le template dans la liste, puis **Éditer**. Statut et **Supprimer** au même endroit.
 - Versions : 10 au maximum, une par séance d'écriture.
 - **Essai A/B** : générer et noter des dialogues à partir de deux templates.
 
@@ -100,7 +102,7 @@ Partagé : lisible et modifiable par toute l'équipe. Privé : visible de son au
 
 ## Usage et coûts
 
-Appels à l'IA de toute l'équipe : durées, échecs, coûts. Ouvrir : classeur ou palette (CTRL+K).
+Appels à l'IA de toute l'équipe : durées, échecs, coûts. Ouvrir : colonne de gauche ou palette (CTRL+K).
 
 - Filtres : **DU**, **AU** (30 derniers jours par défaut), **MODÈLE**, **COMPTE**.
 - **BUDGET DU MOIS** : votre compte seulement, sans effet des filtres.

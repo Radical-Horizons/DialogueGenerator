@@ -1,16 +1,14 @@
 /**
- * Modal de création d'un template custom : 4 champs + aperçu lecture seule figé.
+ * Création d'un template depuis une scène : nom, description, catégorie et aperçu figé, en lecture seule.
  */
-import { useEffect, type CSSProperties } from 'react'
-import { theme } from '../../theme'
-import { redesignBackdrop, redesignRadius } from '../../theme/redesignTokens'
-import { layer } from '../../theme/layers'
-import { ContextDroppingRulesEditor } from '../graph/ContextDroppingRulesEditor'
-import { useTemplateEditorChrome } from './templateEditorChrome'
-import { TemplateLabelledField } from './TemplateLabelledField'
-import { TemplateSnapshotPreview } from './TemplateSnapshotPreview'
-import { useTemplateCreation } from './useTemplateCreation'
+import { useEffect } from 'react'
 import type { TemplateConfiguration } from '../../types/template'
+import { TemplateLabelledField } from './TemplateLabelledField'
+import { TemplateOwnRules } from './TemplateOwnRules'
+import { TemplateSnapshotPreview } from './TemplateSnapshotPreview'
+import { TemplateWindow } from './TemplateWindow'
+import { useTemplateWindowStyles } from './templateWindowStyles'
+import { useTemplateCreation, type TemplateCreationFields } from './useTemplateCreation'
 
 export interface TemplateCreatorModalProps {
   /** Snapshot figé à l'ouverture (instructions, IDs GDD, modèle). */
@@ -21,7 +19,7 @@ export interface TemplateCreatorModalProps {
 
 /** Montée le temps d'une ouverture : la démonter la ferme et la vide. */
 export function TemplateCreatorModal({ snapshot, onClose }: TemplateCreatorModalProps) {
-  const { isNarrow, chrome, type, sectionStyle, inputStyle } = useTemplateEditorChrome()
+  const { isNarrow, fieldStyle, buttonStyle } = useTemplateWindowStyles()
   const { fields, changeFields, rules, changeRules, isCreating, canCreate, create } = useTemplateCreation(
     snapshot,
     onClose,
@@ -37,13 +35,8 @@ export function TemplateCreatorModal({ snapshot, onClose }: TemplateCreatorModal
     return () => window.removeEventListener('keydown', onKeyDown)
   }, [isCreating, onClose])
 
-  const buttonStyle: CSSProperties = {
-    padding: chrome.buttonPadding,
-    borderRadius: `${redesignRadius.control}px`,
-    fontSize: `${chrome.buttonFontRem}rem`,
-    flex: isNarrow ? '1 1 auto' : undefined,
-  }
-  const field = (key: keyof typeof fields) => ({
+  const grow = isNarrow ? '1 1 auto' : undefined
+  const field = (key: keyof TemplateCreationFields) => ({
     id: `template-${key}`,
     'data-testid': `template-form-${key}`,
     value: fields[key],
@@ -51,89 +44,15 @@ export function TemplateCreatorModal({ snapshot, onClose }: TemplateCreatorModal
   })
 
   return (
-    <div
-      data-testid="template-creator-modal"
-      role="dialog"
-      aria-modal="true"
-      aria-label="Enregistrer comme template"
-      style={{
-        position: 'fixed',
-        inset: 0,
-        backgroundColor: redesignBackdrop.a70,
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        zIndex: layer.modal,
-        padding: isNarrow ? '0.6rem' : '1rem',
-      }}
-      onClick={isCreating ? undefined : onClose}
-    >
-      <div
-        onClick={(event) => event.stopPropagation()}
-        style={{
-          backgroundColor: theme.background.panel,
-          padding: chrome.cardPadding,
-          borderRadius: `${redesignRadius.node}px`,
-          width: isNarrow ? '100%' : 'min(32rem, 92vw)',
-          maxWidth: '500px',
-          maxHeight: '90vh',
-          overflowY: 'auto',
-          border: `1px solid ${theme.border.primary}`,
-        }}
-      >
-        <h3 style={{ marginTop: 0, color: theme.text.primary, fontSize: `${type.titleFontRem}rem` }}>
-          Enregistrer comme template
-        </h3>
-
-        <TemplateLabelledField htmlFor="template-name" label="Nom">
-          <input
-            {...field('name')}
-            type="text"
-            placeholder="Ex: Confrontation première rencontre"
-            maxLength={120}
-            style={inputStyle}
-          />
-        </TemplateLabelledField>
-        <TemplateLabelledField htmlFor="template-description" label="Description">
-          <textarea {...field('description')} maxLength={2000} rows={3} style={{ ...inputStyle, resize: 'vertical' }} />
-        </TemplateLabelledField>
-        <TemplateLabelledField htmlFor="template-category" label="Catégorie">
-          <input {...field('category')} type="text" placeholder="Ex: Confrontation" maxLength={120} style={inputStyle} />
-        </TemplateLabelledField>
-        <TemplateLabelledField htmlFor="template-icon" label="Icône (emoji)">
-          <input
-            {...field('icon')}
-            type="text"
-            maxLength={16}
-            style={{ ...inputStyle, width: '4rem', textAlign: 'center', fontSize: '1.5rem' }}
-          />
-        </TemplateLabelledField>
-
-        <TemplateSnapshotPreview snapshot={snapshot} />
-
-        <div data-testid="template-form-context-dropping-rules" style={sectionStyle}>
-          <div style={{ fontSize: `${type.smallFontRem}rem`, color: theme.text.secondary, marginBottom: '0.5rem' }}>
-            Règles des fiches non utilisées, pour ce template (sans effet sur les règles générales)
-          </div>
-          <ContextDroppingRulesEditor persist={false} value={rules} onChange={changeRules} />
-        </div>
-
-        <div
-          style={{ display: 'flex', flexWrap: 'wrap', gap: `${chrome.controlGapRem}rem`, justifyContent: 'flex-end' }}
-        >
-          <button
-            type="button"
-            onClick={onClose}
-            disabled={isCreating}
-            style={{
-              ...buttonStyle,
-              backgroundColor: theme.background.secondary,
-              border: `1px solid ${theme.border.primary}`,
-              color: theme.text.primary,
-              cursor: isCreating ? 'not-allowed' : 'pointer',
-              opacity: isCreating ? 0.6 : 1,
-            }}
-          >
+    <TemplateWindow
+      testId="template-creator-modal"
+      title="Enregistrer comme template"
+      maxWidth={560}
+      onClose={isCreating ? undefined : onClose}
+      footer={
+        <>
+          <span style={{ flex: isNarrow ? undefined : 1 }} />
+          <button type="button" onClick={onClose} disabled={isCreating} style={{ ...buttonStyle, flex: grow }}>
             Annuler
           </button>
           <button
@@ -142,12 +61,43 @@ export function TemplateCreatorModal({ snapshot, onClose }: TemplateCreatorModal
             onClick={() => void create()}
             disabled={!canCreate}
             className="dg-btn-primary"
-            style={buttonStyle}
+            style={{
+              minHeight: buttonStyle.minHeight,
+              padding: buttonStyle.padding,
+              borderRadius: buttonStyle.borderRadius,
+              fontSize: buttonStyle.fontSize,
+              flex: grow,
+            }}
           >
-            {isCreating ? 'Création…' : 'Créer'}
+            {isCreating ? 'Enregistrement…' : 'Enregistrer'}
           </button>
-        </div>
-      </div>
-    </div>
+        </>
+      }
+    >
+      <TemplateLabelledField htmlFor="template-name" label="Nom">
+        <input
+          {...field('name')}
+          type="text"
+          placeholder="Ex : Confrontation première rencontre"
+          maxLength={120}
+          style={fieldStyle}
+        />
+      </TemplateLabelledField>
+      <TemplateLabelledField htmlFor="template-description" label="Description">
+        <textarea
+          {...field('description')}
+          maxLength={2000}
+          rows={3}
+          style={{ ...fieldStyle, resize: 'vertical', lineHeight: 1.55 }}
+        />
+      </TemplateLabelledField>
+      <TemplateLabelledField htmlFor="template-category" label="Catégorie">
+        <input {...field('category')} type="text" placeholder="Ex : Confrontation" maxLength={120} style={fieldStyle} />
+      </TemplateLabelledField>
+
+      <TemplateSnapshotPreview snapshot={snapshot} />
+
+      <TemplateOwnRules testId="template-form-context-dropping-rules" rules={rules} onChange={changeRules} />
+    </TemplateWindow>
   )
 }

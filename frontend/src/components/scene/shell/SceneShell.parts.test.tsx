@@ -70,6 +70,7 @@ vi.mock('../discussion/DiscussionDrawer', chunks.stub('DiscussionDrawer'))
 vi.mock('../discussion/AskDrawer', chunks.stub('AskDrawer'))
 vi.mock('../versions/VersionsDrawer', chunks.stub('VersionsDrawer'))
 vi.mock('../versions/SceneVersionsDrawer', chunks.stub('SceneVersionsDrawer'))
+vi.mock('../SceneFlagsWindow', chunks.stub('SceneFlagsWindow'))
 vi.mock('../mechanics/RenameMechanicWindow', chunks.stub('RenameMechanicWindow'))
 vi.mock('../compare/ReplyComparisonWindow', chunks.stub('ReplyComparisonWindow'))
 
@@ -111,7 +112,7 @@ it('aucune première ouverture ne démonte le graphe ni ne relance ses effets', 
   await screen.findByText('graphe monté')
   const expected = ['mise en page', 'monté']
 
-  const openings: Array<[part: string, open: () => unknown]> = [
+  const openings: Array<[part: string, open: (() => unknown) | Array<() => unknown>]> = [
     ['SceneSheetBar', () => undefined],
     ['ScriptView', () => fireEvent.click(viewButton('SCRIPT'))],
     ['PlayView', () => fireEvent.click(viewButton('JOUER'))],
@@ -122,14 +123,24 @@ it('aucune première ouverture ne démonte le graphe ni ne relance ses effets', 
     ['AskDrawer', () => useAskStore.getState().open({ mode: 'gdd', text: 'Qui est le forgeron ?', screen: 'scene.graphe' })],
     ['VersionsDrawer', () => useDrawerStore.getState().openDrawer({ kind: 'versions', nodeId: 'START' })],
     ['SceneVersionsDrawer', () => useDrawerStore.getState().openDrawer({ kind: 'versions', nodeId: null })],
+    [
+      'SceneFlagsWindow',
+      [
+        () => useDrawerStore.getState().closeDrawer(),
+        () => fireEvent.click(screen.getByTestId('scene-health-button')),
+        () => fireEvent.click(screen.getByTestId('scene-health-check-flags')),
+      ],
+    ],
     ['RenameMechanicWindow', () => useRenameMechanicStore.getState().openRename()],
     ['ReplyComparisonWindow', () => useReplyComparisonStore.getState().openPicker('START')],
   ]
   for (const [part, open] of openings) {
     // Accolades : `act` ne doit pas recevoir la promesse d'un ouvreur asynchrone.
-    act(() => {
-      open()
-    })
+    for (const step of [open].flat()) {
+      act(() => {
+        step()
+      })
+    }
     await waitFor(() => expect(chunks.waiting.has(part), `${part} demandé`).toBe(true))
     expect(screen.queryByText(`${part} affiché`)).toBeNull()
     expect(effects.log, `pendant l'attente de ${part}`).toEqual(expected)

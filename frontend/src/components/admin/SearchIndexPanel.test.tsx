@@ -36,6 +36,8 @@ describe('SearchIndexPanel', () => {
       expect(screen.getByTestId('search-index-stats')).toBeInTheDocument()
     })
     expect(screen.getByText('12')).toBeInTheDocument()
+    expect(screen.getByText('4,2 ms')).toBeInTheDocument()
+    expect(screen.getByTestId('search-index-status')).toHaveTextContent('À jour')
     await user.click(screen.getByTestId('search-index-reindex'))
     await waitFor(() => {
       expect(mockReindex).toHaveBeenCalled()

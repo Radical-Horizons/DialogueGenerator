@@ -9,7 +9,7 @@ import { seedDocumentWithRetry, uniqueE2EDocumentId } from './helpers'
 import { auditScreen } from './helpers/axe'
 import { mockAsk } from './helpers/ask'
 import { mockDiscussion } from './helpers/discussion'
-import { createTemplateViaApi, deleteTemplateViaApi, openTemplatesSection, templateRow } from './helpers/templates'
+import { createTemplateViaApi, deleteTemplateViaApi, openTemplateDetail, openTemplatesSection } from './helpers/templates'
 import { listen } from './helpers/voice'
 import { completeEvent, draftEvent, mockWriteSlotJobs, singleNodeResult } from './helpers/writeSlotJob'
 import { E2E_MS, E2E_TEST_TIMEOUT_MS } from './timeouts'
@@ -148,7 +148,7 @@ test.describe('Audit des écrans', () => {
       '/usage',
       '/aide',
       '/aide?q=issue',
-      ...['users', 'llm-models', 'audit-logs'].map((tab) => `/admin?tab=${tab}`),
+      ...['users', 'llm-models', 'audit-logs', 'search-index'].map((tab) => `/admin?tab=${tab}`),
       '/login',
     ]
     for (const url of screens) {
@@ -318,9 +318,10 @@ test.describe('Fenêtres modales : clavier et audit', () => {
     const templateId = await createTemplateViaApi(request, `Template E2E a11y ${id}`)
     try {
       await openTemplatesSection(page)
-      await templateRow(page, `Template E2E a11y ${id}`).getByRole('button', { name: /diter/ }).first().click()
+      const detail = await openTemplateDetail(page, `Template E2E a11y ${id}`)
+      await detail.getByRole('button', { name: 'Éditer' }).click()
       await checkWindow(page, 'éditeur de template', modal(page), /diter|Templates|Profils/)
-      await templateRow(page, `Template E2E a11y ${id}`).getByRole('button', { name: /upprimer/ }).first().click()
+      await detail.getByRole('button', { name: 'Supprimer' }).click()
       await checkWindow(page, 'confirmation', modal(page), /upprimer/)
     } finally {
       await deleteTemplateViaApi(request, templateId)

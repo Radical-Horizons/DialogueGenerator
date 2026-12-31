@@ -59,7 +59,6 @@ export interface DialogueBatchActions {
   startValidate: () => Promise<void>
   startPreview: () => Promise<void>
   startExport: () => Promise<void>
-  showValidationReport: boolean
   closeValidationReport: () => void
   openFromValidationReport: (documentId: string, focusNodeId?: string) => void
   downloadOptions: DownloadExportOptions
@@ -93,7 +92,6 @@ export function useDialogueBatchActions({
   const batchValidation = useBatchDialogueValidation(toast)
   const schemaPanel = useSchemaValidationPanel()
   const batchPreview = useBatchExportPreview()
-  const [showValidationReport, setShowValidationReport] = useState(false)
   const [downloadOptions, setDownloadOptionsState] = useState<DownloadExportOptions>(() =>
     loadDownloadExportOptions(),
   )
@@ -156,7 +154,6 @@ export function useDialogueBatchActions({
   const startValidate = useCallback(async () => {
     const ids = Array.from(checkedDocumentIds)
     if (ids.length === 0 || !(await savePendingAmong(ids))) return
-    setShowValidationReport(true)
     await startBatchValidation(ids)
   }, [checkedDocumentIds, savePendingAmong, startBatchValidation])
 
@@ -173,10 +170,7 @@ export function useDialogueBatchActions({
     if (await savePendingAmong(ids)) await startBatchExport(ids)
   }, [checkedDocumentIds, savePendingAmong, startBatchExport])
 
-  const closeValidationReport = useCallback(() => {
-    setShowValidationReport(false)
-    batchValidation.dismissReport()
-  }, [batchValidation])
+  const { dismissReport: closeValidationReport } = batchValidation
 
   const setDownloadOptions = useCallback((options: DownloadExportOptions) => {
     setDownloadOptionsState(options)
@@ -317,7 +311,6 @@ export function useDialogueBatchActions({
       startValidate,
       startPreview,
       startExport,
-      showValidationReport,
       closeValidationReport,
       openFromValidationReport: onOpenFromReport,
       downloadOptions,
@@ -350,7 +343,6 @@ export function useDialogueBatchActions({
       startValidate,
       startPreview,
       startExport,
-      showValidationReport,
       closeValidationReport,
       onOpenFromReport,
       downloadOptions,

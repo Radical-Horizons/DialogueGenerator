@@ -21,7 +21,7 @@ vi.mock('../store/utils/saveGraphBeforeLeaving', () => ({ saveGraphBeforeLeaving
 const reload = vi.fn()
 const missing = () => Promise.reject(new TypeError('Failed to fetch dynamically imported module'))
 const Panel = () => <p>panneau</p>
-const KEY = 'dialogueGenerator.chunkReload.dev.panneau'
+const KEY = `dialogueGenerator.chunkReload.${__APP_VERSION__}.panneau`
 
 let online = true
 const setServer = (reachable: boolean) =>

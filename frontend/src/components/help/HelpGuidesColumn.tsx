@@ -1,20 +1,16 @@
 /**
- * Colonne gauche de l'aide (board `Aide`, 252 px) : retour à l'écran quitté, guides, « Autour des
- * scènes ». Au téléphone, il n'en reste que le retour ; les guides se déplient sous la recherche.
+ * Colonne gauche de l'aide (board `Aide`) : retour à l'écran quitté, puis guides. Sous 1024 px, il n'en
+ * reste que le retour ; les guides se déplient sous la recherche.
  */
-import type { CSSProperties } from 'react'
 import { Link } from 'react-router-dom'
 import type { HelpGuide } from '../../api/help'
 import { TOUCH_TARGET_MIN_PX } from '../../constants'
-import { redesignAccent, redesignFont, redesignText } from '../../theme/redesignTokens'
-import { helpHref, type HelpLinkState, type HelpOrigin } from '../../utils/helpRoute'
-import { FICHES_PATH } from '../fiches/gddFichesModel'
-import { profilesHref } from '../profiles/profilesModel'
-import { SCENE_PATH } from '../../utils/sceneRoute'
-import { settingsHref } from '../../utils/settingsModel'
-import { settingsHairline, settingsMonoLabel } from '../settings/settingsStyles'
+import { redesignAccent, redesignText } from '../../theme/redesignTokens'
+import { HELP_HOME_RETURN, helpHref, type HelpLinkState, type HelpOrigin } from '../../utils/helpRoute'
+import { AppSideColumn } from '../layout/AppSideColumn'
+import { settingsHairline } from '../settings/settingsStyles'
 
-export function HelpReturnLink({ origin, stacked }: { origin: HelpOrigin; stacked: boolean }) {
+function HelpReturnLink({ origin, stacked }: { origin: HelpOrigin; stacked: boolean }) {
   return (
     <Link
       to={origin.path}
@@ -27,8 +23,8 @@ export function HelpReturnLink({ origin, stacked }: { origin: HelpOrigin; stacke
         flexDirection: 'column',
         justifyContent: 'center',
         gap: 2,
-        padding: stacked ? '0 16px' : '0 20px',
-        borderBottom: settingsHairline,
+        padding: '0 20px',
+        borderBottom: stacked ? 'none' : settingsHairline,
         textDecoration: 'none',
       }}
     >
@@ -88,62 +84,16 @@ export function HelpGuideList({ guides, currentId, linkState, stacked }: HelpGui
   )
 }
 
-const aroundLinkStyle: CSSProperties = {
-  display: 'flex',
-  justifyContent: 'space-between',
-  alignItems: 'center',
-  padding: '7px 20px',
-  fontSize: '13px',
-  color: redesignText.secondary,
-  textDecoration: 'none',
-}
-
-export function HelpGuidesColumn({
-  origin,
-  ...list
-}: Omit<HelpGuideListProps, 'stacked'> & { origin: HelpOrigin }) {
+export function HelpGuidesColumn({ origin, stacked, ...list }: HelpGuideListProps & { origin: HelpOrigin }) {
   return (
-    <aside
-      aria-label="Aide"
-      style={{
-        width: 252,
-        flex: 'none',
-        boxSizing: 'border-box',
-        borderRight: settingsHairline,
-        display: 'flex',
-        flexDirection: 'column',
-        minHeight: 0,
-        overflowY: 'auto',
-      }}
+    <AppSideColumn
+      label="Aide"
+      title={stacked ? undefined : 'GUIDES'}
+      stacked={stacked}
+      // Empilée et sans écran quitté, la navigation a déjà « ‹ Toutes les scènes » en tête.
+      lead={stacked && origin.label === HELP_HOME_RETURN.label ? undefined : <HelpReturnLink origin={origin} stacked={stacked} />}
     >
-      <HelpReturnLink origin={origin} stacked={false} />
-      <span style={{ ...settingsMonoLabel, padding: '14px 20px 9px' }}>GUIDES</span>
-      <HelpGuideList {...list} stacked={false} />
-      <span style={{ flex: 1 }} />
-      <nav
-        aria-label="Autour des scènes"
-        style={{ display: 'flex', flexDirection: 'column', padding: '9px 0 14px', borderTop: settingsHairline }}
-      >
-        <Link to={SCENE_PATH} style={aroundLinkStyle}>
-          ‹ Toutes les scènes
-        </Link>
-        <Link to={FICHES_PATH} style={aroundLinkStyle}>
-          Fiches du GDD
-        </Link>
-        <Link to={profilesHref()} style={aroundLinkStyle}>
-          Profils d'auteur
-        </Link>
-        <Link to="/usage" style={aroundLinkStyle}>
-          Usage et coûts
-        </Link>
-        <Link to={settingsHref()} aria-keyshortcuts="Control+," style={aroundLinkStyle}>
-          Réglages
-          <span style={{ fontFamily: redesignFont.mono, fontSize: '10px', color: redesignText.label }}>CTRL+,</span>
-        </Link>
-        <Link to={helpHref()} state={list.linkState} style={{ ...aroundLinkStyle, color: redesignText.strong }}>
-          Aide
-        </Link>
-      </nav>
-    </aside>
+      {!stacked && <HelpGuideList {...list} stacked={false} />}
+    </AppSideColumn>
   )
 }

@@ -1,20 +1,17 @@
 /**
  * Écran « Profils d'auteur » (story 20.27, lot B) : `/profils?section=voix|templates`, dans la
  * coque des Réglages (en-tête 48 px, colonne 252 px, barre d'état 28 px ; README § 13 : pas de
- * board, écran non redessiné). Voix : liste et éditeur qui s'enregistre seul. Templates : le
- * catalogue en mode gestion. Sous 1024 px, les colonnes s'empilent.
+ * board). Voix : liste et éditeur qui s'enregistre seul. Templates : liste et détail du template
+ * choisi. Sous 1024 px, les colonnes s'empilent.
  */
 import { useCallback, useEffect, useState } from 'react'
-import { useNavigate, useSearchParams } from 'react-router-dom'
-import { useKeyboardShortcuts } from '../../hooks/useKeyboardShortcuts'
+import { useSearchParams } from 'react-router-dom'
 import { useAppPageSize } from '../../hooks/useAppPageSize'
 import { useSceneProfileStore } from '../../store/sceneProfileStore'
 import { useTemplateStore } from '../../store/templateStore'
 import { redesignText } from '../../theme/redesignTokens'
 import { AppPageSaveState, AppPageShell, AppPageTitle } from '../layout/AppPageShell'
-import { usePageCommands } from '../layout/usePageCommands'
-import { openScenePaletteUnlessSelection } from '../scene/palette/paletteCommands'
-import { settingsHref, type SettingsSaveState } from '../../utils/settingsModel'
+import type { SettingsSaveState } from '../../utils/settingsModel'
 import { ProfilesSectionsColumn } from './ProfilesSectionsColumn'
 import { TemplatesSection } from './TemplatesSection'
 import { VoicesSection } from './VoicesSection'
@@ -29,24 +26,6 @@ export function ProfilesPage() {
   const [searchParams] = useSearchParams()
   const section = resolveProfilesSection(searchParams.get(PROFILES_SECTION_PARAM))
   const { stacked, compact } = useAppPageSize()
-  const navigate = useNavigate()
-
-  useKeyboardShortcuts(
-    [
-      {
-        key: 'ctrl+k',
-        handler: openScenePaletteUnlessSelection,
-        description: 'Ouvrir la palette de commandes',
-      },
-      {
-        key: 'ctrl+,',
-        handler: () => navigate(settingsHref()),
-        description: 'Ouvrir les réglages',
-      },
-    ],
-    [navigate],
-  )
-  const paletteCommands = usePageCommands()
 
   const voices = useSceneProfileStore((s) => s.voices)
   const voicesStatus = useSceneProfileStore((s) => s.status)
@@ -84,7 +63,6 @@ export function ProfilesPage() {
       sectionTestId="profiles-breadcrumb-section"
       column={<ProfilesSectionsColumn currentId={section.id} subtitles={subtitles} stacked={stacked} />}
       status={<AppPageSaveState state={saveState} testId="profiles-save-state" />}
-      commands={paletteCommands}
       askScreen="profils"
     >
       <div style={{ display: 'flex', flexDirection: 'column', gap: 9, marginBottom: 14 }}>
@@ -94,7 +72,7 @@ export function ProfilesPage() {
         </span>
       </div>
       {section.id === 'voix' && <VoicesSection stacked={stacked} onSaveStateChange={onSaveStateChange} />}
-      {section.id === 'templates' && <TemplatesSection narrow={compact} />}
+      {section.id === 'templates' && <TemplatesSection stacked={stacked} narrow={compact} />}
     </AppPageShell>
   )
 }

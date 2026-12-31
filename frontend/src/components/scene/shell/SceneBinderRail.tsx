@@ -1,9 +1,9 @@
 /**
  * Classeur replié en rail de 48 px (story 20.5, lot D ; README § 4 et § 12) : « Ouvrir le
- * classeur », « + » Nouvelle scène pour l'écrivain, et « ? » Aide en bas (story 11.2).
+ * classeur », « + » Nouvelle scène pour l'écrivain, et une icône par autre écran en bas.
  */
 import { redesignHairline } from '../../../theme/redesignTokens'
-import { HelpLink } from '../../help/HelpLink'
+import { AppNavRail } from '../../layout/AppNavFooter'
 import { binderIconButtonStyle } from './binderStyles'
 
 export const SCENE_BINDER_RAIL_WIDTH = 48
@@ -57,13 +57,7 @@ export function SceneBinderRail({ onOpen, onCreateScene, creating = false }: Sce
         </button>
       )}
       <span style={{ flex: 1 }} />
-      <HelpLink
-        aria-label="Aide"
-        data-testid="scene-binder-rail-help"
-        style={{ ...binderIconButtonStyle(28), textDecoration: 'none', marginBottom: 14 }}
-      >
-        ?
-      </HelpLink>
+      <AppNavRail />
     </aside>
   )
 }

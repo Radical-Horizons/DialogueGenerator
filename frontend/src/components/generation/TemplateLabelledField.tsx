@@ -1,8 +1,8 @@
 import type { ReactNode } from 'react'
-import { theme } from '../../theme'
-import { useTemplateEditorChrome } from './templateEditorChrome'
+import { redesignSpacing } from '../../theme/redesignTokens'
+import { useTemplateWindowStyles } from './templateWindowStyles'
 
-/** Champ d'un template sous son libellé, à la création comme à l'édition. */
+/** Champ d'une fenêtre de templates, sous son libellé. */
 export function TemplateLabelledField({
   htmlFor,
   label,
@@ -12,18 +12,10 @@ export function TemplateLabelledField({
   label: string
   children: ReactNode
 }) {
-  const { chrome, sectionStyle } = useTemplateEditorChrome()
+  const { labelStyle } = useTemplateWindowStyles()
   return (
-    <div style={sectionStyle}>
-      <label
-        htmlFor={htmlFor}
-        style={{
-          display: 'block',
-          marginBottom: '0.5rem',
-          color: theme.text.secondary,
-          fontSize: `${chrome.labelFontRem}rem`,
-        }}
-      >
+    <div style={{ marginBottom: redesignSpacing.md }}>
+      <label htmlFor={htmlFor} style={labelStyle}>
         {label}
       </label>
       {children}

@@ -5,16 +5,54 @@
  * surcharges par type de dialogue. Les règles enregistrées valent pour tous les auteurs :
  * l'administrateur les change, un auteur les lit. Celles d'un template restent à son auteur.
  */
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useState, type CSSProperties } from 'react'
+import { TOUCH_TARGET_MIN_PX } from '../../constants'
+import { useAppPageSize } from '../../hooks/useAppPageSize'
 import * as graphAPI from '../../api/graph'
 import { failureMessage } from '../../types/errors'
 import type { ContextDroppingRules, DialogueTypeRuleOverride } from '../../types/graph'
 import { theme } from '../../theme'
+import {
+  redesignControl,
+  redesignRadius,
+  redesignSpacing,
+  redesignSurface,
+  redesignText,
+} from '../../theme/redesignTokens'
 import { useAuthStore } from '../../store/authStore'
 import { selectIsActiveAdmin } from '../../store/authSelectors'
+import { settingsOutlineButton } from '../settings/settingsStyles'
 import { AdminOnlyNote } from '../shared/AdminOnlyNote'
+import { StyledSelect } from '../shared/StyledSelect'
 import { DEFAULT_CONTEXT_DROPPING_RULES } from '../../utils/contextDroppingOverlay'
 import { PROFILE_LABEL } from './contextDroppingLabels'
+
+const baseFieldStyle: CSSProperties = {
+  boxSizing: 'border-box',
+  minWidth: 0,
+  padding: '5px 9px',
+  border: `1px solid ${redesignControl.inputBorder}`,
+  borderRadius: redesignRadius.control,
+  background: redesignSurface.base,
+  color: redesignText.strong,
+  fontFamily: 'inherit',
+  fontSize: '13px',
+}
+const baseButtonStyle: CSSProperties = { ...settingsOutlineButton, flex: 'none' }
+
+/** 32 px à la souris, 44 px sous 1024 px. */
+function useControlStyles() {
+  const { stacked } = useAppPageSize()
+  const minHeight = stacked ? TOUCH_TARGET_MIN_PX : 32
+  return { fieldStyle: { ...baseFieldStyle, minHeight }, buttonStyle: { ...baseButtonStyle, minHeight, minWidth: minHeight } }
+}
+const labelStyle: CSSProperties = {
+  display: 'block',
+  marginBottom: redesignSpacing.xs,
+  fontSize: '13px',
+  color: redesignText.secondary,
+}
+const emptyStyle: CSSProperties = { margin: `${redesignSpacing.xs}px 0`, fontSize: '12px', color: redesignText.muted }
 
 export interface ContextDroppingRulesEditorProps {
   onClose?: () => void
@@ -30,6 +68,7 @@ export function ContextDroppingRulesEditor({
   value,
   onChange,
 }: ContextDroppingRulesEditorProps) {
+  const { fieldStyle, buttonStyle } = useControlStyles()
   const isControlled = persist === false
   const isAdmin = useAuthStore(selectIsActiveAdmin)
   const canChange = isControlled || isAdmin
@@ -114,17 +153,24 @@ export function ContextDroppingRulesEditor({
   return (
     <div
       data-testid="context-dropping-rules-form"
-      style={{
-        background: theme.background.panel,
-        border: `1px solid ${theme.border.primary}`,
-        borderRadius: 8,
-        padding: 16,
-        minWidth: 340,
-      }}
+      style={
+        isControlled
+          ? undefined
+          : {
+              background: theme.background.panel,
+              border: `1px solid ${theme.border.primary}`,
+              borderRadius: redesignRadius.frame,
+              padding: redesignSpacing.md,
+              minWidth: 340,
+            }
+      }
     >
-      <h3 style={{ marginTop: 0, marginBottom: 12, fontSize: 14, color: theme.text.primary }}>
-        Règles des fiches non utilisées
-      </h3>
+      {/* Dans une fenêtre de template, le bloc porte déjà ce titre. */}
+      {!isControlled && (
+        <h3 style={{ margin: `0 0 ${redesignSpacing.md}px`, fontSize: '14px', color: redesignText.strong }}>
+          Règles des fiches non utilisées
+        </h3>
+      )}
 
       {loading && (
         <p style={{ color: theme.text.secondary, fontSize: 12 }}>Chargement…</p>
@@ -162,32 +208,24 @@ export function ContextDroppingRulesEditor({
       )}
 
       {/* ── Profil ─────────────────────────────────────────────────────────── */}
-      <div style={{ marginBottom: 12 }}>
+      <div style={{ marginBottom: redesignSpacing.md }}>
         <label
           htmlFor="cd-rules-profile"
-          style={{ display: 'block', fontSize: 12, color: theme.text.secondary, marginBottom: 4 }}
+          style={labelStyle}
         >
           Profil
         </label>
-        <select
+        <StyledSelect
           id="cd-rules-profile"
           value={rules.rules_profile}
           onChange={(e) => setProfile(e.target.value as 'strict' | 'light')}
           aria-label="Profil"
           disabled={locked}
-          style={{
-            width: '100%',
-            padding: '4px 8px',
-            fontSize: 12,
-            background: theme.input.background,
-            color: theme.text.primary,
-            border: `1px solid ${theme.input.border}`,
-            borderRadius: 4,
-          }}
+          style={{ ...fieldStyle, width: '100%' }}
         >
           <option value="strict">Strict (sensibilité maximale)</option>
           <option value="light">Léger (tolérance élevée)</option>
-        </select>
+        </StyledSelect>
       </div>
 
       {/* ── Informations obligatoires ──────────────────────────────────────── */}
@@ -215,7 +253,7 @@ export function ContextDroppingRulesEditor({
         <button
           onClick={onClose}
           disabled={saving}
-          style={{ fontSize: 12, padding: '4px 12px', cursor: 'pointer' }}
+          style={buttonStyle}
         >
           Fermer
         </button>
@@ -224,7 +262,7 @@ export function ContextDroppingRulesEditor({
             onClick={handleSave}
             disabled={loading || saving}
             className="dg-btn-primary"
-            style={{ fontSize: 12, padding: '4px 12px', borderRadius: 4 }}
+            style={{ minHeight: buttonStyle.minHeight, padding: '0 14px', borderRadius: redesignRadius.control, fontSize: '13px' }}
           >
             {saving ? 'Sauvegarde…' : 'Sauvegarder'}
           </button>
@@ -250,6 +288,7 @@ function DialogueTypeOverridesSection({
   onRemove,
   disabled,
 }: DialogueTypeOverridesSectionProps) {
+  const { fieldStyle, buttonStyle } = useControlStyles()
   const [draftType, setDraftType] = useState('')
   const [draftProfile, setDraftProfile] = useState<'strict' | 'light'>('strict')
 
@@ -262,24 +301,24 @@ function DialogueTypeOverridesSection({
   const entries = Object.entries(overrides)
 
   return (
-    <div style={{ marginBottom: 12 }}>
-      <span style={{ display: 'block', fontSize: 12, color: theme.text.secondary, marginBottom: 4 }}>
+    <div style={{ marginBottom: redesignSpacing.md }}>
+      <span style={labelStyle}>
         Règles par type de scène
       </span>
 
       {entries.length === 0 && (
-        <p style={{ fontSize: 11, color: theme.text.tertiary, margin: '4px 0' }}>
+        <p style={emptyStyle}>
           Aucune règle par type (les règles générales s&apos;appliquent).
         </p>
       )}
 
-      <ul style={{ listStyle: 'none', padding: 0, margin: '0 0 6px 0' }}>
+      <ul style={{ listStyle: 'none', padding: 0, margin: `0 0 ${redesignSpacing.sm}px` }}>
         {entries.map(([typeKey, override]) => (
           <li
             key={typeKey}
-            style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 2 }}
+            style={{ display: 'flex', alignItems: 'center', gap: redesignSpacing.sm, marginBottom: redesignSpacing.xs }}
           >
-            <span style={{ flex: 1, fontSize: 12, color: theme.text.primary }}>
+            <span style={{ flex: 1, minWidth: 0, fontSize: '13px', color: redesignText.body, overflowWrap: 'anywhere' }}>
               <strong>{typeKey}</strong>
               {' — '}
               {override.rules_profile ? PROFILE_LABEL[override.rules_profile] : '(profil général)'}
@@ -288,7 +327,7 @@ function DialogueTypeOverridesSection({
               onClick={() => onRemove(typeKey)}
               disabled={disabled}
               aria-label={`Supprimer la règle pour ${typeKey}`}
-              style={{ fontSize: 10, padding: '2px 6px', cursor: 'pointer' }}
+              style={{ ...buttonStyle, padding: 0 }}
             >
               ✕
             </button>
@@ -296,7 +335,7 @@ function DialogueTypeOverridesSection({
         ))}
       </ul>
 
-      <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
+      <div style={{ display: 'flex', gap: redesignSpacing.sm, flexWrap: 'wrap', alignItems: 'center' }}>
         <input
           type="text"
           value={draftType}
@@ -304,37 +343,22 @@ function DialogueTypeOverridesSection({
           aria-label="Type de scène"
           placeholder="Type (ex. combat)"
           disabled={disabled}
-          style={{
-            flex: '1 1 100px',
-            fontSize: 12,
-            padding: '3px 8px',
-            background: theme.input.background,
-            color: theme.text.primary,
-            border: `1px solid ${theme.input.border}`,
-            borderRadius: 4,
-          }}
+          style={{ ...fieldStyle, flex: '1 1 140px' }}
         />
-        <select
+        <StyledSelect
           value={draftProfile}
           onChange={(e) => setDraftProfile(e.target.value as 'strict' | 'light')}
           aria-label="Profil pour ce type"
           disabled={disabled}
-          style={{
-            fontSize: 12,
-            padding: '3px 6px',
-            background: theme.input.background,
-            color: theme.text.primary,
-            border: `1px solid ${theme.input.border}`,
-            borderRadius: 4,
-          }}
+          style={{ ...fieldStyle, width: 100 }}
         >
           <option value="strict">Strict</option>
           <option value="light">Léger</option>
-        </select>
+        </StyledSelect>
         <button
           onClick={handleAdd}
           disabled={disabled || !draftType.trim()}
-          style={{ fontSize: 11, padding: '3px 10px', cursor: 'pointer' }}
+          style={buttonStyle}
         >
           Ajouter
         </button>
@@ -353,6 +377,7 @@ interface MandatoryInfoSectionProps {
 }
 
 function MandatoryInfoSection({ items, onAdd, onRemove, disabled }: MandatoryInfoSectionProps) {
+  const { fieldStyle, buttonStyle } = useControlStyles()
   const [draft, setDraft] = useState('')
 
   const handleAdd = () => {
@@ -362,26 +387,26 @@ function MandatoryInfoSection({ items, onAdd, onRemove, disabled }: MandatoryInf
   }
 
   return (
-    <div style={{ marginBottom: 12 }}>
-      <span style={{ display: 'block', fontSize: 12, color: theme.text.secondary, marginBottom: 4 }}>
+    <div style={{ marginBottom: redesignSpacing.md }}>
+      <span style={labelStyle}>
         Informations obligatoires
       </span>
 
       {items.length === 0 && (
-        <p style={{ fontSize: 11, color: theme.text.tertiary, margin: '4px 0' }}>
+        <p style={emptyStyle}>
           Aucune information obligatoire.
         </p>
       )}
 
-      <ul style={{ listStyle: 'none', padding: 0, margin: '0 0 6px 0' }}>
+      <ul style={{ listStyle: 'none', padding: 0, margin: `0 0 ${redesignSpacing.sm}px` }}>
         {items.map((item, i) => (
-          <li key={i} style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 2 }}>
-            <span style={{ flex: 1, fontSize: 12, color: theme.text.primary }}>{item}</span>
+          <li key={i} style={{ display: 'flex', alignItems: 'center', gap: redesignSpacing.sm, marginBottom: redesignSpacing.xs }}>
+            <span style={{ flex: 1, minWidth: 0, fontSize: '13px', color: redesignText.body, overflowWrap: 'anywhere' }}>{item}</span>
             <button
               onClick={() => onRemove(i)}
               disabled={disabled}
               aria-label={`Supprimer ${item}`}
-              style={{ fontSize: 10, padding: '2px 6px', cursor: 'pointer' }}
+              style={{ ...buttonStyle, padding: 0 }}
             >
               ✕
             </button>
@@ -389,7 +414,7 @@ function MandatoryInfoSection({ items, onAdd, onRemove, disabled }: MandatoryInf
         ))}
       </ul>
 
-      <div style={{ display: 'flex', gap: 6 }}>
+      <div style={{ display: 'flex', gap: redesignSpacing.sm }}>
         <input
           type="text"
           value={draft}
@@ -398,20 +423,12 @@ function MandatoryInfoSection({ items, onAdd, onRemove, disabled }: MandatoryInf
           aria-label="Nouvelle information obligatoire"
           placeholder="Ajouter une information…"
           disabled={disabled}
-          style={{
-            flex: 1,
-            fontSize: 12,
-            padding: '3px 8px',
-            background: theme.input.background,
-            color: theme.text.primary,
-            border: `1px solid ${theme.input.border}`,
-            borderRadius: 4,
-          }}
+          style={{ ...fieldStyle, flex: 1 }}
         />
         <button
           onClick={handleAdd}
           disabled={disabled || !draft.trim()}
-          style={{ fontSize: 11, padding: '3px 10px', cursor: 'pointer' }}
+          style={buttonStyle}
         >
           Ajouter
         </button>

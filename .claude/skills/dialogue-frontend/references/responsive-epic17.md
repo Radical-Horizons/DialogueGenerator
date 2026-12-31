@@ -15,13 +15,12 @@ Largeur d'une colonne ou d'une toolbar → conteneur. Mobile/tablette → viewpo
 
 | Constante | px | Rôle |
 |-----------|-----|------|
-| `SEGMENTED_CHROME_COMFORT_MIN_WIDTH_PX` | 480 | Rail onglets segmentés |
 | `GRAPH_CANVAS_COMFORT_MIN_WIDTH_PX` | 640 | Chrome du canvas du graphe (minimap) |
 | Modales | 520 | `useNarrowInlineSize(520)` + `modalTypography` |
 | Viewport desktop | 1024 | `useViewportMode` → `desktop` |
 | Viewport mobile | 768 | `useViewportMode` → `mobile` |
 
-**Tokens** : `segmentedTabTypography`, `generationPanelChrome`, `graphToolbarChrome`, `modalTypography`, `shellSafeAreaCssVars`.
+**Tokens** : `graphToolbarChrome`, `modalTypography`, `shellSafeAreaCssVars`.
 
 **Tactile** : `TOUCH_TARGET_MIN_PX` (44) dans `constants.ts` ; `graphToolbarChrome.touchMinPx`.
 
@@ -32,9 +31,9 @@ Largeur d'une colonne ou d'une toolbar → conteneur. Mobile/tablette → viewpo
 | Zone | Pattern |
 |------|---------|
 | Shell | `SceneShell` : `useSceneBinderLayout`, `useScenePhone` |
-| Onglets | `Tabs` (segmentés) |
+| Écrans hors scène | `AppPageShell` + `AppSideColumn` : sections empilées sous 1024 px (`useAppPageSize`) |
 | Toolbar graphe | `GraphEditorHeader` : une rangée au-dessus du canvas, à toute largeur ; `useGraphToolbar` |
-| Catalogue de templates | `generationPanelChrome` selon `isNarrow` |
+| Catalogue de templates | `stacked` : le détail s'ouvre sous sa ligne ; ses fenêtres : `TemplateWindow` et `useTemplateWindowStyles`, selon `useTemplatesNarrow` |
 | Modales | ref + `useNarrowInlineSize(520)` + `modalTypography` |
 | Graphe | `GRAPH_VIEWPORT_INTERACTION_OPTIONS` — garder pan/zoom/pinch |
 | Clic droit | `useGraphContextMenuLongPress` ou menu visible |
@@ -47,9 +46,9 @@ Largeur d'une colonne ou d'une toolbar → conteneur. Mobile/tablette → viewpo
 
 | Story | Exigence | Ancrages |
 |-------|----------|----------|
-| 17.1 FR118 | Pas de scroll horizontal document | `MainLayout` |
+| 17.1 FR118 | Pas de scroll horizontal document | `AppPageShell`, `SceneShell` |
 | 17.2 FR119 | 44px, pan/zoom, équivalent clic droit | `fr119-touch.chrome.test.tsx`, `graphViewportInteraction.ts`, `useGraphContextMenuLongPress` |
-| 17.3 FR120 | Drawers &lt;1024, fermeture | `NarrowOverlayDrawer` |
+| 17.3 FR120 | Drawers &lt;1024, fermeture | `DrawerFrame`, `useModalDrawer` |
 | 17.4 | Clavier + safe areas | `useVisualViewportBottomInsetPx`, `index.html` |
 | 17.5 FR121 | PWA | `npm run test:e2e:pwa` si manifest/SW |
 | 17.6 | Typo/densité | `responsiveChrome.ts` |

@@ -4,7 +4,7 @@ GDD (document de conception du jeu) rédigé dans Notion, copié dans l'applicat
 
 ## L'écran Fiches du GDD
 
-Ouvrir : **Fiches du GDD** dans le classeur, ou palette (CTRL+K).
+Ouvrir : **Fiches du GDD** en bas de la colonne de gauche, ou palette (CTRL+K).
 
 - Catégories : Personnages, Lieux, Objets, Espèces, Communautés.
 - Filtre : nom, épithète, occupation, type.

@@ -265,4 +265,34 @@ describe('ProfilesPage — petits écrans', () => {
     expect(row).toHaveStyle({ minHeight: '44px' })
     expect(screen.getByTestId('voices-section')).toHaveStyle({ flexDirection: 'column' })
   })
+
+  it('sous 1024 px : la voix s’ouvre sous sa ligne, un second clic la referme', async () => {
+    wide = false
+    renderPage()
+    const row = (await screen.findAllByTestId('voice-row'))[0]
+    expect(row).toHaveAttribute('aria-expanded', 'false')
+    expect(row).toHaveClass('dg-list-row')
+    expect(row.style.background).toBe('')
+    fireEvent.click(row)
+    expect(row).toHaveAttribute('aria-expanded', 'true')
+    expect(row).toHaveAttribute('data-selected', 'true')
+    expect(row.closest('li')).toContainElement(screen.getByTestId('voice-editor'))
+    fireEvent.click(row)
+    expect(screen.queryByTestId('voice-editor')).toBeNull()
+  })
+
+  it('sous 1024 px : renommée, la voix ouverte garde sa place et le champ son focus', async () => {
+    wide = false
+    renderPage()
+    const mine = () =>
+      within(screen.getByRole('list', { name: 'Mes voix' })).getAllByTestId('voice-row').map((r) => r.textContent)
+    fireEvent.click((await screen.findAllByTestId('voice-row'))[0])
+    const name = screen.getByTestId('voice-editor-name')
+    name.focus()
+    fireEvent.change(name, { target: { value: 'Zélé' } })
+    await waitFor(() => expect(mine()).toEqual(['ZéléPRIVÉE', 'SobrePARTAGÉE']), { timeout: 3000 })
+    expect(name).toHaveFocus()
+    fireEvent.click(screen.getAllByTestId('voice-row')[0])
+    expect(mine()).toEqual(['SobrePARTAGÉE', 'ZéléPRIVÉE'])
+  })
 })

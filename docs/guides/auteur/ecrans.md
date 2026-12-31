@@ -60,7 +60,7 @@ Guide : [Réglages et profils d'auteur](reglages-et-profils.md).
 ## Profils d'auteur
 
 - **Voix d'écriture** : vos voix, voix de l'équipe, voix fournies.
-- **Templates** : liste, filtres, édition, versions, essais A/B.
+- **Templates** : recherche et liste par catégorie ; détail du template choisi, statut, édition, versions ; suggestions, essais A/B.
 
 Guide : [Profils d'auteur](reglages-et-profils.md#profils-d-auteur).
 
@@ -70,7 +70,19 @@ Guide : [Profils d'auteur](reglages-et-profils.md#profils-d-auteur).
 - Budget du mois, six chiffres, graphiques par jour.
 - Durées par action et par modèle, historique des appels.
 
+- À gauche : parties de la page.
+
 Guide : [Usage et coûts](reglages-et-profils.md#usage-et-couts).
+
+## Administration
+
+Réservée aux administrateurs : menu du compte, ou Réglages › Compte.
+
+- À gauche : Utilisateurs, Modèles LLM, Journaux d'audit, Index de recherche.
+- **Utilisateurs** : créer un compte, changer son rôle, son quota mensuel, le désactiver.
+- **Modèles LLM** : ajouter un modèle OpenRouter, modifier ses prix.
+- **Journaux d'audit** : filtres, export JSON ou CSV.
+- **Index de recherche** : **Réindexer**.
 
 ## Aide
 
@@ -79,4 +91,4 @@ Guide : [Usage et coûts](reglages-et-profils.md#usage-et-couts).
 - Au centre : guide ouvert.
 - À droite, à partir de 1280 px : sections du guide.
 
-Ouvrir l'aide : **Aide** dans le classeur, les Réglages, les Fiches et les Profils, en haut d'Usage et coûts et d'Administration, palette (CTRL+K) ou liste des raccourcis (?).
+Ouvrir l'aide : **Aide** en bas du classeur et de la colonne de gauche, **Autres écrans ▾** sur un petit écran, palette (CTRL+K) ou liste des raccourcis (?).

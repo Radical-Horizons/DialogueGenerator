@@ -1,6 +1,6 @@
 /**
  * Régression prod 2026-07-21 : /login hors ProtectedRoute + isLoading=true
- * au boot → bouton coincé sur « Connexion... » si initialize() n'est jamais appelé.
+ * au boot → bouton coincé sur « Connexion… » si initialize() n'est jamais appelé.
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { render, screen, waitFor } from '@testing-library/react'
@@ -46,14 +46,14 @@ describe('LoginForm cold boot (store réel)', () => {
     mockedAuth.getCurrentUser.mockResolvedValue(guestUser)
   })
 
-  it('appelle initialize et libère « Se connecter » (pas bloqué sur Connexion...)', async () => {
+  it('appelle initialize et libère « Se connecter » (pas bloqué sur Connexion…)', async () => {
     render(
       <BrowserRouter>
         <LoginForm />
       </BrowserRouter>,
     )
 
-    expect(screen.getByRole('button', { name: /connexion\.\.\./i })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Connexion…' })).toBeDisabled()
 
     await waitFor(() => {
       expect(screen.getByRole('button', { name: /se connecter/i })).toBeEnabled()
@@ -61,6 +61,6 @@ describe('LoginForm cold boot (store réel)', () => {
 
     expect(mockedAuth.loginAsGuest).toHaveBeenCalled()
     expect(useAuthStore.getState().isLoading).toBe(false)
-    expect(screen.queryByRole('button', { name: /connexion\.\.\./i })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Connexion…' })).not.toBeInTheDocument()
   })
 })

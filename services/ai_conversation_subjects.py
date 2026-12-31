@@ -64,6 +64,8 @@ SCREEN_LABELS: Dict[str, str] = {
     "fiches": "Fiches du GDD",
     "reglages": "Réglages",
     "profils": "Profils d'auteur",
+    "usage": "Usage et coûts",
+    "administration": "Administration",
     "aide": "Aide",
 }
 

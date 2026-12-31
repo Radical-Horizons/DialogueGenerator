@@ -21,16 +21,12 @@ vi.mock('../utils/logging', () => ({
   initLogging: vi.fn(),
 }))
 
-vi.mock('../components/layout/MainLayout', () => ({
-  MainLayout: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
+vi.mock('../components/auth/LoginPage', () => ({
+  LoginPage: () => <div>login-form</div>,
 }))
 
-vi.mock('../components/auth/LoginForm', () => ({
-  LoginForm: () => <div>login-form</div>,
-}))
-
-vi.mock('../components/usage/UsageDashboard', () => ({
-  UsageDashboard: () => <div>usage</div>,
+vi.mock('../components/usage/UsagePage', () => ({
+  UsagePage: () => <div>usage</div>,
 }))
 
 vi.mock('../components/scene/shell/SceneShell', () => ({
@@ -45,7 +41,7 @@ vi.mock('../components/admin/AuditLogsPanel', () => ({
   AuditLogsPanel: () => <div>audit</div>,
 }))
 
-vi.mock('../components/shared', () => ({
+vi.mock('../components/shared/Toast', () => ({
   ToastContainer: () => null,
 }))
 

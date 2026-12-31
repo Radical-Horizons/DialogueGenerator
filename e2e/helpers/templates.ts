@@ -117,6 +117,14 @@ export function templateRow(page: Page, name: string) {
   return page.locator(`[data-testid="template-item"][data-template-name="${name}"]`)
 }
 
+/** Choisit un template dans la liste ; son statut, « Éditer » et « Supprimer » sont dans son détail. */
+export async function openTemplateDetail(page: Page, name: string) {
+  await templateRow(page, name).click()
+  const detail = page.locator(`[data-testid="template-detail"][data-template-name="${name}"]`)
+  await expect(detail).toBeVisible({ timeout: E2E_MS.short })
+  return detail
+}
+
 /** Vue Graphe de la scène semée, barre « fiche de scène » prête. */
 export async function openTemplateScene(page: Page, id: string): Promise<void> {
   await page.setViewportSize({ width: 1440, height: 900 })

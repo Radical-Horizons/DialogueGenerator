@@ -1,8 +1,8 @@
 /* Usage et coûts (board `Usage`) : un seul fond, sections séparées par des filets,
    étiquettes mono en capitales, aucun chiffre en sans-serif. Valeurs du board en px.
 
-   `<main>` du MainLayout est en `overflow: hidden` : l'écran porte son propre défilement. Dans
-   Réglages (hauteur auto), `max-height: 100%` ne borne rien et c'est la page qui défile. */
+   Écran `/usage` à partir de 1024 px : la coque ne défile pas, l'écran porte son propre défilement.
+   Empilé ou dans Réglages (hauteur auto), `max-height: 100%` ne borne rien et c'est la page qui défile. */
 .usage {
   container-type: inline-size;
   max-height: 100%;
@@ -81,7 +81,7 @@
   gap: 6px;
 }
 
-.usage__heading :is(h1, h2) {
+.usage__heading h2 {
   margin: 0;
   font-size: 20px;
   font-weight: 600;

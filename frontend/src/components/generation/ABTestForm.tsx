@@ -1,8 +1,10 @@
-import { theme } from '../../theme'
+import { redesignSpacing, redesignState } from '../../theme/redesignTokens'
 import type { ABTestWinnerMode } from '../../types/template'
 import { InactiveAction } from '../shared/InactiveAction'
-import { useAbTestChrome } from './abTestChrome'
+import { StyledSelect } from '../shared/StyledSelect'
+import { TemplateLabelledField } from './TemplateLabelledField'
 import { TemplateOptions, type TemplateOption } from './TemplateOptions'
+import { useTemplateWindowStyles } from './templateWindowStyles'
 import type { ABTestSettings } from './useAbTests'
 
 function launchReason({ templateAId, templateBId, generationsPerTemplate, maxDepth }: ABTestSettings): string | null {
@@ -28,96 +30,81 @@ export function ABTestForm({
   onChange: (patch: Partial<ABTestSettings>) => void
   onLaunch: () => void
 }) {
-  const { fieldStyle, buttonStyle } = useAbTestChrome()
+  const { fieldStyle, numberFieldStyle, buttonStyle } = useTemplateWindowStyles()
+  const select = (id: string) => ({ id, 'data-testid': id, style: fieldStyle })
+  const number = (id: string, max: number) => ({
+    id,
+    'data-testid': id,
+    type: 'number',
+    min: 1,
+    max,
+    style: numberFieldStyle,
+  })
 
   return (
     <>
-      <label htmlFor="ab-test-template-a" style={{ display: 'block', marginBottom: 4 }}>
-        Template A
-      </label>
-      <select
-        id="ab-test-template-a"
-        data-testid="ab-test-template-a"
-        value={settings.templateAId}
-        onChange={(event) => onChange({ templateAId: event.target.value })}
-        style={fieldStyle}
-      >
-        <TemplateOptions options={options} />
-      </select>
-      <label
-        htmlFor="ab-test-template-b"
-        style={{ display: 'block', marginTop: 12, marginBottom: 4 }}
-      >
-        Template B
-      </label>
-      <select
-        id="ab-test-template-b"
-        data-testid="ab-test-template-b"
-        value={settings.templateBId}
-        onChange={(event) => onChange({ templateBId: event.target.value })}
-        style={fieldStyle}
-      >
-        <TemplateOptions options={options} />
-      </select>
-      <label htmlFor="ab-test-n" style={{ display: 'block', marginTop: 12, marginBottom: 4 }}>
-        Générations par template
-      </label>
-      <input
-        id="ab-test-n"
-        data-testid="ab-test-n"
-        type="number"
-        min={1}
-        max={5}
-        value={settings.generationsPerTemplate}
-        onChange={(event) => onChange({ generationsPerTemplate: Number(event.target.value) })}
-        style={fieldStyle}
-      />
-      <label
-        htmlFor="ab-test-max-depth"
-        style={{ display: 'block', marginTop: 12, marginBottom: 4 }}
-      >
-        Profondeur
-      </label>
-      <input
-        id="ab-test-max-depth"
-        data-testid="ab-test-max-depth"
-        type="number"
-        min={1}
-        max={4}
-        value={settings.maxDepth}
-        onChange={(event) => onChange({ maxDepth: Number(event.target.value) })}
-        style={fieldStyle}
-      />
-      <label
-        htmlFor="ab-test-winner-mode"
-        style={{ display: 'block', marginTop: 12, marginBottom: 4 }}
-      >
-        Critère gagnant
-      </label>
-      <select
-        id="ab-test-winner-mode"
-        data-testid="ab-test-winner-mode"
-        value={settings.winnerMode}
-        onChange={(event) => onChange({ winnerMode: event.target.value as ABTestWinnerMode })}
-        style={fieldStyle}
-      >
-        <option value="score">Note du juge (IA)</option>
-        <option value="score_thumbs">Pouces, puis note</option>
-        <option value="score_cost">Coût, puis note</option>
-      </select>
+      <TemplateLabelledField htmlFor="ab-test-template-a" label="Template A">
+        <StyledSelect
+          {...select('ab-test-template-a')}
+          value={settings.templateAId}
+          onChange={(event) => onChange({ templateAId: event.target.value })}
+        >
+          <TemplateOptions options={options} />
+        </StyledSelect>
+      </TemplateLabelledField>
+      <TemplateLabelledField htmlFor="ab-test-template-b" label="Template B">
+        <StyledSelect
+          {...select('ab-test-template-b')}
+          value={settings.templateBId}
+          onChange={(event) => onChange({ templateBId: event.target.value })}
+        >
+          <TemplateOptions options={options} />
+        </StyledSelect>
+      </TemplateLabelledField>
+      <TemplateLabelledField htmlFor="ab-test-n" label="Générations par template">
+        <input
+          {...number('ab-test-n', 5)}
+          value={settings.generationsPerTemplate}
+          onChange={(event) => onChange({ generationsPerTemplate: Number(event.target.value) })}
+        />
+      </TemplateLabelledField>
+      <TemplateLabelledField htmlFor="ab-test-max-depth" label="Profondeur">
+        <input
+          {...number('ab-test-max-depth', 4)}
+          value={settings.maxDepth}
+          onChange={(event) => onChange({ maxDepth: Number(event.target.value) })}
+        />
+      </TemplateLabelledField>
+      <TemplateLabelledField htmlFor="ab-test-winner-mode" label="Critère gagnant">
+        <StyledSelect
+          {...select('ab-test-winner-mode')}
+          value={settings.winnerMode}
+          onChange={(event) => onChange({ winnerMode: event.target.value as ABTestWinnerMode })}
+        >
+          <option value="score">Note du juge (IA)</option>
+          <option value="score_thumbs">Pouces, puis note</option>
+          <option value="score_cost">Coût, puis note</option>
+        </StyledSelect>
+      </TemplateLabelledField>
       <InactiveAction reason={busy ? null : launchReason(settings)}>
         <button
           type="button"
           data-testid="ab-test-launch-btn"
           disabled={busy}
           onClick={() => onLaunch()}
-          style={{ ...buttonStyle, marginTop: 16, width: '100%', fontWeight: 600 }}
+          className="dg-btn-primary"
+          style={{
+            width: '100%',
+            minHeight: buttonStyle.minHeight,
+            borderRadius: buttonStyle.borderRadius,
+            fontSize: buttonStyle.fontSize,
+          }}
         >
           Lancer
         </button>
       </InactiveAction>
       {error ? (
-        <p data-testid="ab-test-error" style={{ color: theme.text.primary }}>
+        <p data-testid="ab-test-error" style={{ margin: `${redesignSpacing.sm}px 0 0`, color: redesignState.error }}>
           {error}
         </p>
       ) : null}

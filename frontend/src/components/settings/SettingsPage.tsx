@@ -8,7 +8,6 @@ import { useSearchParams } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { GDD_FICHES_QUERY_KEY, listGddFiches } from '../../api/gddFiches'
 import { GDD_FULL_SYNC_CHECKPOINT_QUERY_KEY, getGddFullSyncCheckpoint } from '../../api/gddNotionSync'
-import { useKeyboardShortcuts } from '../../hooks/useKeyboardShortcuts'
 import { useAppPageSize } from '../../hooks/useAppPageSize'
 import { useContextConfigStore } from '../../store/contextConfigStore'
 import { useAuthStore } from '../../store/authStore'
@@ -16,8 +15,6 @@ import { selectIsActiveAdmin } from '../../store/authSelectors'
 import { useLLMStore } from '../../store/llmStore'
 import { redesignText } from '../../theme/redesignTokens'
 import { AppPageSaveState, AppPageShell, AppPageTitle } from '../layout/AppPageShell'
-import { usePageCommands } from '../layout/usePageCommands'
-import { openScenePaletteUnlessSelection } from '../scene/palette/paletteCommands'
 import { BackupsSettings } from './BackupsSettings'
 import { SettingsAccountSection } from './SettingsAccountSection'
 import { SettingsAppearanceSection } from './SettingsAppearanceSection'
@@ -39,18 +36,6 @@ export function SettingsPage() {
   const [searchParams] = useSearchParams()
   const section = resolveSettingsSection(searchParams.get(SETTINGS_SECTION_PARAM))
   const { stacked, compact } = useAppPageSize()
-
-  useKeyboardShortcuts(
-    [
-      {
-        key: 'ctrl+k',
-        handler: openScenePaletteUnlessSelection,
-        description: 'Ouvrir la palette de commandes',
-      },
-    ],
-    [],
-  )
-  const paletteCommands = usePageCommands()
 
   // Les champs de contexte et la prévisualisation lisent la configuration par défaut.
   const loadDefaultConfig = useContextConfigStore((s) => s.loadDefaultConfig)
@@ -107,7 +92,6 @@ export function SettingsPage() {
           <span>MODÈLE {modelLabel}</span>
         </>
       }
-      commands={paletteCommands}
       askScreen="reglages"
     >
       <div style={{ display: 'flex', alignItems: 'baseline', gap: '9px 20px', flexWrap: 'wrap', marginBottom: 14 }}>

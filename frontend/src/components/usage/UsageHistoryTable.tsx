@@ -21,7 +21,7 @@ interface UsageHistoryTableProps {
 export function UsageHistoryTable({ history, sort, onSort, onPage }: UsageHistoryTableProps) {
   const { records, page, total, total_pages: totalPages } = history
   return (
-    <section className="usage__section">
+    <section id="historique" className="usage__section">
       <div className="usage__history-head">
         <h2 className="usage__label">HISTORIQUE DES APPELS</h2>
         <span className="usage__num usage__secondary" data-testid="usage-history-count">

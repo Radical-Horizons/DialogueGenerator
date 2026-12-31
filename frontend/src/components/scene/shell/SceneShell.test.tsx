@@ -242,17 +242,19 @@ describe('SceneShell (story 20.5, lot A)', () => {
     expect(rows[1]).not.toHaveAttribute('aria-current')
     const aroundLinks = within(within(binder).getByRole('navigation', { name: 'Autour des scènes' })).getAllByRole('link')
     expect(aroundLinks.map((link) => link.textContent)).toEqual([
+      '‹ Toutes les scènes',
       'Fiches du GDD',
       "Profils d'auteur",
       'Usage et coûts',
       'RéglagesCTRL+,',
       'Aide',
     ])
-    expect(aroundLinks[0]).toHaveAttribute('href', '/fiches')
-    expect(aroundLinks[1]).toHaveAttribute('href', '/profils?section=voix')
-    expect(aroundLinks[2]).toHaveAttribute('href', '/usage')
-    expect(aroundLinks[3]).toHaveAttribute('href', '/reglages?section=modeles')
-    expect(aroundLinks[4]).toHaveAttribute('href', '/aide')
+    expect(aroundLinks[0]).toHaveAttribute('href', '/scene')
+    expect(aroundLinks[1]).toHaveAttribute('href', '/fiches')
+    expect(aroundLinks[2]).toHaveAttribute('href', '/profils?section=voix')
+    expect(aroundLinks[3]).toHaveAttribute('href', '/usage')
+    expect(aroundLinks[4]).toHaveAttribute('href', '/reglages?section=modeles')
+    expect(aroundLinks[5]).toHaveAttribute('href', '/aide')
 
     const viewNav = screen.getByRole('navigation', { name: 'Vue de la scène' })
     expect(within(viewNav).getByRole('button', { name: 'GRAPHE' })).toHaveAttribute('aria-current', 'page')
@@ -697,7 +699,7 @@ describe('SceneShell (story 20.5, lot A)', () => {
 
   it.each([
     ['CTRL+,', () => fireEvent.keyDown(window, { key: ',', ctrlKey: true })],
-    ['le lien du classeur', () => fireEvent.click(screen.getByTestId('scene-binder-settings'))],
+    ['le lien du classeur', () => fireEvent.click(screen.getByTestId('app-nav-reglages'))],
   ])('%s : on part aussitôt vers les Réglages, l’enregistrement se fait au démontage du graphe', async (_label, open) => {
     // Story 20.27 lot B : une seule voie pour toutes les sorties, `useDialogueLoader` au démontage
     // (`useDialogueLoader.leaveScene.test.ts`) ; plus de garde lien par lien.
@@ -879,13 +881,33 @@ describe('SceneShell — classeur en rail et en tiroir, CTRL+\\ (story 20.5, lot
     expect(window.localStorage.getItem(SCENE_BINDER_COLLAPSED_STORAGE_KEY)).toBeNull()
   })
 
-  it('invité : le rail n’a pas de « + »', async () => {
+  it('rail : les mêmes écrans que le classeur ouvert, dans le même ordre, nommés', async () => {
+    viewport = mockViewportWidth(1100)
+    renderShell('/scene?scene=forgeron&vue=graphe')
+    await screen.findByTestId('graph-editor-stub')
+    const rail = within(screen.getByTestId('scene-binder-rail')).getByRole('navigation', { name: 'Autour des scènes' })
+    const railHrefs = within(rail).getAllByRole('link').map((link) => link.getAttribute('href'))
+    expect(within(rail).getAllByRole('link').map((link) => link.getAttribute('aria-label'))).toEqual([
+      'Toutes les scènes',
+      'Fiches du GDD',
+      "Profils d'auteur",
+      'Usage et coûts',
+      'Réglages',
+      'Aide',
+    ])
+    fireEvent.click(screen.getByRole('button', { name: 'Ouvrir le classeur' }))
+    const binder = within(screen.getByTestId('scene-binder')).getByRole('navigation', { name: 'Autour des scènes' })
+    expect(within(binder).getAllByRole('link').map((link) => link.getAttribute('href'))).toEqual(railHrefs)
+  })
+
+  it('invité : le rail n’a ni « + » ni lien vers un écran à compte', async () => {
     viewport = mockViewportWidth(1100)
     useAuthStore.setState({ user: { id: 'g', username: 'guest', role: 'guest', is_active: true } })
     renderShell('/scene?scene=forgeron&vue=graphe')
     await screen.findByTestId('graph-editor-stub')
     const rail = screen.getByTestId('scene-binder-rail')
     expect(within(rail).queryByRole('button', { name: 'Nouvelle scène' })).toBeNull()
+    expect(within(rail).queryAllByRole('link')).toEqual([])
   })
 
   it('portable 1100 : rail ; « Ouvrir » → classeur pour la session ; à 1300 la préférence mémorisée', async () => {
@@ -1225,6 +1247,21 @@ describe('SceneShell — classeur en rail et en tiroir, CTRL+\\ (story 20.5, lot
     fireEvent.click(within(drawer).getByRole('link', { name: /Réglages/ }))
     await waitFor(() => expect(location()).toBe('/reglages?section=modeles'))
     expect(screen.queryByRole('dialog', { name: 'Classeur' })).toBeNull()
+  })
+
+  it.each([
+    ['une scène', '/scene?scene=forgeron&vue=graphe'],
+    ['l’Accueil', '/scene?vue=graphe'],
+  ])('tiroir ouvert depuis %s : « Toutes les scènes » le ferme', async (_from, address) => {
+    viewport = mockViewportWidth(900)
+    renderShell(address)
+    fireEvent.click(await screen.findByTestId('scene-header-binder'))
+    const drawer = screen.getByRole('dialog', { name: 'Classeur' })
+    expect(screen.getByTestId('scene-envelope')).toHaveAttribute('inert')
+    fireEvent.click(within(drawer).getByRole('link', { name: /Toutes les scènes/ }))
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Classeur' })).toBeNull())
+    expect(screen.getByTestId('scene-envelope')).not.toHaveAttribute('inert')
+    expect(location()).not.toContain('scene=')
   })
 
   it('tiroir : la palette CTRL+K le ferme', async () => {
@@ -2265,7 +2302,7 @@ describe('Aide depuis la scène (story 11.2)', () => {
     renderShell('/scene?scene=forgeron&vue=graphe')
     await screen.findByTestId('graph-editor-stub')
     act(() => useGraphStore.setState({ documentId: 'forgeron.json' }))
-    expect(screen.queryByTestId('scene-binder-help')).toBeNull()
+    expect(screen.queryByTestId('app-nav-aide')).toBeNull()
     fireEvent.click(screen.getByTestId('scene-shortcuts-button'))
     expect(await screen.findByRole('searchbox')).toBeInTheDocument()
     expect(screen.queryByTestId('shortcuts-help-link')).toBeNull()
@@ -2274,15 +2311,15 @@ describe('Aide depuis la scène (story 11.2)', () => {
   it('lien du classeur : scène et vue retenues', async () => {
     renderShell('/scene?scene=forgeron&vue=graphe')
     await screen.findByTestId('graph-editor-stub')
-    fireEvent.click(await screen.findByTestId('scene-binder-help'))
+    fireEvent.click(await screen.findByTestId('app-nav-aide'))
     expect(location()).toBe('/aide')
     expect(from()).toMatchObject({ path: '/scene?scene=forgeron&vue=graphe', label: 'Retour à la scène' })
   })
 
-  it('classeur replié : « ? » du rail ; sans scène, retour à toutes les scènes', async () => {
+  it('classeur replié : « Aide » du rail ; sans scène, retour à toutes les scènes', async () => {
     act(() => viewport.setWidth(1100))
     renderShell('/scene')
-    fireEvent.click(await screen.findByTestId('scene-binder-rail-help'))
+    fireEvent.click(await screen.findByTestId('app-nav-aide'))
     expect(location()).toBe('/aide')
     expect(from()).toEqual({ path: '/scene?vue=graphe', label: 'Toutes les scènes' })
   })
@@ -2294,7 +2331,7 @@ describe('Aide depuis la scène (story 11.2)', () => {
       useGraphStore.setState({ documentId: 'forgeron.json' })
       useSceneFocusStore.setState({ active: true, block: null })
     })
-    expect(screen.queryByTestId('scene-binder-help')).toBeNull()
+    expect(screen.queryByTestId('app-nav-aide')).toBeNull()
     fireEvent.click(screen.getByTestId('scene-shortcuts-button'))
     fireEvent.click(await screen.findByTestId('shortcuts-help-link'))
     expect(location()).toBe('/aide')

@@ -235,7 +235,7 @@ export function SceneHeader({
         display: 'grid',
         gridTemplateColumns: compact
           ? 'minmax(0, 1fr) auto auto'
-          : 'minmax(0, 1fr) minmax(0, 380px) minmax(0, 1fr)',
+          : 'minmax(0, 1fr) minmax(0, clamp(240px, 27vw, 380px)) minmax(0, 1fr)',
         alignItems: 'center',
         gap: compact ? 9 : 20,
         padding: compact ? '0 14px' : '0 20px',
@@ -297,6 +297,11 @@ export function SceneHeader({
               fontSize: '10px',
               letterSpacing: '0.1em',
               color: redesignText.label,
+              // À l'étroit, l'étape d'avant se coupe avant le titre de la scène.
+              flex: shortCrumb ? 'none' : '0 1000 auto',
+              minWidth: shortCrumb ? undefined : 60,
+              overflow: 'hidden',
+              textOverflow: 'ellipsis',
               whiteSpace: 'nowrap',
               textDecoration: 'none',
             }}
@@ -330,7 +335,7 @@ export function SceneHeader({
       </div>
       <SceneSearchButton compact={compact} />
       <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
-        <AccountMenu variant="scene" />
+        <AccountMenu />
       </div>
     </header>
   )

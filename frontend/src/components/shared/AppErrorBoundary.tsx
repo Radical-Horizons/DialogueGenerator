@@ -181,10 +181,24 @@ export function ViewErrorBoundary({ title, children }: { title: string; children
   )
 }
 
-/** Tiroir de la scène : il se ferme, le reste de l'écran continue. */
-export function DrawerErrorBoundary({ onClose, children }: { onClose: () => void; children: ReactNode }) {
+/**
+ * Tiroir ou fenêtre : il se ferme, le reste de l'écran continue. `inScene` : faux à l'Accueil, où aucune
+ * scène ne s'enregistre. `resetKey` : son changement retente un morceau introuvable.
+ */
+export function DrawerErrorBoundary({
+  onClose,
+  inScene = true,
+  resetKey,
+  children,
+}: {
+  onClose: () => void
+  inScene?: boolean
+  resetKey?: string
+  children: ReactNode
+}) {
   return (
     <ErrorBoundary
+      resetKey={resetKey}
       fallback={<></>}
       onError={(error) => {
         releaseChunk(error)
@@ -192,7 +206,7 @@ export function DrawerErrorBoundary({ onClose, children }: { onClose: () => void
         toastManager.show(
           error instanceof ChunkLoadError
             ? "Ce panneau n'a pas pu être téléchargé. Vérifier la connexion, puis le rouvrir ou recharger la page."
-            : "Une erreur a fermé ce panneau. La scène continue de s'enregistrer.",
+            : `Une erreur a fermé ce panneau.${inScene ? " La scène continue de s'enregistrer." : ''}`,
           'error',
         )
       }}

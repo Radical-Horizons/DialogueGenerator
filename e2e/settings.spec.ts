@@ -32,7 +32,7 @@ test.describe('Réglages (story 20.27)', () => {
     await page.setViewportSize({ width: 1440, height: 900 })
 
     await page.goto(`/scene?scene=${encodeURIComponent(id)}&vue=graphe`)
-    await expect(page.getByTestId('scene-binder-settings')).toBeVisible({ timeout: E2E_MS.graphLoad })
+    await expect(page.getByTestId('app-nav-reglages')).toBeVisible({ timeout: E2E_MS.graphLoad })
     await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur())
     await page.keyboard.press('Control+Comma')
 

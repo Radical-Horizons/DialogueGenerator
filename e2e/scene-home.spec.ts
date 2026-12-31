@@ -43,7 +43,7 @@ test.describe('Accueil des scènes (story 20.26 lot A)', () => {
     await page.goto(`/scene?scene=${encodeURIComponent(id)}&vue=jouer`)
     await expect(page.getByTestId('play-view')).toBeVisible({ timeout: E2E_MS.graphLoad })
 
-    await page.getByRole('link', { name: 'TOUTES LES SCÈNES' }).click()
+    await page.getByTestId('scene-header').getByRole('link', { name: 'TOUTES LES SCÈNES' }).click()
     const home = page.getByTestId('scene-home')
     await expect(home).toBeVisible()
     await expect(home.getByTestId('scene-home-summary')).toContainText(/SCÈNES? · \d[\d ]* RÉPLIQUES?/)
