@@ -54,7 +54,7 @@ Inactif après une recherche de fiches : elle choisit déjà les fiches et leurs
 
 ## Pertinence du contexte
 
-Tiroir Contexte, réplique sélectionnée. Part des mots du contexte repris dans la réplique. Un score bas n'indique pas une erreur.
+Tiroir Contexte, réplique sélectionnée. Part des mots du contexte repris dans la réplique. Un pourcentage bas n'indique pas une erreur.
 
 ## Chercher les fiches utiles {#rechercher-les-fiches-utiles}
 
@@ -82,7 +82,7 @@ Taper @ dans le brief, puis le début du nom. La fiche est ajoutée aux fiches l
 
 ## Règles de contexte
 
-Suggestions de types de fiches selon le type de dialogue (Salutation, Confrontation, Révélation). Ouvrir : tiroir Contexte ou **Actions ▾**, puis **Règles de contexte**. Aucune fiche ajoutée automatiquement. Modification : administrateur.
+Suggestions de types de fiches selon le type de scène (Salutation, Confrontation, Révélation). Ouvrir : tiroir Contexte ou **Actions ▾**, puis **Règles de contexte**. Aucune fiche ajoutée automatiquement. Modification : administrateur.
 
 ## Demander au GDD
 

@@ -42,8 +42,8 @@ describe('ContextDroppingRulesEditor', () => {
     vi.mocked(graphAPI.getContextDroppingRules).mockResolvedValue({ ...DEFAULT_RULES, rules_profile: 'light' })
     render(<ContextDroppingRulesEditor onClose={onClose} />)
 
-    await waitFor(() => expect(screen.getByRole('combobox', { name: /profil/i })).toHaveValue('light'))
-    expect(screen.getByRole('combobox', { name: /profil/i })).toBeDisabled()
+    await waitFor(() => expect(screen.getByRole('combobox', { name: 'Profil' })).toHaveValue('light'))
+    expect(screen.getByRole('combobox', { name: 'Profil' })).toBeDisabled()
     expect(screen.getByText(/seul l'administrateur les change/)).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /sauvegarder/i })).not.toBeInTheDocument()
     expect(screen.getByRole('button', { name: /fermer/i })).toBeEnabled()
@@ -54,7 +54,7 @@ describe('ContextDroppingRulesEditor', () => {
     const onChange = vi.fn()
     render(<ContextDroppingRulesEditor persist={false} value={DEFAULT_RULES} onChange={onChange} />)
 
-    await userEvent.selectOptions(screen.getByRole('combobox', { name: /profil/i }), 'light')
+    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Profil' }), 'light')
     expect(onChange).toHaveBeenCalledWith(expect.objectContaining({ rules_profile: 'light' }))
     expect(screen.queryByText(/administrateur/)).not.toBeInTheDocument()
   })
@@ -73,7 +73,7 @@ describe('ContextDroppingRulesEditor', () => {
 
     // L'option "light" doit être visible/sélectionnée
     await waitFor(() => {
-      const select = screen.getByRole('combobox', { name: /profil/i })
+      const select = screen.getByRole('combobox', { name: 'Profil' })
       expect(select).toBeTruthy()
       expect((select as HTMLSelectElement).value).toBe('light')
     })
@@ -109,8 +109,8 @@ describe('ContextDroppingRulesEditor', () => {
     await userEvent.click(screen.getByRole('button', { name: /sauvegarder/i }))
 
     await waitFor(() => {
-      // "sauvegardées" n'apparaît que dans le message de succès, pas dans le bouton.
-      expect(screen.getByText(/sauvegard\u00e9es/i)).toBeTruthy()
+      // « sauvegardées » n'apparaît que dans le message de succès, pas dans le bouton.
+      expect(screen.getByText(/Règles sauvegardées/)).toBeTruthy()
     })
   })
 

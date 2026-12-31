@@ -168,7 +168,7 @@ export const ConditionEditor = memo(function ConditionEditor({
     >
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
         <h4 style={{ margin: 0, fontSize: '0.85rem', color: theme.text.primary }}>
-          Conditions {variant === 'choice' ? `(choix #${choiceIndex + 1})` : '(nœud)'}
+          Conditions {variant === 'choice' ? `(réponse ${choiceIndex + 1})` : '(réplique)'}
         </h4>
         <button
           type="button"
@@ -197,7 +197,7 @@ export const ConditionEditor = memo(function ConditionEditor({
       </div>
       {!watchBlock?.items?.length ? (
         <div style={{ fontSize: '0.8rem', color: theme.text.secondary, marginTop: 8 }}>
-          Aucune condition structurée. Ajoutez-en pour contraindre l’affichage en jeu.
+          Aucune condition. En ajouter une pour limiter l’affichage en jeu.
         </div>
       ) : (
         <>
@@ -211,7 +211,7 @@ export const ConditionEditor = memo(function ConditionEditor({
                     render={({ field: combinatorField }) => (
                       <select
                         {...combinatorField}
-                        aria-label={`Combinateur avant condition ${index + 1}`}
+                        aria-label={`Lien entre les conditions ${index} et ${index + 1}`}
                         style={{
                           padding: '0.25rem 0.4rem',
                           backgroundColor: theme.background.tertiary,
@@ -221,8 +221,8 @@ export const ConditionEditor = memo(function ConditionEditor({
                           fontSize: '0.75rem',
                         }}
                       >
-                        <option value="AND">ET (AND)</option>
-                        <option value="OR">OU (OR)</option>
+                        <option value="AND">ET</option>
+                        <option value="OR">OU</option>
                       </select>
                     )}
                   />
@@ -279,8 +279,8 @@ export const ConditionEditor = memo(function ConditionEditor({
               {fid}
             </label>
             <input
-              aria-label={`Simulation flag ${fid}`}
-              placeholder="true / false / nombre / enum"
+              aria-label={`Valeur simulée du flag ${fid}`}
+              placeholder="true, false, nombre ou état"
               style={{
                 flex: 1,
                 padding: '0.2rem 0.35rem',
@@ -306,7 +306,7 @@ export const ConditionEditor = memo(function ConditionEditor({
               Réputation {rk.axisId}/{rk.factionId}
             </span>
             <input
-              aria-label={`Simulation réputation ${rk.axisId}`}
+              aria-label={`Réputation simulée ${rk.axisId}`}
               type="number"
               style={{
                 width: 80,
@@ -338,7 +338,7 @@ export const ConditionEditor = memo(function ConditionEditor({
             color: theme.text.secondary,
           }}
         >
-          Réinitialiser simulation
+          Réinitialiser la simulation
         </button>
       </div>
     </div>
@@ -386,7 +386,7 @@ const ConditionRow = memo(function ConditionRow({
     >
       <div style={{ display: 'flex', gap: 6, alignItems: 'center', marginBottom: 6 }}>
         <select
-          aria-label={`Type condition ${index + 1}`}
+          aria-label={`Type de la condition ${index + 1}`}
           value={kind}
           onChange={(e) => {
             const k = e.target.value as ConditionAtom['kind']
@@ -498,7 +498,7 @@ const ConditionRow = memo(function ConditionRow({
       {kind === 'reputation' && (
         <div style={{ display: 'grid', gap: 4, fontSize: '0.75rem' }}>
           <select
-            aria-label="Axe réputation"
+            aria-label="Axe de réputation"
             value={(atom as { axisId?: string })?.axisId ?? ''}
             onChange={(e) => setValue(`${base}.axisId` as never, e.target.value as never)}
           >
@@ -509,7 +509,7 @@ const ConditionRow = memo(function ConditionRow({
             ))}
           </select>
           <select
-            aria-label="Communauté réputation"
+            aria-label="Communauté de la réputation"
             value={(atom as { factionId?: string })?.factionId ?? ''}
             onChange={(e) => setValue(`${base}.factionId` as never, e.target.value as never)}
           >
@@ -522,7 +522,7 @@ const ConditionRow = memo(function ConditionRow({
           </select>
           <div style={{ display: 'flex', gap: 4 }}>
             <select
-              aria-label="Comparaison réputation"
+              aria-label="Comparaison de la réputation"
               value={(atom as { operator?: string })?.operator ?? '>='}
               onChange={(e) => setValue(`${base}.operator` as never, e.target.value as never)}
             >
@@ -533,7 +533,7 @@ const ConditionRow = memo(function ConditionRow({
               ))}
             </select>
             <input
-              aria-label="Seuil réputation"
+              aria-label="Seuil de réputation"
               type="number"
               value={(atom as { threshold?: number })?.threshold ?? 0}
               onChange={(e) => setValue(`${base}.threshold` as never, Number(e.target.value) as never)}
@@ -578,7 +578,7 @@ const EnumValueSelect = memo(function EnumValueSelect({
     <input
       value={value}
       onChange={(e) => onChange(e.target.value)}
-      placeholder="valeur enum"
+      placeholder="état"
       style={{ flex: 1, fontSize: '0.75rem' }}
     />
   )

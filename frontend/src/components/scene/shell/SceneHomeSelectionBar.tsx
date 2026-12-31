@@ -91,7 +91,7 @@ export function SceneHomeSelectionBar({
 }: SceneHomeSelectionBarProps) {
   const [selectFocus, setSelectFocus] = useState(false)
   const gutter = homeGutter(compact)
-  const busyReason = busy ? 'Une validation ou un export est en cours.' : null
+  const busyReason = busy ? 'Une vérification ou un export est en cours.' : null
   const addReason = addingToCollection ? null : noCollectionReason(collections, collectionsSettled)
   const addDisabled = addingToCollection || addReason !== null
   return (
@@ -144,7 +144,7 @@ export function SceneHomeSelectionBar({
           onClick={onValidate}
           style={outlineButton(compact, busy)}
         >
-          Valider
+          Vérifier l'export Unity
         </button>
       </InactiveAction>
       <InactiveAction reason={busyReason}>

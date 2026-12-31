@@ -73,7 +73,7 @@ describe('GraphAiSlopPanel', () => {
     const user = userEvent.setup()
     render(<GraphAiSlopPanel onClose={() => undefined} />)
     await user.click(screen.getByTestId('graph-ai-slop-detect'))
-    expect(screen.getByRole('button', { name: /Détection/i })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Recherche…' })).toBeDisabled()
     resolveDetect(makeResponse())
     expect(await screen.findByTestId('graph-ai-slop-summary')).toBeInTheDocument()
     expect(screen.getByTestId('graph-ai-slop-occurrences')).toBeInTheDocument()

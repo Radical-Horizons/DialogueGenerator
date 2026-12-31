@@ -69,7 +69,7 @@ async def require_generation_rights(
             message=(
                 SAMPLE_SCENE_READ_ONLY
                 if is_sample_scene(dialogue_id)
-                else "Génération refusée : ce dialogue ne vous est pas ouvert en écriture."
+                else "Génération refusée : droits insuffisants sur cette scène."
             ),
             request_id=request_id,
         ) from exc

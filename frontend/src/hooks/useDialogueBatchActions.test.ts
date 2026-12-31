@@ -194,7 +194,7 @@ describe('useDialogueBatchActions — téléchargement', () => {
     return hook
   }
 
-  it('« Télécharger tous » : un ZIP des fichiers exportés, aux options par défaut', async () => {
+  it('« Tout télécharger » : un ZIP des fichiers exportés, aux options par défaut', async () => {
     const { result } = await exported()
     await act(() => result.current.downloadAllExported())
     expect(dialoguesAPI.batchDownloadUnityDialogues).toHaveBeenCalledExactlyOnceWith({
@@ -253,7 +253,7 @@ describe('useDialogueBatchActions — téléchargement', () => {
 })
 
 describe('useDialogueBatchActions — collections', () => {
-  it('nouvelle collection avec 2 cochés : créée, remplie, toast « avec 2 dialogues »', async () => {
+  it('nouvelle collection avec 2 cochés : créée, remplie, toast « avec 2 scènes »', async () => {
     vi.mocked(collectionsAPI.createCollection).mockResolvedValue({
       id: 'col-1',
       name: 'Act I',
@@ -274,7 +274,7 @@ describe('useDialogueBatchActions — collections', () => {
     await act(() => result.current.createCollection({ name: 'Act I', description: null, icon: null }))
     expect(collectionsAPI.addDialoguesToCollection).toHaveBeenCalledWith('col-1', ['a', 'c'])
     expect(props.refreshCollections).toHaveBeenCalled()
-    expect(toast).toHaveBeenCalledWith('Collection créée avec 2 dialogues', 'success')
+    expect(toast).toHaveBeenCalledWith('Collection créée avec 2 scènes', 'success')
   })
 
   it('création en échec : l’erreur remonte (affichée par le formulaire), rien n’est rechargé', async () => {
@@ -305,7 +305,7 @@ describe('useDialogueBatchActions — collections', () => {
       result.current.deleteCollection({ id: 'col-1', name: 'Act I' } as collectionsAPI.DialogueCollection),
     )
     expect(onCollectionDeleted).toHaveBeenCalledWith('col-1')
-    expect(toast).toHaveBeenCalledWith('Collection « Act I » supprimée — 3 dialogues retirés', 'success')
+    expect(toast).toHaveBeenCalledWith('Collection « Act I » supprimée — 3 scènes retirées', 'success')
   })
 
   it('ajouter la sélection à une collection', async () => {
@@ -320,6 +320,6 @@ describe('useDialogueBatchActions — collections', () => {
     })
     expect(added).toBe(true)
     expect(collectionsAPI.addDialoguesToCollection).toHaveBeenCalledWith('col-9', ['b'])
-    expect(toast).toHaveBeenCalledWith('Dialogues ajoutés à la collection', 'success')
+    expect(toast).toHaveBeenCalledWith('Scène ajoutée à la collection', 'success')
   })
 })

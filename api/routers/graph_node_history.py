@@ -150,7 +150,7 @@ def get_node_prompt(
     except (ValueError, json.JSONDecodeError) as e:
         logger.warning("Erreur chargement document pour prompt (request_id: %s): %s", request_id, e)
         raise ValidationException(
-            message="Document invalide ou introuvable pour la reconstruction du prompt",
+            message="Prompt non reconstruit : scène illisible.",
             request_id=request_id,
         ) from e
     except Exception as e:

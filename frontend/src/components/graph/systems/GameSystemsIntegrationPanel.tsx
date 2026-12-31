@@ -37,7 +37,7 @@ export function GameSystemsIntegrationPanel({ onClose }: GameSystemsIntegrationP
   return (
     <aside
       data-testid="game-systems-integration-panel"
-      aria-label="Intégration systèmes de jeu"
+      aria-label="Systèmes de jeu"
       style={{
         width: 'min(380px, 94vw)',
         borderLeft: `1px solid ${theme.border.primary}`,
@@ -59,7 +59,7 @@ export function GameSystemsIntegrationPanel({ onClose }: GameSystemsIntegrationP
         }}
       >
         <span style={{ fontWeight: 700, fontSize: '0.95rem' }}>
-          Intégration systèmes de jeu
+          Systèmes de jeu
         </span>
         <button
           type="button"
@@ -147,7 +147,7 @@ export function GameSystemsIntegrationPanel({ onClose }: GameSystemsIntegrationP
           </>
         ) : (
           <div style={{ fontSize: '0.85rem', color: theme.text.secondary }}>
-            Chargement du catalogue systèmes...
+            Chargement du catalogue…
           </div>
         )}
       </div>

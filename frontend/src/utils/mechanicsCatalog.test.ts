@@ -79,7 +79,7 @@ describe('resolveCatalogId', () => {
 })
 
 describe('resolveFlag', () => {
-  it('R21-e : catalogue ou flags du dialogue acceptés, sous leur id', () => {
+  it('R21-e : catalogue ou flags de la scène acceptés, sous leur id', () => {
     expect(resolveFlag('CADRAN_EMPORTE', ['CADRAN_EMPORTE'], [])).toEqual({ known: true, value: 'CADRAN_EMPORTE' })
     expect(resolveFlag('met_grish', ['CADRAN_EMPORTE'], ['MET_GRISH'])).toEqual({ known: true, value: 'MET_GRISH' })
   })
@@ -100,7 +100,7 @@ describe('messages', () => {
     expect(catalogRefusalMessage('skill', 'Rhetorik')).toBe("« Rhetorik » n'est pas au catalogue des compétences : saisie refusée.")
     expect(catalogRefusalMessage('attribute', 'Raisonn')).toMatch(/catalogue des caractéristiques : saisie refusée/)
     expect(catalogRefusalMessage('flag', 'X')).toBe(
-      "« X » n'est ni au catalogue des flags ni dans les flags du dialogue : saisie refusée.",
+      "« X » n'est ni au catalogue des flags ni dans les flags de la scène : saisie refusée.",
     )
     expect(catalogPresentUnknownMessage('trait', 'Empatique')).toBe("« Empatique » n'est pas au catalogue des traits ; gardé tel quel.")
     expect(outOfCatalogTitle('trait')).toBe('hors catalogue des traits')

@@ -27,7 +27,7 @@ describe('GraphEditorHeader — palette CTRL+K (20.25 lot C)', () => {
     expect(publishedIds()).toContain('graph.new-node')
   })
 
-  it('sans écriture : ni « Nouveau nœud » ni « Générer nœud », et le menu les grise', () => {
+  it('sans écriture : ni « Nouvelle réplique » ni « Générer une réplique », et le menu les grise', () => {
     const { slot } = renderGraphEditorHeader({
       toolbar: makeMockToolbar({ showActionsDropdown: true }),
       canEditGraph: false,
@@ -35,7 +35,7 @@ describe('GraphEditorHeader — palette CTRL+K (20.25 lot C)', () => {
     expect(publishedIds()).toContain('graph.jump-to-node')
     expect(publishedIds()).not.toContain('graph.new-node')
     expect(publishedIds()).not.toContain('graph.generate-node')
-    expect(within(slot).getByRole('menuitem', { name: 'Nouveau nœud' })).toHaveAttribute('aria-disabled', 'true')
+    expect(within(slot).getByRole('menuitem', { name: 'Nouvelle réplique' })).toHaveAttribute('aria-disabled', 'true')
   })
 
   it('invité : « Aller à une réplique » seule', () => {

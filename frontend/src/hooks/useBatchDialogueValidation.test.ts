@@ -85,7 +85,7 @@ describe('useBatchDialogueValidation', () => {
     expect(result.current.report?.valid_count).toBe(1)
     expect(result.current.report?.invalid_count).toBe(1)
     expect(toast).toHaveBeenCalledWith(
-      expect.stringContaining('1 OK'),
+      expect.stringContaining('1 scène conforme'),
       'warning'
     )
   })
@@ -108,7 +108,7 @@ describe('useBatchDialogueValidation', () => {
     expect(startBatchValidateJob).toHaveBeenCalledWith(ids)
     expect(startPolling).toHaveBeenCalledWith('job-1')
     expect(toast).toHaveBeenCalledWith(
-      'Validation batch lancée en arrière-plan',
+      'Vérification de l’export Unity lancée en arrière-plan',
       'info',
       3000
     )

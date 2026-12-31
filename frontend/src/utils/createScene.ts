@@ -11,7 +11,7 @@ import { randomHex } from './randomId'
 export const NEW_SCENE_TITLE = 'Nouvelle scène'
 
 export const SCENE_ID_COLLISION_MESSAGE =
-  'Deux identifiants de scène tirés au hasard étaient déjà pris. Réessayez.'
+  'Deux identifiants de scène tirés au hasard étaient déjà pris. Réessayer.'
 
 /** `scene_` suivi de 8 chiffres hexadécimaux aléatoires. */
 export function newSceneId(): string {

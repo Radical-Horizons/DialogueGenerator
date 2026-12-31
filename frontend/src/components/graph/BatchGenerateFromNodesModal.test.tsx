@@ -32,7 +32,7 @@ function renderReport(item: Partial<BatchGenerateParentItem>) {
 describe('BatchGenerateFromNodesModal', () => {
   it('dit les réponses restées sans suite complète sur un départ réussi', () => {
     expect(renderReport({ failed_choices_count: 2 })).toHaveTextContent(
-      '2 réponse(s) à compléter : relancez la génération depuis ce nœud',
+      '2 réponses à compléter : relancer la génération depuis cette réplique',
     )
   })
 

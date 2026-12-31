@@ -22,7 +22,7 @@ export function DialogueCostModal({ filename, onClose }: DialogueCostModalProps)
   return (
     <div
       role="dialog"
-      aria-label="Breakdown des coûts du dialogue"
+      aria-label="Coût de chaque réplique générée"
       style={{
         position: 'fixed',
         top: 0,
@@ -67,7 +67,7 @@ export function DialogueCostModal({ filename, onClose }: DialogueCostModalProps)
           }}
         >
           <span style={{ fontSize: `${typo.titleFontRem}rem`, fontWeight: 600, color: theme.text.primary }}>
-            Coûts du dialogue
+            Coût de chaque réplique générée
           </span>
           <button
             type="button"
@@ -111,7 +111,7 @@ export function DialogueCostModal({ filename, onClose }: DialogueCostModalProps)
               borderRadius: '6px',
               cursor: 'pointer',
             }}
-            aria-label="Fermer le panneau des coûts"
+            aria-label="Fermer le coût des répliques"
           >
             Fermer
           </button>

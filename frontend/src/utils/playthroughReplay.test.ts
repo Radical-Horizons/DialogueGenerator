@@ -256,9 +256,9 @@ describe('replayPlaythrough (story 20.24)', () => {
       { choiceIndex: 0, outcome: 3 },
       { choiceIndex: 1 },
     ])
-    expect(playCountLabel(0)).toBe('AUCUN CHOIX')
-    expect(playCountLabel(1)).toBe('1 CHOIX')
-    expect(playCountLabel(3)).toBe('3 CHOIX')
+    expect(playCountLabel(0)).toBe('AUCUNE RÉPONSE CHOISIE')
+    expect(playCountLabel(1)).toBe('1 RÉPONSE CHOISIE')
+    expect(playCountLabel(3)).toBe('3 RÉPONSES CHOISIES')
   })
 })
 

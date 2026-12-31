@@ -46,7 +46,7 @@ test.describe('Annonces au lecteur d’écran', () => {
     const card = await showCardAtFullZoom(page, 'START')
     await card.getByTestId('text-card-header').click()
     await page.getByTestId('btn-actions-dropdown').click()
-    await page.getByRole('menuitem', { name: /Générer nœud/i }).click()
+    await page.getByRole('menuitem', { name: /Générer une réplique/i }).click()
     const slot = card.getByTestId('card-write-slot')
     await slot.getByTestId('write-slot-instructions').press('Control+Enter')
     await expect(slot.getByTestId('write-slot-draft')).toContainText('Voici la lame.', { timeout: E2E_MS.graphField })

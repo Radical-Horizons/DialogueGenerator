@@ -231,7 +231,7 @@ def get_document(
     except Exception as e:
         logger.exception(f"Erreur GET document {document_id} (request_id: {request_id})")
         raise InternalServerException(
-            message="Erreur lors de la lecture du document",
+            message="Erreur lors de la lecture de la scène",
             details={"error": str(e)},
             request_id=request_id,
         )
@@ -284,7 +284,7 @@ def get_layout(
     except Exception as e:
         logger.exception(f"Erreur GET layout {document_id} (request_id: {request_id})")
         raise InternalServerException(
-            message="Erreur lors de la lecture du layout",
+            message="Erreur lors de la lecture de la disposition",
             details={"error": str(e)},
             request_id=request_id,
         )
@@ -361,7 +361,7 @@ def put_layout(
             f"Erreur PUT layout {document_id} (request_id: {request_id})"
         )
         raise InternalServerException(
-            message="Erreur lors de l'écriture du layout",
+            message="Erreur lors de l'enregistrement de la disposition",
             details={"error": str(e)},
             request_id=request_id,
         )
@@ -789,7 +789,7 @@ def put_document(
     except Exception as e:
         logger.exception(f"Erreur PUT document {document_id} (request_id: {request_id})")
         raise InternalServerException(
-            message="Erreur lors de l'écriture du document",
+            message="Erreur lors de l'enregistrement de la scène",
             details={"error": str(e)},
             request_id=request_id,
         )
@@ -862,7 +862,7 @@ def delete_document(
     except Exception as e:
         logger.exception(f"Erreur DELETE document {document_id} (request_id: {request_id})")
         raise InternalServerException(
-            message="Erreur lors de la suppression du document",
+            message="Erreur lors de la suppression de la scène",
             details={"error": str(e)},
             request_id=request_id,
         )

@@ -32,7 +32,7 @@ export const DropChoiceModal = memo(function DropChoiceModal({
   onCreateEmpty,
   onGenerate,
   isGenerating = false,
-  generateLabel = 'Générer un nœud (IA)',
+  generateLabel = 'Générer une réplique (IA)',
   link = null,
 }: DropChoiceModalProps) {
   const { ref: panelRef, isNarrow } = useNarrowInlineSize(520)
@@ -90,7 +90,7 @@ export const DropChoiceModal = memo(function DropChoiceModal({
               color: theme.text.primary,
             }}
           >
-            Lien relâché dans le vide
+            Fil lâché dans le vide
           </h3>
           <p
             style={{
@@ -99,7 +99,7 @@ export const DropChoiceModal = memo(function DropChoiceModal({
               color: theme.text.secondary,
             }}
           >
-            Créer un nœud à cet emplacement et le relier au choix ?
+            Créer une réplique ici et la relier à la réponse ?
           </p>
           {isGenerating ? (
             <div
@@ -156,7 +156,7 @@ export const DropChoiceModal = memo(function DropChoiceModal({
                   textAlign: 'left',
                 }}
               >
-                Créer un nœud vide
+                Créer une réplique vide
               </button>
               {link !== null && (
                 <button

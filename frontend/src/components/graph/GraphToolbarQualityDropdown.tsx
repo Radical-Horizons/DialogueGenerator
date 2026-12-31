@@ -25,7 +25,7 @@ export function GraphToolbarQualityDropdown({
       renderMenuItems={renderQualityMenuItems}
       dropdownLabel="Qualités"
       dropdownTestId="btn-quality-dropdown"
-      dropdownTitle="Outils qualité et validation du dialogue"
+      dropdownTitle="Outils de qualité et de validation de la scène"
       fixedMenu
     />
   )

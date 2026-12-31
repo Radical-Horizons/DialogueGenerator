@@ -23,6 +23,7 @@ from services.unity_persisted_document_io import (
     read_document_blob,
     resolve_unity_dir,
 )
+from utils.french_text import counted
 
 logger = logging.getLogger(__name__)
 
@@ -46,19 +47,14 @@ class UnityExportRefusedError(ValueError):
         return [error["message"] for error in self.structured_errors]
 
 
-def _counted(count: int, noun: str) -> str:
-    """``1 erreur``, ``3 erreurs``."""
-    return f"{count} {noun}{'s' if count > 1 else ''}"
-
-
 def export_refused_message(error_count: int) -> str:
     """Phrase d'une scène que le schéma refuse."""
-    return f"Export refusé : {_counted(error_count, 'erreur')} à corriger."
+    return f"Export refusé : {counted(error_count, 'erreur')} à corriger."
 
 
 def archive_refused_message(scene_count: int) -> str:
     """Phrase d'une archive dont des scènes sont refusées."""
-    return f"Archive refusée : {_counted(scene_count, 'scène')} à corriger."
+    return f"Archive refusée : {counted(scene_count, 'scène')} à corriger."
 
 
 @dataclass(frozen=True)

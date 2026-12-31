@@ -33,7 +33,7 @@ export function GddEntityHistoryViewer({
       setData(res)
       setSelectedIndex(res.events.length > 0 ? res.events.length - 1 : null)
     } catch (e: unknown) {
-      setError(getErrorMessage(e, 'Erreur chargement historique'))
+      setError(getErrorMessage(e, 'Historique illisible'))
     } finally {
       setLoading(false)
     }
@@ -78,7 +78,7 @@ export function GddEntityHistoryViewer({
           {!loading && !error && data && (
             <>
               {data.events.length === 0 ? (
-                <p>Aucun historique local (après sync Notion, les mises à jour apparaîtront ici).</p>
+                <p>Aucune modification. Celles des prochaines synchronisations Notion s’afficheront ici.</p>
               ) : (
                 <>
                   <ul style={{ margin: '0.25rem 0 0 0', padding: 0, listStyle: 'none' }}>
@@ -114,7 +114,7 @@ export function GddEntityHistoryViewer({
                     >
                       {selected.diff_from_previous != null && selected.diff_from_previous.length > 0 && (
                         <div>
-                          <div style={{ fontWeight: 600, marginBottom: 4 }}>Diff vs version précédente</div>
+                          <div style={{ fontWeight: 600, marginBottom: 4 }}>Changements depuis la version précédente</div>
                           <pre
                             style={{
                               maxHeight: 160,
@@ -132,7 +132,7 @@ export function GddEntityHistoryViewer({
                       )}
                       {selected.snapshot != null && (
                         <div style={{ marginTop: selected.diff_from_previous ? 8 : 0 }}>
-                          <div style={{ fontWeight: 600, marginBottom: 4 }}>Snapshot (JSON)</div>
+                          <div style={{ fontWeight: 600, marginBottom: 4 }}>Contenu de la version (JSON)</div>
                           <pre
                             style={{
                               maxHeight: 200,

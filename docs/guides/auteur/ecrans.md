@@ -27,7 +27,7 @@ Guide : [La vue Graphe](scene-et-vues.md#la-vue-graphe).
 
 - Au centre : partie en cours, réponses numérotées.
 - À droite : « ÉTAT DE LA PARTIE » (flags, relations, traits, scores des tests, effort, réputation).
-- En bas : nombre de choix joués.
+- En bas : nombre de réponses choisies.
 
 Guide : [Jouer une scène](jouer.md).
 
@@ -36,7 +36,7 @@ Guide : [Jouer une scène](jouer.md).
 - En haut : **Exports ▾**, **Nouvelle scène**, filtres, tri, COUVERTURES ou LISTE.
 - **REPRENDRE** : dernière scène ouverte.
 - Scènes : titre, extrait, personnages, répliques à valider, suites à écrire.
-- Cases à cocher (valider, exporter, ranger dans une collection).
+- Cases à cocher (vérifier l'export Unity, exporter, ranger dans une collection).
 - **EXEMPLE**, sous les scènes : scène terminée, en lecture seule.
 
 Guide : [L'Accueil des scènes](accueil.md).

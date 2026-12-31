@@ -344,7 +344,7 @@ def test_service_schema_issues_are_readable_and_point_to_their_node(tmp_path: Pa
     issues = BatchValidationService(config_service=config).validate_one("scene", access_allowed=True).issues
 
     warnings = [issue.message for issue in issues if issue.type == "schema_warning"]
-    assert warnings == ["Compteurs liés : 4 (repère GDD ≤ 3)."]
+    assert warnings == ["Compteurs : 4 (3 au plus conseillés par le GDD)."]
     errors = [issue for issue in issues if issue.type == "schema_error" and "(suite)" in issue.message]
     assert [issue.node_id for issue in errors] == ["START", follow_up]
     assert errors[0].message == errors[1].message

@@ -300,7 +300,7 @@ test.describe('Graphe de la scène — clavier (story 18.9)', () => {
     expect((await outlineOf(page)).startsWith('none')).toBe(true)
   })
 
-  test('port de réponse lâché dans le vide, « Créer un nœud vide » : curseur dans la réplique, aucune frappe perdue', async ({ page, request }, testInfo) => {
+  test('port de réponse lâché dans le vide, « Créer une réplique vide » : curseur dans la réplique, aucune frappe perdue', async ({ page, request }, testInfo) => {
     const id = uniqueE2EDocumentId(PREFIX, testInfo)
     await openSceneGraph(page, request, id)
     await viewCardAt(page, 'node-b', 1)
@@ -312,7 +312,7 @@ test.describe('Graphe de la scène — clavier (story 18.9)', () => {
     await page.mouse.move(from.x + 30, from.y - 10, { steps: 4 })
     await page.mouse.move(from.x + 260, from.y + 160, { steps: 12 })
     await page.mouse.up()
-    await page.getByRole('button', { name: 'Créer un nœud vide' }).click()
+    await page.getByRole('button', { name: 'Créer une réplique vide' }).click()
 
     const created = page.locator('textarea[aria-label^="Réplique"]')
     await expect(created).toBeFocused({ timeout: E2E_MS.ui })

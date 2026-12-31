@@ -90,7 +90,7 @@ export function CollectionFormDialog({ mode, collection = null, onSubmit, onClos
         data-testid="collection-modal"
         role="dialog"
         aria-modal="true"
-        aria-label={mode === 'create' ? 'Nouvelle collection' : 'Modifier collection'}
+        aria-label={mode === 'create' ? 'Nouvelle collection' : 'Modifier la collection'}
         style={{
           position: 'fixed',
           inset: 0,
@@ -244,7 +244,7 @@ export function CollectionDeleteDialog({ collection, onConfirm, onClose }: Colle
     <ConfirmDialog
       isOpen={collection != null}
       title="Supprimer la collection"
-      message={collection ? `Supprimer « ${collection.name} » ? Les dialogues ne seront pas effacés.` : ''}
+      message={collection ? `Supprimer « ${collection.name} » ? Ses scènes ne seront pas supprimées.` : ''}
       confirmLabel={isDeleting ? 'Suppression…' : 'Supprimer'}
       variant="danger"
       initialFocus="cancel"

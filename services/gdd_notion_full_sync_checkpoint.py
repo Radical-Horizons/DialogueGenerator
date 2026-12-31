@@ -14,6 +14,7 @@ from services.gdd_notion_sync_utils import normalize_notion_id
 
 from services.gdd_notion_atomic_io import read_json_file, write_json_atomic
 from services.gdd_notion_manifest import GddNotionManifest
+from utils.french_text import counted
 
 logger = logging.getLogger(__name__)
 
@@ -225,28 +226,28 @@ def validate_checkpoint_for_resume(
     """
     state = load_checkpoint_state(sync_dir)
     if state is None:
-        return False, "Aucun checkpoint de sync complète valide."
+        return False, "Aucune synchronisation interrompue à reprendre."
 
     if state.sources_fingerprint != sources_fingerprint:
-        return False, "Configuration des sources modifiée depuis le checkpoint."
+        return False, "Bases Notion modifiées depuis l'interruption : tout recommencer."
 
     exp = list(eligible_category_files)
     if exp != state.eligible_category_files:
         return (
             False,
-            "Liste ou ordre des sources ne correspond plus au checkpoint.",
+            "Bases cochées modifiées depuis l'interruption : tout recommencer.",
         )
 
     staging = (gdd_root.resolve() / ".staging" / state.staging_run_name).resolve()
     gdd = gdd_root.resolve()
     try:
         if not staging.is_relative_to(gdd):
-            return False, "Chemin staging invalide."
+            return False, "Copie en attente illisible : tout recommencer."
     except AttributeError:
         if not str(staging).startswith(str(gdd)):
-            return False, "Chemin staging invalide."
+            return False, "Copie en attente illisible : tout recommencer."
     if not staging.is_dir():
-        return False, "Dossier staging du checkpoint introuvable."
+        return False, "Copie en attente introuvable : tout recommencer."
 
     return True, ""
 
@@ -317,19 +318,16 @@ def describe_checkpoint(
         if ck_file_exists:
             base["checkpoint_status"] = "invalid_file"
             base["message"] = (
-                "Fichier checkpoint présent mais illisible ou incomplet. "
-                "Abandonnez le checkpoint ou lancez « Tout recommencer »."
+                "Synchronisation interrompue illisible : "
+                "l'abandonner ou tout recommencer."
             )
         else:
             base["checkpoint_status"] = "none"
-            base["message"] = (
-                "Aucune sync complète à reprendre (pas encore démarrée, terminée, "
-                "ou annulée — l’annulation supprime le checkpoint)."
-            )
+            base["message"] = "Aucune synchronisation complète à reprendre."
             if orphan_staging_runs > 0:
                 base["message"] += (
-                    f" {orphan_staging_runs} dossier(s) sous .staging/ seront "
-                    "supprimés au prochain abandon ou au démarrage d’une nouvelle sync complète."
+                    " À la prochaine synchronisation complète, suppression de "
+                    f"{counted(orphan_staging_runs, 'copie inutilisée', 'copies inutilisées')}."
                 )
         return base
     ok, msg = validate_checkpoint_for_resume(
@@ -346,12 +344,10 @@ def describe_checkpoint(
     base["checkpoint_status"] = "resumable"
     if st.mirror_promotion_pending:
         base["message"] = (
-            "Promotion miroir en attente (erreurs partielles sur le dernier run). "
-            "Appliquez le staging confirmé, reprenez pour retenter Notion, ou abandonnez."
+            "Copie en attente : des bases n'ont pas pu être lues. "
+            "L'appliquer au GDD local, reprendre pour relire Notion, ou abandonner."
         )
     else:
-        base["message"] = (
-            "Reprise possible — utilisez le bouton Reprendre ou Sync complète ci-dessous."
-        )
+        base["message"] = "Synchronisation interrompue : la reprendre ou tout recommencer."
     base["sources_completed"] = len(st.completed_category_files)
     return base

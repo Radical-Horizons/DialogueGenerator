@@ -105,7 +105,7 @@ export const PromptViewerModal = memo(function PromptViewerModal({
   const meta = data
     ? [
         data.prompt_tokens != null || data.completion_tokens != null
-          ? `Tokens : prompt ${data.prompt_tokens ?? '—'} · completion ${data.completion_tokens ?? '—'}`
+          ? `Tokens : prompt ${data.prompt_tokens ?? '—'} · réponse ${data.completion_tokens ?? '—'}`
           : null,
         totalTokens != null ? `total ${totalTokens}` : null,
         data.timestamp ? formatTimestamp(data.timestamp) : null,

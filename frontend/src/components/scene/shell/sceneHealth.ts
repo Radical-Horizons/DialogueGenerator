@@ -20,8 +20,8 @@ export function sceneHealthSummary(diagnostics: SceneDiagnostics): { errors: str
   return {
     errors:
       errors > 0
-        ? `${count(errors, 'erreur')} ; seule la validation du schéma bloque l'export Unity.`
-        : "Aucune erreur ; seule la validation du schéma bloque l'export Unity.",
+        ? `${count(errors, 'erreur')} ; seul « Vérifier l'export Unity » dit si l'export est bloqué.`
+        : "Aucune erreur ; seul « Vérifier l'export Unity » dit si l'export est bloqué.",
     warnings:
       warnings > 0 ? `${count(warnings, 'avertissement')} ${warnings > 1 ? "n'empêchent" : "n'empêche"} rien.` : '',
   }
@@ -38,14 +38,14 @@ const staleSuffix = (stale: boolean | undefined) => (stale ? ' · À REVÉRIFIER
 export function exportCheckLine(check: ExportCheck): string {
   switch (check.status) {
     case 'idle':
-      return 'EXPORT : VALIDATION STRICTE · NON VÉRIFIÉE'
+      return 'EXPORT UNITY · NON VÉRIFIÉ'
     case 'running':
-      return 'EXPORT : VALIDATION STRICTE · EN COURS…'
+      return 'EXPORT UNITY · VÉRIFICATION EN COURS…'
     case 'valid':
-      return `EXPORT : VALIDATION STRICTE · VALIDE · ${hhmm(check.at)}${staleSuffix(check.stale)}`
+      return `EXPORT UNITY · VALIDE · ${hhmm(check.at)}${staleSuffix(check.stale)}`
     case 'invalid':
-      return `EXPORT : VALIDATION STRICTE · ${count(check.issues.length, 'ERREUR').toLocaleUpperCase('fr-FR')} · ${hhmm(check.at)}${staleSuffix(check.stale)}`
+      return `EXPORT UNITY · ${count(check.issues.length, 'ERREUR').toLocaleUpperCase('fr-FR')} · ${hhmm(check.at)}${staleSuffix(check.stale)}`
     case 'failed':
-      return 'EXPORT : VÉRIFICATION IMPOSSIBLE'
+      return 'EXPORT UNITY · VÉRIFICATION IMPOSSIBLE'
   }
 }

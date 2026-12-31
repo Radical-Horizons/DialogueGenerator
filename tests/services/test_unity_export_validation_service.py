@@ -131,4 +131,4 @@ def test_lowercase_catalog_flag_set_by_a_choice_effect_is_accepted() -> None:
     del document["dialogueFlags"]
     undeclared = analyze_dialogue_flag_references(document, catalog_flag_ids=frozenset({flag_id}))
     assert validate_unity_export_document(document).is_valid is True
-    assert "Flags du dialogue" in undeclared.errors[0].message
+    assert "Flags de la scène" in undeclared.errors[0].message

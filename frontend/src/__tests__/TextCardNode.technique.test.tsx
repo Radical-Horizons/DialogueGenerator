@@ -254,7 +254,7 @@ describe('TextCardNode — lentille Technique (story 20.9 lot B)', () => {
       expect(storeData()).not.toHaveProperty('consequences')
       expect(flagField()).toHaveAttribute('aria-invalid', 'true')
       expect(screen.getByRole('alert')).toHaveTextContent(
-        "« cadran_emportx » n'est ni au catalogue des flags ni dans les flags du dialogue : saisie refusée.",
+        "« cadran_emportx » n'est ni au catalogue des flags ni dans les flags de la scène : saisie refusée.",
       )
       expect(screen.getByTestId('line-mechanics-footer')).toHaveTextContent('FLAG HORS CATALOGUE — ENREGISTRÉ : aucun flag')
       fireEvent.click(screen.getByRole('button', { name: 'CADRAN_EMPORTE' }))

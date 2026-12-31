@@ -52,7 +52,7 @@ describe('graphStore - Batch operations (Story 2.11)', () => {
       expect(result.deleted).toEqual([])
       expect(result.failed.map((f) => f.id)).toContain('ghost1')
       expect(result.failed.map((f) => f.id)).toContain('ghost2')
-      expect(result.failed[0].reason).toBe('nœud introuvable')
+      expect(result.failed[0].reason).toBe('réplique introuvable')
       expect(markDirtySpy).not.toHaveBeenCalled()
     })
 
@@ -64,7 +64,7 @@ describe('graphStore - Batch operations (Story 2.11)', () => {
       const result = store.batchDeleteNodes(['a', 'ghost', 'b'])
 
       expect(result.deleted).toEqual(['a', 'b'])
-      expect(result.failed).toEqual([{ id: 'ghost', reason: 'nœud introuvable' }])
+      expect(result.failed).toEqual([{ id: 'ghost', reason: 'réplique introuvable' }])
       expect(useGraphStore.getState().nodes).toHaveLength(0)
     })
   })

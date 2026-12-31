@@ -20,7 +20,7 @@ export function UserAccountRow({
   onBudgetChanged: (budget: BudgetResponse) => void
 }) {
   const changeRole = (role: 'admin' | 'writer') => {
-    if (role === 'admin' && !window.confirm(`Promouvoir ${user.username} administrateur ?`)) return
+    if (role === 'admin' && !window.confirm(`Donner le rôle Administrateur à ${user.username} ?`)) return
     onUpdate({ role })
   }
   const toggleActive = () => {
@@ -55,7 +55,7 @@ export function UserAccountRow({
           onChange={(event) => changeRole(event.target.value as 'admin' | 'writer')}
           style={{ ...accountField, display: 'block', width: '100%' }}
         >
-          <option value="writer">Writer</option>
+          <option value="writer">Auteur</option>
           <option value="admin">Administrateur</option>
         </select>
       </label>

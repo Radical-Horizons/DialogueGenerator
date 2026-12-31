@@ -25,7 +25,7 @@ export function NarrativeGuidesCard() {
           <span style={{ color: theme.text.primary }}>Inclure les guides narratifs dans le prompt système</span>
         </label>
         <p style={{ margin: '0.5rem 0 0 1.7rem', color: theme.text.secondary, fontSize: '0.9rem' }}>
-          Les guides des dialogues et de narration seront injectés dans le prompt pour guider la génération.
+          Le guide des dialogues et le guide de narration sont ajoutés au prompt.
         </p>
       </div>
       {includeNarrativeGuides && (

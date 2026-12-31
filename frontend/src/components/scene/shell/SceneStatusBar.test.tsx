@@ -198,7 +198,7 @@ describe('SceneStatusBar (story 20.5, lot B)', () => {
     fireEvent.click(button)
     const dialog = screen.getByRole('dialog', { name: 'Santé de la scène' })
     expect(within(dialog).getByTestId('scene-health-summary')).toHaveTextContent(
-      "3 erreurs ; seule la validation du schéma bloque l'export Unity. 2 avertissements n'empêchent rien.",
+      "3 erreurs ; seul « Vérifier l'export Unity » dit si l'export est bloqué. 2 avertissements n'empêchent rien.",
     )
     expect(dialog).toHaveTextContent('ERREURS · 3')
     expect(dialog).toHaveTextContent('AVERTISSEMENTS · 2 — CALCULÉS EN CONTINU')
@@ -221,7 +221,7 @@ describe('SceneStatusBar (story 20.5, lot B)', () => {
     // « Relire la scène » à la demande (lot B) ; aucun groupe RELECTURE avant la première passe.
     expect(within(dialog).getByTestId('scene-health-review-run')).toHaveTextContent('Relire la scène')
     expect(within(dialog).queryByTestId('scene-health-review')).toBeNull()
-    expect(dialog).toHaveTextContent('AUTRES VÉRIFICATIONS : Cycles · Flags · Lore · Contexte tronqué · Note de qualité')
+    expect(dialog).toHaveTextContent('AUTRES VÉRIFICATIONS : Cycles · Flags · Lore · Fiches non utilisées · Note de qualité')
   })
 
   it('avertissements seuls : « 2 AVERTISSEMENTS »', () => {
@@ -381,10 +381,10 @@ describe('SceneStatusBar (story 20.5, lot B)', () => {
     validateSchema.mockResolvedValueOnce({ is_valid: true, errors: [], error_count: 0 })
     render(<SceneStatusBar hasScene />, { wrapper: MemoryRouter })
     fireEvent.click(screen.getByTestId('scene-health-button'))
-    expect(screen.getByTestId('scene-health-export-state')).toHaveTextContent('EXPORT : VALIDATION STRICTE · NON VÉRIFIÉE')
+    expect(screen.getByTestId('scene-health-export-state')).toHaveTextContent('EXPORT UNITY · NON VÉRIFIÉ')
     fireEvent.click(screen.getByTestId('scene-health-export-check'))
     await waitFor(() =>
-      expect(screen.getByTestId('scene-health-export-state')).toHaveTextContent(/^EXPORT : VALIDATION STRICTE · VALIDE · \d\d:\d\d$/),
+      expect(screen.getByTestId('scene-health-export-state')).toHaveTextContent(/^EXPORT UNITY · VALIDE · \d\d:\d\d$/),
     )
     expect(validateSchema).toHaveBeenCalledExactlyOnceWith('scene_a')
 
@@ -397,7 +397,7 @@ describe('SceneStatusBar (story 20.5, lot B)', () => {
     validateSchema.mockRejectedValueOnce(networkFailure())
     fireEvent.click(screen.getByTestId('scene-health-export-check'))
     await waitFor(() => expect(screen.getByTestId('scene-health-export-failed')).toHaveTextContent(/serveur injoignable/i))
-    expect(screen.getByTestId('scene-health-export-state')).toHaveTextContent('EXPORT : VÉRIFICATION IMPOSSIBLE')
+    expect(screen.getByTestId('scene-health-export-state')).toHaveTextContent('EXPORT UNITY · VÉRIFICATION IMPOSSIBLE')
 
     validateSchema.mockResolvedValueOnce({ is_valid: true, errors: [], error_count: 0 })
     fireEvent.click(within(screen.getByTestId('scene-health-export-failed')).getByRole('button', { name: 'Réessayer' }))
@@ -686,23 +686,23 @@ describe('SceneStatusBar (story 20.5, lot B)', () => {
     setScene()
     const { rerender } = render(<SceneStatusBar hasScene view="jouer" />, { wrapper: MemoryRouter })
     const count = screen.getByTestId('scene-play-count')
-    expect(count).toHaveTextContent('PARTIE · AUCUN CHOIX')
+    expect(count).toHaveTextContent('PARTIE · AUCUNE RÉPONSE CHOISIE')
     expect(count.nextElementSibling).toBe(screen.getByTestId('scene-word-count'))
 
     act(() => {
       usePlayStore.getState().choose('forgeron.json', { choiceIndex: 0 }, 'START::0')
       usePlayStore.getState().continueLinear('forgeron.json')
     })
-    expect(screen.getByTestId('scene-play-count')).toHaveTextContent('PARTIE · 1 CHOIX')
+    expect(screen.getByTestId('scene-play-count')).toHaveTextContent('PARTIE · 1 RÉPONSE CHOISIE')
     act(() => usePlayStore.getState().choose('forgeron.json', { choiceIndex: 1 }, 'X::1'))
-    expect(screen.getByTestId('scene-play-count')).toHaveTextContent('PARTIE · 2 CHOIX')
+    expect(screen.getByTestId('scene-play-count')).toHaveTextContent('PARTIE · 2 RÉPONSES CHOISIES')
 
     rerender(<SceneStatusBar hasScene view="script" />)
     expect(screen.queryByTestId('scene-play-count')).toBeNull()
 
     useAuthStore.setState({ user: { id: 'g', username: 'invité', role: 'guest', is_active: true }, isAuthenticated: true })
     rerender(<SceneStatusBar hasScene view="jouer" />)
-    expect(screen.getByTestId('scene-play-count')).toHaveTextContent('PARTIE · 2 CHOIX')
+    expect(screen.getByTestId('scene-play-count')).toHaveTextContent('PARTIE · 2 RÉPONSES CHOISIES')
     usePlayStore.getState().reset()
   })
 
@@ -712,10 +712,10 @@ describe('SceneStatusBar (story 20.5, lot B)', () => {
     render(<SceneStatusBar hasScene compact view="jouer" />, { wrapper: MemoryRouter })
     const bar = footer()
     expect(within(bar).getByTestId('scene-play-notice')).toHaveTextContent("PARTIE · N'ÉCRIT RIEN DANS LA SCÈNE")
-    expect(within(bar).getByTestId('scene-play-count')).toHaveTextContent('AUCUN CHOIX')
+    expect(within(bar).getByTestId('scene-play-count')).toHaveTextContent('AUCUNE RÉPONSE CHOISIE')
     expect(within(bar).queryByTestId('scene-word-count')).toBeNull()
     act(() => usePlayStore.getState().choose('forgeron.json', { choiceIndex: 0 }, 'START::0'))
-    expect(within(bar).getByTestId('scene-play-count')).toHaveTextContent('1 CHOIX')
+    expect(within(bar).getByTestId('scene-play-count')).toHaveTextContent('1 RÉPONSE CHOISIE')
     usePlayStore.getState().reset()
   })
 

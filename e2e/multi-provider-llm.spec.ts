@@ -82,7 +82,7 @@ test.describe('Modèle choisi — génération de l’emplacement à écrire (si
     const card = await showCardAtFullZoom(page, 'START')
     await card.getByTestId('text-card-header').click()
     await page.getByTestId('btn-actions-dropdown').click()
-    await page.getByRole('menuitem', { name: /Générer nœud/i }).click()
+    await page.getByRole('menuitem', { name: /Générer une réplique/i }).click()
     const slot = card.getByTestId('card-write-slot')
     await expect(slot).toBeVisible({ timeout: E2E_MS.control })
     return slot

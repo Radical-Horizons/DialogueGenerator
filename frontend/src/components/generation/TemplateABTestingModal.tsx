@@ -50,7 +50,7 @@ export function TemplateABTestingModal({
       ...templates.map((item) => ({ id: item.id, name: item.name })),
       ...prebuiltTemplates.map((item) => ({
         id: prebuiltAbTestId(item.id),
-        name: `${item.name} (pré-built)`,
+        name: `${item.name} (fourni)`,
       })),
     ],
     [templates, prebuiltTemplates],
@@ -66,7 +66,7 @@ export function TemplateABTestingModal({
         data-testid="template-ab-test-modal"
         role="dialog"
         aria-modal="true"
-        aria-label="A/B tester templates"
+        aria-label="Essai A/B"
         style={{
           position: 'fixed',
           inset: 0,
@@ -107,7 +107,7 @@ export function TemplateABTestingModal({
             }}
           >
               <h2 style={{ margin: 0, fontSize: `${type.titleFontRem}rem`, color: theme.text.primary }}>
-              A/B tester
+              Essai A/B
             </h2>
             <button type="button" onClick={onClose} style={buttonStyle}>
               Fermer

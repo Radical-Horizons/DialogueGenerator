@@ -27,9 +27,9 @@ les lire le 2026-12-26. Un document qui en porterait les garde tels quels, à l'
 
 ## Ouvrir le panneau catalogue
 
-1. Ouvrir l'**Éditeur de Graphe** avec un dialogue actif.
-2. Menu **Actions** de la toolbar → **⚙️ Systèmes de jeu**.
-3. Le panneau latéral **« Intégration systèmes de jeu »** (`GameSystemsIntegrationPanel`) affiche les familles et l'état de la source runtime.
+1. Ouvrir une scène.
+2. **Actions ▾** → **Systèmes de jeu**.
+3. Le panneau **« Systèmes de jeu »** (`GameSystemsIntegrationPanel`) affiche les familles et l'état de la source runtime.
 
 **Code :** `frontend/src/components/graph/GraphEditorHeader.tsx`, `GameSystemsIntegrationPanel.tsx`.
 
@@ -105,7 +105,7 @@ La vue Jouer évalue ce format par `parseAttributeSkillTest` puis `evaluateSkill
 
 ## Effort
 
-Champ `effortCost` (nombre) sur un choix. En preview, si `effortCost > effortPool` simulé, le choix est **grisé/désactivé** avec explication du déficit.
+Champ `effortCost` (nombre) sur une réponse. Dans la vue Jouer, si `effortCost > effortPool` simulé, la réponse est **grisée/désactivée** avec explication du déficit.
 
 **Code :** `frontend/src/utils/effortPreview.ts`.
 
@@ -136,9 +136,9 @@ Condition `reputation` (`axisId`, `factionId`, `operator`, `threshold`) et effet
 
 ---
 
-## Vue Jouer (ancien « Preview scénario »)
+## Vue Jouer
 
-**P**, l'onglet **JOUER** et **Qualités ▾ → Preview scénario** ouvrent la vue
+**P**, l'onglet **JOUER** et **Qualités ▾ → Jouer** ouvrent la vue
 Jouer de la scène (story 20.24) ; la surimpression plein écran a été retirée au lot C. La partie est
 une suite de pas rejouée par `replayPlaythrough` (`utils/playthroughReplay.ts`) sur les mêmes
 évaluateurs (`skillChecks`, `effortPreview`, `visibilityConditions`, `choiceEffects`) ; rien n'est
@@ -150,7 +150,7 @@ effort, réputation `axis::faction`, issue imposée aux tests à venir. Le rail 
 synthèse de visibilité (`computeDialoguePreviewCounts`), l'historique des
 effets (effaçable) et la couverture (réponses accessibles non testées, `listUntestedChoices`).
 
-**Raccourcis :** `1–9` choix · `Entrée` continuer · `Retour arrière` · `R` rejouer · `D` tiroir ·
+**Raccourcis :** `1–9` choisir une réponse · `Entrée` continuer · `Retour arrière` revenir à la réponse précédente · `R` rejouer · `D` tiroir ·
 `J` aller à une réplique · `G` ouvrir dans le graphe.
 
 **Tests :** `scenarioPlaythroughEngine.test.ts`, `playthroughReplay.test.ts`, `playStore.test.ts`,

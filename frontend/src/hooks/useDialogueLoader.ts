@@ -91,6 +91,8 @@ export interface DialogueLoaderEvents {
   onDialogueListChanged?: () => void
 }
 
+const counted = (count: number, word: string) => `${count} ${word}${count > 1 ? 's' : ''}`
+
 export function useDialogueLoader(
   toast: UseToastFn,
   routeDialogueId: string | null,
@@ -395,7 +397,7 @@ export function useDialogueLoader(
 
   const handleSave = useCallback(async () => {
     if (!activeDialogueFilename) {
-      toast('Aucun dialogue sélectionné', 'warning')
+      toast('Aucune scène ouverte', 'warning')
       return
     }
     // Attendre la fin du chargement (`requestSave` juste après l'ouverture d'un dialogue).
@@ -406,7 +408,7 @@ export function useDialogueLoader(
       })
     }
     if (isLoadingDialogueRef.current) {
-      toast('Chargement du dialogue en cours — réessayez dans un instant', 'warning')
+      toast('Chargement de la scène en cours : réessayer dans un instant', 'warning')
       return
     }
 
@@ -418,7 +420,7 @@ export function useDialogueLoader(
       })
     }
     if (useGraphStore.getState().isSaving) {
-      toast('Sauvegarde déjà en cours — réessayez dans un instant', 'warning')
+      toast('Enregistrement déjà en cours : réessayer dans un instant', 'warning')
       return
     }
 
@@ -430,16 +432,16 @@ export function useDialogueLoader(
       const errors = state.validationErrors.filter((e) => e.severity === 'error')
       const warnings = state.validationErrors.filter((e) => e.severity === 'warning')
       if (errors.length === 0 && warnings.length === 0) {
-        toast(`Dialogue sauvegardé: ${saveResponse.filename} - Graphe valide`, 'success', 3000)
+        toast(`Scène enregistrée : ${saveResponse.filename} (aucun problème)`, 'success', 3000)
       } else if (errors.length > 0) {
         toast(
-          `Dialogue sauvegardé: ${saveResponse.filename} - ${errors.length} erreur(s) et ${warnings.length} avertissement(s)`,
+          `Scène enregistrée : ${saveResponse.filename} (${counted(errors.length, 'erreur')}, ${counted(warnings.length, 'avertissement')})`,
           'warning',
           4000
         )
       } else {
         toast(
-          `Dialogue sauvegardé: ${saveResponse.filename} - ${warnings.length} avertissement(s)`,
+          `Scène enregistrée : ${saveResponse.filename} (${counted(warnings.length, 'avertissement')})`,
           'warning',
           4000
         )

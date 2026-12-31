@@ -31,7 +31,7 @@ test.describe('Survol et focus en CSS', () => {
     await expect(header).toBeVisible({ timeout: E2E_MS.graphLoad })
     await header.click({ button: 'right' })
 
-    const items = page.getByRole('menu', { name: 'Actions sur le nœud' }).getByRole('menuitem')
+    const items = page.getByRole('menu', { name: 'Actions sur la réplique' }).getByRole('menuitem')
     const [edit, generate] = [items.nth(0), items.nth(1)]
     await edit.hover()
     await expect.poll(() => style(edit, 'backgroundColor')).not.toBe(TRANSPARENT)

@@ -21,6 +21,7 @@ from services.context_dropping_facts import (
 from services.graph_dialogue_text import build_node_id_to_lore_text, iter_dialogue_like_nodes
 from services.graph_validation_service import _node_data, _node_id
 from services.lore_contradiction_validator import normalize_entity_name
+from utils.french_text import counted
 
 CaseKind = Literal["context_dropping", "too_subtle", "mandatory_missing"]
 
@@ -87,6 +88,25 @@ def _word_in_text(word: str, haystack: str) -> bool:
     return re.search(rf"(?<!\w){re.escape(word)}(?!\w)", haystack) is not None
 
 
+_NOTHING_FOUND = "Aucun cas détecté"
+
+#: Origine d'une mention (début de ``source_key``) → ce que l'auteur a posé ; une fiche sinon.
+_ORIGIN_LABELS = {
+    "scene_instruction": "consigne de la scène",
+    "context_text": "texte ajouté au contexte",
+}
+
+
+def _unused_message(phrase: ContextKeyPhrase, *, too_short: bool = False) -> str:
+    """Phrase d'une mention absente du texte : d'où elle vient, et pourquoi elle est signalée."""
+    origin = _ORIGIN_LABELS.get(phrase.source_key.partition(":")[0])
+    if origin:
+        return f"« {phrase.label} » : {origin}, sans trace dans les répliques et les réponses."
+    if too_short:
+        return f"« {phrase.label} » : fiche choisie, nom exact absent des répliques et des réponses."
+    return f"« {phrase.label} » : fiche choisie, jamais citée dans les répliques ni les réponses."
+
+
 def _classify_phrase(
     phrase: ContextKeyPhrase,
     combined_norm: str,
@@ -114,32 +134,14 @@ def _classify_phrase(
         hits = sum(1 for w in words if _word_in_text(w, combined_norm))
         if hits >= 1:
             return None, None
-        return (
-            "context_dropping",
-            (
-                f"Context dropping : « {phrase.label} » (issu de vos sélections contexte) "
-                f"n'apparaît pas de façon détectable dans les lignes et choix analysés."
-            ),
-        )
+        return "context_dropping", _unused_message(phrase)
 
     if len(words) == 1:
         if _word_in_text(words[0], combined_norm):
             return None, None
-        return (
-            "context_dropping",
-            (
-                f"Context dropping : « {phrase.label} » (issu de vos sélections contexte) "
-                f"n'apparaît pas dans les lignes et choix analysés."
-            ),
-        )
+        return "context_dropping", _unused_message(phrase)
 
-    return (
-        "context_dropping",
-        (
-            f"Context dropping : « {phrase.label} » (issu de vos sélections contexte) "
-            f"n'apparaît pas dans les lignes et choix analysés (mention sans mot assez long pour la détection)."
-        ),
-    )
+    return "context_dropping", _unused_message(phrase, too_short=True)
 
 
 def _resolve_effective_profile(opts: ContextDroppingOptionsData) -> RulesProfile:
@@ -166,8 +168,8 @@ def _check_mandatory_info(
             continue
         if normalize_entity_name(label_stripped) not in combined_norm:
             msg = (
-                f"Information obligatoire absente : « {label_stripped} » "
-                f"n'apparaît pas dans les nœuds analysés."
+                f"« {label_stripped} » : information obligatoire absente "
+                "des répliques et des réponses."
             )
             cases.append(
                 ContextDroppingCaseInternal(
@@ -176,10 +178,7 @@ def _check_mandatory_info(
                     node_display_id=global_disp_id,
                     context_label=label_stripped[:300],
                     message=msg,
-                    suggestion=(
-                        f"Ajoutez une référence explicite à « {label_stripped} » "
-                        f"dans le dialogue ou les choix des nœuds concernés."
-                    ),
+                    suggestion=f"Citer « {label_stripped} » dans une réplique ou une réponse.",
                     severity="warning",
                 )
             )
@@ -221,14 +220,14 @@ def _check_explicit_mechanics(
                 kind="too_subtle",
                 node_id=node_id,
                 node_display_id=str(data.get("title") or "").strip() or str(data.get("displayName") or node_id),
-                context_label="DD / deltas de réputation",
+                context_label="Test et réputation",
                 message=(
-                    "Aucun DD de test ni delta d'influence/respect numérique "
-                    "dans les choix de ce nœud (mode strict)."
+                    "Aucune réponse de cette réplique n'a de test (DD) "
+                    "ni de variation d'influence ou de respect."
                 ),
                 suggestion=(
-                    "Ajoutez un test du type « Sociabilité+Rhétorique:8 » et/ou "
-                    "influenceDelta / respectDelta numériques dans le JSON des choix."
+                    "Ajouter à une réponse un test (ex. Sociabilité+Rhétorique:8) "
+                    "ou une variation d'influence ou de respect."
                 ),
                 severity="warning",
             )
@@ -255,8 +254,8 @@ class ContextDroppingDetector:
         result = ContextDroppingDetectionResult(rules_profile_effective=profile)
 
         if not nodes:
-            result.message = "Aucun nœud à analyser : graphe vide."
-            result.summary = "0 cas de context dropping détectés"
+            result.message = "Aucune réplique à analyser."
+            result.summary = _NOTHING_FOUND
             result.case_count = 0
             return result
 
@@ -284,20 +283,16 @@ class ContextDroppingDetector:
         if not phrases:
             if not result.cases:
                 result.message = (
-                    "Aucune mention exploitable dans les sélections contexte envoyées "
-                    "(listes vides, entrées trop courtes, ou texte libre absent). "
-                    "Cochez des éléments dans le sélecteur de contexte ou complétez la consigne."
+                    "Rien à chercher : contexte et consigne vides. "
+                    "Choisir des fiches ou compléter la consigne."
                 )
-                result.summary = "0 cas de context dropping détectés"
+                result.summary = _NOTHING_FOUND
                 result.case_count = 0
                 return result
 
         if not node_text_map and not result.cases:
-            result.message = (
-                "Aucun texte de dialogue ou de choix exploitable dans les nœuds "
-                "(graphe sans contenu textuel)."
-            )
-            result.summary = "0 cas de context dropping détectés"
+            result.message = "Aucun texte à analyser dans les répliques et les réponses."
+            result.summary = _NOTHING_FOUND
             result.case_count = 0
             return result
 
@@ -323,23 +318,24 @@ class ContextDroppingDetector:
         n = len(result.cases)
         result.case_count = n
         if n == 0:
-            result.summary = "0 cas de context dropping détectés"
+            result.summary = _NOTHING_FOUND
         else:
             dropping_n = sum(1 for c in result.cases if c.kind == "context_dropping")
             subtle_n = sum(1 for c in result.cases if c.kind == "too_subtle")
             mandatory_n = sum(1 for c in result.cases if c.kind == "mandatory_missing")
             parts = []
             if dropping_n:
-                parts.append(f"{dropping_n} absence(s) de contexte")
+                parts.append(counted(dropping_n, "élément du contexte non utilisé", "éléments du contexte non utilisés"))
             if subtle_n:
-                parts.append(f"{subtle_n} subtilité")
+                parts.append(counted(subtle_n, "réplique sans test ni réputation", "répliques sans test ni réputation"))
             if mandatory_n:
-                parts.append(f"{mandatory_n} info(s) obligatoire(s) manquante(s)")
-            result.summary = f"{n} cas détectés ({', '.join(parts)})" if parts else f"{n} cas détectés"
+                parts.append(
+                    counted(mandatory_n, "information obligatoire absente", "informations obligatoires absentes")
+                )
+            result.summary = f"{counted(n, 'cas détecté', 'cas détectés')} ({', '.join(parts)})"
         if n == 0:
             result.message = (
-                "Chaque mention extraite de vos sélections contexte trouve au moins un signal "
-                "dans les lignes et textes de choix analysés (heuristique MVP ; faux négatifs "
-                "possibles ; champs locuteur / titres de nœuds non pris en compte)."
+                "Chaque élément du contexte est cité par au moins un mot "
+                "(locuteurs et titres non comptés)."
             )
         return result

@@ -169,7 +169,7 @@ export function DialogueListContextMenu({
             onClose()
           }}
         >
-          Valider le schéma Unity
+          Vérifier l'export Unity
         </button>
       )}
       {onDownload && (

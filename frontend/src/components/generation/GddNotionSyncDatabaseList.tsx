@@ -7,7 +7,7 @@ import type { UseGddNotionSyncRunState } from '../../hooks/useGddNotionSyncRun'
 import { theme } from '../../theme'
 import { InactiveAction } from '../shared/InactiveAction'
 import { DatabasePerimeterHelp } from './GddNotionSyncPerimeterHelp'
-import { buttonStyle, labelStyle } from './gddNotionSyncStyles'
+import { buttonStyle, labelStyle, sourceLabel } from './gddNotionSyncStyles'
 
 export interface GddNotionSyncDatabaseListProps {
   settings: UseGddNotionSyncConfigState
@@ -50,7 +50,7 @@ export function GddNotionSyncDatabaseList({
       </div>
       {databaseSources.length === 0 ? (
         <p style={{ margin: 0, fontSize: '0.85rem', color: theme.text.secondary }}>
-          Aucune source <code style={{ fontSize: '0.85em' }}>database</code> dans la configuration.
+          Aucune base Notion dans la configuration.
         </p>
       ) : (
         <>
@@ -76,18 +76,18 @@ export function GddNotionSyncDatabaseList({
               disabled={!config || saving || busy}
               onClick={checkEssentialDatabaseSources}
               style={buttonStyle(saving || busy)}
-              title="Coche toutes les bases sauf la liste « secondaires » du dépôt (voir constante gddNotionSyncSecondaryDatabases)"
+              title="Toutes les bases sauf les « secondaires »"
             >
-              Cocher essentiels
+              Cocher les bases essentielles
             </button>
             <button
               type="button"
               disabled={!config || saving || busy}
               onClick={() => void persistIncludedPerimeter(includedDbFiles)}
               style={buttonStyle(saving || busy)}
-              title="Enregistre les cases cochées sans lancer de sync"
+              title="Enregistre sans lancer de synchronisation"
             >
-              {perimeterSaving ? 'Enregistrement…' : 'Appliquer le périmètre'}
+              {perimeterSaving ? 'Enregistrement…' : 'Enregistrer les bases cochées'}
             </button>
           </div>
           <div
@@ -140,17 +140,13 @@ export function GddNotionSyncDatabaseList({
                       onChange={(e) => toggleDbInclusion(s.category_file, e.target.checked)}
                     />
                     <span style={{ wordBreak: 'break-word' }}>
-                      <span style={{ fontWeight: 600 }}>{s.category_file}</span>
+                      <span style={{ fontWeight: 600 }}>{sourceLabel(s.category_file)}</span>
                       {isGddNotionSyncSecondaryDatabase(s.category_file) ? (
                         <span style={{ color: theme.text.secondary, fontSize: '0.78rem' }}>
                           {' '}
                           (secondaire)
                         </span>
                       ) : null}
-                      <span style={{ color: theme.text.secondary, fontSize: '0.8rem' }}>
-                        {' '}
-                        · {s.notion_id}
-                      </span>
                     </span>
                   </label>
                   <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.35rem' }}>
@@ -160,7 +156,7 @@ export function GddNotionSyncDatabaseList({
                         disabled={!syncReason && (syncDisabled || saving || previewLoading)}
                         onClick={() => void runPreviewOneRow(s.category_file)}
                         style={buttonStyle(syncDisabled || saving || previewLoading)}
-                        title="Récupère la première ligne Notion et le JSON mappé (comme la sync)"
+                        title="Lit la première ligne de la base, sans rien enregistrer"
                       >
                         Tester 1 ligne
                       </button>
@@ -171,9 +167,9 @@ export function GddNotionSyncDatabaseList({
                         disabled={!syncReason && (syncDisabled || saving)}
                         onClick={() => runGddSync(true, { categoryFiles: [s.category_file] })}
                         style={buttonStyle(syncDisabled || saving)}
-                        title="Sync complète miroir pour cette base seule ; n’efface pas les autres bases du disque"
+                        title="Relit toute cette base, sans toucher aux autres"
                       >
-                        Sync cette base
+                        Synchroniser cette base
                       </button>
                     </InactiveAction>
                   </div>

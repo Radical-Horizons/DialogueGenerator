@@ -1,5 +1,5 @@
 /**
- * Panneau « Logs d'export » bibliothèque Unity (Story 5.6 / FR54).
+ * Panneau « Journal d'export » bibliothèque Unity (Story 5.6 / FR54).
  */
 import { useCallback, useMemo, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
@@ -23,6 +23,12 @@ import { useQueryFailure } from '../../hooks/useHeldFailure'
 import './ExportLogsPanel.css'
 
 type StatusFilter = 'all' | ExportLogStatus
+
+const VALIDATION_LABELS: Record<string, string> = {
+  valid: 'conforme',
+  invalid: 'à corriger',
+  skipped: 'non vérifiée',
+}
 
 export interface ExportLogsPanelProps {
   onClose?: () => void
@@ -125,7 +131,7 @@ export function ExportLogsPanel({ onClose, onOpenDialogue }: ExportLogsPanelProp
   )
 
   if (isLoading && !failure) {
-    return <div className="elp elp--loading">Chargement des logs d&apos;export…</div>
+    return <div className="elp elp--loading">Chargement du journal d&apos;export…</div>
   }
 
   if (failure) {
@@ -143,7 +149,7 @@ export function ExportLogsPanel({ onClose, onOpenDialogue }: ExportLogsPanelProp
   return (
     <div className="elp" data-testid="export-logs-panel">
       <div className="elp__header">
-        <h3>Logs d&apos;export</h3>
+        <h3>Journal d&apos;export</h3>
         {onClose && (
           <button type="button" className="elp__close" onClick={onClose} aria-label="Fermer">
             ×
@@ -184,16 +190,16 @@ export function ExportLogsPanel({ onClose, onOpenDialogue }: ExportLogsPanelProp
         </label>
         <div className="elp__export-actions">
           <button type="button" onClick={() => exportLogs('json')}>
-            Exporter logs (JSON)
+            Exporter le journal (JSON)
           </button>
           <button type="button" onClick={() => exportLogs('csv')}>
-            Exporter logs (CSV)
+            Exporter le journal (CSV)
           </button>
         </div>
       </div>
 
       {entries.length === 0 ? (
-        <p className="elp__empty">Aucun log d&apos;export pour cette période.</p>
+        <p className="elp__empty">Aucun export pour cette période.</p>
       ) : (
         <ul className="elp__list">
           {entries.map((entry) => (
@@ -223,16 +229,16 @@ export function ExportLogsPanel({ onClose, onOpenDialogue }: ExportLogsPanelProp
 
       {selectedEntry && (
         <div className="elp__detail" data-testid="export-log-detail">
-          <h4>Détail export</h4>
+          <h4>Détail de l&apos;export</h4>
           <dl>
-            <dt>Timestamp</dt>
+            <dt>Date</dt>
             <dd className="elp__mono">{formatLogTimestamp(selectedEntry.timestamp)}</dd>
-            <dt>Dialogue ID</dt>
+            <dt>Identifiant de la scène</dt>
             <dd className="elp__mono">{selectedEntry.dialogue_id}</dd>
-            <dt>Coût LLM</dt>
+            <dt>Coût de génération</dt>
             <dd className="elp__mono">{formatCostDetail(selectedEntry.cost_eur, 'EUR')}</dd>
-            <dt>Validation</dt>
-            <dd>{selectedEntry.validation_status}</dd>
+            <dt>Vérification de l&apos;export Unity</dt>
+            <dd>{VALIDATION_LABELS[selectedEntry.validation_status] ?? selectedEntry.validation_status}</dd>
             {selectedEntry.errors.length > 0 && (
               <>
                 <dt>Erreurs</dt>
@@ -247,7 +253,7 @@ export function ExportLogsPanel({ onClose, onOpenDialogue }: ExportLogsPanelProp
             )}
             {selectedEntry.warnings_gdd.length > 0 && (
               <>
-                <dt>Warnings GDD</dt>
+                <dt>Avertissements GDD</dt>
                 <dd>
                   <ul>
                     {selectedEntry.warnings_gdd.map((w, i) => (
@@ -260,7 +266,7 @@ export function ExportLogsPanel({ onClose, onOpenDialogue }: ExportLogsPanelProp
           </dl>
           {selectedEntry.export_status === 'success' && (
             <button type="button" onClick={() => void handleViewJson(selectedEntry)}>
-              Voir JSON
+              Aperçu de l&apos;export
             </button>
           )}
         </div>

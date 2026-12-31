@@ -164,7 +164,7 @@ describe('NodeContextMenu — Voir le prompt', () => {
   it('« Dupliquer » hors réplique : inactive, avec la raison', () => {
     mockGetNode.mockReturnValue({ type: 'testNode' })
     renderMenu()
-    expectInactive(screen.getByRole('menuitem', { name: 'Dupliquer' }), 'Disponible uniquement pour les nœuds de dialogue')
+    expectInactive(screen.getByRole('menuitem', { name: 'Dupliquer' }), 'Disponible seulement pour une réplique.')
     expect(mockDuplicateNode).not.toHaveBeenCalled()
   })
 })

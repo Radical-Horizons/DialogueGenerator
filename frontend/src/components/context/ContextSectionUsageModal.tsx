@@ -146,7 +146,7 @@ export function ContextSectionUsageModal({
                 marginBottom: '0.35rem',
               }}
             >
-              Extrait injecté
+              Extrait envoyé
             </div>
             <pre
               data-testid="context-section-usage-modal-excerpt"
@@ -170,7 +170,7 @@ export function ContextSectionUsageModal({
                 marginBottom: '0.35rem',
               }}
             >
-              Texte généré (aperçu, mots communs surlignés)
+              Texte généré (mots communs surlignés)
             </div>
             <div
               data-testid="context-section-usage-modal-generated"

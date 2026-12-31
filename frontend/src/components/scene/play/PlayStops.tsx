@@ -62,7 +62,7 @@ export function PlayMissing({
         </InactiveAction>
         {canGoBack && (
           <button type="button" onClick={back} style={action}>
-            {compact ? 'Choisir une autre réponse' : "↶ Revenir d'un choix"}
+            {compact ? 'Choisir une autre réponse' : "↶ Revenir à la réponse précédente"}
           </button>
         )}
       </div>

@@ -1,5 +1,5 @@
 /**
- * Panneau « Qualité LLM » : évaluation juge + rapport + historique session (FR42).
+ * Panneau « Note de qualité » : évaluation juge + rapport + historique session (FR42).
  */
 import { useCallback, useState } from 'react'
 import { useSampleSceneReason } from '../../hooks/useSceneReadOnly'
@@ -72,7 +72,7 @@ export function GraphQualityLlmPanel({ onClose }: GraphQualityLlmPanelProps) {
 
   return (
     <GraphToolFloatingShell
-      title={<strong>Qualité LLM</strong>}
+      title={<strong>Note de qualité</strong>}
       onClose={onClose}
       dataTestId="graph-quality-llm-panel"
       storageKey="quality-llm"
@@ -114,7 +114,7 @@ export function GraphQualityLlmPanel({ onClose }: GraphQualityLlmPanelProps) {
       {history.length > 0 ? (
         <div style={{ marginBottom: '0.75rem' }}>
           <div style={{ fontSize: '0.8rem', color: theme.text.secondary, marginBottom: 4 }}>
-            Historique session ({history.length})
+            Notes de la session ({history.length})
           </div>
           <div style={{ color: theme.text.primary }}>
             <GraphQualityLlmHistorySparkline history={history} />
@@ -124,11 +124,8 @@ export function GraphQualityLlmPanel({ onClose }: GraphQualityLlmPanelProps) {
       {last ? (
         <div data-testid="graph-quality-llm-report">
           <div style={{ fontSize: '1.4rem', fontWeight: 700, marginBottom: 4 }}>
-            Score global : {last.overall_score} / 10
+            Note globale : {last.overall_score} / 10
           </div>
-          <p style={{ margin: '0 0 0.5rem', fontSize: '0.8rem', color: theme.text.secondary }}>
-            Marge documentée ±{last.score_variance_margin} — {last.score_variance_note}
-          </p>
           {band === 'low' ? (
             <div
               data-testid="graph-quality-llm-warning-low"
@@ -140,7 +137,7 @@ export function GraphQualityLlmPanel({ onClose }: GraphQualityLlmPanelProps) {
                 marginBottom: '0.5rem',
               }}
             >
-              Qualité faible — considérer une régénération.
+              Qualité faible : revoir ou régénérer les répliques.
               {lowSuggestions.length > 0 ? (
                 <ul style={{ margin: '0.35rem 0 0', paddingLeft: '1.2rem' }}>
                   {lowSuggestions.map((s, i) => (

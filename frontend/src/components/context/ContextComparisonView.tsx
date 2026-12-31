@@ -1,5 +1,5 @@
 /**
- * Comparaison des clés de sections GDD entre deux nœuds (Story 3.7, AC#5).
+ * Sections du GDD envoyées pour deux répliques : communes, et propres à chacune (Story 3.7, AC#5).
  */
 import { useEffect, useMemo, useState } from 'react'
 import axios from 'axios'
@@ -9,27 +9,31 @@ import { getErrorMessage } from '../../types/errors'
 import { theme } from '../../theme'
 import { remSize } from '../../theme/uiTypography'
 
-function sectionKeysOf(report: ContextSectionUsageReport | null): Set<string> {
-  const s = new Set<string>()
-  if (!report) return s
-  for (const g of report.entity_groups) {
-    for (const sec of g.sections) {
-      s.add(sec.section_key)
+/** Clé de section → « Fiche · Section » : la clé compare, le libellé s'affiche. */
+function sectionLabelsOf(report: ContextSectionUsageReport | null): Map<string, string> {
+  const labels = new Map<string, string>()
+  for (const group of report?.entity_groups ?? []) {
+    for (const section of group.sections) {
+      labels.set(section.section_key, `${group.entity_label} · ${section.section_title}`)
     }
   }
-  return s
+  return labels
 }
 
 export interface ContextComparisonViewProps {
   dialogueId: string
   nodeIdA: string
   nodeIdB: string
+  titleA: string
+  titleB: string
 }
 
 export function ContextComparisonView({
   dialogueId,
   nodeIdA,
   nodeIdB,
+  titleA,
+  titleB,
 }: ContextComparisonViewProps) {
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -58,7 +62,7 @@ export function ContextComparisonView({
       } catch (e) {
         if (!cancelled) {
           if (axios.isAxiosError(e) && e.response?.status === 404) {
-            setError('Données d’usage introuvables pour un des nœuds.')
+            setError('Aucune section enregistrée pour une des deux répliques.')
           } else {
             setError(getErrorMessage(e))
           }
@@ -75,17 +79,17 @@ export function ContextComparisonView({
   }, [dialogueId, nodeIdA, nodeIdB])
 
   const { common, onlyA, onlyB } = useMemo(() => {
-    const ka = sectionKeysOf(repA)
-    const kb = sectionKeysOf(repB)
+    const ka = sectionLabelsOf(repA)
+    const kb = sectionLabelsOf(repB)
     const common: string[] = []
     const onlyA: string[] = []
     const onlyB: string[] = []
-    for (const k of ka) {
-      if (kb.has(k)) common.push(k)
-      else onlyA.push(k)
+    for (const [key, label] of ka) {
+      if (kb.has(key)) common.push(label)
+      else onlyA.push(label)
     }
-    for (const k of kb) {
-      if (!ka.has(k)) onlyB.push(k)
+    for (const [key, label] of kb) {
+      if (!ka.has(key)) onlyB.push(label)
     }
     common.sort()
     onlyA.sort()
@@ -99,7 +103,7 @@ export function ContextComparisonView({
         data-testid="context-comparison-idle"
         style={{ fontSize: remSize('body'), color: theme.text.secondary }}
       >
-        Choisissez un second nœud différent du premier.
+        Choisir une autre réplique.
       </div>
     )
   }
@@ -125,17 +129,17 @@ export function ContextComparisonView({
 
   return (
     <div data-testid="context-comparison-view" style={{ fontSize: remSize('body') }}>
-      <div style={{ marginBottom: '0.5rem', fontWeight: 600 }}>Sections (clés)</div>
+      <div style={{ marginBottom: '0.5rem', fontWeight: 600 }}>Sections envoyées</div>
       <div data-testid="context-comparison-common" style={{ marginBottom: '0.35rem' }}>
-        <span style={{ color: theme.text.secondary }}>Communes : </span>
+        <span style={{ color: theme.text.secondary }}>Pour les deux : </span>
         {common.length ? common.join(', ') : '—'}
       </div>
       <div data-testid="context-comparison-only-a" style={{ marginBottom: '0.35rem' }}>
-        <span style={{ color: theme.text.secondary }}>Uniquement {nodeIdA.slice(0, 12)}… : </span>
+        <span style={{ color: theme.text.secondary }}>Seulement « {titleA} » : </span>
         {onlyA.length ? onlyA.join(', ') : '—'}
       </div>
       <div data-testid="context-comparison-only-b">
-        <span style={{ color: theme.text.secondary }}>Uniquement {nodeIdB.slice(0, 12)}… : </span>
+        <span style={{ color: theme.text.secondary }}>Seulement « {titleB} » : </span>
         {onlyB.length ? onlyB.join(', ') : '—'}
       </div>
     </div>

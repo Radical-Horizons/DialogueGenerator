@@ -38,7 +38,7 @@ test.describe('Templates — création [6.1.1]', () => {
   test('ouvre le modal, remplit 4 champs, sauvegarde, voit l’item groupé', async ({ page }) => {
     await openTemplateScene(page, sceneId)
     await chooseSceneSheetEntry(page, 'Enregistrer comme template')
-    await expect(page.getByRole('heading', { name: /sauvegarder comme template/i })).toBeVisible({
+    await expect(page.getByRole('heading', { name: /enregistrer comme template/i })).toBeVisible({
       timeout: E2E_MS.short,
     })
 
@@ -53,7 +53,7 @@ test.describe('Templates — création [6.1.1]', () => {
     await expect(page.getByTestId('template-form-preview')).toContainText(/lecture seule/i)
 
     await page.getByTestId('template-modal-create-btn').click()
-    await expect(page.getByRole('heading', { name: /sauvegarder comme template/i })).not.toBeVisible({
+    await expect(page.getByRole('heading', { name: /enregistrer comme template/i })).not.toBeVisible({
       timeout: E2E_MS.modalLong,
     })
 

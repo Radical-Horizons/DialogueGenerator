@@ -8,7 +8,7 @@ describe('ContextDetail', () => {
   it('affiche un message quand aucun élément n\'est sélectionné', () => {
     render(<ContextDetail item={null} />)
     
-    expect(screen.getByText(/sélectionnez un élément/i)).toBeInTheDocument()
+    expect(screen.getByText(/sélectionner un élément/i)).toBeInTheDocument()
   })
 
   it('affiche les détails d\'un personnage avec sections GDD expand/collapse', () => {

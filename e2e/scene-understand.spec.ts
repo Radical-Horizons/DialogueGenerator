@@ -12,7 +12,7 @@ const API_BASE = process.env.API_BASE ?? 'http://127.0.0.1:4243'
 /** Preuve UI : dossier où poser des captures cadrées (absent : aucune capture). */
 const CAPTURES_DIR = process.env.UNDERSTAND_CAPTURES_DIR
 const GRAPH_API = '**/api/v1/unity-dialogues/graph'
-const TOO_MANY = 'Trop de choix : maximum 8 choix autorisés pour un nœud Unity.'
+const TOO_MANY = 'Trop de réponses : 8 au plus par réplique.'
 
 const SCENE = {
   schemaVersion: '1.1.0',
@@ -169,7 +169,7 @@ test.describe('Comprendre sur place', () => {
       const actions = page.getByTestId('btn-actions-dropdown')
       await actions.focus()
       await page.keyboard.press('Enter')
-      const generate = page.getByRole('menuitem', { name: 'Générer nœud' })
+      const generate = page.getByRole('menuitem', { name: 'Générer une réplique' })
       await expect(page.getByRole('menuitem').first()).toBeFocused()
       await page.keyboard.press('ArrowDown')
       await expect(generate).toBeFocused()
@@ -316,7 +316,7 @@ test.describe('Comprendre sur place', () => {
       await expect(page.getByRole('article', { name: /^Réplique/ }).first()).toBeVisible({ timeout: E2E_MS.documentLoad })
 
       await page.getByTestId('btn-actions-dropdown').tap()
-      await page.getByRole('menuitem', { name: 'Nouveau nœud' }).tap({ force: true })
+      await page.getByRole('menuitem', { name: 'Nouvelle réplique' }).tap({ force: true })
       await expect(page.getByTestId('inactive-reason')).toHaveText(
         'Le graphe se lit seulement sur téléphone. Écrire depuis le Script.',
       )

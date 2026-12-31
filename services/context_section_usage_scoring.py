@@ -121,9 +121,8 @@ def compute_context_section_usage_result(
     parser_note: Optional[str] = None
     if _system_prompt_looks_like_xml(system_text):
         parser_note = (
-            "prompt_system_xml: le découpage Personnages/Lieux/… repose sur des lignes « ### Type » ; "
-            "avec un prompt système XML, l’analyse retourne souvent un seul bloc « Contexte » jusqu’à "
-            "alignement du format stocké avec le découpeur markdown."
+            "Détail limité : pour ce prompt (XML), les fiches sont souvent regroupées "
+            "dans un seul bloc « Contexte »."
         )
 
     typed_bodies = slice_gdd_type_bodies(system_text)

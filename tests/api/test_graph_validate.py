@@ -323,7 +323,7 @@ class TestSimulateFlowEndpoint:
         cul_de_sac = next(w for w in data["cul_de_sacs"] if w["node_id"] == "A")
         assert cul_de_sac["type"] == "cul_de_sac_node"
         assert cul_de_sac["severity"] == "warning"
-        assert cul_de_sac["message"] == "« Sans titre » : aucune suite, le dialogue s'arrête là."
+        assert cul_de_sac["message"] == "« Sans titre » : sans suite, la scène s'arrête là."
 
 
 class TestSimulateFlowCoverage:

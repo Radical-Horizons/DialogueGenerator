@@ -90,7 +90,7 @@ export const createGenerationSlice: StateCreator<GraphState, [], [], GenerationS
       // Rien n'attend avant les écritures : ces contrôles suffisent.
       if (!isOriginStillOpen(origin, get())) {
         throw new AuthorError(
-          `Vous avez changé de dialogue : la génération demandée dans « ${origin.label} » n’a pas été appliquée.`,
+          `Vous avez changé de scène : la génération demandée dans « ${origin.label} » n’a pas été appliquée.`,
         )
       }
       // Droits perdus pendant l'appel (déconnexion) : l'appelant garde le texte payé, sans place.
@@ -100,7 +100,7 @@ export const createGenerationSlice: StateCreator<GraphState, [], [], GenerationS
       const state = get()
       const parent = state.nodes.find((n) => n.id === parentNodeId)
       if (!parent) {
-        throw new Error(`Nœud parent ${parentNodeId} introuvable`)
+        throw new Error(`Réplique parente ${parentNodeId} introuvable`)
       }
 
       const allChoices = options.generate_all_choices !== false

@@ -52,7 +52,7 @@ describe('batchValidationJobStore', () => {
 
     await waitFor(() => {
       expect(toastManager.show).toHaveBeenCalledWith(
-        expect.stringContaining('2 OK'),
+        expect.stringContaining('2 scènes conformes'),
         'success',
         5000
       )

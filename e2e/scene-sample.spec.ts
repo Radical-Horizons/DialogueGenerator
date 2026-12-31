@@ -137,11 +137,11 @@ test.describe('Scène d’exemple', () => {
     expect(paths).toHaveLength(17)
     await page.goto(`/scene?scene=${SAMPLE_ID}&vue=jouer`)
     const count = page.getByTestId('scene-play-count')
-    await expect(count).toHaveText('PARTIE · AUCUN CHOIX', { timeout: E2E_MS.graphLoad })
+    await expect(count).toHaveText('PARTIE · AUCUNE RÉPONSE CHOISIE', { timeout: E2E_MS.graphLoad })
     for (const path of paths) {
       for (const [i, step] of path.entries()) {
         await page.keyboard.press(step.key)
-        await expect(count).toHaveText(`PARTIE · ${i + 1} CHOIX`)
+        await expect(count).toHaveText(`PARTIE · ${i + 1} ${i > 0 ? 'RÉPONSES CHOISIES' : 'RÉPONSE CHOISIE'}`)
         if (step.issue) {
           const force = page.getByRole('button', { name: new RegExp(`^Forcer l'issue ${step.issue.replace('.', '\\.')}`) })
           if (await force.isEnabled()) await force.click()
@@ -149,7 +149,7 @@ test.describe('Scène d’exemple', () => {
       }
       await expect(page.getByTestId('play-end')).toBeVisible()
       await page.keyboard.press('r')
-      await expect(count).toHaveText('PARTIE · AUCUN CHOIX')
+      await expect(count).toHaveText('PARTIE · AUCUNE RÉPONSE CHOISIE')
     }
     await page.keyboard.press('2')
     await page.keyboard.press('2')

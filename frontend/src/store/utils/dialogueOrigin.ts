@@ -34,7 +34,7 @@ export function openDialogueRef(state: OpenDialogueState): DialogueRef {
       ? title.trim()
       : documentId
         ? dialogueDocumentId(documentId)
-        : 'dialogue sans nom'
+        : 'scène sans nom'
   return { documentId, label }
 }
 

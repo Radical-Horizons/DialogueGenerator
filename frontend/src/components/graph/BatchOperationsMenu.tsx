@@ -1,7 +1,7 @@
 /**
  * Menu d'opérations batch sur la sélection multiple (Story 2.11 FR32).
- * Affiche "Supprimer sélection", "Tagger sélection", "Valider sélection" quand selectedNodeIds.length > 1.
- * Deux répliques exactement : « Comparer » (story 12.2). Le lecteur garde « Comparer » et « Valider sélection ».
+ * Affiche « Supprimer la sélection », « Ajouter une étiquette », « Valider la sélection » quand selectedNodeIds.length > 1.
+ * Deux répliques exactement : « Comparer » (story 12.2). Le lecteur garde « Comparer » et « Valider la sélection ».
  */
 import { useState, useRef, useEffect } from 'react'
 import { theme } from '../../theme'
@@ -74,10 +74,10 @@ export function BatchOperationsMenu({
       <Badge
         variant="neutral"
         size="md"
-        title="Sélection multiple (shift-clic ou lasso)"
+        title="Sélection multiple (MAJ+CLIC ou MAJ+GLISSER)"
         style={{ backgroundColor: theme.background.tertiary, color: theme.text.primary }}
       >
-        {selectedNodeIds.length} nœuds sélectionnés
+        {selectedNodeIds.length} répliques sélectionnées
       </Badge>
       <div
         style={{
@@ -120,15 +120,15 @@ export function BatchOperationsMenu({
                 color: theme.button.default.color,
                 fontSize: '0.8rem',
               }}
-              title="Appliquer un tag aux nœuds sélectionnés"
+              title="Ajouter une étiquette aux répliques sélectionnées"
             >
-              Tagger sélection
+              Ajouter une étiquette
             </button>
           </InactiveAction>
           {tagDropdownOpen && (
             <div
               role="listbox"
-              aria-label="Choisir un tag"
+              aria-label="Choisir une étiquette"
               style={{
                 position: 'absolute',
                 top: '100%',
@@ -177,9 +177,9 @@ export function BatchOperationsMenu({
               color: theme.button.default.color,
               fontSize: '0.8rem',
             }}
-            title="Valider les nœuds sélectionnés"
+            title="Valider les répliques sélectionnées"
           >
-            Valider sélection
+            Valider la sélection
           </button>
         </InactiveAction>
         <InactiveAction reason={blockedReason}>
@@ -196,9 +196,9 @@ export function BatchOperationsMenu({
               color: theme.button.default.color,
               fontSize: '0.8rem',
             }}
-            title="Générer les choix libres depuis les nœuds sélectionnés"
+            title="Générer la suite des réponses libres des répliques sélectionnées"
           >
-            {isBatchGenerating ? 'Génération…' : 'Générer batch depuis sélection'}
+            {isBatchGenerating ? 'Génération…' : 'Générer en lot'}
           </button>
         </InactiveAction>
         <InactiveAction reason={blockedReason}>
@@ -213,9 +213,9 @@ export function BatchOperationsMenu({
               color: theme.state.error.color,
               fontSize: '0.8rem',
             }}
-            title="Supprimer les nœuds sélectionnés"
+            title="Supprimer les répliques sélectionnées"
           >
-            Supprimer sélection
+            Supprimer la sélection
           </button>
         </InactiveAction>
       </div>

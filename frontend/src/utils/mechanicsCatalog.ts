@@ -133,7 +133,7 @@ const CATALOG_NAME: Record<Exclude<CatalogKind, 'flag'>, string> = {
 /** Message de refus d'une saisie, un seul par type (board `Graphe`, prop `inconnu`). */
 export function catalogRefusalMessage(kind: CatalogKind, raw: string): string {
   const value = raw.trim()
-  if (kind === 'flag') return `« ${value} » n'est ni au catalogue des flags ni dans les flags du dialogue : saisie refusée.`
+  if (kind === 'flag') return `« ${value} » n'est ni au catalogue des flags ni dans les flags de la scène : saisie refusée.`
   return `« ${value} » n'est pas au ${CATALOG_NAME[kind]} : saisie refusée.`
 }
 
@@ -149,7 +149,7 @@ export function renameTargetRefusalMessage(kind: CatalogKind, raw: string): stri
 /** Valeur déjà au document mais hors catalogue : signalée, gardée telle quelle. */
 export function catalogPresentUnknownMessage(kind: CatalogKind, raw: string): string {
   const value = raw.trim()
-  if (kind === 'flag') return `« ${value} » n'est ni au catalogue des flags ni dans les flags du dialogue ; gardé tel quel.`
+  if (kind === 'flag') return `« ${value} » n'est ni au catalogue des flags ni dans les flags de la scène ; gardé tel quel.`
   return `« ${value} » n'est pas au ${CATALOG_NAME[kind]} ; gardé tel quel.`
 }
 

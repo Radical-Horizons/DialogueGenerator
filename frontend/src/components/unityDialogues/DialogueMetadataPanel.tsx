@@ -191,7 +191,7 @@ export function DialogueMetadataPanel({
               color: redesignText.strong,
             }}
           >
-            Métadonnées dialogue
+            Métadonnées de la scène
           </h2>
           {isLoading && !failure && (
             <p role="status" style={{ margin: 0, fontSize: '13px', color: redesignText.secondary }}>
@@ -211,25 +211,25 @@ export function DialogueMetadataPanel({
                 <MetadataRow label="Dernier éditeur">
                   {metadata.last_modified_by_username ?? 'Inconnu'}
                 </MetadataRow>
-                <MetadataRow label="Nœuds" mono>{formatNumber(metadata.node_count)}</MetadataRow>
+                <MetadataRow label="Répliques" mono>{formatNumber(metadata.node_count)}</MetadataRow>
                 <MetadataRow label="Coût total" mono testId="dialogue-metadata-total-cost">
                   {formatCostEur(metadata.total_cost_eur)}
                 </MetadataRow>
-                <MetadataRow label="Coût par nœud" mono>
+                <MetadataRow label="Coût par réplique" mono>
                   {formatCostEur(metadata.cost_per_node_eur)}
                 </MetadataRow>
               </dl>
 
               <section style={{ marginTop: redesignSpacing.lg }}>
                 <h3 style={{ ...monoLabelStyle, margin: `0 0 ${redesignSpacing.sm}px`, fontWeight: 400 }}>
-                  Coûts LLM
+                  Coût de chaque réplique générée
                 </h3>
                 <button
                   type="button"
                   style={secondaryButtonStyle}
                   onClick={() => setShowCosts((current) => !current)}
                 >
-                  {showCosts ? 'Masquer le détail des coûts' : 'Voir le détail des coûts'}
+                  {showCosts ? 'Masquer le détail' : 'Voir le détail'}
                 </button>
                 {showCosts && (
                   <div style={{ marginTop: redesignSpacing.md }}>
@@ -249,7 +249,7 @@ export function DialogueMetadataPanel({
                     color: redesignText.secondary,
                   }}
                 >
-                  Consultez le propriétaire et les co-éditeurs de ce dialogue.
+                  Propriétaire et co-éditeurs de la scène.
                 </p>
                 <button
                   type="button"

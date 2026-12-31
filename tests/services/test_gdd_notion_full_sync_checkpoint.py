@@ -39,7 +39,7 @@ def test_validate_checkpoint_staging_missing(tmp_path: Path) -> None:
         sources_fingerprint="abc",
     )
     assert ok is False
-    assert "aucun checkpoint" in msg.lower()
+    assert "aucune synchronisation interrompue" in msg.lower()
 
 
 def test_abandon_checkpoint_prunes_all_staging(tmp_path: Path) -> None:

@@ -34,7 +34,7 @@ export function VocabularyGuidesTab() {
         <h3 style={vocabularyCardTitle}>Vocabulaire Alteir</h3>
         <div style={{ marginBottom: '1rem' }}>
           <label style={{ display: 'block', marginBottom: '1rem', color: theme.text.primary, fontWeight: 'bold' }}>
-            Configuration du vocabulaire par niveau de popularité
+            Vocabulaire envoyé, par niveau de popularité
           </label>
           {POPULARITY_LEVELS.map((level) => (
             <PopularityLevelMode key={level} level={level} />
@@ -44,10 +44,10 @@ export function VocabularyGuidesTab() {
           <div style={vocabularyInfoBox}>
             <strong style={{ color: theme.text.primary }}>Statistiques :</strong>
             <ul style={vocabularyInfoList}>
-              <li>Total : {totalTerms} termes</li>
+              <li>Total : {totalTerms} terme{totalTerms > 1 ? 's' : ''}</li>
               {Object.entries(termsByPopularity).map(([popularity, count]) => (
                 <li key={popularity}>
-                  {popularity} : {count} terme(s)
+                  {popularity} : {count} terme{count > 1 ? 's' : ''}
                 </li>
               ))}
             </ul>

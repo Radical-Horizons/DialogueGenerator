@@ -25,7 +25,7 @@ export function ABTestHistory({
     <>
       <h3 style={{ marginTop: 24, fontSize: `${type.titleFontRem}rem` }}>Historique</h3>
       {history.length === 0 ? (
-        <p data-testid="ab-test-history-empty">Aucun test A/B</p>
+        <p data-testid="ab-test-history-empty">Aucun essai A/B</p>
       ) : (
         <ul data-testid="ab-test-history" style={{ listStyle: 'none', padding: 0 }}>
           {history.map((item) => (

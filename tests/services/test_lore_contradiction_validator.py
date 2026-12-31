@@ -62,7 +62,7 @@ def test_validate_explicit_alive_fact_vs_death_line() -> None:
     assert valid is False
     assert c_count == 1
     assert n_count == 1
-    assert "1 contradiction" in summary and "1 nœud" in summary
+    assert "1 contradiction" in summary and "1 réplique" in summary
     assert se_only in summary
     assert "potentiel" not in se_only.lower() and "ambiguïté" not in se_only.lower()
     assert warnings == []
@@ -217,7 +217,7 @@ def test_build_node_id_to_lore_text_skips_start() -> None:
 def test_build_lore_summary_plural() -> None:
     s = build_lore_summary(2, 3, 0, 0, 5)
     assert "2 contradictions" in s
-    assert "3 nœuds" in s
+    assert "3 répliques" in s
 
 
 def test_build_lore_summary_zero_explicit_with_analyzed_nodes() -> None:

@@ -42,12 +42,12 @@ RESPONSE_COMPLETED = "response.completed"
 RESPONSE_INCOMPLETE = "response.incomplete"
 
 TRUNCATED_ANSWER_MESSAGE = (
-    "La réponse du modèle a été coupée : augmentez la longueur maximale dans les Réglages."
+    "La réponse du modèle a été coupée : augmenter la longueur maximale dans les Réglages."
 )
 TRUNCATED_FIXED_LENGTH_MESSAGE = (
-    "La réponse du modèle a été coupée avant la fin. Réessayez ou changez de modèle dans les Réglages."
+    "La réponse du modèle a été coupée avant la fin. Réessayer ou changer de modèle dans les Réglages."
 )
-UNUSABLE_ANSWER_MESSAGE = "La réponse du modèle est inutilisable. Réessayez."
+UNUSABLE_ANSWER_MESSAGE = "La réponse du modèle est inutilisable. Réessayer."
 EMPTY_ANSWER_MESSAGE = "Le modèle n'a rien rendu. Réessayer."
 
 DEFAULT_DRAFT_INTERVAL_SECONDS = 0.15

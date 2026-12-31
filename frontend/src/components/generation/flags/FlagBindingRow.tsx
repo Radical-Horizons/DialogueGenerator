@@ -2,6 +2,7 @@ import type { CSSProperties } from 'react'
 import { theme } from '../../../theme'
 import type { DialogueFlagBinding } from '../../../types/dialogueFlags'
 import type { FlagDefinition } from '../../../types/flags'
+import { flagTypeLabel } from './flagTypeLabel'
 
 const valueRow: CSSProperties = { display: 'flex', alignItems: 'center', gap: '0.35rem', marginTop: '0.35rem' }
 const hint: CSSProperties = { fontSize: '0.75rem', color: theme.text.secondary }
@@ -15,7 +16,7 @@ interface FlagBindingRowProps {
   onRemove: (flagId: string) => void
 }
 
-/** Un flag lié au dialogue, avec sa valeur initiale. */
+/** Un flag lié à la scène, avec sa valeur initiale. */
 export function FlagBindingRow({ onRemove, ...value }: FlagBindingRowProps) {
   const { binding, flag, readOnly } = value
   return (
@@ -30,7 +31,7 @@ export function FlagBindingRow({ onRemove, ...value }: FlagBindingRowProps) {
       <div style={{ display: 'flex', justifyContent: 'space-between', gap: '0.5rem' }}>
         <span>
           <strong>{flag?.label ?? binding.flagId}</strong>{' '}
-          <span style={{ color: theme.text.secondary }}>({binding.type})</span>
+          <span style={{ color: theme.text.secondary }}>({flagTypeLabel(binding.type)})</span>
         </span>
         {!readOnly && (
           <button type="button" onClick={() => onRemove(binding.flagId)}>
@@ -56,7 +57,7 @@ function BoolValue({ binding, readOnly, onChange }: ValueProps) {
         disabled={readOnly}
         checked={Boolean(binding.initialValue)}
         onChange={(e) => onChange({ ...binding, initialValue: e.target.checked })}
-        aria-label={`Valeur initiale bool pour ${binding.flagId}`}
+        aria-label={`Valeur initiale de ${binding.flagId}`}
       />
     </label>
   )
@@ -70,7 +71,7 @@ function CounterValue({ binding, flag, readOnly, onChange }: ValueProps) {
       <span>Valeur initiale</span>
       {min != null && max != null && (
         <span style={hint}>
-          (bornes catalogue [{String(min)}, {String(max)}])
+          (de {String(min)} à {String(max)})
         </span>
       )}
       <input
@@ -80,7 +81,7 @@ function CounterValue({ binding, flag, readOnly, onChange }: ValueProps) {
         min={min != null ? Number(min) : undefined}
         max={max != null ? Number(max) : undefined}
         onChange={(e) => onChange({ ...binding, initialValue: Number(e.target.value) })}
-        aria-label={`Valeur initiale compteur pour ${binding.flagId}`}
+        aria-label={`Valeur initiale de ${binding.flagId}`}
       />
     </label>
   )
@@ -91,7 +92,7 @@ function EnumValue({ binding, flag, readOnly, onChange }: ValueProps) {
   return (
     <label style={{ ...valueRow, flexWrap: 'wrap' }}>
       <span style={hint}>
-        Défaut catalogue : <strong>{String(flag.defaultValueParsed ?? flag.defaultValue)}</strong>
+        Par défaut : <strong>{String(flag.defaultValueParsed ?? flag.defaultValue)}</strong>
         {' · '}
         Valeurs : {flag.enumValues.join(' → ')}
       </span>
@@ -100,7 +101,7 @@ function EnumValue({ binding, flag, readOnly, onChange }: ValueProps) {
         disabled={readOnly}
         value={String(binding.initialValue)}
         onChange={(e) => onChange({ ...binding, initialValue: e.target.value })}
-        aria-label={`Valeur enum pour ${binding.flagId}`}
+        aria-label={`Valeur initiale de ${binding.flagId}`}
       >
         {flag.enumValues.map((option) => (
           <option key={option} value={option}>

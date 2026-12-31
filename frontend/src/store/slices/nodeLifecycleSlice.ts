@@ -78,7 +78,7 @@ export const createNodeLifecycleSlice: StateCreator<GraphState, [], [], NodeLife
     if (toDelete.length > 0) get()._pushUndoSnapshot()
     for (const id of nodeIds) {
       if (!state.nodes.some((n) => n.id === id)) {
-        failed.push({ id, reason: 'nœud introuvable' })
+        failed.push({ id, reason: 'réplique introuvable' })
         continue
       }
       try {

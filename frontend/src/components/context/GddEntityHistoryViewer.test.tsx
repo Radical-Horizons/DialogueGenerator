@@ -57,7 +57,7 @@ describe('GddEntityHistoryViewer', () => {
     })
     render(<GddEntityHistoryViewer categoryStem="lieux" entityName="L" />)
     await userEvent.click(screen.getByRole('button', { name: /Historique des modifications/i }))
-    expect(await screen.findByText(/Diff vs version précédente/i)).toBeInTheDocument()
+    expect(await screen.findByText(/Changements depuis la version précédente/i)).toBeInTheDocument()
     expect(screen.getByText(/\+v: 2/)).toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: /2026-01-01/ }))
     expect(screen.getByText(/"v": 1/)).toBeInTheDocument()

@@ -266,10 +266,10 @@ export function countPlayedChoices(steps: readonly PlayStep[]): number {
   return steps.filter((step) => step.kind === 'choice').length
 }
 
-/** « AUCUN CHOIX », « 1 CHOIX », « 3 CHOIX ». */
+/** « AUCUNE RÉPONSE CHOISIE », « 1 RÉPONSE CHOISIE », « 3 RÉPONSES CHOISIES ». */
 export function playCountLabel(count: number): string {
-  if (count === 0) return 'AUCUN CHOIX'
-  return `${count} CHOIX`
+  if (count === 0) return 'AUCUNE RÉPONSE CHOISIE'
+  return count > 1 ? `${count} RÉPONSES CHOISIES` : '1 RÉPONSE CHOISIE'
 }
 
 /** Réplique jouable que vise `target` : ni ouverte (`END`, vide), ni absente, ni barre de test. */

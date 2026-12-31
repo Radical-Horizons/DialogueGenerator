@@ -143,7 +143,7 @@ export function DialogueSharingModal({
           Partager
         </h2>
         <p style={{ color: theme.text.secondary, fontSize: '0.9rem' }}>
-          Invitez un autre auteur par son nom d&apos;utilisateur. Il pourra modifier la
+          Inviter un autre auteur par son nom d&apos;utilisateur. Il pourra modifier la
           scène, pas la supprimer.
         </p>
 

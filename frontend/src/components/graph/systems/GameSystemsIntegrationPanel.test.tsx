@@ -39,7 +39,7 @@ describe('GameSystemsIntegrationPanel', () => {
     render(<GameSystemsIntegrationPanel onClose={() => undefined} />)
 
     expect(
-      screen.getByRole('complementary', { name: 'Intégration systèmes de jeu' }),
+      screen.getByRole('complementary', { name: 'Systèmes de jeu' }),
     ).toBeInTheDocument()
     expect(await screen.findByText('Caractéristiques & Compétences')).toBeInTheDocument()
     expect(screen.getByText("Gestion de l'Effort")).toBeInTheDocument()

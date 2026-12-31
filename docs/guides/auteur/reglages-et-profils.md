@@ -37,7 +37,7 @@ Images : [Images des fiches](fiches-et-contexte.md#images-des-fiches).
   - **Mode d'organisation** : Par défaut : ordre de la configuration. Narratif : identité, caractérisation, voix, histoire, mécaniques. Minimal : champs essentiels seulement.
 - **PROMPTS** : Emplacement des fichiers de prompt sur le serveur. Cliquer sur un chemin pour le copier.
 - **USAGE IA** : Appels au modèle de toute l'équipe : durée, échecs et coût, par période, modèle et compte.
-- **LOGS DE GÉNÉRATION** : Prompts envoyés, réponses reçues et coûts d'un dialogue.
+- **LOGS DE GÉNÉRATION** : Prompts envoyés, réponses reçues et coûts d'une scène.
 
 Raisonnement : [tiroir Contexte](fiches-et-contexte.md#ce-que-le-modele-saura-le-tiroir-contexte).
 
@@ -94,7 +94,7 @@ Ouvrir : classeur ou palette (CTRL+K).
 - Créer : **fiche de scène ▾**, puis **Enregistrer comme template**.
 - Utiliser : **fiche de scène ▾**, puis **Appliquer un template…** Répliques, tons et profil conservés.
 - Versions : 10 au maximum, une par séance d'écriture.
-- **A/B tester** : générer et noter des dialogues à partir de deux templates.
+- **Essai A/B** : générer et noter des dialogues à partir de deux templates.
 
 Partagé : lisible et modifiable par toute l'équipe. Privé : visible de son auteur.
 

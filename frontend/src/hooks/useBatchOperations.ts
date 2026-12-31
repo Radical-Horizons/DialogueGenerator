@@ -8,11 +8,7 @@ import { useGraphStore } from '../store/graphStore'
 import { failureMessage } from '../types/errors'
 import { removeNodesWithUndoToast } from './useNodeRemovalToast'
 import type { UseToastFn } from '../store/toastStore'
-
-interface BatchOperationOptions {
-  variant?: 'success' | 'warning'
-  detail?: string
-}
+import { countLabel } from '../utils/countLabel'
 
 export interface UseBatchOperationsReturn {
   handleBatchDeleteSelection: () => void
@@ -25,13 +21,13 @@ export interface UseBatchOperationsReturn {
 export function useBatchOperations(toast: UseToastFn): UseBatchOperationsReturn {
   const [showValidationReportForSelection, setShowValidationReportForSelection] = useState(false)
 
-  const notifyBatchOperationApplied = useCallback(
-    (count: number, options?: BatchOperationOptions) => {
-      const pluralSuffix = count > 1 ? 's' : ''
-      const message = `Opération appliquée à ${count} nœud${pluralSuffix}`
-      const detail = options?.detail ? ` ${options.detail}` : ''
-      toast(`${message}${detail}`, options?.variant ?? 'success', 3000)
-    },
+  const notifyValidated = useCallback(
+    (count: number, issueCount: number) =>
+      toast(
+        `Validation de ${countLabel(count, 'réplique')} : ${issueCount > 0 ? countLabel(issueCount, 'signalement') : 'aucun problème'}`,
+        issueCount > 0 ? 'warning' : 'success',
+        3000
+      ),
     [toast]
   )
 
@@ -60,12 +56,12 @@ export function useBatchOperations(toast: UseToastFn): UseBatchOperationsReturn 
       if (ids.length <= 1) return
       const taggedCount = batchTagNodes(ids, tag)
       if (taggedCount === 0) {
-        toast(`Tag « ${tag} » déjà posé sur la sélection`, 'info', 3000)
+        toast(`Étiquette « ${tag} » déjà posée sur la sélection`, 'info', 3000)
         return
       }
-      notifyBatchOperationApplied(taggedCount)
+      toast(`Étiquette « ${tag} » ajoutée à ${countLabel(taggedCount, 'réplique')}`, 'success', 3000)
     },
-    [notifyBatchOperationApplied, toast]
+    [toast]
   )
 
   const handleBatchValidateSelection = useCallback(async () => {
@@ -78,18 +74,11 @@ export function useBatchOperations(toast: UseToastFn): UseBatchOperationsReturn 
       const selectedIssues = useGraphStore.getState().validationErrors.filter(
         (issue) => issue.node_id != null && ids.includes(issue.node_id)
       )
-      if (selectedIssues.length > 0) {
-        notifyBatchOperationApplied(ids.length, {
-          variant: 'warning',
-          detail: `(${selectedIssues.length} signalement${selectedIssues.length > 1 ? 's' : ''})`,
-        })
-      } else {
-        notifyBatchOperationApplied(ids.length)
-      }
+      notifyValidated(ids.length, selectedIssues.length)
     } catch (err) {
       toast(failureMessage('Validation impossible', err), 'error')
     }
-  }, [notifyBatchOperationApplied, toast])
+  }, [notifyValidated, toast])
 
   return {
     handleBatchDeleteSelection,

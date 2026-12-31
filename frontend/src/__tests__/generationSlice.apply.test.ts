@@ -198,7 +198,7 @@ describe('applyGenerateNodeResponse — refus', () => {
   it('parente partie : erreur, plus rien en cours, rien d’écrit', async () => {
     const error = vi.spyOn(console, 'error').mockImplementation(() => {})
     const { nodes, undoStack } = state()
-    await expect(apply('absente', { node: reply('g1') })).rejects.toThrow('Nœud parent absente introuvable')
+    await expect(apply('absente', { node: reply('g1') })).rejects.toThrow('Réplique parente absente introuvable')
     expect(state().isGenerating).toBe(false)
     expect(state().nodes).toBe(nodes)
     expect(state().undoStack).toBe(undoStack)
@@ -236,7 +236,7 @@ describe('generateFromNode', () => {
     vi.mocked(graphAPI.generateNode).mockRejectedValue(new Error('503'))
     await expect(state().generateFromNode('p', '', {})).rejects.toThrow('503')
     expect(state().isGenerating).toBe(false)
-    await expect(state().generateFromNode('absente', '', {})).rejects.toThrow('Nœud parent absente introuvable')
+    await expect(state().generateFromNode('absente', '', {})).rejects.toThrow('Réplique parente absente introuvable')
     expect(graphAPI.generateNode).toHaveBeenCalledOnce()
     expect(state().isGenerating).toBe(false)
   })
@@ -252,7 +252,7 @@ describe('contrôle du contexte après une génération', () => {
   it('compte les cas quand le rapport n’a pas de résumé', async () => {
     vi.mocked(graphAPI.detectContextDropping).mockResolvedValue(report as never)
     await apply('p', { node: reply('g1') }, { target_choice_index: 0 })
-    await vi.waitFor(() => expect(warning()).toBe('2 cas de context dropping détectés'))
+    await vi.waitFor(() => expect(warning()).toBe('Fiches non utilisées : 2 cas'))
   })
 
   it('règles changées entre-temps : le rapport ne vaut plus', async () => {

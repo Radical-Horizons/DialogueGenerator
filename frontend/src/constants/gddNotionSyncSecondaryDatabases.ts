@@ -1,6 +1,6 @@
 /**
  * Bases Notion (noms ``category_file``) considérées secondaires pour le raccourci UI
- * « Cocher essentiels » — non cochées par ce bouton (l’utilisateur peut les cocher à la main).
+ * « Cocher les bases essentielles » — non cochées par ce bouton (l’utilisateur peut les cocher à la main).
  *
  * Aligné sur ``settings.json`` / sources ``kind: database``.
  */

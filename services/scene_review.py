@@ -288,7 +288,7 @@ def notes_of_response(result: Any, fields: Sequence[ReviewField]) -> List[SceneR
 
 
 _SLOP_TITLES = {
-    "gpt_ism": "Tournure de modèle « {span} »",
+    "gpt_ism": "Tournure d'IA « {span} »",
     "generic_phrase": "Formule toute faite « {span} »",
     "repetition": "Passage répété",
 }

@@ -64,7 +64,7 @@ export function TechnicalIdRow({
       {tag && (
         <span
           data-testid="text-card-tag"
-          title={`Tag : ${tag}`}
+          title={`Étiquette : ${tag}`}
           style={{ ...ellipsisStyle, flex: '0 1000 auto', color: redesignText.secondary }}
         >
           {tag}

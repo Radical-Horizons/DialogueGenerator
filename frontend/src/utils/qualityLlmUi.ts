@@ -1,5 +1,5 @@
 /**
- * Seuils UX et libellés pour le panneau « Qualité LLM » (FR42).
+ * Seuils UX et libellés pour le panneau « Note de qualité » (FR42).
  * Centralisé pour tests Vitest sans magie dans le JSX.
  */
 
@@ -18,7 +18,7 @@ export const QUALITY_HIGH_THRESHOLD = 8
 
 /** Rappel variance entre passes (complète `score_variance_note` API si besoin). */
 export const SCORE_VARIANCE_SESSION_REMINDER =
-  'Entre deux évaluations, un écart de ±1 point sur le score global est normal.'
+  'Entre deux évaluations, un écart de ±1 point sur la note globale est normal.'
 
 export type QualityBand = 'low' | 'mid' | 'high'
 
@@ -54,7 +54,7 @@ export function mergeLowScoreSuggestions(
     .filter((x): x is string => x != null)
     .slice(0, MAX_DERIVED_BULLETS)
   if (fromComments.length > 0) return fromComments
-  return ['Consulter les commentaires par critère ci-dessous pour des pistes de révision.']
+  return ['Voir les commentaires de chaque critère ci-dessous.']
 }
 
 /**
@@ -76,5 +76,5 @@ export function mergeHighScoreStrengths(
     .filter((x): x is string => x != null)
     .slice(0, MAX_DERIVED_BULLETS)
   if (fromComments.length > 0) return fromComments
-  return ['Points forts détaillés dans les scores et commentaires par critère ci-dessous.']
+  return ['Voir les notes et les commentaires de chaque critère ci-dessous.']
 }

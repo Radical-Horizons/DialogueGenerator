@@ -31,7 +31,7 @@ export interface AuthState {
 
 const STORAGE_KEY = 'auth-storage'
 
-const GUEST_SESSION_UNAVAILABLE = 'Session invité indisponible. Connectez-vous avec un compte.'
+const GUEST_SESSION_UNAVAILABLE = 'Session invité indisponible. Se connecter avec un compte.'
 
 /** Promise partagée pour StrictMode / appels concurrents à initialize(). */
 let initializePromise: Promise<void> | null = null
@@ -291,7 +291,7 @@ export const useAuthStore = create<AuthState>()(
                 isLoading: false,
                 isAuthenticated: false,
                 user: null,
-                bootError: 'Initialisation de session impossible. Connectez-vous.',
+                bootError: 'Initialisation de session impossible. Se connecter.',
               })
             }
           } finally {

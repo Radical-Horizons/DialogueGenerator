@@ -26,7 +26,7 @@ interface SchemaValidationPanelProps {
 const SCHEMA_STATUS_STYLES = {
   valid: {
     badge: { backgroundColor: theme.state.success.background, color: theme.state.success.color },
-    label: 'Schéma Unity : 100 % conforme',
+    label: 'La scène peut être exportée vers Unity.',
   },
   invalid: {
     badge: { backgroundColor: theme.state.error.background, color: theme.state.error.color },
@@ -52,13 +52,13 @@ export function SchemaValidationPanel({
   const errorCount = issues.length
   const errorSummary =
     errorCount === 1
-      ? '1 erreur de schéma détectée'
-      : `${errorCount} erreurs de schéma détectées`
+      ? "1 erreur d'export"
+      : `${errorCount} erreurs d'export`
 
   return (
     <>
       <GraphToolFloatingShell
-        title={<strong>Validation schéma Unity</strong>}
+        title={<strong>Vérifier l&apos;export Unity</strong>}
         onClose={onClose}
         dataTestId="schema-validation-panel"
         storageKey="schema-unity"
@@ -81,7 +81,7 @@ export function SchemaValidationPanel({
             data-testid="schema-loading-indicator"
             style={{ textAlign: 'center', padding: '1rem 0', color: theme.text.secondary }}
           >
-            Validation en cours…
+            Vérification…
           </div>
         )}
 
@@ -113,7 +113,7 @@ export function SchemaValidationPanel({
             >
               {isValid
                 ? '✓ conforme'
-                : `✗ ${errorCount} erreur${errorCount > 1 ? 's' : ''} détectée${errorCount > 1 ? 's' : ''}`}
+                : `✗ ${errorCount} erreur${errorCount > 1 ? 's' : ''}`}
             </div>
 
             {isValid && warnings.length === 0 && (

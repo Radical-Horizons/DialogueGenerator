@@ -144,7 +144,7 @@ describe('ContextOptimizeModal', () => {
     await screen.findByRole('button', { name: 'Accepter' })
 
     optimizeContextSelectionMock.mockRejectedValue(networkFailure())
-    fireEvent.change(screen.getByDisplayValue(/Conservatrice/), { target: { value: 'aggressive' } })
+    fireEvent.change(screen.getByDisplayValue(/Prudente/), { target: { value: 'aggressive' } })
     expect(screen.getByText('Calcul de la proposition…')).toBeInTheDocument()
 
     expect(await screen.findByRole('alert')).toHaveTextContent('Serveur injoignable')

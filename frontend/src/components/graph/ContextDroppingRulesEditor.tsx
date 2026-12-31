@@ -14,6 +14,7 @@ import { useAuthStore } from '../../store/authStore'
 import { selectIsActiveAdmin } from '../../store/authSelectors'
 import { AdminOnlyNote } from '../shared/AdminOnlyNote'
 import { DEFAULT_CONTEXT_DROPPING_RULES } from '../../utils/contextDroppingOverlay'
+import { PROFILE_LABEL } from './contextDroppingLabels'
 
 export interface ContextDroppingRulesEditorProps {
   onClose?: () => void
@@ -122,7 +123,7 @@ export function ContextDroppingRulesEditor({
       }}
     >
       <h3 style={{ marginTop: 0, marginBottom: 12, fontSize: 14, color: theme.text.primary }}>
-        Règles anti-context-dropping
+        Règles des fiches non utilisées
       </h3>
 
       {loading && (
@@ -263,12 +264,12 @@ function DialogueTypeOverridesSection({
   return (
     <div style={{ marginBottom: 12 }}>
       <span style={{ display: 'block', fontSize: 12, color: theme.text.secondary, marginBottom: 4 }}>
-        Règles par type de dialogue
+        Règles par type de scène
       </span>
 
       {entries.length === 0 && (
         <p style={{ fontSize: 11, color: theme.text.tertiary, margin: '4px 0' }}>
-          Aucune surcharge par type définie (règles globales appliquées).
+          Aucune règle par type (les règles générales s&apos;appliquent).
         </p>
       )}
 
@@ -281,12 +282,12 @@ function DialogueTypeOverridesSection({
             <span style={{ flex: 1, fontSize: 12, color: theme.text.primary }}>
               <strong>{typeKey}</strong>
               {' — '}
-              {override.rules_profile ?? '(profil global)'}
+              {override.rules_profile ? PROFILE_LABEL[override.rules_profile] : '(profil général)'}
             </span>
             <button
               onClick={() => onRemove(typeKey)}
               disabled={disabled}
-              aria-label={`Supprimer règle pour ${typeKey}`}
+              aria-label={`Supprimer la règle pour ${typeKey}`}
               style={{ fontSize: 10, padding: '2px 6px', cursor: 'pointer' }}
             >
               ✕
@@ -300,7 +301,7 @@ function DialogueTypeOverridesSection({
           type="text"
           value={draftType}
           onChange={(e) => setDraftType(e.target.value)}
-          aria-label="Type de dialogue"
+          aria-label="Type de scène"
           placeholder="Type (ex. combat)"
           disabled={disabled}
           style={{
@@ -316,7 +317,7 @@ function DialogueTypeOverridesSection({
         <select
           value={draftProfile}
           onChange={(e) => setDraftProfile(e.target.value as 'strict' | 'light')}
-          aria-label="Mode de détection pour ce type"
+          aria-label="Profil pour ce type"
           disabled={disabled}
           style={{
             fontSize: 12,
@@ -368,7 +369,7 @@ function MandatoryInfoSection({ items, onAdd, onRemove, disabled }: MandatoryInf
 
       {items.length === 0 && (
         <p style={{ fontSize: 11, color: theme.text.tertiary, margin: '4px 0' }}>
-          Aucune information requise définie.
+          Aucune information obligatoire.
         </p>
       )}
 

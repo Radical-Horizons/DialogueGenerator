@@ -125,4 +125,32 @@ def test_strict_choices_with_dd_skip_mechanic_warning() -> None:
         {"characters_full": ["Entité Alpine Zeta"]},
         options=ContextDroppingOptionsData(rules_profile="strict"),
     )
-    assert not any("DD / deltas" in (c.context_label or "") for c in raw.cases)
+    assert not any("Test et réputation" in (c.context_label or "") for c in raw.cases)
+
+
+@pytest.mark.parametrize(
+    ("context", "message"),
+    [
+        (
+            {"context_selections": {"characters_full": ["Entité Alpine"]}},
+            "« Entité Alpine » : fiche choisie, jamais citée dans les répliques ni les réponses.",
+        ),
+        (
+            {"context_selections": {"characters_full": ["Zeta"]}},
+            "« Zeta » : fiche choisie, jamais citée dans les répliques ni les réponses.",
+        ),
+        (
+            {"context_selections": {"characters_full": ["Ix Ya"]}},
+            "« Ix Ya » : fiche choisie, nom exact absent des répliques et des réponses.",
+        ),
+        (
+            {"context_selections": {}, "scene_instruction": "Dette impayée"},
+            "« Dette impayée » : consigne de la scène, sans trace dans les répliques et les réponses.",
+        ),
+    ],
+)
+def test_each_unused_element_says_where_it_comes_from(context: dict, message: str) -> None:
+    """Une fiche, un nom trop court pour la recherche par mot et une consigne ont chacun leur phrase."""
+    raw = ContextDroppingDetector.detect([_dialogue_node("n1", "Bonsoir.")], [], **context)
+    assert [case.message for case in raw.cases] == [message]
+    assert raw.summary == "1 cas détecté (1 élément du contexte non utilisé)"

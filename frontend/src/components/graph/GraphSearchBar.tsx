@@ -1,6 +1,6 @@
 /**
  * Barre de recherche dans le graphe (Story 2.7 - FR28).
- * Recherche par contenu texte (data.line) et/ou speaker ; met à jour les highlights
+ * Recherche par contenu texte (data.line) et/ou locuteur ; met à jour les highlights
  * et permet de naviguer (Précédent/Suivant) via graphViewStore.focusNode().
  */
 import { useState, useCallback, useEffect, useRef } from 'react'
@@ -133,7 +133,7 @@ export function GraphSearchBar({ onClose }: GraphSearchBarProps) {
       <input
         ref={inputRef}
         type="text"
-        placeholder="Rechercher (texte ou speaker)..."
+        placeholder="Rechercher (texte ou locuteur)…"
         value={query}
         onChange={(e) => setQuery(e.target.value)}
         onKeyDown={handleKeyDown}
@@ -153,7 +153,7 @@ export function GraphSearchBar({ onClose }: GraphSearchBarProps) {
       />
       {speakers.length > 0 && (
         <StyledSelect
-          aria-label="Filtrer par speaker"
+          aria-label="Filtrer par locuteur"
           value={speaker}
           onChange={(e) => setSpeaker(e.target.value)}
           style={{
@@ -169,7 +169,7 @@ export function GraphSearchBar({ onClose }: GraphSearchBarProps) {
           }}
           wrapperStyle={{ flex: '0 1 auto', minWidth: 80, maxWidth: 160 }}
         >
-          <option value="">Tous les speakers</option>
+          <option value="">Tous les locuteurs</option>
           {speakers.map((s) => (
             <option key={s} value={s}>
               {s}

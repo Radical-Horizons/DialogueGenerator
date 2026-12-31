@@ -1,7 +1,7 @@
 /**
  * Tests E2E pour création manuelle de nœuds sans LLM (Story 1.6 - FR6).
  *
- * « Nouveau nœud » d'Actions ▾ crée une carte, la sélectionne et pose le curseur dans sa réplique (story 18.9), qui s'écrit là.
+ * « Nouvelle réplique » d'Actions ▾ crée une carte, la sélectionne et pose le curseur dans sa réplique (story 18.9), qui s'écrit là.
  */
 import { test, expect } from '@playwright/test'
 import {
@@ -35,7 +35,7 @@ test.describe('Graph Manual Node (Story 1.6)', () => {
     }
   })
 
-  test('AC#1–#2 : « Nouveau nœud » en scène → curseur dans la réplique de la carte créée', async ({
+  test('AC#1–#2 : « Nouvelle réplique » en scène → curseur dans la réplique de la carte créée', async ({
     page,
     request,
   }, testInfo) => {

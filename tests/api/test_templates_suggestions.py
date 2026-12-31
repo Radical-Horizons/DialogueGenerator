@@ -171,7 +171,7 @@ def test_gdd_overlap_boosts_custom_snapshot(suggest_client: TestClient) -> None:
     )
     assert response.status_code == 200
     match = next(item for item in response.json() if item["id"] == template_id)
-    assert "Même personnages ou lieux que votre contexte" in match["reasons"]
+    assert "Mêmes personnages ou lieux que le contexte" in match["reasons"]
     assert match["score"] > 0
 
 

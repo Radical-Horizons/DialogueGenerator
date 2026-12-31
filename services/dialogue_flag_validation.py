@@ -60,7 +60,7 @@ def normalize_dialogue_flag_bindings(
     if dialogue_flags_raw is None:
         return []
     if not isinstance(dialogue_flags_raw, list):
-        raise ValueError("Flags du dialogue illisibles : les choisir à nouveau dans « Flags du dialogue ».")
+        raise ValueError("Flags de la scène illisibles : les choisir à nouveau dans « Flags de la scène ».")
     normalized: Dict[str, Dict[str, Any]] = {}
 
     for raw in dialogue_flags_raw:
@@ -68,11 +68,11 @@ def normalize_dialogue_flag_bindings(
         if not flag_id:
             raise ValueError("Un flag de la scène n'est pas choisi : le choisir ou le retirer.")
         if flag_id in normalized:
-            raise ValueError(f"Flag « {flag_id} » en double dans « Flags du dialogue » : en retirer un.")
+            raise ValueError(f"Flag « {flag_id} » en double dans « Flags de la scène » : en retirer un.")
         definition = definitions_by_id.get(flag_id)
         if definition is None:
             raise ValueError(
-                f"Flag « {flag_id} » absent du catalogue : le remplacer dans « Flags du dialogue »."
+                f"Flag « {flag_id} » absent du catalogue : le remplacer dans « Flags de la scène »."
             )
         semantic = _binding_type(flag_id, raw.get("type"), definition)
         normalized[flag_id] = {
@@ -89,13 +89,13 @@ def _binding_type(flag_id: str, declared: Any, definition: Mapping[str, Any]) ->
     semantic = str(definition["semanticType"])
     if semantic == "unsupported":
         raise ValueError(
-            f"Flag « {flag_id} » inutilisable dans une scène : le remplacer dans « Flags du dialogue »."
+            f"Flag « {flag_id} » inutilisable dans une scène : le remplacer dans « Flags de la scène »."
         )
     declared_type = str(declared or "").strip().lower()
     if declared_type and declared_type != semantic:
         raise ValueError(
             f"Flag « {flag_id} » : son type a changé au catalogue. "
-            "Le retirer de « Flags du dialogue », puis l'y remettre."
+            "Le retirer de « Flags de la scène », puis l'y remettre."
         )
     return semantic
 
@@ -174,11 +174,11 @@ def threshold_warnings_for_bindings(
 
     if conversational > MAX_CONVERSATIONAL_FLAGS:
         warnings.append(
-            f"Liaisons « conversationnelles » : {conversational} "
-            f"(repère GDD ≤ {MAX_CONVERSATIONAL_FLAGS})."
+            f"Flags conversationnels : {conversational} "
+            f"({MAX_CONVERSATIONAL_FLAGS} au plus conseillés par le GDD)."
         )
     if counters > MAX_COUNTERS:
         warnings.append(
-            f"Compteurs liés : {counters} (repère GDD ≤ {MAX_COUNTERS})."
+            f"Compteurs : {counters} ({MAX_COUNTERS} au plus conseillés par le GDD)."
         )
     return warnings

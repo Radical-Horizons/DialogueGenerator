@@ -34,9 +34,10 @@ _OUTCOME_LABELS: Dict[str, str] = {
 # Fin voulue (story 20.8 lot B) : métadonnée d'éditeur sur une réponse sans test, retirée à l'export.
 INTENDED_END_FIELD = "intendedEnd"
 
+NO_REPLY_TO_CONTINUE = "Cette réplique n'a aucune réponse : rien à générer."
 ALL_OUTCOMES_WRITTEN = (
     "Les quatre issues de ce test sont déjà écrites : rien à générer. "
-    "Pour en réécrire une, supprimez son nœud puis relancez."
+    "Pour en réécrire une, supprimer sa réplique, puis relancer."
 )
 
 TARGET_OUTCOME_WITHOUT_TEST = (
@@ -55,7 +56,7 @@ def outcome_already_written(outcome: str) -> str:
     label = _OUTCOME_LABELS.get(outcome, outcome)
     return (
         f"L'issue {label} de ce test est déjà écrite : rien à générer. "
-        "Pour la réécrire, supprimez son nœud puis relancez."
+        "Pour la réécrire, supprimer sa réplique, puis relancer."
     )
 
 

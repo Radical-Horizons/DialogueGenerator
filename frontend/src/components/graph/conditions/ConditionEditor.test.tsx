@@ -67,7 +67,7 @@ describe('ConditionEditor', () => {
     await user.click(await screen.findByRole('button', { name: /\+ Condition/i }))
 
     expect(screen.getByRole('button', { name: /Retirer/i })).toBeInTheDocument()
-    expect(screen.getByLabelText('Type condition 1')).toHaveValue('flag_bool')
+    expect(screen.getByLabelText('Type de la condition 1')).toHaveValue('flag_bool')
   })
 
   it('utilise des selects pour axe réputation et communauté', async () => {
@@ -75,10 +75,10 @@ describe('ConditionEditor', () => {
     render(<TestWrap variant="node" />)
 
     await user.click(await screen.findByRole('button', { name: /\+ Condition/i }))
-    await user.selectOptions(screen.getByLabelText('Type condition 1'), 'reputation')
+    await user.selectOptions(screen.getByLabelText('Type de la condition 1'), 'reputation')
 
-    expect(screen.getByLabelText('Axe réputation')).toHaveValue('Prestige')
-    expect(screen.getByLabelText('Communauté réputation')).toHaveDisplayValue('— communauté —')
+    expect(screen.getByLabelText('Axe de réputation')).toHaveValue('Prestige')
+    expect(screen.getByLabelText('Communauté de la réputation')).toHaveDisplayValue('— communauté —')
     expect(await screen.findByRole('option', { name: 'Guilde des Cartographes' })).toBeInTheDocument()
   })
 
@@ -106,7 +106,7 @@ describe('ConditionEditor', () => {
     expect(pendings).toEqual([true])
     fireEvent.blur(field)
     expect(screen.getByRole('alert')).toHaveTextContent(
-      "« CADRAN_EMP » n'est ni au catalogue des flags ni dans les flags du dialogue : saisie refusée.",
+      "« CADRAN_EMP » n'est ni au catalogue des flags ni dans les flags de la scène : saisie refusée.",
     )
     fireEvent.click(screen.getByRole('button', { name: 'CADRAN_EMPORTE' }))
     expect(flagOf()).toBe('CADRAN_EMPORTE')

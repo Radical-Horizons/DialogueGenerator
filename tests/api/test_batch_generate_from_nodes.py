@@ -225,7 +225,7 @@ def test_job_status_and_cancel(
 async def test_a_skip_is_decided_on_the_error_type_not_its_text() -> None:
     """Le même texte, levé par autre chose que « rien à écrire », reste un échec."""
     orchestrator = MagicMock()
-    text = "Tous les choix sont déjà connectés. Aucun nœud à générer."
+    text = "Toutes les réponses ont déjà une suite : rien à générer."
     orchestrator.generate = AsyncMock(side_effect=[ValueError(text), NothingToGenerateError("Rien.")])
 
     report = await BatchNodeGenerationService(orchestrator=orchestrator).generate_batch(
@@ -244,7 +244,7 @@ async def test_service_partial_failure_and_skip() -> None:
     async def _gen(**kwargs: Any) -> GenerationResult:
         pid = kwargs["parent_node_id"]
         if pid == "p2":
-            raise NothingToGenerateError("Tous les choix sont déjà connectés. Aucun nœud à générer.")
+            raise NothingToGenerateError("Toutes les réponses ont déjà une suite : rien à générer.")
         if pid == "p3":
             raise RuntimeError("LLM down")
         return GenerationResult(
@@ -352,8 +352,8 @@ async def test_service_progress_detail_includes_choice_counters() -> None:
         llm_client=MagicMock(),
         on_progress=lambda _c, _t, detail: details.append(detail),
     )
-    assert any(d == "Nœud 1/1 — 0/2" for d in details)
-    assert any(d == "Nœud 1/1 — 1/2" for d in details)
+    assert any(d == "Réplique 1/1 — 0/2" for d in details)
+    assert any(d == "Réplique 1/1 — 1/2" for d in details)
 
 
 def test_batch_generate_job_idor_cross_user(
@@ -418,5 +418,5 @@ async def test_service_progress_detail_counts_the_whole_batch_on_resume() -> Non
         label_offset=4,
         label_total=6,
     )
-    assert details[0] == "Nœud 5/6"
-    assert details[-1] == "Nœud 6/6 terminé"
+    assert details[0] == "Réplique 5/6"
+    assert details[-1] == "Réplique 6/6 terminée"

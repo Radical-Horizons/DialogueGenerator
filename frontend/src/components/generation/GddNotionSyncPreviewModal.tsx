@@ -4,7 +4,8 @@
 import { theme } from '../../theme'
 import type { GddNotionPreviewDatabaseResponse } from '../../api/gddNotionSync'
 import { ModalFocusTrap } from '../shared/ModalFocusTrap'
-import { buttonStyle } from './gddNotionSyncStyles'
+import { GddNotionSyncDetails } from './GddNotionSyncDetails'
+import { buttonStyle, sourceLabel } from './gddNotionSyncStyles'
 import { redesignBackdrop, redesignShadow } from '../../theme/redesignTokens'
 import { layer } from '../../theme/layers'
 
@@ -58,11 +59,10 @@ export function GddNotionSyncPreviewModal({
           }}
         >
           <h3 id="gdd-preview-title" style={{ margin: 0, color: theme.text.primary }}>
-            Test Notion — {previewForFile ?? 'base'}
+            Test Notion : {previewForFile ? sourceLabel(previewForFile) : 'base'}
           </h3>
           <p style={{ margin: 0, color: theme.text.secondary, fontSize: '0.88rem' }}>
-            Première ligne de la base, même pipeline que la sync (query → get_page → mapping). Aucune écriture sur
-            le GDD.
+            Première fiche de la base, telle que la synchronisation l&apos;écrirait. Rien n&apos;est enregistré.
           </p>
           {previewLoading && (
             <p style={{ margin: 0, color: theme.text.secondary }}>Chargement…</p>
@@ -72,34 +72,30 @@ export function GddNotionSyncPreviewModal({
           )}
           {previewData && !previewLoading && (
             <>
-              <ul
-                style={{
-                  margin: 0,
-                  paddingLeft: '1.2rem',
-                  color: theme.text.secondary,
-                  fontSize: '0.82rem',
-                  lineHeight: 1.5,
-                }}
-              >
-                <li>
-                  Data sources (API 2025-09-03) : <strong>{previewData.data_sources_count}</strong>
-                </li>
-                <li>Lignes retournées par query : {previewData.query_total_rows}</li>
-                <li>Clés propriétés (ligne query / get_page) : {previewData.property_keys_from_query_row.length} /{' '}
-                  {previewData.property_keys_from_get_page.length}</li>
-                <li>
-                  Colonnes dans <code style={{ fontSize: '0.85em' }}>values</code> (hors titre) :{' '}
-                  {previewData.mapped_record &&
-                  typeof previewData.mapped_record === 'object' &&
-                  previewData.mapped_record !== null &&
-                  'values' in previewData.mapped_record &&
-                  typeof previewData.mapped_record.values === 'object' &&
-                  previewData.mapped_record.values !== null
-                    ? Object.keys(previewData.mapped_record.values as object).length
-                    : 0}
-                </li>
-                <li>Mode compact table : {previewData.compact_table ? 'oui' : 'non'}</li>
-              </ul>
+              <GddNotionSyncDetails>
+                <ul style={{ margin: 0, paddingLeft: '1.2rem' }}>
+                  <li>
+                    Data sources (API 2025-09-03) : <strong>{previewData.data_sources_count}</strong>
+                  </li>
+                  <li>Lignes reçues (query) : {previewData.query_total_rows}</li>
+                  <li>
+                    Propriétés (query / get_page) : {previewData.property_keys_from_query_row.length} /{' '}
+                    {previewData.property_keys_from_get_page.length}
+                  </li>
+                  <li>
+                    Colonnes dans <code style={{ fontSize: '0.85em' }}>values</code> (hors titre) :{' '}
+                    {previewData.mapped_record &&
+                    typeof previewData.mapped_record === 'object' &&
+                    previewData.mapped_record !== null &&
+                    'values' in previewData.mapped_record &&
+                    typeof previewData.mapped_record.values === 'object' &&
+                    previewData.mapped_record.values !== null
+                      ? Object.keys(previewData.mapped_record.values as object).length
+                      : 0}
+                  </li>
+                  <li>Table compacte : {previewData.compact_table ? 'oui' : 'non'}</li>
+                </ul>
+              </GddNotionSyncDetails>
               <pre
                 style={{
                   margin: 0,

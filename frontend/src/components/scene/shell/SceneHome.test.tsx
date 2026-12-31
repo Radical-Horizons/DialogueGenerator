@@ -812,7 +812,7 @@ describe('SceneHome — fonctions de la liste (20.26 lot C)', () => {
     fireEvent.click(screen.getByTestId('dialogue-list-context-validate-schema'))
   }
 
-  it('« Valider le schéma » du menu d’une scène ouvre le verdict', async () => {
+  it('« Vérifier l’export Unity » du menu d’une scène ouvre le verdict', async () => {
     vi.mocked(dialoguesAPI.validateDocumentSchema).mockResolvedValue({
       is_valid: false,
       errors: ['line manquant sur START'],
@@ -876,7 +876,7 @@ describe('SceneHome — fonctions de la liste (20.26 lot C)', () => {
     expect(await screen.findByTestId('batch-export-progress')).toHaveTextContent('1/3')
     fireEvent.click(screen.getByRole('button', { name: "Arrêter l'export" }))
     await act(async () => finishFirst())
-    expect(await screen.findByTestId('batch-export-summary')).toHaveTextContent('Export batch annulé')
+    expect(await screen.findByTestId('batch-export-summary')).toHaveTextContent('Export en lot annulé')
     expect(dialoguesAPI.batchExportUnityDialogues).toHaveBeenCalledOnce()
     expect(screen.queryByTestId('batch-export-stop')).toBeNull()
   })
@@ -983,7 +983,7 @@ describe('SceneHome — fonctions de la liste (20.26 lot C)', () => {
     const onOpenSceneAt = vi.fn()
     renderHome({ onOpenSceneAt })
     checkRows('Rencontre avec le forgeron itinérant', "Rencontre initiale avec Korga l'Effritée")
-    fireEvent.click(screen.getByRole('button', { name: 'Valider' }))
+    fireEvent.click(screen.getByRole('button', { name: "Vérifier l'export Unity" }))
     const report = await screen.findByTestId('batch-validation-modal')
     fireEvent.click(await within(report).findByRole('button', { name: /Korga l'Effritée — à corriger/ }))
     expect(onOpenSceneAt).toHaveBeenCalledWith('korga', 'node-7')
@@ -1041,10 +1041,10 @@ describe('SceneHome — fonctions de la liste (20.26 lot C)', () => {
     const exportsButton = screen.getByRole('button', { name: /Exports/ })
     fireEvent.click(exportsButton)
     fireEvent.click(screen.getByRole('menuitem', { name: "Journal d'export" }))
-    const panel = screen.getByRole('dialog', { name: "Logs d'export" })
+    const panel = screen.getByRole('dialog', { name: "Journal d'export" })
     expect(panel).toBeInTheDocument()
     fireEvent.keyDown(document.body, { key: 'Escape' })
-    expect(screen.queryByRole('dialog', { name: "Logs d'export" })).toBeNull()
+    expect(screen.queryByRole('dialog', { name: "Journal d'export" })).toBeNull()
     expect(exportsButton).toHaveFocus()
   })
 
@@ -1052,9 +1052,9 @@ describe('SceneHome — fonctions de la liste (20.26 lot C)', () => {
     renderHome()
     fireEvent.click(screen.getByRole('button', { name: /Exports/ }))
     fireEvent.click(screen.getByRole('menuitem', { name: 'Options de téléchargement' }))
-    const dialog = screen.getByRole('dialog', { name: 'Options téléchargement' })
+    const dialog = screen.getByRole('dialog', { name: 'Options de téléchargement' })
     fireEvent.click(dialog)
-    expect(screen.queryByRole('dialog', { name: 'Options téléchargement' })).toBeNull()
+    expect(screen.queryByRole('dialog', { name: 'Options de téléchargement' })).toBeNull()
   })
 
   it('téléphone : case et « ⋯ » de 44 px, « ⋯ » toujours visible', () => {
@@ -1087,11 +1087,11 @@ describe('SceneHome — fonctions de la liste (20.26 lot C)', () => {
     const select = screen.getByRole('combobox', { name: 'Collection' })
     const edit = (await within(select).findByRole('option', { name: 'Modifier « Acte I »…' })) as HTMLOptionElement
     fireEvent.change(select, { target: { value: edit.value } })
-    const dialog = screen.getByRole('dialog', { name: 'Modifier collection' })
+    const dialog = screen.getByRole('dialog', { name: 'Modifier la collection' })
     expect(within(dialog).getByTestId('collection-form-name')).toHaveValue('Acte I')
     fireEvent.change(within(dialog).getByTestId('collection-form-name'), { target: { value: 'Acte Un' } })
     fireEvent.click(within(dialog).getByTestId('collection-form-submit'))
-    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Modifier collection' })).toBeNull())
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Modifier la collection' })).toBeNull())
     expect(collectionsAPI.updateCollection).toHaveBeenCalledWith('c1', { name: 'Acte Un', description: null, icon: null })
     expect(collectionsAPI.createCollection).not.toHaveBeenCalled()
   })
@@ -1105,7 +1105,7 @@ describe('SceneHome — fonctions de la liste (20.26 lot C)', () => {
     act(() => select.focus())
     fireEvent.change(select, { target: { value: remove.value } })
     const confirm = screen.getByRole('alertdialog', { name: 'Supprimer la collection' })
-    expect(confirm).toHaveAccessibleDescription('Supprimer « Acte I » ? Les dialogues ne seront pas effacés.')
+    expect(confirm).toHaveAccessibleDescription('Supprimer « Acte I » ? Ses scènes ne seront pas supprimées.')
     expect(within(confirm).getByTestId('confirm-dialog-cancel')).toHaveFocus()
     fireEvent.keyDown(document.body, { key: 'Escape' })
     expect(screen.queryByRole('alertdialog')).toBeNull()

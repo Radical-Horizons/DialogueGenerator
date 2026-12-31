@@ -75,7 +75,7 @@ function SchemaRefusal({
   return (
     <div role="alert" style={{ marginBottom: '0.75rem' }}>
       <SchemaValidationIssueList
-        title={`Refusé par le schéma Unity : ${count} erreur${count > 1 ? 's' : ''}`}
+        title={`Export Unity refusé : ${count} erreur${count > 1 ? 's' : ''}`}
         issues={schemaIssues(validation)}
         onReveal={onReveal && ((issue) => issue.node_id && onReveal(issue.node_id))}
         variant="error"
@@ -187,7 +187,7 @@ export const ExportPreviewModal = memo(function ExportPreviewModal({
               fontSize: `${typo.titleFontRem}rem`,
             }}
           >
-            {mode === 'batch' ? 'Prévisualisation export batch' : 'Prévisualisation export'}
+            {mode === 'batch' ? "Aperçu de l'export en lot" : "Aperçu de l'export"}
           </h3>
 
           {isLoading && !failure && (
@@ -221,14 +221,14 @@ export const ExportPreviewModal = memo(function ExportPreviewModal({
                 fontSize: `${typo.bodyFontRem}rem`,
               }}
             >
-              Fichier volumineux — téléchargement peut être lent
+              Fichier volumineux (téléchargement parfois lent)
             </p>
           )}
 
           {mode === 'single' && singlePreview && !isLoading && (
             <div data-testid="export-preview-single-meta">
               <p style={{ fontSize: `${typo.bodyFontRem}rem`, color: theme.text.secondary }}>
-                <span data-testid="export-preview-node-count">{singlePreview.node_count}</span> nœud
+                <span data-testid="export-preview-node-count">{singlePreview.node_count}</span> réplique
                 {singlePreview.node_count !== 1 ? 's' : ''} ·{' '}
                 <span data-testid="export-preview-size">{formatBytes(singlePreview.size_bytes)}</span> ·{' '}
                 {singlePreview.filename}
@@ -263,7 +263,7 @@ export const ExportPreviewModal = memo(function ExportPreviewModal({
             <div data-testid="export-preview-batch-summary">
               <p style={{ fontSize: `${typo.bodyFontRem}rem`, color: theme.text.secondary }}>
                 <span data-testid="export-preview-batch-count">{batchPreview.dialogue_count}</span>{' '}
-                dialogue{batchPreview.dialogue_count !== 1 ? 's' : ''} · Total{' '}
+                scène{batchPreview.dialogue_count !== 1 ? 's' : ''} · Total{' '}
                 <span data-testid="export-preview-batch-total-size">
                   {formatBytes(batchPreview.total_size_bytes)}
                 </span>
@@ -295,7 +295,7 @@ export const ExportPreviewModal = memo(function ExportPreviewModal({
                         onClick={() => toggleBatchItem(item.document_id)}
                       >
                         {expanded ? '▼' : '▶'} {item.filename} — {formatBytes(item.size_bytes)} —{' '}
-                        {item.node_count} nœud{item.node_count !== 1 ? 's' : ''}
+                        {item.node_count} réplique{item.node_count !== 1 ? 's' : ''}
                       </button>
                       <SchemaRefusal
                         validation={item.validation}
@@ -320,11 +320,11 @@ export const ExportPreviewModal = memo(function ExportPreviewModal({
                               fontSize: '0.75rem',
                             }}
                           >
-                            {item.json_preview_truncated ? 'Copier JSON complet' : 'Copier'}
+                            {item.json_preview_truncated ? 'Copier le JSON complet' : 'Copier'}
                           </button>
                           {item.json_preview_truncated && (
                             <p style={{ fontSize: '0.75rem', color: theme.text.secondary }}>
-                              Aperçu tronqué — export complet via bibliothèque
+                              Aperçu coupé : « Copier le JSON complet » copie tout le fichier.
                             </p>
                           )}
                           <ExportPreviewJsonTree

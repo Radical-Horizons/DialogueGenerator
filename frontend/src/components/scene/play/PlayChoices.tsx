@@ -106,7 +106,7 @@ export function PlayChoices({
     <div style={compact ? undefined : { marginTop: 14 }}>
       {compact ? (
         <div style={{ ...monoText(10, '0.12em'), color: redesignText.label, marginBottom: 5 }}>
-          {`RÉPONDRE — ${choices.length} CHOIX`}
+          {`CHOISIR UNE RÉPONSE · ${choices.length}`}
         </div>
       ) : (
         <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', marginBottom: 9 }}>

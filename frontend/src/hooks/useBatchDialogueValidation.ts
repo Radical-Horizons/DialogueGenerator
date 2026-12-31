@@ -13,6 +13,7 @@ import {
 } from '../api/batchValidation'
 import type { UseToastFn } from '../store/toastStore'
 import { useBatchValidationJobStore } from '../store/batchValidationJobStore'
+import { batchValidationSummary, EXPORT_CHECK_CANCELLED } from '../utils/batchReportLabels'
 import { getErrorMessage } from '../types/errors'
 
 export interface BatchValidationProgress {
@@ -90,7 +91,7 @@ export function useBatchDialogueValidation(
       if (submittingRef.current || isValidatingLocal || jobIsPolling) return
       const ids = documentIds.map((id) => id.trim()).filter(Boolean)
       if (ids.length === 0) {
-        toast('Sélectionnez au moins un dialogue à valider', 'warning')
+        toast('Sélectionner au moins une scène à vérifier.', 'warning')
         return
       }
 
@@ -128,8 +129,8 @@ export function useBatchDialogueValidation(
           setReportLocal(result)
           toast(
             cancelledRef.current
-              ? 'Validation batch annulée'
-              : `Validation : ${result.valid_count} OK, ${result.invalid_count} erreur(s)`,
+              ? EXPORT_CHECK_CANCELLED
+              : batchValidationSummary(result),
             cancelledRef.current || result.invalid_count > 0 ? 'warning' : 'success'
           )
           return
@@ -138,10 +139,10 @@ export function useBatchDialogueValidation(
         const created = await startBatchValidateJob(ids)
         setProgressLocal({ current: 0, total: created.total })
         startPolling(created.job_id)
-        toast('Validation batch lancée en arrière-plan', 'info', 3000)
+        toast('Vérification de l’export Unity lancée en arrière-plan', 'info', 3000)
       } catch (err) {
         if ((err as { code?: string; name?: string })?.name === 'CanceledError') {
-          toast('Validation batch annulée', 'warning')
+          toast(EXPORT_CHECK_CANCELLED, 'warning')
         } else if (!cancelledRef.current) {
           toast(getErrorMessage(err), 'error')
         }

@@ -1,5 +1,5 @@
 /**
- * Résumé lisible des sélections contexte pour le panneau « Context dropping ».
+ * Résumé lisible des sélections contexte pour le panneau « Fiches non utilisées ».
  * Aligné sur les clés consommées par `extract_key_phrases_from_context` (backend).
  */
 
@@ -22,19 +22,19 @@ function countList(value: unknown): number {
 }
 
 /**
- * Retourne des lignes décrivant l'entrant analysé (listes cochées dans le contexte).
+ * Retourne des lignes décrivant les fiches comparées (listes cochées dans le contexte).
  */
 export function buildContextDroppingInputLines(selections: Record<string, unknown>): string[] {
   const lines: string[] = []
   for (const { key, label } of LIST_KEYS) {
     const n = countList(selections[key])
     if (n > 0) {
-      lines.push(`${label} : ${n} entrée${n > 1 ? 's' : ''}`)
+      lines.push(`${label} : ${n} fiche${n > 1 ? 's' : ''}`)
     }
   }
   if (lines.length === 0) {
     lines.push(
-      "Aucune entrée listée dans les sélections contexte — la détection n'aura rien à comparer au graphe (hors infos obligatoires configurées dans les règles)."
+      'Aucune fiche sélectionnée : rien à comparer (sauf les informations obligatoires des règles).'
     )
   }
   return lines

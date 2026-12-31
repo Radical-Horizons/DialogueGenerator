@@ -28,13 +28,13 @@ export interface TemplateSuggestionsModalProps {
 
 function sourceLabel(item: TemplateSuggestion): string {
   if (item.source === 'prebuilt') {
-    return 'Pré-built'
+    return 'Fourni'
   }
   if (item.relation === 'team') {
     return 'Partagé'
   }
   if (item.relation === 'legacy') {
-    return 'Legacy'
+    return 'Ancien'
   }
   return 'Mes templates'
 }
@@ -164,7 +164,7 @@ export function TemplateSuggestionsModal({ onClose, request }: TemplateSuggestio
               <RetryNotice testId="suggestions-error" message={error} onRetry={() => void loadSuggestions()} />
             ) : items.length === 0 ? (
               <div data-testid="suggestions-empty">
-                Aucune suggestion. Ajoutez un brief, un personnage ou un lieu.
+                Aucune suggestion. Ajouter un brief, un personnage ou un lieu.
               </div>
             ) : (
               items.map((item) => (

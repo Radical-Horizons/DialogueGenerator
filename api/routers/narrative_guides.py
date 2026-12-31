@@ -85,7 +85,7 @@ async def sync_narrative_guides(
             dialogue_guide_length=0,
             narrative_guide_length=0,
             last_sync=None,
-            error=f"Configuration Notion manquante: {str(e)}. Configurez NOTION_API_KEY dans les variables d'environnement."
+            error="Token Notion absent du serveur (NOTION_API_KEY). Prévenir l'administrateur."
         )
     except Exception as e:
         logger.exception(f"Erreur lors de la synchronisation des guides (request_id: {request_id}): {e}")

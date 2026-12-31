@@ -125,17 +125,17 @@ describe('GraphEditor multi-selection toolbar (Story 2.10)', () => {
   it('shows the multi-selection badge and batch operation buttons', () => {
     renderGraphEditor()
 
-    expect(screen.getByText('2 nœuds sélectionnés')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Tagger sélection' })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Valider sélection' })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Supprimer sélection' })).toBeInTheDocument()
+    expect(screen.getByText('2 répliques sélectionnées')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Ajouter une étiquette' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Valider la sélection' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Supprimer la sélection' })).toBeInTheDocument()
   })
 
   it('tags all selected nodes and shows the confirmation toast', async () => {
     renderGraphEditor()
 
     await act(async () => {
-      screen.getByRole('button', { name: 'Tagger sélection' }).click()
+      screen.getByRole('button', { name: 'Ajouter une étiquette' }).click()
     })
     await act(async () => {
       screen.getByRole('option', { name: 'À réviser' }).click()
@@ -143,7 +143,7 @@ describe('GraphEditor multi-selection toolbar (Story 2.10)', () => {
 
     expect((useGraphStore.getState().nodes.find((node) => node.id === 'n1')?.data as Record<string, unknown>).tag).toBe('À réviser')
     expect((useGraphStore.getState().nodes.find((node) => node.id === 'n2')?.data as Record<string, unknown>).tag).toBe('À réviser')
-    expect(toastMock).toHaveBeenCalledWith('Opération appliquée à 2 nœuds', 'success', 3000)
+    expect(toastMock).toHaveBeenCalledWith('Étiquette « À réviser » ajoutée à 2 répliques', 'success', 3000)
   })
 
   it('validates the selected nodes and reports selected issues in the toast', async () => {
@@ -165,13 +165,13 @@ describe('GraphEditor multi-selection toolbar (Story 2.10)', () => {
     renderGraphEditor()
 
     await act(async () => {
-      screen.getByRole('button', { name: 'Valider sélection' }).click()
+      screen.getByRole('button', { name: 'Valider la sélection' }).click()
     })
 
     await waitFor(() => {
       expect(validateGraphMock).toHaveBeenCalled()
       expect(toastMock).toHaveBeenCalledWith(
-        'Opération appliquée à 2 nœuds (1 signalement)',
+        'Validation de 2 répliques : 1 signalement',
         'warning',
         3000
       )
@@ -183,7 +183,7 @@ describe('GraphEditor multi-selection toolbar (Story 2.10)', () => {
     renderGraphEditor()
 
     await act(async () => {
-      screen.getByRole('button', { name: 'Supprimer sélection' }).click()
+      screen.getByRole('button', { name: 'Supprimer la sélection' }).click()
     })
 
     expect(screen.queryByRole('dialog')).toBeNull()

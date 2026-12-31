@@ -97,7 +97,7 @@ export function TemplateCatalog() {
           onClick={() => setIsAbTestOpen(true)}
           style={toolStyle}
         >
-          A/B tester
+          Essai A/B
         </button>
       </div>
 
@@ -166,7 +166,7 @@ export function TemplateCatalog() {
             « rien à afficher » qui laisserait croire que la liste est simplement vide. */}
         {templates.length === 0 && !templateFailure && !prebuiltFailure && (
           <div data-testid="template-catalog-empty" style={{ color: theme.text.secondary }}>
-            Vos templates et ceux de l'équipe s'afficheront ici.
+            Les vôtres et ceux de l'équipe s'affichent ici.
           </div>
         )}
         {templates.length > 0 && groups.length === 0 && <CatalogueNoMatch filters={filters} />}

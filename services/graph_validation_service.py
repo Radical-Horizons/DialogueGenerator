@@ -652,7 +652,7 @@ class GraphValidationService:
                 result.add_warning(
                     "cul_de_sac_node",
                     nid,
-                    f"« {_node_name(node)} » : aucune suite, le dialogue s'arrête là.",
+                    f"« {_node_name(node)} » : sans suite, la scène s'arrête là.",
                 )
 
     @staticmethod

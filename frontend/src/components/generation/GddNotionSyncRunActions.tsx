@@ -1,4 +1,4 @@
-/** Lancer une synchro : essai de connexion, incrémentale, complète, et le périmètre du prochain run. */
+/** Lancer une synchro : essai de connexion, incrémentale, complète, et ce qu'elle va lire. */
 import { postGddNotionTestConnection } from '../../api/gddNotionSync'
 import type { UseGddNotionSyncCheckpointState } from '../../hooks/useGddNotionSyncCheckpoint'
 import type { UseGddNotionSyncConfigState } from '../../hooks/useGddNotionSyncConfig'
@@ -6,8 +6,12 @@ import type { UseGddNotionSyncPerimeterState } from '../../hooks/useGddNotionSyn
 import type { UseGddNotionSyncRunState } from '../../hooks/useGddNotionSyncRun'
 import type { UseGddNotionSyncUiState } from '../../hooks/useGddNotionSyncUi'
 import { theme } from '../../theme'
+import { countLabel } from '../../utils/countLabel'
 import { redesignAccent, redesignMonoLabelStyle, redesignRadius } from '../../theme/redesignTokens'
+import { GddNotionSyncDetails } from './GddNotionSyncDetails'
 import { buttonStyle } from './gddNotionSyncStyles'
+
+const BASES_LOADING = 'Choix des bases en cours de chargement.'
 
 export function GddNotionSyncRunActions({
   config,
@@ -43,8 +47,8 @@ export function GddNotionSyncRunActions({
             lineHeight: 1.45,
           }}
         >
-          Synchronisation impossible : aucun token Notion sur ce serveur. Collez-le dans « Nouveau token
-          Notion » ci-dessus, puis cliquez sur « Sauver sans sync ».
+          Synchronisation impossible : aucun token Notion sur ce serveur. Le coller dans « Nouveau token Notion »
+          ci-dessus, puis cliquer sur « Enregistrer sans synchroniser ».
         </p>
       ) : null}
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem', marginBottom: '0.35rem', alignItems: 'flex-start' }}>
@@ -67,12 +71,10 @@ export function GddNotionSyncRunActions({
           onClick={() => runGddSync(false)}
           style={buttonStyle(syncDisabled)}
           title={
-            config
-              ? undefined
-              : 'Périmètre en cours de chargement — patientez pour ne pas lancer une sync sur toutes les sources.'
+            config ? undefined : BASES_LOADING
           }
         >
-          {busy ? 'Synchronisation…' : 'Synchroniser (incrémental)'}
+          {busy ? 'Synchronisation…' : 'Synchroniser les changements'}
         </button>
         <div style={{ display: 'flex', flexDirection: 'column', gap: '0.25rem' }}>
           <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '0.4rem' }}>
@@ -83,13 +85,13 @@ export function GddNotionSyncRunActions({
               style={buttonStyle(syncDisabled)}
               title={
                 !config
-                  ? 'Périmètre en cours de chargement — patientez pour ne pas lancer une sync sur toutes les sources.'
+                  ? BASES_LOADING
                   : checkpoint?.resumable
-                    ? 'Démarre une nouvelle sync complète (archive + staging neufs). L’ancien checkpoint est abandonné.'
-                    : 'Lance une sync complète avec archive puis miroir Notion → disque.'
+                    ? 'Repart de zéro : la synchronisation interrompue est abandonnée.'
+                    : 'Sauvegarde le GDD local, puis relit tout Notion.'
               }
             >
-              {busy ? '…' : 'Sync complète'}
+              {busy ? '…' : 'Synchronisation complète'}
             </button>
             {checkpoint?.resumable ? (
               <span
@@ -103,9 +105,9 @@ export function GddNotionSyncRunActions({
                   color: redesignAccent.text,
                   whiteSpace: 'nowrap',
                 }}
-                title="Une sync complète est en cours côté serveur (staging). Utilisez Reprendre ci-dessous."
+                title="Synchronisation complète interrompue : cliquer sur « Reprendre la synchronisation »."
               >
-                Incomplet {checkpoint.sources_completed}/{checkpoint.sources_total}
+                Interrompue : {checkpoint.sources_completed}/{checkpoint.sources_total}
               </span>
             ) : null}
             {checkpoint &&
@@ -119,7 +121,7 @@ export function GddNotionSyncRunActions({
                   whiteSpace: 'nowrap',
                 }}
               >
-                Checkpoint expiré
+                Reprise impossible
               </span>
             ) : null}
           </div>
@@ -133,28 +135,20 @@ export function GddNotionSyncRunActions({
           lineHeight: 1.4,
         }}
       >
-        Périmètre de ce run :{' '}
+        À synchroniser :{' '}
         <strong style={{ color: theme.text.primary }}>
           {!config
-            ? 'chargement du périmètre…'
+            ? 'chargement des bases…'
             : runScopeDbCount === null
-              ? `toutes les bases (${dbCount}) + toutes les fiches page (${pageCount})`
-              : `${runScopeDbCount} base(s) cochée(s) — fiches page ignorées`}
+              ? `toutes les bases (${dbCount}) et toutes les pages isolées (${pageCount})`
+              : `${countLabel(runScopeDbCount, 'base cochée', 'bases cochées')} (pages isolées ignorées)`}
         </strong>
       </p>
-      <p
-        style={{
-          margin: '0 0 0.65rem 0',
-          fontSize: '0.78rem',
-          color: theme.text.secondary,
-          lineHeight: 1.4,
-        }}
-      >
-        <strong style={{ color: theme.text.primary }}>Reprendre la sync</strong> reprend une sync complète
-        en cours sur le serveur (même après fermeture du site ou de l’application).{' '}
-        <strong style={{ color: theme.text.primary }}>Sync complète</strong> sans reprise démarre un nouveau
-        run et abandonne l’ancien checkpoint. L’annulation <em>pendant</em> la sync supprime le checkpoint.
-      </p>
+      <GddNotionSyncDetails>
+        « Synchroniser les changements » : seulement les fiches modifiées depuis la dernière fois. « Synchronisation
+        complète » : sauvegarde le GDD local, relit tout, puis remplace les fiches ; une synchronisation interrompue est
+        abandonnée. Annuler pendant la synchronisation empêche de la reprendre.
+      </GddNotionSyncDetails>
     </>
   )
 }

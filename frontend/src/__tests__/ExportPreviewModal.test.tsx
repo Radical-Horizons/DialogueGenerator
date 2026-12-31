@@ -159,7 +159,7 @@ describe('ExportPreviewModal (Story 5.5)', () => {
       />,
     )
     const alert = screen.getByRole('alert')
-    expect(alert).toHaveTextContent('Refusé par le schéma Unity : 2 erreurs')
+    expect(alert).toHaveTextContent('Export Unity refusé : 2 erreurs')
     expect(alert).toHaveTextContent('id invalide')
     expect(screen.getByTestId('export-preview-export-button')).toBeDisabled()
   })
@@ -188,7 +188,7 @@ describe('ExportPreviewModal (Story 5.5)', () => {
     )
     expect(screen.getAllByRole('alert')).toHaveLength(1)
     expect(screen.getByTestId('export-preview-batch-item-b')).toHaveTextContent(
-      'Refusé par le schéma Unity : 1 erreurid invalide',
+      'Export Unity refusé : 1 erreurid invalide',
     )
   })
 })

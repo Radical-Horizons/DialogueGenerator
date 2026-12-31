@@ -6,23 +6,23 @@ import type { ValidationErrorDetail } from '../../types/graph'
  * point d'état (`ValidationSeverityDot`).
  */
 export const LABEL_FOR_TYPE: Record<string, string> = {
-  orphan_node: 'Nœuds orphelins (sans connexion entrante)',
+  orphan_node: 'Répliques sans lien entrant',
   broken_reference: 'Références cassées',
-  empty_node: 'Nœuds vides',
+  empty_node: 'Répliques sans contenu',
   missing_display_name: 'Répliques sans titre',
   missing_stable_id: 'Identifiants à réparer',
   missing_dialogue_text: 'Répliques vides',
   missing_test: 'Tests incomplets',
-  unreachable_node: "Nœuds inaccessibles depuis l'entrée",
+  unreachable_node: "Répliques jamais atteintes depuis l'ouverture",
   cycle_detected: 'Cycles détectés',
   lore_contradiction_explicit: 'Lore — contradictions explicites',
   lore_contradiction_potential: 'Lore — incohérences potentielles',
   lore_potential_ambiguity: 'Lore — ambiguïté référentielle',
-  dead_end_node: 'Dead ends (nœuds inatteignables)',
-  cul_de_sac_node: 'Cul-de-sacs (nœuds sans sortie non-END)',
-  dialogue_flag_undeclared: 'Flags — référencé mais non déclaré pour ce dialogue',
-  dialogue_flag_unused: 'Flags — déclaré mais non utilisé (avertissement)',
-  dialogue_flag_not_in_unity: 'Flags — inconnu du jeu, catalogue Unity à régénérer (avertissement)',
+  dead_end_node: 'Répliques jamais atteintes',
+  cul_de_sac_node: 'Répliques sans suite',
+  dialogue_flag_undeclared: 'Flags utilisés mais non déclarés dans la scène',
+  dialogue_flag_unused: 'Flags déclarés mais non utilisés (avertissement)',
+  dialogue_flag_not_in_unity: 'Flags inconnus du jeu, catalogue Unity à régénérer (avertissement)',
 }
 
 export function isDocumentIdRepairable(err: ValidationErrorDetail): boolean {

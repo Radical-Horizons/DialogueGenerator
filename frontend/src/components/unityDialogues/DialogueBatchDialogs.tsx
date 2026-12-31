@@ -105,7 +105,7 @@ export function DialogueBatchDialogs({
       />
       {actions.showDownloadOptionsPanel && (
         <Overlay
-          label="Options téléchargement"
+          label="Options de téléchargement"
           onClose={() => actions.setShowDownloadOptionsPanel(false)}
           align="center"
           backdrop={redesignBackdrop.a45}
@@ -131,7 +131,7 @@ export function DialogueBatchDialogs({
       )}
       {actions.showExportLogsPanel && (
         <Overlay
-          label="Logs d'export"
+          label="Journal d'export"
           onClose={() => actions.setShowExportLogsPanel(false)}
           align="end"
           backdrop={redesignBackdrop.a55}

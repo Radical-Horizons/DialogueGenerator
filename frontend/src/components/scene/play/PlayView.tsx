@@ -40,7 +40,7 @@ export interface PlayViewProps {
   replyCount: number | null
   /** Emplacement du fil dans la barre de vue. */
   crumbSlot: HTMLElement | null
-  /** Emplacement de « ↶ Revenir d'un choix », « Rejouer » et « Ouvrir dans le script ». */
+  /** Emplacement de « ↶ Revenir à la réponse précédente », « Rejouer » et « Ouvrir dans le script ». */
   toolsSlot: HTMLElement | null
   /** Ouvre le Script sur une réplique (le chemin joué y est déjà recopié). */
   onOpenInScript: (nodeId: string | null) => void
@@ -66,8 +66,8 @@ const srOnly: CSSProperties = {
  * Largeurs de la vue (≈ barre de vue) sous lesquelles les outils de la barre perdent leur touche,
  * puis raccourcissent leur libellé : GÉNÉRER et ÉDITER, absents du board, y prennent la place.
  */
-const TOOL_HINTS_MIN_WIDTH = 1320
-const TOOL_LABELS_MIN_WIDTH = 1180
+const TOOL_HINTS_MIN_WIDTH = 1390
+const TOOL_LABELS_MIN_WIDTH = 1250
 
 export function PlayView(props: PlayViewProps) {
   const isLoading = useGraphStore((s) => s.isLoading)

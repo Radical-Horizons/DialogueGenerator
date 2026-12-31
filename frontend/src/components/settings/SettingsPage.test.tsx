@@ -321,7 +321,7 @@ describe('SettingsPage — Modèles et budget', () => {
 
   it('prévisualisation sans scène ouverte : dit, rien n’est demandé', async () => {
     renderPage()
-    expect(await screen.findByText(/Aucune scène ouverte : ouvrez une scène/)).toBeInTheDocument()
+    expect(await screen.findByText(/Aucune scène ouverte : ouvrir une scène/)).toBeInTheDocument()
     expectInactive(screen.getByRole('button', { name: 'Prévisualiser le contexte' }), 'Aucune scène ouverte.')
     expect(contextActions.getPreview).not.toHaveBeenCalled()
   })
@@ -338,7 +338,7 @@ describe('SettingsPage — Modèles et budget', () => {
     renderPage()
     expect(await screen.findByText('Prompts système')).toBeInTheDocument()
     expect(screen.getByText('Tableau d’usage')).toBeInTheDocument()
-    const select = screen.getByLabelText('Dialogue :')
+    const select = screen.getByLabelText('Scène :')
     await screen.findByRole('option', { name: 'Le forgeron' })
     fireEvent.change(select, { target: { value: 'forgeron.json' } })
     expect(screen.getByTestId('logs-panel')).toHaveTextContent('forgeron.json')
@@ -374,7 +374,7 @@ describe('SettingsPage — Notion et GDD', () => {
     setUser('admin')
     vi.mocked(getGddFullSyncCheckpoint).mockResolvedValue({ ...CHECKPOINT, resumable: true, checkpoint_status: 'resumable' })
     renderPage('/reglages?section=notion')
-    expect(await screen.findByTestId('settings-notion-resume')).toHaveTextContent('Reprendre la sync')
+    expect(await screen.findByTestId('settings-notion-resume')).toHaveTextContent('Reprendre la synchronisation')
     expect(screen.getByTestId('settings-nav-notion-sub')).toHaveTextContent('REPRISE')
   })
 
@@ -391,7 +391,7 @@ describe('SettingsPage — Notion et GDD', () => {
     const context = await screen.findByTestId('settings-block-context')
     fireEvent.change(within(context).getByLabelText(/Type de fiche/), { target: { value: 'location' } })
     expect(screen.getByTestId('field-selector-context')).toHaveTextContent('location')
-    fireEvent.click(within(context).getByRole('button', { name: 'Sélectionner essentiels' }))
+    fireEvent.click(within(context).getByRole('button', { name: 'Sélectionner les essentiels' }))
     expect(contextActions.selectEssentialFields).toHaveBeenCalledWith('location')
     fireEvent.click(within(context).getByRole('button', { name: 'Tout sélectionner' }))
     expect(contextActions.selectAllFields).toHaveBeenCalledWith('location')
@@ -404,7 +404,7 @@ describe('SettingsPage — Notion et GDD', () => {
   it('Métadonnées : « Sélectionner essentiels » choisit les métadonnées essentielles', async () => {
     renderPage('/reglages?section=notion')
     const metadata = await screen.findByTestId('settings-block-metadata')
-    fireEvent.click(within(metadata).getByRole('button', { name: 'Sélectionner essentiels' }))
+    fireEvent.click(within(metadata).getByRole('button', { name: 'Sélectionner les essentiels' }))
     expect(contextActions.selectEssentialMetadataFields).toHaveBeenCalledWith('character')
   })
 

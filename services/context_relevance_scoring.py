@@ -274,10 +274,10 @@ def compute_context_relevance_result(
     hints: List[str] = []
     if low_warning:
         hints.append(
-            "Enrichir les instructions utilisateur pour citer explicitement le lore à utiliser."
+            "Citer dans la consigne les fiches à utiliser."
         )
         hints.append(
-            "Passer des entités en mode « complet » plutôt qu’extrait si le score reste faible."
+            "Passer des fiches d’extrait à complet si le pourcentage reste faible."
         )
 
     elapsed_ms = int((time.perf_counter() - t0) * 1000)

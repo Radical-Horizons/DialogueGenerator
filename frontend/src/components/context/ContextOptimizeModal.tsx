@@ -87,7 +87,7 @@ export function ContextOptimizeModal({ onClose, onApplied, source }: ContextOpti
           <div aria-live="polite">
             <p style={{ fontSize: remSize('accent'), margin: '0 0 0.5rem' }}>
               Optimisation appliquée. Tokens économisés :{' '}
-              <strong>{proposal.tokens_saved.toLocaleString()}</strong> — entités passées en extrait :{' '}
+              <strong>{proposal.tokens_saved.toLocaleString()}</strong> · fiches passées en extrait :{' '}
               <strong>{proposal.changes.length}</strong>
             </p>
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>

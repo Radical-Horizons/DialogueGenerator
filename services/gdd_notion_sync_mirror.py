@@ -506,6 +506,11 @@ def collect_sync_targets(gdd_root: Path, category_files: Iterable[str]) -> Set[P
     return out
 
 
+#: Erreurs partielles qui bloquent l'application au GDD : écrites par ``gdd_notion_sync_source``, relues ici.
+READ_FAILED_MARK = " : lecture impossible — "
+WRITE_FAILED_MARK = " : écriture impossible — "
+
+
 def partial_errors_block_mirror_promote(partial: List[str]) -> bool:
     """True si une erreur « bloquante » empêche la promotion miroir.
 
@@ -521,11 +526,9 @@ def partial_errors_block_mirror_promote(partial: List[str]) -> bool:
         # Image d'une fiche non copiée (story 20.20 lot B) : la fiche, elle, est écrite.
         if line.startswith(IMAGE_COPY_WARNING_PREFIX):
             continue
-        if ": fetch —" in line or ": fetch -" in line:
+        if READ_FAILED_MARK in line or WRITE_FAILED_MARK in line:
             return True
-        if ": écriture —" in line:
-            return True
-        # Même motif que le service : ``{cat_file} page {id}: …`` (erreur fetch page).
+        # Même motif que le service : ``{base} page {id} : …`` (erreur fetch page).
         if " page " in line and "ignorée" not in line:
             return True
     return False
