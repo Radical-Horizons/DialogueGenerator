@@ -354,8 +354,9 @@ test.describe('Authentification, jetons exigés comme en production', () => {
       await page.goto('/login')
       await signIn(page, WRITER.username, WRITER.password)
       const sample = page.getByTestId('scene-home-sample')
-      await expect(sample).toContainText('À ouvrir, à jouer et à copier.', { timeout: E2E_MS.sceneList })
-      await sample.getByRole('button', { name: 'Ouvrir' }).click()
+      // Grand encart sur un Accueil vide, carte sous les scènes de l'équipe, qu'un compte neuf voit aussi.
+      await expect(sample.getByRole('button', { name: 'Copier la scène' })).toBeVisible({ timeout: E2E_MS.sceneList })
+      await sample.getByTestId('scene-home-sample-open').click()
       await expect(page.getByTestId('scene-read-only-note')).toContainText("SCÈNE D'EXEMPLE", { timeout: E2E_MS.graphLoad })
 
       await page.keyboard.press('Alt+3')
