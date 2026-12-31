@@ -1,6 +1,9 @@
 import { getNodesBounds, getViewportForBounds, type ReactFlowInstance, type Rect, type Viewport } from 'reactflow'
+import { ZOOM_TIER_READ_MIN, ZOOM_TIER_WRITE_MIN } from './zoomTiers'
 
 export const GRAPH_ZOOM_RANGE = { min: 0.1, max: 2 } as const
+/** Au-delà de 100 %, une scène d'une seule carte s'ouvrait plus grosse que les autres (179 %). */
+const FRAME_ZOOM_MAX = 1
 
 /** Posé sur ce qui flotte dans le coin bas droit du canvas : barre de zoom, carte. */
 export const CANVAS_CORNER_CHROME = { 'data-canvas-corner': '' } as const
@@ -35,7 +38,7 @@ export function viewportBesideCorner(bounds: Rect, pane: Size, corner: Size) {
       Math.max(width, 1),
       Math.max(height, 1),
       GRAPH_ZOOM_RANGE.min,
-      GRAPH_ZOOM_RANGE.max,
+      FRAME_ZOOM_MAX,
       PADDING,
     )
   const height = pane.height - TOP_PX
@@ -45,19 +48,45 @@ export function viewportBesideCorner(bounds: Rect, pane: Size, corner: Size) {
   return { ...best, y: best.y + TOP_PX }
 }
 
-/**
- * Montre tout le graphe : seul cadrage d'ensemble, à l'ouverture, par AJUSTER et par CTRL+0. Sans effet
- * tant que le canvas est masqué ou que ses cartes ne sont pas mesurées. Rend la vue demandée.
- */
-export function frameWholeGraph(
-  instance: Pick<ReactFlowInstance, 'getNodes' | 'setViewport'>,
-  canvas: HTMLElement | null,
-  duration = 0,
-): Viewport | null {
+type FramedFlow = Pick<ReactFlowInstance, 'getNodes' | 'setViewport'>
+
+/** Vue d'ensemble, `null` tant que le canvas est masqué ou que ses cartes ne sont pas mesurées. */
+function wholeGraphViewport(instance: FramedFlow, canvas: HTMLElement | null): Viewport | null {
   const nodes = instance.getNodes().filter((node) => !node.hidden)
   if (!canvas?.clientWidth || nodes.length === 0 || nodes.some((node) => !node.width || !node.height)) return null
   const pane = { width: canvas.clientWidth, height: canvas.clientHeight }
-  const viewport = viewportBesideCorner(getNodesBounds(nodes), pane, cornerSize(canvas))
-  instance.setViewport(viewport, { duration })
+  return viewportBesideCorner(getNodesBounds(nodes), pane, cornerSize(canvas))
+}
+
+/** Montre tout le graphe : AJUSTER et CTRL+0. Rend la vue demandée, `null` si rien n'est mesuré. */
+export function frameWholeGraph(instance: FramedFlow, canvas: HTMLElement | null, duration = 0): Viewport | null {
+  const viewport = wholeGraphViewport(instance, canvas)
+  if (viewport) instance.setViewport(viewport, { duration })
+  return viewport
+}
+
+/** Vue qui montre une carte au palier « écrire » : centrée, ou par son haut si elle dépasse du canvas. */
+export function viewportOnCard(card: Rect, pane: Size): Viewport {
+  const zoom = ZOOM_TIER_WRITE_MIN
+  const width = card.width * zoom
+  const height = card.height * zoom
+  const left = Math.max(GAP_PX, (pane.width - width) / 2)
+  const top = Math.max(TOP_PX + GAP_PX, (pane.height - height) / 2)
+  return { x: left - card.x * zoom, y: top - card.y * zoom, zoom }
+}
+
+/**
+ * Vue d'ouverture : la scène entière si elle se lit encore ainsi, sinon la carte `nodeId`, de près.
+ * Même contrat que {@link frameWholeGraph}.
+ */
+export function frameOpening(instance: FramedFlow, canvas: HTMLElement | null, nodeId: string | null): Viewport | null {
+  const whole = wholeGraphViewport(instance, canvas)
+  if (!whole || !canvas) return null
+  const card = instance.getNodes().find((node) => node.id === nodeId && !node.hidden)
+  const viewport =
+    whole.zoom >= ZOOM_TIER_READ_MIN || !card
+      ? whole
+      : viewportOnCard(getNodesBounds([card]), { width: canvas.clientWidth, height: canvas.clientHeight })
+  instance.setViewport(viewport, { duration: 0 })
   return viewport
 }

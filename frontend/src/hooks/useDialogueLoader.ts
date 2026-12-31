@@ -13,6 +13,7 @@ import { API_TIMEOUTS } from '../constants'
 import type { SaveOutcome } from '../types/graph'
 import type { UseToastFn } from '../store/toastStore'
 import { normalizeDialogueFilenameKey } from '../utils/formatDialogueTitle'
+import { openingCardId } from '../utils/lastReply'
 import { consumePendingValidationFocus } from '../utils/pendingValidationFocus'
 import { isNetworkSaveError } from '../utils/graphSaveStatus'
 import { saveGraphBeforeLeaving, saveGraphOnUnmount } from '../store/utils/saveGraphBeforeLeaving'
@@ -255,7 +256,7 @@ export function useDialogueLoader(
       setIsLoadingDialogue(false)
       const state = useGraphStore.getState()
       if (state.nodes.length > 0 && !state.selectedNodeId) {
-        state.setSelectedNode(state.nodes[0].id)
+        state.setSelectedNode(openingCardId(routeDialogueId, state.nodes) ?? state.nodes[0].id)
       }
     }
 

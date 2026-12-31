@@ -169,7 +169,7 @@ describe('GraphCanvas — cartes de texte de la scène (stories 20.2, 20.7)', ()
     act(() =>
       useGraphStore.setState({
         validationErrors: [
-          { type: 'missing_display_name', node_id: 'node-a', message: 'x', severity: 'error' },
+          { type: 'missing_stable_id', node_id: 'node-a', message: 'x', severity: 'error' },
         ],
       })
     )

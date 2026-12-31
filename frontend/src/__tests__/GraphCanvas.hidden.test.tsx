@@ -30,7 +30,7 @@ vi.mock('reactflow', async (importOriginal) => {
 
 vi.mock('../utils/frameWholeGraph', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../utils/frameWholeGraph')>()),
-  frameWholeGraph: () => frameSpy(),
+  frameOpening: () => frameSpy(),
 }))
 
 vi.mock('../api/graph', () => ({

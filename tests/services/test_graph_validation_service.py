@@ -122,9 +122,8 @@ class TestUnityDialogueStructureFr36:
             }
         ]
         result = GraphValidationService.validate_graph(nodes, [])
-        types = [e.type for e in result.errors]
-        assert "missing_display_name" in types
-        assert any(e.node_id == "D1" for e in result.errors if e.type == "missing_display_name")
+        assert [w.node_id for w in result.warnings if w.type == "missing_display_name"] == ["D1"]
+        assert result.valid, "Le jeu n'a pas besoin du titre : il ne bloque rien"
 
     def test_missing_dialogue_text(self):
         nodes = [
@@ -201,7 +200,7 @@ class TestUnityDialogueStructureFr36:
             "missing_display_name",
             "missing_dialogue_text",
         }
-        bad = [e for e in result.errors if e.type in structural]
+        bad = [e for e in [*result.errors, *result.warnings] if e.type in structural]
         assert bad == []
 
     def test_start_skips_display_and_text_rules(self):
@@ -213,7 +212,7 @@ class TestUnityDialogueStructureFr36:
             }
         ]
         result = GraphValidationService.validate_graph(nodes, [])
-        assert not any(e.type == "missing_display_name" for e in result.errors)
+        assert not any(w.type == "missing_display_name" for w in result.warnings)
         assert not any(e.type == "missing_dialogue_text" for e in result.errors)
 
 

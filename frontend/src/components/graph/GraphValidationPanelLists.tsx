@@ -12,8 +12,6 @@ import { getLabelForType, isDocumentIdRepairable } from './validationPanelLabels
 import { ValidationSeverityDot } from './ValidationSeverityDot'
 import { redesignHairline } from '../../theme/redesignTokens'
 
-const CONSOLIDATED_BULK_REPAIR_TYPES = new Set(['missing_display_name'])
-
 const LORE_BADGE_TYPES = new Set([
   'lore_contradiction_explicit',
   'lore_contradiction_potential',
@@ -36,18 +34,16 @@ interface ValidationErrorsByTypeProps {
   errorsByType: Record<string, ValidationErrorDetail[]>
   setSelectedNode: (id: string) => void
   syncNodeDocumentId: (id: string) => void
-  syncMissingDisplayNames: (ids: string[]) => string[]
-  onDisplayNamesRepaired?: (fixedNodeIds: string[]) => void
 }
 
-function repairBtnStyle(): CSSProperties {
+function repairBtnStyle(tone: 'error' | 'warning' = 'error'): CSSProperties {
   return {
     fontSize: '0.7rem',
     padding: '0.2rem 0.45rem',
     borderRadius: '4px',
-    border: `1px solid ${theme.state.error.border}`,
+    border: `1px solid ${theme.state[tone].border}`,
     backgroundColor: redesignHairline.tintStrong,
-    color: theme.state.error.color,
+    color: theme.state[tone].color,
     cursor: 'pointer',
     flexShrink: 0,
   }
@@ -57,57 +53,12 @@ export function ValidationErrorsByType({
   errorsByType,
   setSelectedNode,
   syncNodeDocumentId,
-  syncMissingDisplayNames,
-  onDisplayNamesRepaired,
 }: ValidationErrorsByTypeProps) {
   // Une réparation écrit dans le document : en lecture seule, elle finirait en échec d'enregistrement.
   const readOnly = useSceneReadOnly()
   return (
     <>
       {Object.entries(errorsByType).map(([type, typeErrors]) => {
-        if (CONSOLIDATED_BULK_REPAIR_TYPES.has(type)) {
-          const nodeIds = typeErrors
-            .map((e) => e.node_id)
-            .filter((id): id is string => Boolean(id))
-          return (
-            <div
-              key={`error-${type}`}
-              style={{
-                fontSize: '0.75rem',
-                color: theme.state.error.color,
-                marginBottom: '0.75rem',
-                padding: '0.3rem 0.5rem',
-                borderRadius: '4px',
-                backgroundColor: redesignHairline.tint,
-                display: 'flex',
-                alignItems: 'center',
-                gap: '0.5rem',
-                flexWrap: 'wrap',
-              }}
-            >
-              <ValidationSeverityDot tone="error" />
-              <span style={{ flex: '1 1 auto', minWidth: 0 }}>
-                {getLabelForType(type)} ({typeErrors.length})
-              </span>
-              {!readOnly && nodeIds.length > 0 ? (
-                <button
-                  type="button"
-                  aria-label="Titrer toutes les répliques sans titre"
-                  onClick={() => {
-                    const updated = syncMissingDisplayNames(nodeIds)
-                    if (updated.length > 0) {
-                      onDisplayNamesRepaired?.(updated)
-                    }
-                  }}
-                  style={repairBtnStyle()}
-                >
-                  Titrer toutes
-                </button>
-              ) : null}
-            </div>
-          )
-        }
-
         return (
         <div key={`error-${type}`} style={{ marginBottom: '0.75rem' }}>
           <div
@@ -213,6 +164,52 @@ export function ValidationErrorsByType({
   )
 }
 
+interface UntitledRepliesProps {
+  replies: ValidationErrorDetail[]
+  syncMissingDisplayNames: (ids: string[]) => string[]
+  onRepaired: (fixedNodeIds: string[]) => void
+}
+
+/** Répliques sans titre : une seule ligne, elles se titrent toutes d'un clic. */
+function UntitledReplies({ replies, syncMissingDisplayNames, onRepaired }: UntitledRepliesProps) {
+  const readOnly = useSceneReadOnly()
+  const nodeIds = replies.map((reply) => reply.node_id).filter((id): id is string => Boolean(id))
+  return (
+    <div
+      style={{
+        fontSize: '0.75rem',
+        color: theme.state.warning.color,
+        marginBottom: '0.75rem',
+        padding: '0.3rem 0.5rem',
+        borderRadius: '4px',
+        backgroundColor: redesignHairline.tint,
+        display: 'flex',
+        alignItems: 'center',
+        gap: '0.5rem',
+        flexWrap: 'wrap',
+      }}
+    >
+      <ValidationSeverityDot tone="warning" />
+      <span style={{ flex: '1 1 auto', minWidth: 0 }}>
+        {getLabelForType('missing_display_name')} ({replies.length})
+      </span>
+      {!readOnly && nodeIds.length > 0 ? (
+        <button
+          type="button"
+          aria-label="Titrer toutes les répliques sans titre"
+          onClick={() => {
+            const updated = syncMissingDisplayNames(nodeIds)
+            if (updated.length > 0) onRepaired(updated)
+          }}
+          style={repairBtnStyle('warning')}
+        >
+          Titrer toutes
+        </button>
+      ) : null}
+    </div>
+  )
+}
+
 /** Navigation depuis une entrée du panneau de validation (cycle → fitView multi-nœuds, sinon focus). */
 function navigateToValidationWarningTarget(
   warn: ValidationErrorDetail,
@@ -242,6 +239,8 @@ interface ValidationWarningsByTypeProps {
   intentionalCycles: string[]
   markCycleAsIntentional: (id: string) => void
   unmarkCycleAsIntentional: (id: string) => void
+  syncMissingDisplayNames: (ids: string[]) => string[]
+  onDisplayNamesRepaired: (fixedNodeIds: string[]) => void
   /** FR39 — actions Examiné / Ignoré / Réactiver sur avertissements lore révisables */
   loreWarningUi?: {
     getDisposition: (w: ValidationErrorDetail) => LoreWarningDisposition
@@ -256,11 +255,21 @@ export function ValidationWarningsByType({
   intentionalCycles,
   markCycleAsIntentional,
   unmarkCycleAsIntentional,
+  syncMissingDisplayNames,
+  onDisplayNamesRepaired,
   loreWarningUi,
 }: ValidationWarningsByTypeProps) {
+  const { missing_display_name: untitled, ...others } = warningsByType
   return (
     <>
-      {Object.entries(warningsByType).map(([type, typeWarnings]) => (
+      {untitled ? (
+        <UntitledReplies
+          replies={untitled}
+          syncMissingDisplayNames={syncMissingDisplayNames}
+          onRepaired={onDisplayNamesRepaired}
+        />
+      ) : null}
+      {Object.entries(others).map(([type, typeWarnings]) => (
         <div key={`warning-${type}`} style={{ marginBottom: '0.75rem' }}>
           <div
             style={{

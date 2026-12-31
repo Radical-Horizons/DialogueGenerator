@@ -285,8 +285,6 @@ export function GraphValidationPanel({
           errorsByType={errorsByType}
           setSelectedNode={setSelectedNode}
           syncNodeDocumentId={syncNodeDocumentId}
-          syncMissingDisplayNames={syncMissingDisplayNames}
-          onDisplayNamesRepaired={(fixed) => void handleDisplayNamesRepaired(fixed)}
         />
       ) : null}
 
@@ -297,6 +295,8 @@ export function GraphValidationPanel({
           intentionalCycles={intentionalCycles}
           markCycleAsIntentional={markCycleAsIntentional}
           unmarkCycleAsIntentional={unmarkCycleAsIntentional}
+          syncMissingDisplayNames={syncMissingDisplayNames}
+          onDisplayNamesRepaired={(fixed) => void handleDisplayNamesRepaired(fixed)}
           loreWarningUi={{
             getDisposition: (w) => dispositions[resolveLoreWarningKey(w)] ?? 'active',
             onDisposition: (w, d) => setDisposition(resolveLoreWarningKey(w), d),

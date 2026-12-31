@@ -2,7 +2,8 @@ import { memo, useCallback, useEffect, useRef } from 'react'
 import { useReactFlow, type Node as ReactFlowNode, type Viewport } from 'reactflow'
 import { useGraphStore } from '../../store/graphStore'
 import { useGraphViewStore } from '../../store/graphViewStore'
-import { frameWholeGraph } from '../../utils/frameWholeGraph'
+import { frameOpening } from '../../utils/frameWholeGraph'
+import { openingCardId } from '../../utils/lastReply'
 import { cardIdOf } from '../../utils/textCardGraph'
 
 const sameViewport = (a: Viewport, b: Viewport) =>
@@ -53,7 +54,10 @@ export const CanvasViewFraming = memo(function CanvasViewFraming({ hidden }: { h
     const { getViewport } = instanceRef.current
     if (guard.focusServed || !guard.viewport || !sameViewport(getViewport(), guard.viewport)) return
     // La vue visée, et non `getViewport()` : même sans durée, React Flow ne l'applique qu'au tour suivant.
-    guard.viewport = frameWholeGraph(instanceRef.current, useGraphViewStore.getState().canvasElement) ?? guard.viewport
+    const { documentId: sceneId, nodes } = useGraphStore.getState()
+    const cardId = sceneId ? openingCardId(sceneId, nodes) : null
+    guard.viewport =
+      frameOpening(instanceRef.current, useGraphViewStore.getState().canvasElement, cardId) ?? guard.viewport
     // Le zoom posé change la hauteur des cartes, mesurée plus tard : on recadre sur leur vraie taille.
     if (passes <= 1) return
     if (settleTimeoutRef.current !== null) window.clearTimeout(settleTimeoutRef.current)
