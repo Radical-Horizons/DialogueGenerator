@@ -1,5 +1,5 @@
 /**
- * Graphe d'une scène : barre d'outils, canvas à cartes de texte et panneaux d'analyse flottants.
+ * Graphe d'une scène : commandes de la barre de vue, canvas à cartes de texte et panneaux d'analyse flottants.
  * Orchestrateur léger : délègue la logique aux hooks et les blocs JSX aux composants dédiés. Le
  * classeur, le titre, la fiche et l'état d'enregistrement appartiennent à l'enveloppe (`SceneShell`).
  */
@@ -31,7 +31,6 @@ import { registerFocusFallback } from '../../utils/returnFocus'
 import { focusSelectedCard } from './focusSelectedCard'
 import { GraphActionWindows } from './GraphActionWindows'
 import { GraphCanvas } from './GraphCanvas'
-import { GraphContextBreadcrumb } from './GraphContextBreadcrumb'
 import { GraphEditorHeader } from './GraphEditorHeader'
 import { GraphEmptyState } from './GraphEmptyState'
 import { GraphSearchBar } from './GraphSearchBar'
@@ -44,8 +43,10 @@ interface GraphEditorProps {
   /** Scène de l'adresse, telle que `sceneRoute` l'a lue : décodée, sans extension. */
   routeDialogueId?: string
   onActiveDialogueDeleted?: () => void
-  /** Emplacement de la barre de vue où rendre ↶ ↷ et Actions ▾. */
+  /** Emplacement de la barre de vue où rendre les commandes du graphe. */
   sceneViewBarSlot?: HTMLElement | null
+  /** Emplacement du fil, dans la même barre. */
+  sceneCrumbSlot?: HTMLElement | null
   /** Emplacement au-dessus des vues : ce que l'auteur doit lire dans celle où il se trouve. */
   sceneNoticeSlot?: HTMLElement | null
   /**
@@ -69,6 +70,7 @@ export const GraphEditor = memo(function GraphEditor({
   routeDialogueId,
   onActiveDialogueDeleted,
   sceneViewBarSlot = null,
+  sceneCrumbSlot = null,
   sceneNoticeSlot = null,
   sceneView = 'graphe',
   onShowGraphView,
@@ -114,7 +116,7 @@ export const GraphEditor = memo(function GraphEditor({
   const graphReady = hasActiveDialogue && !isLoading
   const canEditGraph = graphReady && !isGuest
 
-  // P, « Jouer » et « Preview scénario » ouvrent la vue Jouer : l'enveloppe sert la demande. Invité compris.
+  // P et « Preview scénario » ouvrent la vue Jouer : l'enveloppe sert la demande. Invité compris.
   const openPlayView = useCallback(() => useGraphViewStore.getState().requestPlayView(), [])
 
   // Un résultat posé change le coût du dialogue et la liste des scènes.
@@ -201,11 +203,10 @@ export const GraphEditor = memo(function GraphEditor({
           canEditGraph={canEditGraph}
           onOpenPlayView={openPlayView}
           viewBarSlot={sceneViewBarSlot}
+          crumbSlot={sceneCrumbSlot}
           canvasHidden={canvasHidden}
           revealCanvas={onShowGraphView}
         />
-
-        <GraphContextBreadcrumb />
 
         {toolbar.lastExportDownload &&
           sceneNoticeSlot &&

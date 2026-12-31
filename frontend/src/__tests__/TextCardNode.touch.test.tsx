@@ -143,7 +143,7 @@ describe('TextCardNode — densité tactile (story 20.18 lot B)', () => {
     const { unmount } = renderCard()
     expect(heights()).toEqual(['44px', '44px', '44px', '44px'])
     fireEvent.click(screen.getByRole('button', { name: 'Consigne' }))
-    expect(screen.getByTestId('redo-instructions').style.height).toBe('44px')
+    expect(screen.getByTestId('redo-instructions').style.minHeight).toBe('44px')
     act(() => useWriteSlotStore.getState().closeRedoInstructions('START'))
     unmount()
     stubPointer(false)

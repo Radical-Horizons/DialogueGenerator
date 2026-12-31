@@ -24,6 +24,7 @@ import { TextCardAmbianceProvider } from '../components/graph/nodes/textCardAmbi
 import { useAppearanceStore } from '../store/appearanceStore'
 import { useGddImageStore } from '../store/gddImageStore'
 import { DEFAULT_APPEARANCE, type AppearanceAmbiance } from '../utils/appearance'
+import { PENDING_ON_HEADER_COLOR } from '../components/graph/outcomeColors'
 import { redesignSpeaker, redesignState } from '../theme/redesignTokens'
 
 vi.mock('../api/costs', () => ({
@@ -471,7 +472,7 @@ describe('TextCardNode (stories 20.2, 20.7)', () => {
       fireEvent.click(screen.getByRole('button', { name: 'Garder' }))
       await waitFor(() => expect(acceptNode).toHaveBeenCalledWith('START'))
       fireEvent.click(screen.getByRole('button', { name: 'Rejeter' }))
-      await waitFor(() => expect(rejectNode).toHaveBeenCalledWith('START'))
+      await waitFor(() => expect(rejectNode).toHaveBeenCalledWith('START', expect.any(Function)))
     })
 
     it('Régénérer : le texte courant devient l’option 1 et une variante s’écrit, sans modale (story 20.11 lot C)', async () => {
@@ -502,7 +503,7 @@ describe('TextCardNode (stories 20.2, 20.7)', () => {
         renderCard(false, pending)
         expect(screen.queryByTestId('redo-instructions')).not.toBeInTheDocument()
         fireEvent.click(screen.getByRole('button', { name: 'Consigne' }))
-        const field = screen.getByTestId('redo-instructions') as HTMLInputElement
+        const field = screen.getByTestId('redo-instructions') as HTMLTextAreaElement
         expect(field.value).toBe('Plus sec.')
         expect(field).toHaveFocus()
         act(() => useWriteSlotStore.setState({ blocked: { [variantKey('forge', 'START')]: 'Le coût estimé dépasse le budget.' } }))
@@ -527,7 +528,7 @@ describe('TextCardNode (stories 20.2, 20.7)', () => {
       const typed = () => useWriteSlotStore.getState().instructions[KEY]
       const openField = () => {
         fireEvent.click(screen.getByRole('button', { name: 'Consigne' }))
-        return screen.getByTestId('redo-instructions') as HTMLInputElement
+        return screen.getByTestId('redo-instructions') as HTMLTextAreaElement
       }
       const { acceptNode } = useGraphStore.getState()
 
@@ -799,7 +800,7 @@ describe('TextCardNode (stories 20.2, 20.7)', () => {
 
     it('carte à valider en écriture : « EN ÉCRITURE » remplace « À valider »', () => {
       renderCard(true, { ...baseData, status: 'pending' }, selectOnClick)
-      expect(screen.getByText('À valider')).toBeInTheDocument()
+      expect(screen.getByText('À valider').style.color).toBe(PENDING_ON_HEADER_COLOR)
       fireEvent.click(readBox())
       expect(screen.queryByText('À valider')).not.toBeInTheDocument()
       expect(screen.getByTestId('text-card-writing')).toBeInTheDocument()

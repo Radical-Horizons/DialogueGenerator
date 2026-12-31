@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { act } from '@testing-library/react'
 import { useAnnouncerStore } from './announcerStore'
 import { useDetachWarningStore } from './detachWarningStore'
+import { graphUndoRedoShortcuts } from '../hooks/useGraphToolbar'
 import { useGraphStore } from './graphStore'
 import { useWriteSlotStore } from './writeSlotStore'
 import {
@@ -25,6 +26,7 @@ import { putDocument } from '../api/documents'
 import { commitNodeText } from './utils/nodeTextField'
 import { useEditJournalStore } from './editJournalStore'
 import { useReceivedTextsStore } from './receivedTexts'
+import { toastManager } from './toastStore'
 import { useLLMStore } from './llmStore'
 import { GRAPH_DEFAULT_REPLY_INSTRUCTION } from '../utils/sceneSheet'
 import { FakeEventSource } from '../testFixtures/generationJobs'
@@ -106,6 +108,8 @@ const reply = (gk = GK) => useWriteSlotStore.getState().replies[gk]
 const node = (id: string) => useGraphStore.getState().nodes.find((n) => n.id === id)
 const lineOf = (id: string) => node(id)?.data?.line
 const startChoices = () => node('START')?.data?.choices as Array<{ choiceId: string; targetNode?: string }>
+
+const cancelLastToast = () => act(() => toastManager.getToasts().at(-1)!.actions![0].action())
 
 let jobCount = 0
 async function complete(line: string, callId: string, cost = 0.02, intention?: string) {
@@ -303,18 +307,110 @@ describe('writeSlotStore — options sur place (story 20.11 lot C)', () => {
         useAnnouncerStore.setState({ announcements: [] })
         await useWriteSlotStore.getState().rejectOption('gen-1')
       })
-      expect(useAnnouncerStore.getState().announcements.map(({ message }) => message)).toEqual(['Option 1 sur 1'])
+      expect(useAnnouncerStore.getState().announcements.map(({ message }) => message)).toContain('Option 1 sur 1')
       expect(reply().options).toHaveLength(1)
       expect(lineOf('gen-1')).toBe('Je pars donc.')
       expect(rejectNode).not.toHaveBeenCalled()
       await act(async () => {
         await useWriteSlotStore.getState().rejectOption('gen-1')
       })
-      expect(rejectNode).toHaveBeenCalledWith('gen-1')
-      expect(reply()).toBeUndefined()
+      expect(rejectNode).toHaveBeenCalledWith('gen-1', expect.any(Function))
     } finally {
       useGraphStore.setState({ rejectNode: realReject })
     }
+  })
+
+  it('Rejeter une option puis « Annuler » : elle revient à son rang avec sa consigne, les autres intactes', async () => {
+    await firstReply()
+    await variant('Deux.', 'call-2')
+    await variant('Trois.', 'call-3')
+    act(() => useWriteSlotStore.getState().showOption('gen-1', 1))
+    act(() => commitNodeText('gen-1', 'line', 'Deux, retouché.'))
+    const before = reply().options
+    await act(async () => useWriteSlotStore.getState().rejectOption('gen-1'))
+    expect(reply().options.map((o) => o.line)).toEqual(['Je pars donc.', 'Trois.'])
+    expect(toastManager.getToasts().at(-1)).toMatchObject({ message: 'Option rejetée' })
+    expect(toastManager.getToasts().at(-1)!.actions![0].hint).toBe('CTRL+Z')
+    cancelLastToast()
+    expect(reply().options).toEqual(before.map((o, i) => (i === 1 ? { ...o, line: 'Deux, retouché.' } : o)))
+    expect(reply().shown).toBe(1)
+    expect(lineOf('gen-1')).toBe('Deux, retouché.')
+  })
+
+  describe('option rejetée, puis reprise', () => {
+    const ctrlZ = () => {
+      const [undo] = graphUndoRedoShortcuts(false)
+      act(() => undo.handler(new KeyboardEvent('keydown', { key: 'z', ctrlKey: true })))
+    }
+    const rejectSecond = async () => {
+      await firstReply()
+      await variant('Deux.', 'call-2')
+      await act(async () => useWriteSlotStore.getState().rejectOption('gen-1'))
+      expect(reply().options.map((o) => o.line)).toEqual(['Je pars donc.'])
+    }
+    const unplaced = () => useReceivedTextsStore.getState().texts.map(({ line, reason }) => [line, reason])
+
+    beforeEach(() => useReceivedTextsStore.setState({ texts: [] }))
+
+    it('CTRL+Z rend l’option tant que le toast est là, puis défait l’étape d’avant', async () => {
+      await rejectSecond()
+      ctrlZ()
+      expect(reply().options.map((o) => o.line)).toEqual(['Je pars donc.', 'Deux.'])
+      expect(toastManager.getToasts().some((toast) => toast.message === 'Option rejetée')).toBe(false)
+      ctrlZ()
+      expect(node('gen-1')).toBeUndefined()
+    })
+
+    it('une frappe après le rejet : CTRL+Z défait la frappe d’abord, puis rend l’option', async () => {
+      await rejectSecond()
+      act(() => commitNodeText('gen-1', 'line', 'Je pars, donc.'))
+      ctrlZ()
+      expect([lineOf('gen-1'), reply().options.length]).toEqual(['Je pars donc.', 1])
+      ctrlZ()
+      expect(reply().options).toHaveLength(2)
+    })
+
+    it('réplique gardée entre-temps : « Annuler » met le texte payé dans les sans place', async () => {
+      await rejectSecond()
+      const cancel = toastManager.getToasts().find((toast) => toast.message === 'Option rejetée')!.actions![0]
+      await act(async () => useWriteSlotStore.getState().keepOption('gen-1'))
+      act(() => cancel.action())
+      expect(unplaced()).toEqual([['Deux.', 'closed']])
+      expect(lineOf('gen-1')).toBe('Je pars donc.')
+    })
+
+    it('autre scène ouverte entre-temps : le texte va aux sans place de la sienne', async () => {
+      await rejectSecond()
+      const cancel = toastManager.getToasts().find((toast) => toast.message === 'Option rejetée')!.actions![0]
+      const scene = useGraphStore.getState().documentId
+      act(() => useGraphStore.setState({ documentId: 'autre-scene', dialogueMetadata: { title: 'Autre', node_count: 0, edge_count: 0, filename: 'autre-scene' } }))
+      act(() => cancel.action())
+      expect(unplaced()).toEqual([['Deux.', 'closed']])
+      expect(useReceivedTextsStore.getState().texts[0].dialogueId).toBe(scene)
+    })
+  })
+
+  it('Rejeter l’option que Réessayer remplace, puis « Annuler » : le texte reçu la remplace bien', async () => {
+    await firstReply()
+    await variant('Deux.', 'call-2')
+    await act(async () => void (await useWriteSlotStore.getState().retryOption('gen-1')))
+    await act(async () => useWriteSlotStore.getState().rejectOption('gen-1'))
+    expect(useWriteSlotStore.getState().generations[VK]?.replaceIndex).toBeNull()
+    cancelLastToast()
+    await complete('Nouvelle.', 'call-3')
+    await vi.waitFor(() => expect(useWriteSlotStore.getState().generations[VK]).toBeUndefined())
+    expect(reply().options.map((o) => o.line)).toEqual(['Je pars donc.', 'Nouvelle.'])
+  })
+
+  it('Rejeter la réplique puis « Annuler » : elle revient reliée, avec ses options, sa teinte et son coût', async () => {
+    await firstReply()
+    await act(async () => useWriteSlotStore.getState().rejectOption('gen-1'))
+    expect(node('gen-1')).toBeUndefined()
+    expect(toastManager.getToasts().at(-1)?.message).toBe('Réplique rejetée')
+    cancelLastToast()
+    expect(startChoices()[1].targetNode).toBe('gen-1')
+    expect(reply().options[0]).toMatchObject({ line: 'Je pars donc.', callId: 'call-1' })
+    expect(useWriteSlotStore.getState().generated[GK]).toMatchObject({ line: 'Je pars donc.', costUsd: 0.02 })
   })
 
   it('Garder l’option 2 sur 3 : réplique validée, autres écartées, rang inscrit au suivi d’usage', async () => {

@@ -16,10 +16,22 @@
  * fiche ; le résultat crée `START` avec ses options.
  *
  * Au téléphone (story 20.18 lot A, board `Mobile`), Script seulement : au repos, ni en-tête de
- * locuteur ni « ou taper directement » ; consigne de 44 px, « Générer la suite » pleine largeur de
+ * locuteur ni « ou taper directement » ; consigne de 44 px au repos, « Générer la suite » pleine largeur de
  * 44 px, l'estimation dedans (« ≈ N TOKENS · ≈ X € ») et sans CTRL+↵ ; boutons de 44 px.
  */
-import { useEffect, useMemo, useState, type CSSProperties, type KeyboardEvent, type Ref } from 'react'
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type CSSProperties,
+  type FocusEvent,
+  type KeyboardEvent,
+  type MutableRefObject,
+  type RefObject,
+} from 'react'
 import { BudgetReachedNotice } from '../../graph/BudgetReachedNotice'
 import { useWriteSlotGeneration, useWriteSlotStore } from '../../../store/writeSlotStore'
 import {
@@ -53,12 +65,14 @@ import { LockIcon } from '../script/LockIcon'
 import { TabBanner, type ScriptSlotHighlight } from '../script/ScriptSlot'
 import { monoText, writeLabel } from '../script/scriptModel'
 import { closedPrimaryStyle } from '../sceneStyles'
-import { keyHint, secondaryButtonFor } from './slotStyles'
+import { keyHint, secondaryButtonFor, instructionsRowPx } from './slotStyles'
 import { useScenePhone } from '../../../hooks/useSceneBinderLayout'
 import { SCENE_TOUCH_TARGET_PX } from '../shell/binderStyles'
 import { useOpeningEstimate, useSessionModelLabel, useWriteSlotEstimate } from './useWriteSlotEstimate'
+import { InstructionsField } from './InstructionsField'
 import { CARD_SLOT_WIDTH_PX, errorReason } from './slotModel'
 import { visuallyHidden } from '../../../theme/visuallyHidden'
+import { isFocusFree } from '../../../utils/returnFocus'
 
 export type WriteSlotVariant = 'script' | 'card'
 
@@ -196,7 +210,7 @@ interface WriteSlotProps {
   /** Juste avant une génération (le Script y garde le chemin affiché). */
   onBeforeGenerate?: () => void
   highlight?: ScriptSlotHighlight | null
-  sectionRef?: Ref<HTMLElement>
+  sectionRef?: RefObject<HTMLElement>
 }
 
 export function WriteSlot({
@@ -262,6 +276,8 @@ export function WriteSlot({
       },
     }
   }, [generateDisabled, target, expectedTokens, key, reachedBudget, onBeforeGenerate, opening])
+
+  const { setSection, onFocus, onBlur } = useKeptFocus(key, sectionRef)
 
   const onKeyDown = (event: KeyboardEvent<HTMLElement>) => {
     if (readOnly || event.nativeEvent.isComposing) return
@@ -334,7 +350,9 @@ export function WriteSlot({
 
   return (
     <section
-      ref={sectionRef}
+      // Une autre suite est un autre emplacement : le focus de celui-ci ne passe pas au suivant.
+      key={key}
+      ref={setSection}
       tabIndex={-1}
       aria-label={highlight ? `${label} · ${highlight.rank} sur ${highlight.total}` : label}
       aria-busy={generation ? ACTIVE_STATUSES.has(generation.status) : undefined}
@@ -343,6 +361,8 @@ export function WriteSlot({
       data-tab-target={highlight ? true : undefined}
       className={card ? 'dg-focus-panel nodrag nowheel nopan' : 'dg-focus-panel'}
       onKeyDown={onKeyDown}
+      onFocus={onFocus}
+      onBlur={onBlur}
       style={sectionStyle}
     >
       {!card && <h2 style={visuallyHidden}>{label}</h2>}
@@ -420,10 +440,39 @@ export function WriteSlot({
 }
 
 /**
+ * Lancer, interrompre ou retirer démonte le champ ou le bouton qui avait le focus : l'emplacement le
+ * garde, sinon ÉCHAP tomberait sur la page et n'interromprait rien.
+ */
+function useKeptFocus(key: string | null, sectionRef?: RefObject<HTMLElement>) {
+  const section = useRef<HTMLElement | null>(null)
+  const focusedKey = useRef<string | null>(null)
+  const setSection = useCallback(
+    (element: HTMLElement | null) => {
+      section.current = element
+      if (sectionRef) (sectionRef as MutableRefObject<HTMLElement | null>).current = element
+    },
+    [sectionRef],
+  )
+  useLayoutEffect(() => {
+    if (key && focusedKey.current === key && isFocusFree()) section.current?.focus({ preventScroll: true })
+  })
+  return {
+    setSection,
+    onFocus: () => {
+      focusedKey.current = key
+    },
+    onBlur: ({ currentTarget }: FocusEvent<HTMLElement>) => {
+      // Fenêtre quittée : le focus reste au champ, il le retrouvera.
+      if (!currentTarget.contains(document.activeElement)) focusedKey.current = null
+    },
+  }
+}
+
+/**
  * Focus de la consigne à l'ouverture, sans défilement : posé avant que la vue du graphe ne vienne
  * sur l'emplacement (image suivante), un `focus()` simple faisait défiler le canvas lui-même.
  */
-function focusWithoutScroll(element: HTMLInputElement | null) {
+function focusWithoutScroll(element: HTMLTextAreaElement | null) {
   element?.focus({ preventScroll: true })
 }
 
@@ -501,29 +550,31 @@ function RestBody({
           {opening ? writeLabel(target.speaker).replace('la réplique', 'la première réplique') : writeLabel(target.speaker)}
         </button>
       )}
-      <label style={{ display: 'flex', alignItems: 'center', gap: 9 }}>
-        <span style={{ ...monoText(10, '0.1em'), flex: 'none', color: redesignText.label }}>CONSIGNE</span>
-        <input
+      <label style={{ display: 'flex', alignItems: 'flex-start', gap: 9 }}>
+        <span
+          style={{
+            ...monoText(10, '0.1em'),
+            flex: 'none',
+            lineHeight: `${instructionsRowPx(phone)}px`,
+            color: redesignText.label,
+          }}
+        >
+          CONSIGNE
+        </span>
+        <InstructionsField
           data-testid="write-slot-instructions"
-          spellCheck={false}
           ref={autoFocus ? focusWithoutScroll : undefined}
           value={instructions}
-          placeholder={group ? 'Ce qui se passe à chaque issue (facultatif)' : 'Décrire ce qui doit se passer (facultatif)'}
+          tall={phone}
+          placeholder={
+            group
+              ? 'Pour chaque issue (facultatif)'
+              : card || phone
+                ? 'Ce qui se passe (facultatif)'
+                : 'Décrire ce qui doit se passer (facultatif)'
+          }
           onChange={(event) => {
             if (slotKey) useWriteSlotStore.getState().setInstructions(slotKey, event.target.value)
-          }}
-          style={{
-            flex: 1,
-            minWidth: 0,
-            height: phone ? SCENE_TOUCH_TARGET_PX : 30,
-            boxSizing: 'border-box',
-            padding: '0 9px',
-            borderRadius: 6,
-            border: `1px solid ${redesignControl.inputBorder}`,
-            background: 'transparent',
-            color: redesignText.body,
-            fontFamily: 'inherit',
-            fontSize: '13px',
           }}
         />
       </label>

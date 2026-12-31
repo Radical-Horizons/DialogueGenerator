@@ -7,7 +7,7 @@ import { useTemplateSessionStore } from '@/store/templateSessionStore'
 import * as graphAPI from '@/api/graph'
 import * as documentsAPI from '@/api/documents'
 import { markNodeDeleted } from '@/api/llmUsage'
-import { toastManager } from '@/store/toastStore'
+import { toastManager, UNDO_TOAST_MS } from '@/store/toastStore'
 import type { Node } from 'reactflow'
 import { apiRefusal } from '../testFixtures/apiErrors'
 
@@ -31,11 +31,12 @@ vi.mock('@/utils/graphJournal', async (importOriginal) => ({
 }))
 
 vi.mock('@/api/llmUsage', () => ({
-  markNodeDeleted: vi.fn().mockResolvedValue(undefined),
+  markNodeDeleted: vi.fn().mockResolvedValue([]),
 }))
 
-vi.mock('@/store/toastStore', () => ({
-  toastManager: { show: vi.fn() },
+vi.mock('@/store/toastStore', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/store/toastStore')>()),
+  toastManager: { show: vi.fn(), remove: vi.fn() },
 }))
 
 const sentNodes = () =>
@@ -197,7 +198,13 @@ describe('graphStore - Accept/Reject Nodes (Story 1.4)', () => {
 
       const rejecting = useGraphStore.getState().rejectNode('node-1')
       expect(useGraphStore.getState().nodes.map((n) => n.id)).toEqual(['node-2'])
-      expect(toastManager.show).toHaveBeenCalledWith('Nœud rejeté', 'info', 3000)
+      expect(toastManager.show).toHaveBeenCalledWith(
+        'Réplique rejetée',
+        'info',
+        UNDO_TOAST_MS,
+        [expect.objectContaining({ label: 'Annuler', hint: 'CTRL+Z' })],
+        expect.anything(),
+      )
       await vi.waitFor(() => expect(documentsAPI.putDocument).toHaveBeenCalledOnce())
       expect(markNodeDeleted).not.toHaveBeenCalled()
       answer({ revision: 2 })

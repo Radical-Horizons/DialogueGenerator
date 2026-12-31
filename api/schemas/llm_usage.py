@@ -1,6 +1,6 @@
 """Schémas Pydantic pour les endpoints de suivi LLM."""
 from datetime import datetime, date
-from typing import Dict, List, Literal, Optional
+from typing import Annotated, Dict, List, Literal, Optional
 from pydantic import BaseModel, Field, ConfigDict, field_serializer, model_validator
 
 
@@ -363,6 +363,14 @@ class ContextSectionUsageReportResponse(BaseModel):
         description="Limite du découpage (ex. prompt système XML vs en-têtes markdown ###)",
     )
 
+
+
+class RestoreNodeCallsRequest(BaseModel):
+    """Appels à rendre actifs quand le rejet de leur réplique est annulé."""
+
+    call_ids: List[Annotated[str, Field(min_length=1, max_length=200)]] = Field(
+        ..., min_length=1, max_length=500, description="Appels que le rejet avait marqués supprimés"
+    )
 
 
 class OptionKeptRequest(BaseModel):

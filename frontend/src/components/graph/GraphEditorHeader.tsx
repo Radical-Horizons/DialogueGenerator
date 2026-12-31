@@ -1,18 +1,21 @@
 /**
- * Barre du graphe d'une scène : outils, gestes de la sélection multiple et badge santé. ↶ ↷,
- * Actions ▾ et la lentille se rendent dans la barre de vue de l'enveloppe, par un portail. Invité :
- * les outils de lecture et la lentille seulement.
+ * Commandes du graphe d'une scène, rendues par portail dans la barre de vue de l'enveloppe : seules
+ * ↶ ↷ et Actions ▾ y restent hors du Graphe. Une sélection multiple ajoute sa rangée sur le canvas.
+ * Invité : les outils de lecture et la lentille seulement.
  */
+import type { ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { useShallow } from 'zustand/react/shallow'
-import { theme } from '../../theme'
-import { redesignHairline } from '../../theme/redesignTokens'
+import { layer } from '../../theme/layers'
+import { redesignHairline, redesignSurface } from '../../theme/redesignTokens'
 import { selectIsGuest } from '../../store/authSelectors'
 import { useAuthStore } from '../../store/authStore'
 import { useGraphStore } from '../../store/graphStore'
 import type { UseGraphToolbarReturn } from '../../hooks/useGraphToolbar'
 import { BatchOperationsMenu } from './BatchOperationsMenu'
 import { GraphHealthBadge } from './GraphHealthBadge'
+import { GraphPathCrumb } from './GraphPathCrumb'
+import { GraphToolbarLayoutDropdown } from './GraphToolbarLayoutDropdown'
 import { GraphToolbarToolsRow } from './GraphToolbarToolsRow'
 import { GraphToolbarUndoRedoButtons } from './GraphToolbarUndoRedoButtons'
 import { GraphActionsDropdown } from './GraphActionsDropdown'
@@ -20,6 +23,8 @@ import { SceneLensToggle } from './SceneLensToggle'
 import { useScenePhone } from '../../hooks/useSceneBinderLayout'
 import { useReadOnlyReason, useSampleSceneReason } from '../../hooks/useSceneReadOnly'
 import { NO_SCENE_REASON, PHONE_GRAPH_REASON, SCENE_LOADING_REASON } from '../../utils/inactiveReasons'
+import { GRAPH_SELECTION_ROW_PX } from './graphToolbarConstants'
+import { useBarRoom } from './useBarRoom'
 import { useGraphToolbarMenuItems } from './useGraphToolbarMenuItems'
 import { useRenameMechanicStore } from '../../store/renameMechanicStore'
 import { useDrawerStore } from '../../store/drawerStore'
@@ -33,13 +38,40 @@ export interface GraphEditorHeaderProps {
   isBatchGenerating: boolean
   handleBatchDeleteSelection: () => void
   canEditGraph: boolean
-  /** « Jouer » de la barre et « Preview scénario » de Qualités ▾. */
+  /** « Preview scénario » de Qualités ▾. */
   onOpenPlayView: () => void
   /** Emplacement de la barre de vue ; `null` tant que l'enveloppe ne l'a pas monté. */
   viewBarSlot: HTMLElement | null
+  /** Emplacement du fil, entre les onglets et les commandes. */
+  crumbSlot: HTMLElement | null
   canvasHidden: boolean
   /** Montre la vue Graphe, où s'ouvrent les commandes d'Actions ▾. */
   revealCanvas: () => void
+}
+
+/** Posée sur le canvas, sans le pousser : les cartes ne bougent pas pendant qu'on les choisit. */
+function SelectionRow({ children }: { children: ReactNode }) {
+  return (
+    <div style={{ flex: 'none', height: 0, position: 'relative', zIndex: layer.canvasControl }}>
+      <div
+        data-testid="graph-selection-row"
+        style={{
+          boxSizing: 'border-box',
+          width: '100%',
+          minHeight: GRAPH_SELECTION_ROW_PX,
+          padding: '5px 20px',
+          display: 'flex',
+          flexWrap: 'wrap',
+          alignItems: 'center',
+          gap: 9,
+          borderBottom: `1px solid ${redesignHairline.standard}`,
+          background: redesignSurface.base,
+        }}
+      >
+        {children}
+      </div>
+    </div>
+  )
 }
 
 export function GraphEditorHeader({
@@ -53,6 +85,7 @@ export function GraphEditorHeader({
   canEditGraph,
   onOpenPlayView,
   viewBarSlot,
+  crumbSlot,
   canvasHidden,
   revealCanvas,
 }: GraphEditorHeaderProps) {
@@ -77,29 +110,16 @@ export function GraphEditorHeader({
     }))
   )
 
-  const {
-    showAutoLayoutDropdown,
-    setShowAutoLayoutDropdown,
-    showActionsDropdown,
-    setShowActionsDropdown,
-    showValidationToolsDropdown,
-    setShowValidationToolsDropdown,
-    showValidationPanel,
-    setShowValidationPanel,
-    showShortcutsTooltip,
-    setShowShortcutsTooltip,
-    showSearchBar,
-    setShowSearchBar,
-    layoutDirection,
-    layoutSpacingMode,
-    setLayoutSpacingMode,
-    autoLayoutDropdownRef,
-    actionsDropdownRef,
-    validationToolsDropdownRef,
-    handleAutoLayout,
-    undo,
-    redo,
-  } = toolbar
+  const barRoom = useBarRoom(viewBarSlot)
+  // L'invité n'a ni Actions ▾ ni outils d'auteur : sa barre a toujours la place.
+  const room = isGuest ? 'wide' : barRoom
+  const folded = !canvasHidden && room === 'small'
+  const { setShowSearchBar } = toolbar
+  const toggleSearch = () =>
+    setShowSearchBar((shown) => {
+      if (shown) setHighlightedNodes([])
+      return !shown
+    })
 
   const renameAllowed = useRenameMechanicStore((state) => state.allowed)
   const openRenameMechanic = useRenameMechanicStore((state) => state.openRename)
@@ -120,67 +140,27 @@ export function GraphEditorHeader({
     onOpenPlayView,
     hasNodes,
     selectedNodeId,
+    foldQuality: folded,
+    foldedSearch: folded ? toggleSearch : undefined,
   })
 
   return (
-    <div
-      data-testid="graph-editor-toolbar"
-      style={{
-        flexShrink: 0,
-        width: '100%',
-        minWidth: 0,
-        minHeight: 46,
-        padding: '0 18px',
-        display: 'flex',
-        alignItems: 'center',
-        gap: 14,
-        borderBottom: `1px solid ${redesignHairline.standard}`,
-        backgroundColor: theme.background.panelHeader,
-      }}
-    >
-      {!isGuest && (
-        <BatchOperationsMenu
-          selectedNodeIds={selectedNodeIds}
-          blockedReason={sceneBlocked ?? readOnlyReason ?? phoneBlocked}
-          validateBlockedReason={sceneBlocked ?? phoneBlocked}
-          onBatchDeleteClick={handleBatchDeleteSelection}
-          onBatchTagApply={onBatchTagApply}
-          onBatchValidateClick={handleBatchValidateSelection}
-          onBatchGenerateClick={handleBatchGenerateSelection}
-          isBatchGenerating={isBatchGenerating}
-        />
+    <>
+      {!isGuest && selectedNodeIds.length > 1 && (
+        <SelectionRow>
+          <BatchOperationsMenu
+            selectedNodeIds={selectedNodeIds}
+            blockedReason={sceneBlocked ?? readOnlyReason ?? phoneBlocked}
+            validateBlockedReason={sceneBlocked ?? phoneBlocked}
+            onBatchDeleteClick={handleBatchDeleteSelection}
+            onBatchTagApply={onBatchTagApply}
+            onBatchValidateClick={handleBatchValidateSelection}
+            onBatchGenerateClick={handleBatchGenerateSelection}
+            isBatchGenerating={isBatchGenerating}
+          />
+        </SelectionRow>
       )}
-      <GraphToolbarToolsRow
-        sceneBlocked={sceneBlocked}
-        readOnlyReason={readOnlyReason}
-        phone={phone}
-        hasActiveDialogue={hasActiveDialogue}
-        showSearchBar={showSearchBar}
-        setShowSearchBar={setShowSearchBar}
-        setHighlightedNodes={setHighlightedNodes}
-        showAutoLayoutDropdown={showAutoLayoutDropdown}
-        setShowAutoLayoutDropdown={setShowAutoLayoutDropdown}
-        autoLayoutDropdownRef={autoLayoutDropdownRef}
-        layoutDirection={layoutDirection}
-        layoutSpacingMode={layoutSpacingMode}
-        setLayoutSpacingMode={setLayoutSpacingMode}
-        handleAutoLayout={handleAutoLayout}
-        showValidationToolsDropdown={showValidationToolsDropdown}
-        setShowValidationToolsDropdown={setShowValidationToolsDropdown}
-        validationToolsDropdownRef={validationToolsDropdownRef}
-        renderQualityMenuItems={renderQualityMenuItems}
-        showShortcutsTooltip={showShortcutsTooltip}
-        setShowShortcutsTooltip={setShowShortcutsTooltip}
-        selectedNodeId={selectedNodeId}
-        onOpenPlayView={onOpenPlayView}
-      />
-      <div aria-hidden style={{ flex: 1, minWidth: 0 }} />
-      {!isGuest && (
-        <GraphHealthBadge
-          showValidationPanel={showValidationPanel}
-          setShowValidationPanel={setShowValidationPanel}
-        />
-      )}
+      {!canvasHidden && crumbSlot && createPortal(<GraphPathCrumb />, crumbSlot)}
       {viewBarSlot &&
         createPortal(
           <>
@@ -188,26 +168,49 @@ export function GraphEditorHeader({
               <GraphToolbarUndoRedoButtons
                 canUndoNow={canUndoNow}
                 canRedoNow={canRedoNow}
-                undo={undo}
-                redo={redo}
+                undo={toolbar.undo}
+                redo={toolbar.redo}
               />
+            )}
+            {!canvasHidden && !isGuest && !phone && (
+              <GraphToolbarLayoutDropdown {...toolbar} blockedReason={sceneBlocked ?? readOnlyReason} />
             )}
             {!isGuest && (
               <GraphActionsDropdown
                 blockedReason={sceneBlocked}
-                actionsDropdownRef={actionsDropdownRef}
-                showActionsDropdown={showActionsDropdown}
-                setShowActionsDropdown={setShowActionsDropdown}
+                actionsDropdownRef={toolbar.actionsDropdownRef}
+                showActionsDropdown={toolbar.showActionsDropdown}
+                setShowActionsDropdown={toolbar.setShowActionsDropdown}
                 renderMenuItems={renderActionsMenuItems}
                 fixedMenu
               />
             )}
-            {/* Vue Graphe seulement : la vue Script garde ↶ ↷ et Actions ▾, pas de lentille. Au
-                téléphone, le graphe se lit sans lentille (story 20.18 lot A). */}
-            {!canvasHidden && !phone && <SceneLensToggle />}
+            {!canvasHidden && (
+              <>
+                <GraphToolbarToolsRow
+                  {...toolbar}
+                  sceneBlocked={sceneBlocked}
+                  hasActiveDialogue={hasActiveDialogue}
+                  showQuality={!isGuest && !folded}
+                  showSearch={!folded}
+                  toggleSearch={toggleSearch}
+                  renderQualityMenuItems={renderQualityMenuItems}
+                />
+                <span aria-hidden="true" style={{ flex: 1, minWidth: 0 }} />
+                {!isGuest && (
+                  <GraphHealthBadge
+                    short={room !== 'wide'}
+                    showValidationPanel={toolbar.showValidationPanel}
+                    setShowValidationPanel={toolbar.setShowValidationPanel}
+                  />
+                )}
+                {/* Au téléphone, le graphe se lit sans lentille (story 20.18 lot A). */}
+                {!phone && <SceneLensToggle room={room} />}
+              </>
+            )}
           </>,
           viewBarSlot,
         )}
-    </div>
+    </>
   )
 }

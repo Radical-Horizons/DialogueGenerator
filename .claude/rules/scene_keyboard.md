@@ -6,11 +6,12 @@ paths:
   - "frontend/src/components/scene/script/{scriptKeyboard,useScriptJumps}*"
   - "frontend/src/components/scene/shell/useSceneShortcuts*"
   - "frontend/src/utils/{cardFlowOrder,inputModality}.ts"
-  - "frontend/src/hooks/useDropStaleEditRequest.ts"
+  - "frontend/src/hooks/{useDropStaleEditRequest,useKeyboardShortcuts}.ts"
   - "e2e/scene-keyboard.spec.ts"
 ---
 # Clavier de la scène
 
+- **Raccourcis servis depuis un champ** : la liste `allowedInInputs` (`hooks/useKeyboardShortcuts.ts`), dont ALT+1/2/3 et CTRL+J ; tout autre raccourci du registre s'y tait. ALT+chiffre ne lit que la rangée du haut (`Digit`), jamais le pavé numérique : ALT+0201 y écrit « É ». AltGr arrive en CTRL+ALT, donc ne tire pas. Sous une fenêtre `aria-modal`, la vue ne change pas.
 - **Une carte est un seul arrêt de TAB** (le nœud React Flow, classe `dg-text-card`) ; ses lectures et boutons sont en `tabIndex=-1`. ENTRÉE ou ESPACE sur la carte (capture du conteneur du canvas, `useCardKeyboard`, avant React Flow) : `enterTextCard` (`components/graph/enterTextCard.ts`) sélectionne la carte seule, zoome à 100 % sous 75 % (au-dessus, recentre une carte qui n'est pas entière dans la vue) et pose `requestNodeEdit` (invité : sélection seule) ; ÉCHAP sur la carte désélectionne sans perdre le focus. Dans la carte et le bloc du Script, TAB suit la chaîne `fieldChain.ts` (`data-field-chain` sur l'hôte, `data-chain-stop` sur chaque arrêt, ouverture par l'événement DOM `dg-chain-open`) ; aux bouts : carte suivante du flux / retour à la carte, ou suite vide suivante dans le Script.
 - **Demande d'édition** : une carte qui a un champ ouvert ou une demande d'édition reste au palier « écrire » quel que soit le zoom. Une demande d'édition que rien n'a servie (carte hors écran) tombe au clic ou à la molette suivants, au changement de scène, ou quand une touche sélectionne une autre carte (`useDropStaleEditRequest`, monté par `SceneShell`) ; la frappe seule ne la fait pas tomber, on tape souvent avant que le champ soit monté. Le changement de sélection du geste qui la pose ne compte pas : le clic remonte au canvas, qui sélectionne après elle. Toute création manuelle en scène passe par `enterTextCard(id, true)`.
 - **Anneau** : token `focus.ring`, `:focus-visible`, et sur un champ seulement s'il a été ouvert au clavier (`utils/inputModality.ts`, `data-focus-ring`).

@@ -178,6 +178,41 @@ describe('WriteSlot (story 20.11 lot B)', () => {
     expect(onWrite).toHaveBeenCalledTimes(1)
   })
 
+  it('consigne sur plusieurs lignes : ↵ va à la ligne, sans générer ; la copie invisible porte le texte', () => {
+    const generate = stubAction('generate', vi.fn().mockResolvedValue(true))
+    const { onWrite } = renderSlot()
+    expect(consigne().tagName).toBe('TEXTAREA')
+    expect(consigne()).toHaveAttribute('spellcheck', 'false')
+    expect(fireEvent.keyDown(consigne(), { key: 'Enter' })).toBe(true)
+    expect(generate).not.toHaveBeenCalled()
+    expect(onWrite).not.toHaveBeenCalled()
+    fireEvent.change(consigne(), { target: { value: 'Il refuse.\nPuis il part.' } })
+    expect(consigne().previousElementSibling?.textContent).toBe('Il refuse.\nPuis il part. ')
+  })
+
+  it('lancer démonte la consigne : l’emplacement garde le focus, ÉCHAP interrompt', () => {
+    const interrupt = stubAction('interrupt', vi.fn())
+    renderSlot()
+    act(() => consigne().focus())
+    setGeneration({})
+    expect(screen.getByTestId('script-slot')).toHaveFocus()
+    fireEvent.keyDown(document.activeElement!, { key: 'Escape' })
+    expect(interrupt).toHaveBeenCalled()
+  })
+
+  it('génération lancée ailleurs, ou focus parti entre-temps : l’emplacement ne prend rien', () => {
+    renderSlot()
+    setGeneration({})
+    expect(document.body).toHaveFocus()
+    act(() => useWriteSlotStore.setState({ generations: {} }))
+    const other = document.body.appendChild(document.createElement('input'))
+    act(() => consigne().focus())
+    act(() => other.focus())
+    setGeneration({})
+    expect(other).toHaveFocus()
+    other.remove()
+  })
+
   it('invité : « Connexion requise », ni champ, ni bouton, ni estimation', () => {
     useAuthStore.setState({ user: { id: 'g', username: 'guest', role: 'guest', is_active: true } } as never)
     renderSlot({ readOnly: true })
@@ -435,7 +470,7 @@ describe('WriteSlot au téléphone (story 20.18 lot A, board `Mobile`)', () => {
     expect(generateButton()).toHaveStyle({ width: '100%', minHeight: '44px' })
     expect(generateButton()).not.toHaveTextContent('CTRL+↵')
     expect(screen.queryByText('ou taper directement')).toBeNull()
-    expect(consigne()).toHaveStyle({ height: '44px' })
+    expect(consigne()).toHaveStyle({ minHeight: '44px' })
     expect(screen.getByTestId('write-slot-type')).toHaveStyle({ minHeight: '44px' })
     // L'estimation est dans le bouton, avant tout appel, sans modèle ni nombre d'options.
     const estimate = await waitFor(() => {

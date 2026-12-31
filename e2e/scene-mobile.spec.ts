@@ -111,7 +111,7 @@ test.describe('Scène au téléphone (story 20.18 lot A)', () => {
     expect((await band.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(TOUCH)
     expect((await sheet.boundingBox())?.height ?? 0).toBeLessThan(TOUCH + 4)
     await band.tap()
-    await expect(sheet.getByRole('button', { name: 'fiche de scène ▾' })).toBeVisible()
+    await expect(sheet.getByRole('button', { name: 'fiche de scène' })).toBeVisible()
     await sheet.getByRole('button', { name: /replier la fiche/ }).tap()
     await expect(band).toBeVisible()
 
@@ -176,7 +176,7 @@ test.describe('Scène au téléphone (story 20.18 lot A)', () => {
     const card = page.locator('.react-flow__node').first()
     await expect(card).toBeVisible({ timeout: E2E_MS.graphLoad })
     await expect(page.locator('.react-flow__node.draggable')).toHaveCount(0)
-    await expect(page.getByRole('button', { name: /^Disposer/ })).toBeDisabled()
+    await expect(page.getByRole('button', { name: /^Disposer/ })).toHaveCount(0)
     await page.getByTestId('btn-actions-dropdown').click()
     await expect(page.getByRole('menuitem', { name: 'Nouveau nœud' })).toBeDisabled()
     await page.getByTestId('btn-actions-dropdown').click()

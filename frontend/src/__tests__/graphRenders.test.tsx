@@ -24,11 +24,11 @@ const { editorRenders, headerRenders } = vi.hoisted(() => ({ editorRenders: vi.f
 
 vi.mock('../api/graph', () => ({ validateGraph: vi.fn() }))
 vi.mock('../api/editJournal', () => ({ getEditJournal: vi.fn(() => new Promise(() => {})) }))
-// Le canvas a ses propres abonnements. Le fil du graphe se rend une fois par rendu de l'éditeur, le menu
-// de sélection une fois par rendu de l'en-tête : ni l'un ni l'autre n'est mémorisé.
+// Le canvas a ses propres abonnements. Les fenêtres d'Actions ▾ se rendent une fois par rendu de l'éditeur, sans
+// mémoire ; la place de la barre se lit une fois par rendu de l'en-tête.
 vi.mock('../components/graph/GraphCanvas', () => ({ GraphCanvas: () => null }))
-vi.mock('../components/graph/GraphContextBreadcrumb', () => ({
-  GraphContextBreadcrumb: () => {
+vi.mock('../components/graph/GraphActionWindows', () => ({
+  GraphActionWindows: () => {
     editorRenders()
     return null
   },
@@ -83,10 +83,10 @@ const editorInShell = () => (
   </QueryClientProvider>
 )
 
-vi.mock('../components/graph/BatchOperationsMenu', () => ({
-  BatchOperationsMenu: () => {
+vi.mock('../components/graph/useBarRoom', () => ({
+  useBarRoom: () => {
     headerRenders()
-    return null
+    return 'wide'
   },
 }))
 

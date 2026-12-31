@@ -37,6 +37,7 @@ import { speakerKey } from '../../utils/sceneDramatis'
 import { buildSceneTemplateConfiguration, locateGeneratorPlace } from '../../utils/sceneTemplate'
 import { TemplateCreatorModal } from '../generation/TemplateCreatorModal'
 import { useToast } from '../shared'
+import { MenuChevron } from '../shared/MenuChevron'
 import { DialogueMetadataPanel } from '../unityDialogues/DialogueMetadataPanel'
 import { DialoguePermissionsPanel } from '../unityDialogues/DialoguePermissionsPanel'
 import { DialogueSharingModal } from '../unityDialogues/DialogueSharingModal'
@@ -234,9 +235,18 @@ export function SceneSheetMenu({
           event.stopPropagation()
           open()
         }}
-        style={{ ...buttonStyle, minHeight: triggerHeight, border: 'none', padding: 0 }}
+        style={{
+          ...buttonStyle,
+          display: 'inline-flex',
+          alignItems: 'center',
+          gap: redesignSpacing.xs,
+          minHeight: triggerHeight,
+          border: 'none',
+          padding: 0,
+        }}
       >
-        fiche de scène ▾
+        fiche de scène
+        <MenuChevron />
       </button>
 
       {position

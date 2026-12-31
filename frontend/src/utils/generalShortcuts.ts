@@ -7,8 +7,8 @@
  * composant jamais monté l'enregistrait). ALT+1/2/3, L, CTRL+MAJ+↵ et « ? » : `SceneShell` ; CTRL+\ et
  * l'ÉCHAP du mode focus : `useSceneFocus` ;
  * TAB du Script : `useScriptJumps`, son CTRL+CLIC : `ScriptBlock` ; 1–9, RETOUR ARRIÈRE, R, D, J, G, ENTRÉE : `PlayView`
- * (hors d'un champ) ; J, K, G, R, TAB, ÉCHAP de la revue : `SceneLotReview` ; P, SUPPR, W / A / S / D et
- * CTRL+J : le graphe ; CTRL+K, TAB, CTRL+→, ÉCHAP de la réécriture : `useRewriteKeys`.
+ * (hors d'un champ) ; J, K, G, R, TAB, ÉCHAP de la revue : `SceneLotReview` ; P, SUPPR, W / A / S / D :
+ * le graphe ; CTRL+J : le graphe et, en Script, `ScenePalette` ; CTRL+K, TAB, CTRL+→, ÉCHAP de la réécriture : `useRewriteKeys`.
  *
  * Une touche seule ne part jamais d'un champ de saisie (`utils/keyboardTargets.ts`) : l'inventaire
  * `singleKeyShortcuts.textarea.test.tsx` échoue si une touche seule est ajoutée ici sans son cas.
@@ -89,6 +89,13 @@ export const GENERAL_SHORTCUTS: readonly ShortcutHelpEntry[] = [
       'Sortir du champ vers la carte, puis désélectionner la carte ; en mode focus, quand rien d’autre ne la prend, sortir du mode',
   },
   { context: 'Scène', keys: ['p'], description: 'Ouvrir la vue Jouer depuis le Graphe ou le Script' },
+  { context: 'Scène', keys: ['ctrl+j'], description: 'Aller à une réplique, depuis le Graphe ou le Script' },
+  {
+    context: 'Scène',
+    keys: ['arrowleft', 'arrowright'],
+    description: 'Réplique générée : option précédente ou suivante',
+    account: true,
+  },
   // Script
   { context: 'Script', keys: ['tab'], description: 'Suite vide suivante (ou réplique du lot à valider)' },
   { context: 'Script', keys: ['shift+tab'], description: 'Suite vide précédente' },
@@ -109,7 +116,6 @@ export const GENERAL_SHORTCUTS: readonly ShortcutHelpEntry[] = [
   { context: 'Graphe', keys: ['clic'], description: 'Dans le texte d’une carte : écrire', account: true },
   { context: 'Graphe', keys: ['glisser'], description: 'Par l’en-tête d’une carte : la déplacer', account: true },
   { context: 'Graphe', keys: ['l'], description: 'Lentille Technique (bascule TEXTE / TECHNIQUE)' },
-  { context: 'Graphe', keys: ['ctrl+j'], description: 'Aller à une réplique' },
   { context: 'Graphe', keys: ['delete'], description: 'Supprimer la réplique sélectionnée, délier le fil sélectionné', account: true },
   { context: 'Graphe', keys: ['w', 'a', 's', 'd'], description: 'Déplacer la vue (comme les flèches)' },
   // Jouer

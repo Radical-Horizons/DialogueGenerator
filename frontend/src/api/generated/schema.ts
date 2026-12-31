@@ -1,5 +1,5 @@
 // Généré par `npm run api:contract` ; ne pas éditer.
-// Schéma : 9a1de0a5266617d3
+// Schéma : bd4f117a7f409a67
 
 export type paths = Record<string, never>;
 export type webhooks = Record<string, never>;
@@ -2163,6 +2163,9 @@ export interface components {
         RegionListResponse: {
             regions: string[];
             total: number;
+        };
+        RestoreNodeCallsRequest: {
+            call_ids: string[];
         };
         RewriteSpanEstimate: {
             prompt_tokens: number;

@@ -1,8 +1,8 @@
 /**
  * E2E : export Unity depuis la scène (vue Graphe → Actions ▾ → Export Unity).
  *
- * Le texte tapé à l'instant est enregistré, le serveur rend le document enregistré, et le fichier
- * téléchargé est ce rendu. Refusé par le schéma, il ne se télécharge pas : ses erreurs s'affichent.
+ * Le texte tapé à l'instant est enregistré, le serveur rend le document enregistré, et ce rendu se
+ * télécharge aussitôt, puis à nouveau depuis le bandeau. Refusé par le schéma, il ne se télécharge pas : ses erreurs s'affichent.
  */
 import { readFile } from 'node:fs/promises'
 import { test, expect, type Page } from '@playwright/test'
@@ -98,14 +98,17 @@ test.describe('Graph — petit dialogue + export Unity', () => {
 
     // En scène, ↶ ↷ et Actions ▾ vivent dans la barre de vue, hors du conteneur du graphe.
     await page.getByTestId('btn-actions-dropdown').click()
+    const downloadPromise = page.waitForEvent('download', { timeout: E2E_MS.ui })
     await page.getByTestId('btn-export-unity').click()
-
-    await expect(toastText(page, /Dialogue exporté/i)).toBeVisible({ timeout: E2E_MS.ui })
-    await expect(page.getByTestId('schema-status-badge')).toHaveText('✓ conforme')
-
-    const downloadPromise = page.waitForEvent('download')
-    await page.getByTestId('export-download-button').click()
     const downloaded = await readFile(await (await downloadPromise).path(), 'utf-8')
+
+    await expect(toastText(page, /Scène exportée/i)).toBeVisible({ timeout: E2E_MS.ui })
+    // Conforme : rien à lire, le panneau de validation ne s'ouvre pas.
+    await expect(page.getByTestId('schema-validation-panel')).toHaveCount(0)
+
+    const againPromise = page.waitForEvent('download')
+    await page.getByTestId('export-download-button').click()
+    expect(await readFile(await (await againPromise).path(), 'utf-8')).toBe(downloaded)
 
     const served = await request.get(`${API_BASE}/api/v1/dialogues/${encodeURIComponent(fixtureId)}/download`)
     expect(served.ok()).toBe(true)
@@ -135,6 +138,6 @@ test.describe('Graph — petit dialogue + export Unity', () => {
       "Une valeur de cette réplique n'est pas acceptée par Unity (identifiant).",
     )
     await expect(page.getByTestId('export-download-banner')).toHaveCount(0)
-    await expect(toastText(page, /Dialogue exporté/i)).toHaveCount(0)
+    await expect(toastText(page, /Scène exportée/i)).toHaveCount(0)
   })
 })

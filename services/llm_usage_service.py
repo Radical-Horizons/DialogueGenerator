@@ -2,7 +2,7 @@
 import logging
 from dataclasses import dataclass
 from datetime import date, datetime, tzinfo, UTC
-from typing import Any, Dict, Iterable, List, Optional, Sequence, Tuple
+from typing import Any, Collection, Dict, Iterable, List, Optional, Sequence, Tuple
 from uuid import uuid4
 
 from models.llm_usage import LLMUsageRecord
@@ -355,7 +355,7 @@ class LLMUsageService:
         )
         return NodeGenerationLookup(record=chosen, legacy_ambiguous=legacy_ambiguous)
 
-    def mark_node_deleted(self, node_id: str, dialogue_id: str) -> bool:
+    def mark_node_deleted(self, node_id: str, dialogue_id: str) -> List[LLMUsageRecord]:
         """Marque un nœud comme supprimé dans l'historique des coûts.
 
         Passe deleted=True sur tous les records encore actifs du nœud (un nœud régénéré
@@ -366,22 +366,35 @@ class LLMUsageService:
             dialogue_id: Dialogue du nœud : les ``node_id`` ne sont uniques que dans un dialogue.
 
         Returns:
-            True si au moins un record a été mis à jour, False sinon.
+            Les records marqués, que `restore_node_calls` peut rendre actifs ; vide si aucun.
         """
         try:
-            found = self.repository.mark_node_deleted(node_id, dialogue_id)
-            if not found:
+            marked = self.repository.mark_node_deleted(node_id, dialogue_id)
+            if not marked:
                 logger.warning(
                     f"mark_node_deleted: aucun record trouvé pour node_id='{node_id}', no-op."
                 )
             else:
                 logger.debug(f"mark_node_deleted: node_id='{node_id}' marqué comme supprimé.")
-            return found
+            return marked
         except Exception as e:
             logger.error(
                 f"mark_node_deleted: erreur pour node_id='{node_id}': {e}", exc_info=True
             )
-            return False
+            return []
+
+    def restore_node_calls(self, node_id: str, dialogue_id: str, call_ids: Collection[str]) -> int:
+        """Rejet annulé : rend actifs les appels qu'il avait marqués supprimés.
+
+        Args:
+            node_id: ID du nœud revenu dans le graphe.
+            dialogue_id: Dialogue du nœud.
+            call_ids: Appels rendus par le marquage.
+
+        Returns:
+            Nombre d'appels rendus actifs.
+        """
+        return self.repository.restore_node_calls(node_id, dialogue_id, call_ids)
 
     def get_all_dialogues_costs(self) -> List[Dict]:
         """Agrège les coûts LLM pour tous les dialogues, triés par coût décroissant.

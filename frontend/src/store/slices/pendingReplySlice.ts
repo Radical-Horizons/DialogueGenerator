@@ -1,5 +1,6 @@
 /** Réplique reçue À VALIDER : la garder ou la rejeter est un geste local, que l'enregistrement suit. */
 import type { StateCreator } from 'zustand'
+import { showUndoToast } from '../../hooks/useNodeRemovalToast'
 import { toastManager } from '../toastStore'
 import type { GraphState } from '../types/graphState'
 import { captureDialogueOrigin, isOriginStillOpen, openDialogueId } from '../utils/dialogueOrigin'
@@ -45,20 +46,20 @@ export const createPendingReplySlice: StateCreator<GraphState, [], [], PendingRe
       }
     },
 
-    rejectNode: async (nodeId) => {
-      nodeNamed(nodeId)
+    rejectNode: async (nodeId, onRestored) => {
+      const { line } = nodeNamed(nodeId).data
       const dialogueId = openDialogueId(get())
       // `deleteNode` défait aussi les liens, dans la même étape : CTRL+Z rend la réplique reliée.
       get().deleteNode(nodeId)
       if (dialogueId) {
-        set(({ rejectedNodeIds }) => ({
-          rejectedNodeIds: {
-            ...rejectedNodeIds,
-            [dialogueId]: [...new Set([...(rejectedNodeIds[dialogueId] ?? []), nodeId])],
+        set(({ rejectedReplies }) => ({
+          rejectedReplies: {
+            ...rejectedReplies,
+            [dialogueId]: [...(rejectedReplies[dialogueId] ?? []).filter(({ id }) => id !== nodeId), { id: nodeId, line }],
           },
         }))
       }
-      toastManager.show('Nœud rejeté', 'info', 3000)
+      showUndoToast('Réplique rejetée', undefined, onRestored)
       try {
         await get().saveDialogue()
       } catch (err) {

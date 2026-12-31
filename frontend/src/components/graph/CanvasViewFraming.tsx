@@ -2,6 +2,7 @@ import { memo, useCallback, useEffect, useRef } from 'react'
 import { useReactFlow, type Node as ReactFlowNode, type Viewport } from 'reactflow'
 import { useGraphStore } from '../../store/graphStore'
 import { useGraphViewStore } from '../../store/graphViewStore'
+import { frameWholeGraph } from '../../utils/frameWholeGraph'
 import { cardIdOf } from '../../utils/textCardGraph'
 
 const sameViewport = (a: Viewport, b: Viewport) =>
@@ -46,14 +47,24 @@ export const CanvasViewFraming = memo(function CanvasViewFraming({ hidden }: { h
     if (viewportInitialized) autoFitGuardRef.current.viewport = instanceRef.current.getViewport()
   }, [documentId, viewportInitialized])
 
-  const runAutoFit = useCallback(() => {
+  const settleTimeoutRef = useRef<number | null>(null)
+  const runAutoFit = useCallback((passes = 5) => {
     const guard = autoFitGuardRef.current
-    const { getViewport, fitView: fitWholeGraph } = instanceRef.current
+    const { getViewport } = instanceRef.current
     if (guard.focusServed || !guard.viewport || !sameViewport(getViewport(), guard.viewport)) return
-    // Durée 0 : la vue de référence se relève juste après, sans animation en cours.
-    fitWholeGraph({ padding: 0.2, duration: 0 })
-    guard.viewport = getViewport()
+    // La vue visée, et non `getViewport()` : même sans durée, React Flow ne l'applique qu'au tour suivant.
+    guard.viewport = frameWholeGraph(instanceRef.current, useGraphViewStore.getState().canvasElement) ?? guard.viewport
+    // Le zoom posé change la hauteur des cartes, mesurée plus tard : on recadre sur leur vraie taille.
+    if (passes <= 1) return
+    if (settleTimeoutRef.current !== null) window.clearTimeout(settleTimeoutRef.current)
+    settleTimeoutRef.current = window.setTimeout(() => runAutoFit(passes - 1), 120)
   }, [])
+  useEffect(
+    () => () => {
+      if (settleTimeoutRef.current !== null) window.clearTimeout(settleTimeoutRef.current)
+    },
+    [documentId],
+  )
 
   // Un ajustement par dialogue, à la fin de son chargement ; deux images laissent à React Flow le
   // temps de mesurer les cartes. Masqué, le canvas mesure 0×0 : l'ajustement attend l'affichage.
@@ -122,7 +133,7 @@ export const CanvasViewFraming = memo(function CanvasViewFraming({ hidden }: { h
     if (!pendingFitView || hidden) return
     useGraphViewStore.getState().clearFitView()
     requestAnimationFrame(() => {
-      requestAnimationFrame(runAutoFit)
+      requestAnimationFrame(() => runAutoFit())
     })
     const timeoutId = window.setTimeout(runAutoFit, 120)
     return () => window.clearTimeout(timeoutId)

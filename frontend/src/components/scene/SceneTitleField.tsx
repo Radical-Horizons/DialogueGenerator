@@ -1,8 +1,10 @@
 /**
  * Titre de la scène, écrit sur place et enregistré au fil de la saisie. Le nom du fichier
- * ne change pas ; un titre vide n'est pas enregistré.
+ * ne change pas ; un titre vide n'est pas enregistré. Scène tout juste créée : le curseur s'y pose,
+ * texte sélectionné, et la première frappe remplace « Nouvelle scène ».
  */
-import { useRef, useState, type CSSProperties } from 'react'
+import { useEffect, useRef, useState, type CSSProperties } from 'react'
+import { useNewSceneStore } from '../../hooks/useNewScene'
 import { useSceneTargetHeight } from '../../hooks/useSceneBinderLayout'
 import { useGraphStore } from '../../store/graphStore'
 import {
@@ -41,6 +43,16 @@ export function SceneTitleField({ title, readOnly }: { title: string; readOnly: 
   /** Titre enregistré avant la saisie en cours ; `undefined` tant que rien n'est tapé. */
   const previous = useRef<string | null | undefined>(undefined)
 
+  const field = useRef<HTMLTextAreaElement>(null)
+  const documentId = useGraphStore((state) => state.documentId)
+  const toWrite = useNewSceneStore((state) => state.titleToWrite !== null && state.titleToWrite === documentId)
+  useEffect(() => {
+    if (!toWrite || !field.current) return
+    useNewSceneStore.setState({ titleToWrite: null })
+    field.current.focus()
+    field.current.select()
+  }, [toWrite, readOnly])
+
   if (readOnly) return <h2 style={titleStyle}>{title}</h2>
 
   const type = (raw: string) => {
@@ -75,6 +87,7 @@ export function SceneTitleField({ title, readOnly }: { title: string; readOnly: 
           {`${value} `}
         </span>
         <textarea
+          ref={field}
           aria-label="Titre de la scène"
           rows={1}
           value={value}

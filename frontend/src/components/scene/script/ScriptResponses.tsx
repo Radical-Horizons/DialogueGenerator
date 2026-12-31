@@ -3,7 +3,7 @@
  * marges aussi ; un clic dans le texte ne suit pas, il y monte le champ d'écriture (story 18.6).
  * Au survol ou au focus d'une réponse, son bouton de suppression ; « + Réponse » sous la liste
  * (lot B). Ni l'un ni l'autre ne suit la réponse. Une réponse sans test ni suite se termine par
- * « ■ Fin », montré de la même façon ; sa puce « ■ FIN » prend la place de « SUITE À ÉCRIRE » et
+ * « ■ Fin », montré de la même façon à gauche de l'état ; sa puce « ■ FIN » prend la place de « SUITE À ÉCRIRE » et
  * retire la fin d'un clic (story 20.8, lot B). Scène à deux PNJ : « → NOM » à la place de « SUITE
  * ÉCRITE » quand la suite est dite par un autre locuteur (story 20.10, board `Etats` 07).
  * Au téléphone (story 20.18 lot A, board `Mobile`) : numéro et texte seuls sur la ligne, l'état et
@@ -370,10 +370,11 @@ export function ScriptResponses({
                     }
                   />
                 </div>
-                {!phone && stateEl}
+                {/* « ■ Fin » avant l'état : il garde sa largeur même caché, et l'état reste au bord droit. */}
                 {!phone && onRemove && (
                   <span style={{ display: 'flex', alignItems: 'center', height: 23 }}>{endEl}</span>
                 )}
+                {!phone && stateEl}
                 {onRemove && (
                   <button
                     type="button"

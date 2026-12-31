@@ -138,7 +138,7 @@ Condition `reputation` (`axisId`, `factionId`, `operator`, `threshold`) et effet
 
 ## Vue Jouer (ancien « Preview scénario »)
 
-**P**, le bouton **Jouer** de la barre du graphe et **Qualités ▾ → Preview scénario** ouvrent la vue
+**P**, l'onglet **JOUER** et **Qualités ▾ → Preview scénario** ouvrent la vue
 Jouer de la scène (story 20.24) ; la surimpression plein écran a été retirée au lot C. La partie est
 une suite de pas rejouée par `replayPlaythrough` (`utils/playthroughReplay.ts`) sur les mêmes
 évaluateurs (`skillChecks`, `effortPreview`, `visibilityConditions`, `choiceEffects`) ; rien n'est

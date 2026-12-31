@@ -1,5 +1,5 @@
 /**
- * Story 2.8 FR29: Tests JumpToNodeModal — champ saisie, suggestions, Enter, sélection liste, "Nœud non trouvé", Escape.
+ * Story 2.8 FR29: Tests JumpToNodeModal — champ saisie, suggestions, Enter, sélection liste, "Réplique introuvable", Escape.
  */
 import { describe, it, expect, beforeEach, vi } from 'vitest'
 import { render, screen, fireEvent } from '@testing-library/react'
@@ -21,7 +21,7 @@ describe('JumpToNodeModal', () => {
   })
 
   function getInput() {
-    return screen.getByRole('combobox', { name: 'ID ou nom du nœud' })
+    return screen.getByRole('combobox', { name: 'Titre ou identifiant de la réplique' })
   }
 
   it('renders input and label when open', () => {
@@ -32,7 +32,7 @@ describe('JumpToNodeModal', () => {
 
   it('does not render when isOpen is false', () => {
     render(<JumpToNodeModal isOpen={false} onClose={onClose} />)
-    expect(screen.queryByRole('combobox', { name: 'ID ou nom du nœud' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('combobox', { name: 'Titre ou identifiant de la réplique' })).not.toBeInTheDocument()
   })
 
   it('shows suggestions when typing and Enter on first result calls jumpToNode and onClose', async () => {
@@ -79,7 +79,7 @@ describe('JumpToNodeModal', () => {
     expect(onClose).toHaveBeenCalled()
   })
 
-  it('shows "Nœud non trouvé" when no results and Enter', async () => {
+  it('shows "Réplique introuvable" when no results and Enter', async () => {
     const user = userEvent.setup()
     render(<JumpToNodeModal isOpen={true} onClose={onClose} />)
     const input = getInput()
@@ -90,7 +90,7 @@ describe('JumpToNodeModal', () => {
     await user.click(input)
     await user.keyboard('{Enter}')
     await vi.waitFor(() => {
-      expect(screen.getByRole('alert')).toHaveTextContent('Nœud non trouvé')
+      expect(screen.getByRole('alert')).toHaveTextContent('Réplique introuvable')
     })
     expect(onClose).not.toHaveBeenCalled()
   })

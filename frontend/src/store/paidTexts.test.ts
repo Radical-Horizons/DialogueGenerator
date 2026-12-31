@@ -44,7 +44,7 @@ vi.mock('../api/sceneLots', () => ({
 }))
 vi.mock('../api/llmUsage', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../api/llmUsage')>()),
-  markNodeDeleted: vi.fn().mockResolvedValue(undefined),
+  markNodeDeleted: vi.fn().mockResolvedValue([]),
 }))
 vi.mock('../api/costs', () => ({
   getBudget: vi.fn().mockResolvedValue({ quota: 20, amount: 1, percentage: 5, remaining: 19 }),

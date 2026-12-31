@@ -5,7 +5,7 @@ Parcours de la scène choix par choix. Aucun changement dans la scène.
 ## Ouvrir la vue Jouer
 
 - Onglet **JOUER** (ALT+3).
-- P, ou **Jouer** dans la barre du graphe.
+- P, depuis le Script ou le Graphe.
 
 Partie gardée jusqu'au rechargement de la page. **Rejouer depuis le début** : R.
 

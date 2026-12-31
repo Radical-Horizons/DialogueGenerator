@@ -16,6 +16,9 @@ export function registerFocusFallback(fallback: ScreenFallback): () => void {
   }
 }
 
+/** Le focus est dans une fenêtre : un raccourci qui agit derrière elle doit se taire. */
+export const focusIsInModal = (): boolean => !!document.activeElement?.closest('[aria-modal="true"]')
+
 /** Personne n'a pris le focus, ou seulement le repli ci-dessous : un déplacement en attente peut le prendre. */
 export function isFocusFree(active: Element | null = document.activeElement): boolean {
   return !active || active === document.body || active.hasAttribute('data-focus-fallback')

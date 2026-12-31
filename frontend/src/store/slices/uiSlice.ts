@@ -332,7 +332,7 @@ export const createUISlice: StateCreator<GraphState, [], [], UISlice> = (set, ge
       ...initialState,
       // Une origine ou un rejet en attente appartient à son dialogue, pas au graphe affiché.
       pendingVersionOrigins: get().pendingVersionOrigins,
-      rejectedNodeIds: get().rejectedNodeIds,
+      rejectedReplies: get().rejectedReplies,
       activeLoadSeq: currentSeq,
       layoutSpacingMode: currentLayoutSpacingMode,
     })

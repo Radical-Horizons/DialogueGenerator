@@ -6,6 +6,7 @@ import { act } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { toastManager, UNDO_TOAST_MS } from '../store/toastStore'
 import { useGraphStore } from '../store/graphStore'
+import { graphUndoRedoShortcuts } from './useGraphToolbar'
 import { nodeRemovalMessage, removeNodesWithUndoToast, showUndoToast } from './useNodeRemovalToast'
 
 vi.mock('../api/graph', () => ({
@@ -64,6 +65,21 @@ describe('removeNodesWithUndoToast', () => {
     act(() => action())
     expect(ids()).toEqual(['a', 'c'])
     expect(useGraphStore.getState().nodes[0].data.line).toBe('Autre geste')
+  })
+
+  it('CTRL+Z sur le geste du toast : le toast part ; sur un geste plus récent : il reste, encore valable', () => {
+    const ctrlZ = () =>
+      act(() => graphUndoRedoShortcuts(false).find((s) => s.key === 'ctrl+z')!.handler(new KeyboardEvent('keydown')))
+    act(() => {
+      removeNodesWithUndoToast(['b'])
+    })
+    act(() => useGraphStore.getState().updateNode('a', { data: { ...dialogue('a').data, line: 'Autre geste' } }))
+    ctrlZ()
+    expect(ids()).toEqual(['a', 'c'])
+    expect(lastToast()?.message).toBe('Réplique supprimée')
+    ctrlZ()
+    expect(ids()).toEqual(['a', 'b', 'c'])
+    expect(toastManager.getToasts()).toEqual([])
   })
 
   it('« Annuler » après un CTRL+Z déjà fait : ne défait pas une étape de plus', () => {

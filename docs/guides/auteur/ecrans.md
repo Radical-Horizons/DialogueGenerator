@@ -16,10 +16,9 @@ Guide : [La vue Script](scene-et-vues.md#la-vue-script).
 
 ## Scène — vue Graphe
 
-- En haut : fiche de scène, onglets, annuler et rétablir, **Actions ▾**, TEXTE · TECHNIQUE.
-- Barre du graphe : **Disposer ▾**, **Jouer**, **Qualités ▾**, recherche.
+- En haut : fiche de scène, onglets, puis une seule barre : annuler et rétablir, **Disposer ▾**, **Actions ▾**, **Qualités ▾**, recherche, raccourcis, TEXTE · TECHNIQUE.
 - Au centre : une carte par réplique, reliées de gauche à droite. À droite des réponses : ports et issues des tests.
-- En bas à droite : zoom, **AJUSTER** et carte d'ensemble.
+- En bas à droite : zoom, **AJUSTER**, **RECENTRER** et carte d'ensemble.
 - En bas : barre d'état.
 
 Guide : [La vue Graphe](scene-et-vues.md#la-vue-graphe).

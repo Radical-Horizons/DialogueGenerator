@@ -4,7 +4,7 @@
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { renderHook, act, waitFor } from '@testing-library/react'
-import { useDialogueLoader } from '../hooks/useDialogueLoader'
+import { AUTOSAVE_TYPING_MAX_MS, AUTOSAVE_TYPING_PAUSE_MS, useDialogueLoader } from '../hooks/useDialogueLoader'
 import { useGraphStore } from '../store/graphStore'
 import { openScene } from '../testFixtures/openScene'
 import { useGraphViewStore } from '../store/graphViewStore'
@@ -58,7 +58,72 @@ describe('useDialogueLoader — stabilité', () => {
     vi.restoreAllMocks()
   })
 
-  it("chaque frappe repousse l'envoi de 50 ms, un résultat de validation non", async () => {
+  describe('frappe', () => {
+    /** Champ réel : l'écriture au store part de son événement `input`, comme dans l'app. */
+    function openField() {
+      const field = document.body.appendChild(document.createElement('textarea'))
+      field.addEventListener('input', () => {
+        useGraphStore.getState().updateNode('n1', { data: { line: field.value } })
+      })
+      field.focus()
+      return (text: string) =>
+        act(() => {
+          field.value += text
+          field.dispatchEvent(new Event('input', { bubbles: true }))
+        })
+    }
+    const start = async () => {
+      vi.useFakeTimers()
+      const save = vi.fn(async () => {
+        useGraphStore.setState({ hasUnsavedChanges: false })
+        return { success: true, filename: 'dial' }
+      })
+      dirtyDialogueState(save)
+      useGraphStore.setState({ hasUnsavedChanges: false })
+      renderHook(() => useDialogueLoader(toastMock, null))
+      return { save, type: openField() }
+    }
+    afterEach(() => document.querySelectorAll('textarea').forEach((field) => field.remove()))
+
+    it('un seul envoi, après la pause', async () => {
+      const { save, type } = await start()
+      for (const letter of 'bonsoir') {
+        type(letter)
+        await advance(130)
+      }
+      expect(save).not.toHaveBeenCalled()
+      await advance(AUTOSAVE_TYPING_PAUSE_MS)
+      expect(save).toHaveBeenCalledTimes(1)
+    })
+
+    it('sans pause : un envoi toutes les 3 s', async () => {
+      const { save, type } = await start()
+      for (let elapsed = 0; elapsed < 2 * AUTOSAVE_TYPING_MAX_MS; elapsed += 100) {
+        type('a')
+        await advance(100)
+      }
+      expect(save).toHaveBeenCalledTimes(2)
+    })
+
+    it('un geste pendant la frappe part avec elle, sans attendre la pause', async () => {
+      const { save, type } = await start()
+      type('b')
+      act(() => useGraphStore.getState().updateNode('n1', { data: { title: 'Relié' } }))
+      type('o')
+      await advance(60)
+      expect(save).toHaveBeenCalledTimes(1)
+    })
+
+    it('quitter le champ envoie aussitôt', async () => {
+      const { save, type } = await start()
+      type('b')
+      act(() => (document.activeElement as HTMLElement).blur())
+      await advance(0)
+      expect(save).toHaveBeenCalledTimes(1)
+    })
+  })
+
+  it("hors frappe, chaque changement repousse l'envoi de 50 ms, un résultat de validation non", async () => {
     vi.useFakeTimers()
     const saveDialogueMock = vi.fn().mockResolvedValue({ success: true, filename: 'dial' })
     dirtyDialogueState(saveDialogueMock)

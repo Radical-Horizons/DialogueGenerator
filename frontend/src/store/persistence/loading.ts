@@ -33,7 +33,7 @@ function readScene(
       layout,
       scene,
       metadata: {
-        title: 'Dialogue Unity',
+        title: typeof document.title === 'string' ? document.title : '',
         node_count: nodes.filter((n) => n.type !== 'testNode').length,
         edge_count: edges.length,
         filename: documentId,

@@ -2,6 +2,7 @@
  * Fiche de scène repliée au téléphone (board `Mobile`) : un bouton de 44 px, visages, distribution
  * et lieu, qui déplie la fiche. Le titre est déjà dans l'en-tête ; le reste se lit déplié.
  */
+import { MenuChevron } from '../shared/MenuChevron'
 import type { CSSProperties, Ref } from 'react'
 import { SCENE_TOUCH_TARGET_PX } from '../../constants'
 import { redesignAccent, redesignFont, redesignRadius, redesignSurface, redesignText } from '../../theme/redesignTokens'
@@ -109,7 +110,7 @@ export function SceneSheetPhoneBand({
     >
       {content}
       <span style={{ flex: 'none', fontSize: '12px', color: notice ? redesignAccent.text : redesignText.secondary }}>
-        {`${notice ?? 'fiche de scène'} ▾`}
+        {notice ?? 'fiche de scène'} <MenuChevron />
       </span>
     </button>
   )

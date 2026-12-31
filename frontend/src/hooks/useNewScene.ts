@@ -19,12 +19,15 @@ interface NewSceneState {
   creating: boolean
   error: string | null
   clearError: () => void
+  /** Scène créée vide dont le titre attend le curseur : `SceneTitleField` la prend une fois, chargement fini. */
+  titleToWrite: string | null
 }
 
 export const useNewSceneStore = create<NewSceneState>((set) => ({
   creating: false,
   error: null,
   clearError: () => set({ error: null }),
+  titleToWrite: null,
 }))
 
 export const NEW_SCENE_FORBIDDEN = "Création refusée : ce compte ne peut pas créer de scène."
@@ -67,6 +70,7 @@ export function useNewScene() {
       // Toutes les copies du classeur, même hors écran : sinon `/scene` s'ouvrirait sur une
       // liste périmée et dirait la scène introuvable le temps de la relire.
       await queryClient.invalidateQueries({ queryKey: SCENE_BINDER_QUERY_KEY, refetchType: 'all' })
+      if (!source) useNewSceneStore.setState({ titleToWrite: documentId })
       navigate(buildSceneHref(documentId))
     } catch (createError) {
       fail(readApiError(createError).status === 403 ? NEW_SCENE_FORBIDDEN : failureMessage('Création impossible', createError))

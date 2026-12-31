@@ -1,12 +1,7 @@
 import React from 'react'
-import { theme } from '../../theme'
-import { redesignDisclosureArrow } from '../../theme/redesignTokens'
+import { MenuChevron } from './MenuChevron'
 
-/**
- * Gouttière réservée au ▼ : `right: 0.45rem` + la glyphe + une respiration.
- * Se dimensionne sur `redesignDisclosureArrow.solid` — un ▼ de 16 px pose ~14 px
- * d'encre, qui déborderaient sur le texte de l'option avec l'ancien `1rem`.
- */
+/** Gouttière réservée à la flèche : `right: 0.45rem` + le glyphe + une respiration. */
 const ARROW_GUTTER = '1.85rem'
 
 export function StyledSelect({
@@ -42,7 +37,7 @@ export function StyledSelect({
           minWidth: 0,
           ...style,
           // Après le spread, sinon un `padding: 0` de l'appelant écrase la gouttière
-          // et le ▼ se pose sur le texte (vu sur le tri « RÉCENTS » de la liste de
+          // et la flèche se pose sur le texte (vu sur le tri « RÉCENTS » de la liste de
           // dialogues). Un `paddingRight` explicite de l'appelant reste prioritaire.
           paddingRight: style?.paddingRight ?? ARROW_GUTTER,
         }}
@@ -50,20 +45,16 @@ export function StyledSelect({
         {children}
       </select>
       <span
-        aria-hidden="true"
         style={{
           position: 'absolute',
           right: '0.45rem',
           top: '50%',
           transform: 'translateY(-50%)',
+          display: 'flex',
           pointerEvents: 'none',
-          fontSize: redesignDisclosureArrow.solid,
-          lineHeight: 1,
-          color: theme.text.secondary,
-          userSelect: 'none',
         }}
       >
-        ▼
+        <MenuChevron />
       </span>
     </div>
   )

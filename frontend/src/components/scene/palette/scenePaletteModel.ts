@@ -14,6 +14,7 @@ import {
   type HighlightSegment,
 } from '../../../utils/paletteSearch'
 import { isSameScene, sceneIdFromFilename, sceneReplyLabel, sortScenesForBinder } from '../../../utils/sceneRoute'
+import { pad2 } from '../../../utils/scriptPath'
 import { ASK_LABELS } from '../discussion/askLabels'
 import { paletteShortcutLabel } from './paletteCommands'
 
@@ -25,6 +26,10 @@ export interface PaletteLine {
   id: string
   line: string
   title: string
+  /** Affiché à droite quand la réplique n'a pas de titre ; ne se cherche pas, il est partout. */
+  speaker: string
+  /** Texte de ses réponses, dans l'ordre. */
+  responses: readonly string[]
 }
 
 export type PaletteTarget =
@@ -44,6 +49,8 @@ export interface PaletteRow {
   name: string
   /** Texte gris à droite (titre du nœud). */
   sub: string
+  /** Le même, surligné, quand c'est le titre qui répond à la recherche. */
+  subSegments?: HighlightSegment[]
   /** Mono à droite (état, id, catégorie, raccourci). */
   meta: string
   target: PaletteTarget
@@ -89,6 +96,32 @@ export function parsePaletteQuery(raw: string): { commandOnly: boolean; text: st
   const trimmed = raw.trim()
   const commandOnly = trimmed.startsWith('>')
   return { commandOnly, text: commandOnly ? trimmed.replace(/^>\s*/, '') : trimmed }
+}
+
+/** Une rangée par réplique trouvée : par son texte, sinon par une de ses réponses, sinon par son titre. */
+function lineRow(line: PaletteLine, q: string): PaletteRow | null {
+  const row = (segments: HighlightSegment[], sub: string, subSegments?: HighlightSegment[]): PaletteRow => ({
+    key: `line:${line.id}`,
+    kind: 'line',
+    segments,
+    name: '',
+    sub,
+    subSegments,
+    meta: lineMeta(line.id),
+    target: { type: 'line', nodeId: line.id },
+  })
+  const name = line.title || line.speaker
+  if (textMatches(line.line, q)) return row(highlightSegments(line.line, q, 'excerpt'), name)
+  const index = line.responses.findIndex((text) => textMatches(text, q))
+  if (index >= 0) {
+    const response = `réponse ${pad2(index + 1)}`
+    return row(highlightSegments(line.responses[index], q, 'excerpt'), name ? `${name} · ${response}` : response)
+  }
+  if (textMatches(line.title, q)) {
+    const title = highlightSegments(line.title, q)
+    return line.line ? row([{ text: line.line, highlight: false }], line.title, title) : row(title, '')
+  }
+  return null
 }
 
 function sceneRows(sources: PaletteSources, q: string, lineHit: boolean): PaletteRow[] {
@@ -164,22 +197,12 @@ export function buildPaletteModel(sources: PaletteSources): PaletteModel {
   }
 
   if (!commandOnly && q) {
-    const lines = sources.openSceneId ? sources.lines.filter((l) => textMatches(l.line, q)) : []
+    const lines = sources.openSceneId
+      ? sources.lines.map((line) => lineRow(line, q)).filter((row): row is PaletteRow => row !== null)
+      : []
     const scenes = sceneRows(sources, q, lines.length > 0)
     push('SCÈNES', String(scenes.length), scenes)
-    push(
-      'RÉPLIQUES DE CETTE SCÈNE',
-      String(lines.length),
-      lines.map((l) => ({
-        key: `line:${l.id}`,
-        kind: 'line',
-        segments: highlightSegments(l.line, q, 'excerpt'),
-        name: '',
-        sub: l.title,
-        meta: lineMeta(l.id),
-        target: { type: 'line', nodeId: l.id },
-      })),
-    )
+    push('RÉPLIQUES DE CETTE SCÈNE', String(lines.length), lines)
     if (sources.fiches && sources.fiches.results.length) {
       const total = sources.fiches.total
       push(

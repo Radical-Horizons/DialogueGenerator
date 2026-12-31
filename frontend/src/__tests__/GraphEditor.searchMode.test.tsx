@@ -34,7 +34,7 @@ function mountGraphEditor() {
 }
 
 describe('GraphEditor — éléments posés sur le graphe', () => {
-  it('« Rech. » ouvert : la barre de recherche s’affiche sur le canvas', () => {
+  it('« Rechercher » ouvert : la barre de recherche s’affiche sur le canvas', () => {
     mountGraphEditor()
     expect(screen.getByRole('search')).toBeInTheDocument()
   })

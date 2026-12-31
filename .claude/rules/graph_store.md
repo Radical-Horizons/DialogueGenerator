@@ -27,7 +27,7 @@ paths:
 - **Nouveau champ d'une réplique ou d'une réponse** : propre à l'éditeur, il s'ajoute à `EDITOR_ONLY_NODE_FIELDS` ou `EDITOR_ONLY_CHOICE_FIELDS` (`services/unity_export_normalizer.py`), sinon le schéma Unity refuse l'export (422) ; champ de tête du document, il s'ajoute aussi à la fusion (`MergeableScene`, `utils/sceneMerge.ts`).
 
 - **Autosave et disposition** :
-  - L'autosave (`useDialogueLoader`) est un abonnement au store, hors du rendu : il se réarme quand un champ d'`autosaveInputs` change et part 50 ms après. Un nouvel état qui doit retenir ou déclencher un envoi s'ajoute à `autosaveInputs` **et** aux gardes d'`arm`.
+  - L'autosave (`useDialogueLoader`) est un abonnement au store, hors du rendu : il se réarme quand un champ d'`autosaveInputs` change. La frappe part après 700 ms de pause, 3 s au plus si elle continue, et dès que le champ ou la fenêtre perd le focus ; tout autre changement (supprimer, relier, texte généré, annuler) part après 50 ms, frappe en attente comprise. Est une frappe ce qui s'écrit au store pendant l'événement `input` du champ : une écriture de champ différée (debounce, effet) compterait comme un geste, un envoi par lettre. Un nouvel état qui doit retenir ou déclencher un envoi s'ajoute à `autosaveInputs` **et** aux gardes d'`arm`.
   - Le layout ne part que s'il diffère de `acknowledgedLayout`, celui que le serveur tient (lu à l'ouverture ou acquitté) ; `null` = incertain (envoi en vol, échoué ou croisé), il part alors toujours, comme après un conflit sur le document. Le journal s'acquitte dans les deux cas. Tout PUT de layout passe par `trackAcknowledgedLayout`. Un test qui attend `putLayout` déplace d'abord une carte.
 
 - **Enregistrement refusé par le schéma** :

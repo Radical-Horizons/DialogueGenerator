@@ -541,7 +541,7 @@ describe('GraphCanvas — cartes de texte de la scène (stories 20.2, 20.7)', ()
       expect(screen.getByTestId('graph-zoom-level')).toHaveTextContent('· SITUER')
     })
 
-    it('canvas étroit : compteur et palier seuls, ni boutons ni carte', () => {
+    it('canvas étroit : compteur, palier et RECENTRER, ni zoom, ni AJUSTER, ni carte', () => {
       Object.defineProperty(HTMLElement.prototype, 'clientWidth', { configurable: true, get: () => 320 })
       renderCanvas()
       expect(screen.getByTestId('graph-zoom-level')).toHaveTextContent('100 % · ÉCRIRE')

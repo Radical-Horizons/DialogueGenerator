@@ -162,7 +162,8 @@ test.describe('Comprendre sur place', () => {
       await undo.hover()
       await expect(name).toHaveText('Annuler CTRL+Z')
       await expect(undo).not.toHaveAttribute('title')
-      await page.mouse.move(700, 600)
+      // Le fond du graphe : ailleurs, la souris peut s'arrêter sur un « Pourquoi ? » inactif, qui dit aussi sa raison.
+      await page.locator('.react-flow__pane').hover({ position: { x: 12, y: 400 } })
       await expect(name).toHaveCount(0)
 
       const actions = page.getByTestId('btn-actions-dropdown')
