@@ -93,7 +93,19 @@ test.describe('Savoir quand refaire la recherche (story 15.6)', () => {
     const slot = card.getByTestId('card-write-slot')
     await slot.getByTestId('write-slot-instructions').press('Control+Enter')
     expect(sentSpecies((await generation).postDataJSON() as SentRequest)).toEqual([kept.id, other.id].sort())
-    await expect(page.locator('.react-flow__node.dg-text-card')).toHaveCount(2, { timeout: E2E_MS.documentLoad })
+    // Répliques du canvas, pas cartes dessinées : la vue se cadre sur la réplique reçue et START sort du rendu.
+    await expect
+      .poll(
+        () =>
+          page.evaluate(() => {
+            const e2e = window as unknown as {
+              __graphViewStoreE2E: { getState: () => { reactFlowInstance: { getNodes: () => unknown[] } } }
+            }
+            return e2e.__graphViewStoreE2E.getState().reactFlowInstance.getNodes().length
+          }),
+        { timeout: E2E_MS.documentLoad },
+      )
+      .toBe(2)
     await expect(context).not.toContainText('À REFAIRE')
     await expect
       .poll(
