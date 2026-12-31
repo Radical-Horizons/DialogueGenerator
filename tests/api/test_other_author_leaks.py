@@ -1,4 +1,4 @@
-"""Ce qu'un autre auteur ne doit ni lire ni subir : historique, exports, nom repris, essais, lots."""
+"""Ce qu'un auteur lit d'un autre (échecs, historique) et ne doit pas en subir : nom repris, essais, lots."""
 
 import json
 from collections.abc import Iterator
@@ -111,39 +111,31 @@ def team(tmp_path: Path, isolated_app_database: DatabaseConnection) -> Iterator[
         app.dependency_overrides.clear()
 
 
-@pytest.mark.parametrize(
-    ("reader", "role", "shown"),
-    [("writer-a", "writer", True), ("writer-b", "writer", False), ("admin-a", "admin", True)],
-)
-def test_a_failure_message_is_for_the_author_of_the_call(
-    team: Team, monkeypatch: pytest.MonkeyPatch, reader: str, role: str, shown: bool
-) -> None:
-    """Un refus de format cite la réponse du modèle, donc la scène."""
+def test_every_account_reads_why_a_call_failed(team: Team) -> None:
+    """Tout compte lit toutes les scènes : la raison d'un échec, qui peut en citer une, aussi."""
     team.create("scene-a", "writer-a")
     team.call("c1", "writer-a", success=False, error_message=f"input_value='{SECRET}'")
-    monkeypatch.setattr("api.routers.llm_usage.get_billable_user_id", lambda: reader)
-    team.login(reader, role)
+    team.login("writer-b")
 
     (record,) = team.client.get("/api/v1/llm-usage/history").json()["records"]
 
-    assert (record["success"], SECRET in (record["error_message"] or "")) == (False, shown)
+    assert (record["success"], record["error_message"]) == (False, f"input_value='{SECRET}'")
 
 
-def test_an_untitled_scene_of_another_is_not_named_by_its_first_reply(team: Team) -> None:
-    """L'historique nomme une scène interdite par son titre ; sans titre, il ne dit rien."""
-    team.create("scene-a", "writer-a", line=SECRET)
+def test_the_history_leads_to_the_reply_of_a_colleague(team: Team) -> None:
+    """Tout compte ouvre toutes les scènes : l'historique y mène, titre ou début du texte à l'appui."""
+    team.create("scene-a", "writer-a", line="Approchez.")
     team.call("c1", "writer-a")
     team.login("writer-b")
 
-    history = team.client.get("/api/v1/llm-usage/history")
+    (record,) = team.client.get("/api/v1/llm-usage/history").json()["records"]
 
-    assert SECRET not in history.text
-    assert history.json()["records"][0]["reply"]["state"] == "forbidden"
-    assert history.json()["records"][0]["reply"]["scene_title"] is None
+    assert (record["reply"]["state"], record["reply"]["dialogue_id"]) == ("present", "scene-a")
+    assert record["reply"]["node_title"] == "Approchez."
 
 
-def test_the_export_log_covers_only_readable_scenes(team: Team) -> None:
-    """Coût, taille et erreurs d'un export ne se lisent qu'avec la scène."""
+def test_the_export_log_covers_every_scene_for_an_account(team: Team) -> None:
+    """Coût, taille et erreurs d'un export se lisent avec la scène : par tout compte, par aucun invité."""
     for scene, author in (("scene-a", "writer-a"), ("scene-b", "writer-b")):
         team.create(scene, author)
         team.call(scene, author, scene=scene)
@@ -152,15 +144,15 @@ def test_the_export_log_covers_only_readable_scenes(team: Team) -> None:
         ).status_code == 200
 
     seen = {}
-    for reader, role in (("writer-a", "writer"), ("writer-b", "writer"), ("admin-a", "admin")):
+    for reader, role in (("writer-a", "writer"), ("admin-a", "admin"), ("invite", "guest")):
         team.login(reader, role)
         body = team.client.get("/api/v1/exports/logs").json()
         seen[reader] = ({e["dialogue_id"] for e in body["entries"]}, body["total_count"], body["success_count"])
 
     assert seen == {
-        "writer-a": ({"scene-a"}, 1, 1),
-        "writer-b": ({"scene-b"}, 1, 1),
+        "writer-a": ({"scene-a", "scene-b"}, 2, 2),
         "admin-a": ({"scene-a", "scene-b"}, 2, 2),
+        "invite": (set(), 0, 0),
     }
 
 

@@ -420,7 +420,6 @@ export interface UnityDialogueMetadata {
   last_modified_by?: string | null
   /** Username du dernier éditeur indexé. */
   last_modified_by_username?: string | null
-  share_count?: number
   /** Ouverte à tout visiteur du site, sans compte. */
   guest_visible?: boolean
   /** Présent côté UI / listes enrichies ; optionnel selon l’endpoint. */

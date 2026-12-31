@@ -17,11 +17,6 @@ vi.mock('../usage/DialogueCostBreakdown', () => ({
   ),
 }))
 
-vi.mock('./DialoguePermissionsPanel', () => ({
-  DialoguePermissionsPanel: ({ open }: { open: boolean }) =>
-    open ? <div data-testid="permissions-panel">Permissions</div> : null,
-}))
-
 const mockGetMetadata = vi.mocked(dialogueMetadataAPI.getDialogueMetadata)
 
 describe('DialogueMetadataPanel', () => {
@@ -85,16 +80,13 @@ describe('DialogueMetadataPanel', () => {
     expect(screen.queryByText(/¢|0\.00€/)).not.toBeInTheDocument()
   })
 
-  it('ouvre le breakdown existant et le panneau de permissions', async () => {
+  it('ouvre le détail des coûts', async () => {
     const user = userEvent.setup()
     render(<DialogueMetadataPanel documentId="scene" open onClose={() => {}} />)
     await screen.findByText('Rencontre')
 
     await user.click(screen.getByRole('button', { name: 'Voir le détail' }))
     expect(screen.getByTestId('cost-breakdown')).toHaveTextContent('scene')
-
-    await user.click(screen.getByRole('button', { name: 'Voir les permissions' }))
-    expect(screen.getByTestId('permissions-panel')).toBeInTheDocument()
   })
 
   it('affiche une erreur de chargement sans planter', async () => {

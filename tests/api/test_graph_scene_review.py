@@ -389,14 +389,11 @@ def test_guest_is_refused(api: Dict[str, Any]) -> None:
     assert api["state"]["clients"] == []
 
 
-def test_without_edit_right_is_403(api: Dict[str, Any]) -> None:
-    """writer-b sur le dialogue de writer-a : 403 ``dialogue_access_denied``, aucun appel."""
+def test_a_colleague_pays_for_his_own_call(api: Dict[str, Any]) -> None:
+    """writer-b sur la scène de writer-a : tout compte écrit toutes les scènes."""
     app.dependency_overrides[get_current_user] = lambda: _user("writer-b")
-    response = api["client"].post(f"{GRAPH}/scene-review", json=_body())
-    assert response.status_code == 403
-    assert "dialogue_access_denied" in response.text
-    assert api["client"].post(f"{GRAPH}/scene-review/estimate", json=_body()).status_code == 403
-    assert api["state"]["clients"] == []
+    assert api["client"].post(f"{GRAPH}/scene-review/estimate", json=_body()).status_code == 200
+    assert api["client"].post(f"{GRAPH}/scene-review", json=_body()).status_code == 200
 
 
 def test_dummy_client_gives_free_anchored_notes(api: Dict[str, Any]) -> None:

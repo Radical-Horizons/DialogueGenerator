@@ -21,6 +21,12 @@ export interface NarrativeGuidesSyncResponse {
 export interface VocabularyStatsResponse {
   total: number
   by_popularité: Record<string, number>
+  /** Dernière synchronisation du vocabulaire ; `null` : jamais faite. */
+  last_sync: string | null
+  /** Celle des guides, la plus ancienne des deux ; `null` : l'un ne l'a jamais été. */
+  guides_last_sync: string | null
+  /** Faux : le serveur n'a pas de token Notion. */
+  token_configured: boolean
 }
 
 /** Ce que le prompt reçoit d'un guide. */

@@ -17,10 +17,10 @@ export const DISCUSSION_LABELS = {
   whyLostTitle: 'POURQUOI ? INDISPONIBLE · GÉNÉRATION INTROUVABLE',
   whyLostText: 'La génération rattachée à cette réplique n’a pas pu être relue : la discussion ne peut pas la rejouer.',
   paletteCommand: 'Pourquoi cette réplique ?',
-  readerLock: 'LECTURE SEULE · SCÈNE PARTAGÉE',
+  readerLock: 'LECTURE SEULE',
   readerText:
     'Vous pouvez lire cette scène, pas la modifier. Ouvrir une discussion rejoue le prompt de la génération (consignes et contexte de l’auteur) : il faut le droit de modifier la scène.',
-  readerHint: 'Demander ce droit à la personne qui a partagé la scène.',
+  readerHint: 'Droits insuffisants sur cette scène : prévenir l’administrateur.',
   sampleLock: "LECTURE SEULE · SCÈNE D'EXEMPLE",
   sampleText: "Réplique écrite pour l'exemple : aucune génération à expliquer.",
   sampleHint: 'Copier la scène pour la modifier et générer des répliques.',

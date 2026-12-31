@@ -40,6 +40,11 @@ class VocabularyService:
         self.cache = cache
         logger.info("VocabularyService initialisé")
     
+    def last_sync(self) -> Optional[str]:
+        """Date ISO de la dernière synchronisation du vocabulaire, None si elle n'a jamais eu lieu."""
+        cache = get_notion_cache() if self.cache is None else self.cache
+        return cache.synced_at("vocabulary")
+
     def load_vocabulary(self) -> List[Dict[str, Any]]:
         """Charge le vocabulaire depuis le cache.
         

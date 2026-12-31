@@ -1,5 +1,5 @@
 // Généré par `npm run api:contract` ; ne pas éditer.
-// Schéma : bd4f117a7f409a67
+// Schéma : ac3bc9338f070f18
 
 export type paths = Record<string, never>;
 export type webhooks = Record<string, never>;
@@ -128,6 +128,8 @@ export interface components {
             amount: number;
             percentage: number;
             remaining: number;
+            own_quota: boolean;
+            team_quota: number;
             username: string;
         };
         AiSlopDetectionOptions: {
@@ -438,6 +440,8 @@ export interface components {
             amount: number;
             percentage: number;
             remaining: number;
+            own_quota: boolean;
+            team_quota: number;
         };
         ChangePasswordRequest: {
             current_password: string;
@@ -837,13 +841,7 @@ export interface components {
             dialogue_id: string;
             node_id: string;
         };
-        DialoguePermissionUserResponse: {
-            user_id: string;
-            username: string;
-        };
         DialoguePermissionsResponse: {
-            owner: components["schemas"]["DialoguePermissionUserResponse"];
-            co_editors: components["schemas"]["DialogueShareResponse"][];
             can_manage: boolean;
             guest_visible: boolean;
         };
@@ -854,17 +852,6 @@ export interface components {
             score: number;
             /** @default  */
             comment: string;
-        };
-        DialogueShareCreateRequest: {
-            username: string;
-        };
-        DialogueShareResponse: {
-            document_id: string;
-            user_id: string;
-            username: string;
-            /** @default writer */
-            permission: string;
-            created_at: string;
         };
         "DialogueTypeRuleOverride-Input": {
             rules_profile?: ("strict" | "light") | null;
@@ -2260,7 +2247,7 @@ export interface components {
         };
         SceneBackupRemoteStatus: {
             /** @enum {string} */
-            status: "off" | "pending" | "sending" | "sent" | "failed";
+            status: "off" | "missing" | "pending" | "sending" | "sent" | "failed";
             at: string | null;
             reason: string | null;
         };
@@ -2988,8 +2975,6 @@ export interface components {
             total_cost_eur: number | null;
             last_modified_by: string | null;
             last_modified_by_username: string | null;
-            /** @default 0 */
-            share_count: number;
             /** @default false */
             guest_visible: boolean;
             capabilities: components["schemas"]["DialogueCapabilitiesResponse"] | null;
@@ -3006,7 +2991,7 @@ export interface components {
             required_fields: string[];
         };
         UpdateBudgetRequest: {
-            quota: number;
+            quota: number | null;
             username?: string | null;
         };
         UpdateRuleRequest: {
@@ -3017,6 +3002,9 @@ export interface components {
             conditions?: components["schemas"]["RuleCondition-Input"][] | null;
             suggestedTypes?: ("character" | "location" | "item" | "species" | "community")[] | null;
             dialogueType?: string | null;
+        };
+        UpdateTeamQuotaRequest: {
+            quota: number;
         };
         UsageAccountOption: {
             value: string;
@@ -3056,7 +3044,7 @@ export interface components {
         };
         UsageReplyResponse: {
             /** @enum {string} */
-            state: "present" | "missing" | "forbidden";
+            state: "present" | "missing";
             dialogue_id: string | null;
             node_id: string | null;
             scene_title: string | null;
@@ -3150,6 +3138,9 @@ export interface components {
             "by_popularit\u00E9": {
                 [key: string]: number;
             };
+            last_sync: string | null;
+            guides_last_sync: string | null;
+            token_configured: boolean;
         };
         VocabularySyncResponse: {
             success: boolean;

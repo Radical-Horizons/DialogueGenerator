@@ -9,7 +9,12 @@ from api.routers.auth import get_current_user
 
 from api.dependencies import get_auth_service, get_cost_governance_service, get_request_id
 from api.exceptions import InternalServerException, NotFoundException
-from api.schemas.costs import AccountBudgetResponse, BudgetResponse, UpdateBudgetRequest
+from api.schemas.costs import (
+    AccountBudgetResponse,
+    BudgetResponse,
+    UpdateBudgetRequest,
+    UpdateTeamQuotaRequest,
+)
 from api.services.auth_service import AuthService
 from services.cost_governance_service import CostGovernanceService
 
@@ -49,14 +54,7 @@ def get_budget(
     """
     try:
         uid = _billable_scope_id(current_user)
-        status_data = cost_service.get_budget_status(user_id=uid)
-        
-        return BudgetResponse(
-            quota=status_data["quota"],
-            amount=status_data["amount"],
-            percentage=status_data["percentage"],
-            remaining=status_data["remaining"]
-        )
+        return BudgetResponse(**cost_service.get_budget_status(user_id=uid))
     except Exception as e:
         logger.error(f"Erreur lors de la récupération du budget: {e}", exc_info=True)
         raise InternalServerException(
@@ -81,6 +79,17 @@ def list_budgets(
     ]
 
 
+@router.put("/team-quota", response_model=BudgetResponse)
+def update_team_quota(
+    admin_user: Annotated[dict[str, object], Depends(require_admin_user)],
+    team_request: UpdateTeamQuotaRequest,
+    cost_service: Annotated[CostGovernanceService, Depends(get_cost_governance_service)],
+) -> BudgetResponse:
+    """Change le quota des comptes sans quota propre ; rend le budget de l'administrateur."""
+    cost_service.update_team_quota(team_request.quota)
+    return BudgetResponse(**cost_service.get_budget_status(_billable_scope_id(admin_user)))
+
+
 @router.put(
     "/budget",
     response_model=BudgetResponse,
@@ -97,7 +106,8 @@ def update_budget(
 
     Args:
         admin_user: Administrateur à l'origine du changement.
-        budget_request: Nouveau quota, et le compte visé (l'administrateur lui-même si absent).
+        budget_request: Nouveau quota (null : suivre l'équipe), et le compte visé (l'administrateur
+            lui-même si absent).
         auth_service: Comptes de l'application.
         cost_service: Service de cost governance injecté.
         request_id: ID de la requête.

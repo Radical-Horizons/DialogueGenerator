@@ -2,31 +2,37 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { useEffect, useRef, useState } from 'react'
 
-import { getDialoguePermissions, putGuestVisibility } from '../../api/dialoguePermissions'
+import {
+  getDialoguePermissions,
+  putGuestVisibility,
+  type DialoguePermissions,
+} from '../../api/dialoguePermissions'
+import { InactiveAction } from '../shared/InactiveAction'
 import { RetryNotice } from '../shared/RetryNotice'
 import { theme } from '../../theme'
 import { failureMessage, getErrorMessage } from '../../types/errors'
+import { OWNER_ONLY_REASON } from '../../utils/inactiveReasons'
 import { SCENE_BINDER_QUERY_KEY } from '../../utils/sceneBinderQuery'
 import { useHeldFailure } from '../../hooks/useHeldFailure'
 
 export function GuestVisibilityField({ documentId }: { documentId: string }) {
   const queryClient = useQueryClient()
-  /** `null` : pas encore lue. */
-  const [visible, setVisible] = useState<boolean | null>(null)
+  /** `null` : pas encore lues. */
+  const [permissions, setPermissions] = useState<DialoguePermissions | null>(null)
   const [loadFailure, setLoadFailure] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [attempt, setAttempt] = useState(0)
-  const reading = visible === null && loadFailure === null
+  const reading = permissions === null && loadFailure === null
   const shownFailure = useHeldFailure(loadFailure, reading, documentId)
   const saving = useRef(false)
 
   useEffect(() => {
     let current = true
-    setVisible(null)
+    setPermissions(null)
     setLoadFailure(null)
     setError(null)
     getDialoguePermissions(documentId).then(
-      (permissions) => current && setVisible(permissions.guest_visible),
+      (read) => current && setPermissions(read),
       (reason: unknown) => current && setLoadFailure(failureMessage('Visibilité illisible', reason)),
     )
     return () => {
@@ -36,15 +42,15 @@ export function GuestVisibilityField({ documentId }: { documentId: string }) {
 
   const change = async (next: boolean) => {
     // Pas de `disabled` pendant l'envoi : la case perdrait le focus.
-    if (saving.current) return
+    if (saving.current || !permissions) return
     saving.current = true
     setError(null)
-    setVisible(next)
+    setPermissions({ ...permissions, guest_visible: next })
     try {
-      setVisible((await putGuestVisibility(documentId, next)).guest_visible)
+      setPermissions(await putGuestVisibility(documentId, next))
       void queryClient.invalidateQueries({ queryKey: SCENE_BINDER_QUERY_KEY })
     } catch (reason) {
-      setVisible(!next)
+      setPermissions(permissions)
       setError(getErrorMessage(reason))
     } finally {
       saving.current = false
@@ -52,16 +58,18 @@ export function GuestVisibilityField({ documentId }: { documentId: string }) {
   }
 
   return (
-    <div style={{ marginTop: '1rem', paddingTop: '1rem', borderTop: `1px solid ${theme.border.primary}` }}>
+    <div>
       <label style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', cursor: 'pointer' }}>
-        <input
-          type="checkbox"
-          role="switch"
-          checked={visible ?? false}
-          disabled={visible === null}
-          onChange={(event) => void change(event.target.checked)}
-          aria-describedby="guest-visibility-hint"
-        />
+        <InactiveAction reason={permissions && !permissions.can_manage ? OWNER_ONLY_REASON : null}>
+          <input
+            type="checkbox"
+            role="switch"
+            checked={permissions?.guest_visible ?? false}
+            disabled={permissions === null}
+            onChange={(event) => void change(event.target.checked)}
+            aria-describedby="guest-visibility-hint"
+          />
+        </InactiveAction>
         Visible par les invités
       </label>
       <p

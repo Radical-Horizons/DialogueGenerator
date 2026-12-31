@@ -132,13 +132,19 @@ Le canvas vit hors git — pas dans ce commit sauf si l’équipe le versionne a
 
 ## 6 — Deploy prod
 
-Prérequis : `.env` local OK → `npm run deploy:check`
+Prérequis : `.env` local OK → `npm run deploy:check`. Gestes propres à une migration : sections « Au déploiement qui… » de
+`docs/deployment/PRODUCTION.md`, pour celles pas encore en production.
 
 ```powershell
 npm run deploy
 ```
 
 Variantes : `deploy:skip-build`, `deploy:skip-restart` — voir `deployment.md`.
+
+La dernière étape envoie les images des fiches, le vocabulaire et les guides, hors de git : elle les lit
+dans le `data/` du dossier d'où part le déploiement. Lire ses lignes (« Envoye », « Garde sur le
+serveur », « Absent ou illisible sur ce poste ») ; un avertissement « NON mis a jour » donne la commande
+qui la rejoue seule.
 
 Health après deploy :
 

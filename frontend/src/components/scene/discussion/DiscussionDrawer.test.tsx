@@ -116,9 +116,9 @@ describe('DiscussionDrawer (story 20.21)', () => {
     expect(screen.queryByTestId('discussion-empty')).toBeNull()
   })
 
-  it('lecture : verrou « SCÈNE PARTAGÉE », sans lien', () => {
+  it('lecture : verrou « LECTURE SEULE », sans lien', () => {
     setup({ lock: 'reader' })
-    expect(screen.getByTestId('discussion-lock')).toHaveTextContent('LECTURE SEULE · SCÈNE PARTAGÉE')
+    expect(screen.getByTestId('discussion-lock')).toHaveTextContent('LECTURE SEULE')
     expect(screen.queryByRole('link')).toBeNull()
     expect(screen.queryByTestId('discussion-field')).toBeNull()
   })

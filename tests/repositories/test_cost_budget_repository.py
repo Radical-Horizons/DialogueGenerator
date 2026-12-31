@@ -7,6 +7,7 @@ from datetime import datetime
 from services.repositories.cost_budget_repository import (
     CostBudgetUnreadableError,
     FileCostBudgetRepository,
+    own_quota,
 )
 
 
@@ -54,22 +55,23 @@ def test_get_stored_budget_not_existing(budget_repository):
 def _seed(repository, user_id, month, amount, quota):
     """Range un quota et une dépense par les deux seules écritures du repository."""
     repository.set_quota(user_id, month, quota)
-    repository.add_cost(user_id, month, amount, quota)
+    repository.add_cost(user_id, month, amount)
 
 
 def test_first_spending_creates_the_budget(budget_repository, temp_storage_file):
-    """La première dépense d'un compte crée le fichier, avec le quota proposé."""
-    assert budget_repository.add_cost("user_1", "2026-01", 50.0, quota=100.0) == 50.0
+    """La première dépense d'un compte crée le fichier, sans lui écrire de quota."""
+    assert budget_repository.add_cost("user_1", "2026-01", 50.0) == 50.0
 
     stored = json.loads(temp_storage_file.read_text(encoding='utf-8'))["budgets"]["user_1"]
-    assert (stored["month"], stored["amount"], stored["quota"]) == ("2026-01", 50.0, 100.0)
+    assert (stored["month"], stored["amount"]) == ("2026-01", 50.0)
+    assert "quota" not in stored
 
 
 def test_spending_adds_up_and_keeps_the_quota(budget_repository):
-    """Une dépense s'ajoute à celle du mois ; le quota proposé ne remplace pas celui du compte."""
+    """Une dépense s'ajoute à celle du mois et laisse le quota du compte."""
     _seed(budget_repository, "user_1", "2026-01", 50.0, 100.0)
 
-    assert budget_repository.add_cost("user_1", "2026-01", 25.0, quota=10.0) == 75.0
+    assert budget_repository.add_cost("user_1", "2026-01", 25.0) == 75.0
 
     stored = budget_repository.get_stored_budget("user_1")
     assert (stored["amount"], stored["quota"]) == (75.0, 100.0)
@@ -91,11 +93,54 @@ def test_add_cost_in_a_new_month_keeps_the_quota(budget_repository, quota):
     """Un nouveau mois repart de zéro avec le quota choisi, 0 (sans plafond) compris."""
     _seed(budget_repository, "user_1", "2025-12", 90.0, quota)
 
-    total = budget_repository.add_cost("user_1", "2026-01", 1.5, quota=10.0)
+    total = budget_repository.add_cost("user_1", "2026-01", 1.5)
 
     assert total == pytest.approx(1.5)
     stored = budget_repository.get_stored_budget("user_1")
     assert (stored["month"], stored["amount"], stored["quota"]) == ("2026-01", 1.5, quota)
+
+
+def _write(storage_file, budget):
+    storage_file.write_text(json.dumps({"budgets": {"user_1": budget}}), encoding="utf-8")
+
+
+@pytest.mark.parametrize(
+    ("budget", "expected"),
+    [
+        (None, None),
+        ({}, None),
+        ({"quota": 10.0}, None),
+        ({"quota": 10.0, "quota_chosen": True}, 10.0),
+        ({"quota": 50.0}, 50.0),
+        ({"quota": 0.0}, 0.0),
+    ],
+    ids=["inconnu", "sans-quota", "ancien-defaut", "10-choisi", "ancien-choisi", "sans-plafond"],
+)
+def test_only_a_chosen_quota_belongs_to_the_account(budget, expected):
+    """10 USD écrits par l'ancienne première dépense ne sont pas un choix ; tout autre montant l'est."""
+    assert own_quota(budget) == expected
+
+
+@pytest.mark.parametrize(("quota", "kept"), [(10.0, None), (50.0, 50.0)], ids=["defaut", "choisi"])
+def test_spending_settles_an_old_budget(budget_repository, temp_storage_file, quota, kept):
+    """La dépense suivante retire le défaut écrit d'office et garde un quota choisi avant la marque."""
+    _write(temp_storage_file, {"month": "2026-01", "amount": 3.0, "quota": quota})
+
+    assert budget_repository.add_cost("user_1", "2026-01", 1.0) == 4.0
+
+    stored = budget_repository.get_stored_budget("user_1")
+    assert (stored.get("quota"), stored.get("quota_chosen")) == (kept, None if kept is None else True)
+
+
+def test_a_quota_can_be_given_back_to_the_team(budget_repository):
+    """Retirer le quota propre garde la dépense du mois."""
+    _seed(budget_repository, "user_1", "2026-01", 5.0, 100.0)
+
+    budget_repository.set_quota("user_1", "2026-01", None)
+
+    stored = budget_repository.get_stored_budget("user_1")
+    assert own_quota(stored) is None
+    assert stored["amount"] == 5.0
 
 
 @pytest.mark.parametrize(
@@ -122,7 +167,7 @@ def test_unreadable_file_is_refused_and_left_in_place(
     for operation in (
         lambda: budget_repository.get_stored_budget("user_1"),
         lambda: budget_repository.set_quota("user_2", "2026-01", 10.0),
-        lambda: budget_repository.add_cost("user_2", "2026-01", 1.0, quota=10.0),
+        lambda: budget_repository.add_cost("user_2", "2026-01", 1.0),
     ):
         with pytest.raises(CostBudgetUnreadableError):
             operation()
@@ -143,7 +188,7 @@ def test_failed_write_keeps_every_budget(budget_repository, temp_storage_file, m
     monkeypatch.setattr(os, "replace", _disk_full)
 
     with pytest.raises(OSError, match="disque plein"):
-        budget_repository.add_cost("user_1", "2026-01", 1.0, quota=100.0)
+        budget_repository.add_cost("user_1", "2026-01", 1.0)
 
     assert temp_storage_file.read_bytes() == before
 
@@ -152,7 +197,7 @@ def test_concurrent_spending_of_one_account(budget_repository):
     """Dix dépenses simultanées d'un compte comptent toutes les dix."""
     _seed(budget_repository, "user_1", "2026-01", 50.0, 100.0)
     threads = [
-        threading.Thread(target=budget_repository.add_cost, args=("user_1", "2026-01", 1.0, 100.0))
+        threading.Thread(target=budget_repository.add_cost, args=("user_1", "2026-01", 1.0))
         for _ in range(10)
     ]
     for thread in threads:
@@ -167,7 +212,7 @@ def test_concurrent_spending_of_several_accounts(budget_repository):
     """Des dépenses simultanées de comptes différents ne s'effacent pas l'une l'autre."""
     users = ["user_1", "user_2", "user_3"]
     threads = [
-        threading.Thread(target=budget_repository.add_cost, args=(user_id, "2026-01", 25.0, 100.0))
+        threading.Thread(target=budget_repository.add_cost, args=(user_id, "2026-01", 25.0))
         for user_id in users
         for _ in range(4)
     ]

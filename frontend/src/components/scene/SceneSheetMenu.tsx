@@ -1,6 +1,6 @@
 /**
  * « fiche de scène ▾ » (README § 13) : ce que la fiche ne montre pas elle-même. Les fenêtres
- * sont les composants existants ; une entrée sans droit n'apparaît pas.
+ * sont les composants existants. Supprimer sans en avoir le droit se voit, inactif, avec sa raison.
  *
  * Monté dans la fiche, donc remonté à chaque dialogue : changer de scène ferme tout.
  */
@@ -32,14 +32,15 @@ import type { TemplateConfiguration } from '../../types/template'
 import { confirmDialogueDeletion, deleteDialogueAndNotify } from '../../utils/dialogueDeletion'
 import { dialogueDocumentId } from '../../utils/formatDialogueTitle'
 import { isSampleScene } from '../../utils/sampleScene'
+import { OWNER_ONLY_REASON } from '../../utils/inactiveReasons'
 import { moveMenuFocus } from '../../utils/menuKeyboard'
 import { speakerKey } from '../../utils/sceneDramatis'
 import { buildSceneTemplateConfiguration, locateGeneratorPlace } from '../../utils/sceneTemplate'
 import { TemplateCreatorModal } from '../generation/TemplateCreatorModal'
 import { useToast } from '../shared'
+import { InactiveAction } from '../shared/InactiveAction'
 import { MenuChevron } from '../shared/MenuChevron'
 import { DialogueMetadataPanel } from '../unityDialogues/DialogueMetadataPanel'
-import { DialoguePermissionsPanel } from '../unityDialogues/DialoguePermissionsPanel'
 import { DialogueSharingModal } from '../unityDialogues/DialogueSharingModal'
 import { SceneFlagsWindow } from './SceneFlagsWindow'
 import { SceneTemplateApplyWindow } from './SceneTemplateApplyWindow'
@@ -47,13 +48,15 @@ import { SceneWindowFocus } from './SceneWindow'
 import { buttonStyle } from './sceneStyles'
 import { SCENE_VERSIONS_LABELS } from './versions/sceneVersionsLabels'
 
-type SceneWindowId = 'flags' | 'apply' | 'metadata' | 'share' | 'permissions'
+type SceneWindowId = 'flags' | 'apply' | 'metadata' | 'share'
 
 interface MenuEntry {
   label: string
   onSelect: () => void
   danger?: boolean
   disabled?: boolean
+  /** Pourquoi elle est inactive ; absente : utilisable. */
+  reason?: string
 }
 
 const MENU_WIDTH = 240
@@ -199,23 +202,17 @@ export function SceneSheetMenu({
           },
         ]
       : []),
-    // L'exemple n'a ni propriétaire, ni coût, ni partage.
+    // L'exemple n'a ni propriétaire, ni coût, ni partage, et ne se supprime pas.
     ...(!isSampleScene(documentId)
-      ? [{ label: 'Métadonnées', onSelect: () => setOpenWindow('metadata') }]
-      : []),
-    ...(canDelete
-      ? [{ label: 'Partager', onSelect: () => setOpenWindow('share') }]
-      : []),
-    ...(!isSampleScene(documentId)
-      ? [{ label: 'Permissions', onSelect: () => setOpenWindow('permissions') }]
-      : []),
-    ...(canDelete
       ? [
+          { label: 'Métadonnées', onSelect: () => setOpenWindow('metadata') },
+          { label: 'Partager', onSelect: () => setOpenWindow('share') },
           {
             label: isDeleting ? 'Suppression…' : 'Supprimer',
             onSelect: () => void remove(),
             danger: true,
             disabled: isDeleting,
+            reason: canDelete ? undefined : OWNER_ONLY_REASON,
           },
         ]
       : []),
@@ -273,23 +270,24 @@ export function SceneSheetMenu({
               }}
             >
               {entries.map((entry) => (
-                <button
-                  key={entry.label}
-                  type="button"
-                  role="menuitem"
-                  tabIndex={-1}
-                  disabled={entry.disabled}
-                  onClick={() => {
-                    close()
-                    entry.onSelect()
-                  }}
-                  onMouseEnter={(event) => event.currentTarget.focus()}
-                  className="dg-menu-item"
-                  data-tone={entry.danger ? 'danger' : undefined}
-                  style={{ minHeight: TOUCH_TARGET_MIN_PX, padding: `0 ${redesignSpacing.md}px`, fontSize: '13px' }}
-                >
-                  {entry.label}
-                </button>
+                <InactiveAction key={entry.label} reason={entry.reason}>
+                  <button
+                    type="button"
+                    role="menuitem"
+                    tabIndex={-1}
+                    disabled={entry.disabled}
+                    onClick={() => {
+                      close()
+                      entry.onSelect()
+                    }}
+                    onMouseEnter={(event) => event.currentTarget.focus()}
+                    className="dg-menu-item"
+                    data-tone={entry.danger ? 'danger' : undefined}
+                    style={{ minHeight: TOUCH_TARGET_MIN_PX, padding: `0 ${redesignSpacing.md}px`, fontSize: '13px' }}
+                  >
+                    {entry.label}
+                  </button>
+                </InactiveAction>
               ))}
             </div>,
             document.body,
@@ -310,11 +308,6 @@ export function SceneSheetMenu({
       {openWindow === 'share' ? (
         <SceneWindowFocus trigger={triggerRef} onEscape={closeWindow}>
           <DialogueSharingModal documentId={serverId} open onClose={closeWindow} />
-        </SceneWindowFocus>
-      ) : null}
-      {openWindow === 'permissions' ? (
-        <SceneWindowFocus trigger={triggerRef} onEscape={closeWindow}>
-          <DialoguePermissionsPanel documentId={serverId} open onClose={closeWindow} />
         </SceneWindowFocus>
       ) : null}
       {snapshot ? (

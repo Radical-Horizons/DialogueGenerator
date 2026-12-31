@@ -16,7 +16,7 @@ import { useLLMStore } from '../../store/llmStore'
 import { GENERAL_SHORTCUTS } from '../../utils/generalShortcuts'
 import { toastManager } from '../../store/toastStore'
 
-vi.mock('../../api/costs', () => ({ getBudget: vi.fn(), updateBudget: vi.fn() }))
+vi.mock('../../api/costs', () => ({ getBudget: vi.fn(), updateBudget: vi.fn(), updateTeamQuota: vi.fn() }))
 vi.mock('../../api/gddFiches', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../../api/gddFiches')>()
   return { ...actual, listGddFiches: vi.fn() }
@@ -75,7 +75,7 @@ import { defaultSceneGenerationSettings } from '../../utils/sceneGenerationSetti
 import { SettingsPage } from './SettingsPage'
 import { apiRefusal } from '../../testFixtures/apiErrors'
 
-const BUDGET = { quota: 100, amount: 10, remaining: 90, percentage: 10 }
+const BUDGET = { quota: 100, amount: 10, remaining: 90, percentage: 10, own_quota: true, team_quota: 20 }
 const CHECKPOINT = {
   resumable: false,
   checkpoint_status: 'none',
@@ -140,7 +140,7 @@ const saveState = () => screen.getByTestId('settings-save-state')
 beforeEach(() => {
   vi.mocked(getServerProblems).mockResolvedValue([])
   vi.mocked(getBudget).mockResolvedValue(BUDGET)
-  vi.mocked(updateBudget).mockImplementation(async (quota: number) => ({ ...BUDGET, quota }))
+  vi.mocked(updateBudget).mockImplementation(async (quota) => ({ ...BUDGET, quota: quota ?? BUDGET.team_quota }))
   vi.mocked(listGddFiches).mockResolvedValue({ total: 333, categories: [] })
   vi.mocked(getGddFullSyncCheckpoint).mockResolvedValue(CHECKPOINT)
   vi.mocked(listUnityDialogues).mockResolvedValue({

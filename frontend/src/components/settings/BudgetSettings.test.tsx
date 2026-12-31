@@ -14,12 +14,20 @@ import { apiRefusal, networkFailure } from '../../testFixtures/apiErrors'
 vi.mock('../../api/costs', () => ({
   getBudget: vi.fn(),
   updateBudget: vi.fn(),
+  updateTeamQuota: vi.fn(),
 }))
 
 const mockGetBudget = vi.mocked(costsAPI.getBudget)
 const mockUpdateBudget = vi.mocked(costsAPI.updateBudget)
+const mockUpdateTeamQuota = vi.mocked(costsAPI.updateTeamQuota)
 
-const baseBudget = { quota: 100, amount: 10, remaining: 90, percentage: 10 }
+const baseBudget = { quota: 100, amount: 10, remaining: 90, percentage: 10, own_quota: true, team_quota: 20 }
+
+const budgetWith = (quota: number | null) => ({
+  ...baseBudget,
+  quota: quota ?? baseBudget.team_quota,
+  own_quota: quota !== null,
+})
 
 function signIn(role: 'admin' | 'writer') {
   useAuthStore.setState({ user: { id: '1', username: 'marc', role, is_active: true } })
@@ -44,7 +52,7 @@ describe('BudgetSettings', () => {
     vi.clearAllMocks()
     signIn('admin')
     mockGetBudget.mockResolvedValue(baseBudget)
-    mockUpdateBudget.mockImplementation(async (quota: number) => ({ ...baseBudget, quota }))
+    mockUpdateBudget.mockImplementation(async (quota) => budgetWith(quota))
   })
 
   afterEach(() => {
@@ -56,13 +64,13 @@ describe('BudgetSettings', () => {
     render(<BudgetSettings />)
     await act(async () => {})
     expect(screen.getByText('100,00 $')).toBeInTheDocument()
-    expect(screen.queryByLabelText(/Quota mensuel/i)).toBeNull()
+    expect(screen.queryByRole('spinbutton')).toBeNull()
     expect(screen.getByText('Seul l\'administrateur peut changer ce plafond.')).toBeInTheDocument()
   })
 
   it('aucun bouton Enregistrer, Appliquer ni Sauvegarder', async () => {
     await renderBudget()
-    expect(screen.queryByRole('button')).toBeNull()
+    expect(screen.queryByRole('button', { name: /enregistrer|appliquer|sauvegarder/i })).toBeNull()
   })
 
   it('quota valide : ENREGISTREMENT… pendant l’attente, un seul PUT 800 ms après la dernière frappe, puis ENREGISTRÉ', async () => {
@@ -121,6 +129,70 @@ describe('BudgetSettings', () => {
     expect(screen.getByText('Budget mensuel')).toBeInTheDocument()
   })
 
+  it('quota de l’équipe : enregistré seul, suivi aussitôt par un compte sans quota propre', async () => {
+    const following = { ...baseBudget, quota: 20, own_quota: false }
+    mockGetBudget.mockResolvedValue(following)
+    mockUpdateTeamQuota.mockResolvedValue({ ...following, quota: 50, team_quota: 50 })
+    const { input, states } = await renderBudget()
+    fireEvent.change(screen.getByLabelText(/Quota de l'équipe/), { target: { value: '50' } })
+    await flush()
+    expect(mockUpdateTeamQuota).toHaveBeenCalledExactlyOnceWith(50)
+    expect(mockUpdateBudget).not.toHaveBeenCalled()
+    expect(input).toHaveValue(50)
+    expect(screen.getByText('50,00 $')).toBeInTheDocument()
+    expect(states.at(-1)?.status).toBe('saved')
+  })
+
+  it('quota suivi de l’équipe : la même valeur, retapée, fixe celui du compte', async () => {
+    mockGetBudget.mockResolvedValue({ ...baseBudget, quota: 20, own_quota: false })
+    const { input, states } = await renderBudget()
+    fireEvent.change(input, { target: { value: '2' } })
+    fireEvent.change(input, { target: { value: '20' } })
+    await flush()
+    expect(mockUpdateBudget).toHaveBeenCalledExactlyOnceWith(20)
+    expect(states.at(-1)?.status).toBe('saved')
+    fireEvent.blur(input)
+    await flush()
+    expect(mockUpdateBudget).toHaveBeenCalledTimes(1)
+  })
+
+  it('quota suivi de l’équipe : traverser le champ sans frappe ne fixe rien', async () => {
+    const { input } = await renderBudget()
+    // Une saisie annulée, puis le retour à l'équipe : la valeur affichée n'est plus une saisie.
+    fireEvent.change(input, { target: { value: '10' } })
+    fireEvent.change(input, { target: { value: '100' } })
+    fireEvent.click(screen.getByRole('button', { name: "Suivre le quota de l'équipe" }))
+    await act(async () => {})
+    expect(input).toHaveValue(20)
+    fireEvent.focus(input)
+    fireEvent.blur(input)
+    await flush()
+    expect(mockUpdateBudget).toHaveBeenCalledExactlyOnceWith(null)
+  })
+
+  it('quota de l’équipe changé : une saisie en attente sur le quota du compte reste', async () => {
+    mockUpdateTeamQuota.mockResolvedValue({ ...baseBudget, quota: 50, team_quota: 50, own_quota: false })
+    const { input } = await renderBudget()
+    const team = screen.getByLabelText(/Quota de l'équipe/)
+    fireEvent.change(team, { target: { value: '50' } })
+    fireEvent.change(input, { target: { value: '7' } })
+    fireEvent.blur(team)
+    await act(async () => {})
+    expect(input).toHaveValue(7)
+    await flush()
+    expect(mockUpdateBudget).toHaveBeenCalledExactlyOnceWith(7)
+  })
+
+  it('« Suivre le quota de l’équipe » en échec : la raison est dite, le quota reste', async () => {
+    mockUpdateBudget.mockRejectedValue(apiRefusal('Serveur indisponible'))
+    const { input, states } = await renderBudget()
+    fireEvent.click(screen.getByRole('button', { name: "Suivre le quota de l'équipe" }))
+    await act(async () => {})
+    expect(mockUpdateBudget).toHaveBeenCalledExactlyOnceWith(null)
+    expect(states.at(-1)).toEqual({ status: 'error', reason: 'Serveur indisponible' })
+    expect(input).toHaveValue(100)
+  })
+
   it('échec API : NON ENREGISTRÉ avec la raison, valeur gardée', async () => {
     mockUpdateBudget.mockRejectedValue(apiRefusal('Serveur indisponible'))
     const { input, states } = await renderBudget()
@@ -154,7 +226,7 @@ describe('BudgetSettings', () => {
   it('échec puis blur : la valeur repart et finit ENREGISTRÉ', async () => {
     mockUpdateBudget
       .mockRejectedValueOnce(apiRefusal('Serveur indisponible'))
-      .mockImplementationOnce(async (quota: number) => ({ ...baseBudget, quota }))
+      .mockImplementationOnce(async (quota) => budgetWith(quota))
     const { input, states } = await renderBudget()
     fireEvent.change(input, { target: { value: '25' } })
     await flush()
@@ -169,7 +241,7 @@ describe('BudgetSettings', () => {
   it('deux envois croisés : la réponse dépassée est ignorée', async () => {
     const resolvers: Array<() => void> = []
     mockUpdateBudget.mockImplementation(
-      (quota: number) => new Promise((res) => resolvers.push(() => res({ ...baseBudget, quota }))),
+      (quota) => new Promise((res) => resolvers.push(() => res(budgetWith(quota)))),
     )
     const { input, states } = await renderBudget()
     fireEvent.change(input, { target: { value: '25' } })
@@ -192,7 +264,7 @@ describe('BudgetSettings', () => {
   it('réponse d’un envoi alors qu’une saisie invalide a suivi : l’erreur reste', async () => {
     let resolve: () => void = () => {}
     mockUpdateBudget.mockImplementation(
-      (quota: number) => new Promise((res) => { resolve = () => res({ ...baseBudget, quota }) }),
+      (quota) => new Promise((res) => { resolve = () => res(budgetWith(quota)) }),
     )
     const { input, states } = await renderBudget()
     fireEvent.change(input, { target: { value: '25' } })

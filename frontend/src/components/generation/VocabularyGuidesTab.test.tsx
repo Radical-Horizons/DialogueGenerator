@@ -23,10 +23,13 @@ describe('VocabularyGuidesTab', () => {
     vi.clearAllMocks()
     vi.spyOn(console, 'error').mockImplementation(() => {})
     useVocabularyStore.setState(useVocabularyStore.getInitialState(), true)
-    useSyncStore.setState({ lastSyncTime: null, isSyncing: false, error: null })
+    useSyncStore.setState({ isSyncing: false, error: null })
     vi.mocked(vocabularyAPI.getVocabularyStats).mockResolvedValue({
       total: 7,
       by_popularité: { Mondialement: 4, Occulte: 3 },
+      last_sync: null,
+      guides_last_sync: null,
+      token_configured: true,
     })
     useNarrativeGuidesStore.setState(useNarrativeGuidesStore.getInitialState(), true)
     vi.mocked(vocabularyAPI.getNarrativeGuidesStatus).mockResolvedValue([])
@@ -68,12 +71,61 @@ describe('VocabularyGuidesTab', () => {
     vi.mocked(vocabularyAPI.getVocabularyStats).mockResolvedValue({
       total: 9,
       by_popularité: { Mondialement: 6, Occulte: 3 },
+      last_sync: LAST_SYNC,
+      guides_last_sync: LAST_SYNC,
+      token_configured: true,
     })
     await userEvent.click(screen.getByRole('button', { name: 'Synchroniser depuis Notion' }))
 
     expect(await screen.findByText('Total : 9 termes')).toBeInTheDocument()
-    expect(screen.getByText(/Dernière synchronisation/)).toBeInTheDocument()
+    expect(screen.getByText(/synchronisation du vocabulaire : le 25\/12\/2026/)).toBeInTheDocument()
     expect(vocabularyAPI.getNarrativeGuidesStatus).toHaveBeenCalledTimes(2)
+  })
+
+  it('guides en échec : raison dite, seule la date du vocabulaire avance', async () => {
+    vi.mocked(vocabularyAPI.syncVocabulary).mockResolvedValue({
+      success: true, last_sync: LAST_SYNC, error: null, terms_count: 7,
+    })
+    vi.mocked(vocabularyAPI.syncNarrativeGuides).mockResolvedValue({
+      success: false,
+      last_sync: null,
+      error: 'Page Notion illisible ou vide : Guide de narration.',
+      dialogue_guide_length: 1,
+      narrative_guide_length: 0,
+    })
+    render(<VocabularyGuidesTab />)
+    await screen.findByText('Total : 7 termes')
+
+    vi.mocked(vocabularyAPI.getVocabularyStats).mockResolvedValue({
+      total: 7,
+      by_popularité: {},
+      last_sync: LAST_SYNC,
+      guides_last_sync: '2026-11-02T10:00:00',
+      token_configured: true,
+    })
+    await userEvent.click(screen.getByRole('button', { name: 'Synchroniser depuis Notion' }))
+
+    expect(await screen.findByText(/synchronisation des guides : le 02\/11\/2026/)).toBeInTheDocument()
+    expect(screen.getByText(/synchronisation du vocabulaire : le 25\/12\/2026/)).toBeInTheDocument()
+    expect(screen.getByText('Page Notion illisible ou vide : Guide de narration.')).toBeInTheDocument()
+  })
+
+  it('sans token sur le serveur : date lue, bouton inactif avec sa raison', async () => {
+    vi.mocked(vocabularyAPI.getVocabularyStats).mockResolvedValue({
+      total: 7,
+      by_popularité: {},
+      last_sync: LAST_SYNC,
+      guides_last_sync: LAST_SYNC,
+      token_configured: false,
+    })
+    render(<VocabularyGuidesTab />)
+
+    expect(await screen.findByText(/synchronisation du vocabulaire : le 25\/12\/2026/)).toBeInTheDocument()
+    const button = screen.getByRole('button', { name: 'Synchroniser depuis Notion' })
+    expect(button).toHaveAttribute('aria-disabled', 'true')
+    expect(button).toHaveAccessibleDescription('Token Notion absent.')
+    await userEvent.click(button)
+    expect(vocabularyAPI.syncVocabulary).not.toHaveBeenCalled()
   })
 
   it('nomme les parties envoyées, et un titre que Notion n’a plus', async () => {

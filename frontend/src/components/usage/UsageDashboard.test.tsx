@@ -49,7 +49,7 @@ beforeEach(() => {
   vi.clearAllMocks()
   consumePendingValidationFocus()
   setUsageAccount()
-  vi.mocked(costsAPI.getBudget).mockResolvedValue({ quota: 50, amount: 18.4, percentage: 36.8, remaining: 31.6 })
+  vi.mocked(costsAPI.getBudget).mockResolvedValue({ quota: 50, amount: 18.4, percentage: 36.8, remaining: 31.6, own_quota: false, team_quota: 50 })
   vi.mocked(usageAPI.getUsageStatistics).mockResolvedValue(STATISTICS)
   vi.mocked(usageAPI.getUsageHistory).mockImplementation(async (_filters, { page, pageSize }) => ({
     records: [record()],
@@ -142,15 +142,10 @@ describe('Usage et coûts', () => {
           },
         }),
         record({ reply: { state: 'missing', ...NO_REPLY } }),
-        record({ reply: { state: 'forbidden', ...NO_REPLY } }),
-        record({
-          reply: { state: 'forbidden', ...NO_REPLY, scene_title: 'La halle', node_title: 'Ouverture' },
-          outcome: 'interrupted',
-        }),
-        record({ reply: { state: 'forbidden', ...NO_REPLY, scene_title: 'La halle' } }),
+        record({ reply: { state: 'missing', ...NO_REPLY }, outcome: 'interrupted' }),
         record({ outcome: 'failure', error_message: 'délai dépassé' }),
       ],
-      total: 6,
+      total: 4,
       page: 1,
       page_size: 50,
       total_pages: 1,
@@ -162,13 +157,11 @@ describe('Usage et coûts', () => {
     expect(column(4)).toEqual([
       'Le passeur · Le prix ›',
       'Réplique absente de la scène',
-      'Sans titre (non partagée)',
-      'La halle · Ouverture (non partagée)',
-      'La halle (non partagée)',
+      'Réplique absente de la scène',
       '—',
     ])
-    expect(column(8)).toEqual(['●RÉUSSI', '●RÉUSSI', '●RÉUSSI', '■INTERROMPU', '●RÉUSSI', '▲ÉCHEC'])
-    expect(text(screen.getByTestId('usage-history-count'))).toBe('PAGE 1 SUR 1 · 6 APPELS')
+    expect(column(8)).toEqual(['●RÉUSSI', '●RÉUSSI', '■INTERROMPU', '▲ÉCHEC'])
+    expect(text(screen.getByTestId('usage-history-count'))).toBe('PAGE 1 SUR 1 · 4 APPELS')
     expect(screen.queryByRole('button', { name: 'Suivant' })).not.toBeInTheDocument()
 
     expect(within(table).getAllByRole('link')).toHaveLength(1)

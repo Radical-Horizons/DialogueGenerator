@@ -17,7 +17,7 @@ import { getBudget } from '../../../api/costs'
 import { mockViewportWidth, type ViewportMock } from '../../../test/mockViewportWidth'
 
 vi.mock('../../../api/costs', () => ({
-  getBudget: vi.fn().mockResolvedValue({ quota: 20, amount: 1, percentage: 5, remaining: 19 }),
+  getBudget: vi.fn().mockResolvedValue({ quota: 20, amount: 1, percentage: 5, remaining: 19, own_quota: false, team_quota: 20 }),
 }))
 
 vi.mock('../../../api/graph', async (importOriginal) => ({
@@ -139,7 +139,7 @@ describe('WriteSlot (story 20.11 lot B)', () => {
     useAuthStore.setState({ user: null } as never)
     useWriteSlotStore.setState(ACTIONS)
     vi.restoreAllMocks()
-    vi.mocked(getBudget).mockResolvedValue({ quota: 20, amount: 1, percentage: 5, remaining: 19 })
+    vi.mocked(getBudget).mockResolvedValue({ quota: 20, amount: 1, percentage: 5, remaining: 19, own_quota: false, team_quota: 20 })
     useWriteSlotStore.getState().reset()
   })
 
@@ -232,7 +232,7 @@ describe('WriteSlot (story 20.11 lot B)', () => {
   })
 
   it('budget atteint : Générer éteint avec la raison, taper reste possible', async () => {
-    vi.mocked(getBudget).mockResolvedValue({ quota: 20, amount: 20, percentage: 100, remaining: 0 })
+    vi.mocked(getBudget).mockResolvedValue({ quota: 20, amount: 20, percentage: 100, remaining: 0, own_quota: false, team_quota: 20 })
     const generate = stubAction('generate', vi.fn())
     renderSlot()
     await waitFor(() => expect(generateButton()).toBeDisabled())
@@ -394,7 +394,7 @@ describe('WriteSlot — première réplique d’une scène vide (story 20.11 lot
 
   afterEach(() => {
     useWriteSlotStore.setState(ACTIONS)
-    vi.mocked(getBudget).mockResolvedValue({ quota: 20, amount: 1, percentage: 5, remaining: 19 })
+    vi.mocked(getBudget).mockResolvedValue({ quota: 20, amount: 1, percentage: 5, remaining: 19, own_quota: false, team_quota: 20 })
     useWriteSlotStore.getState().reset()
   })
 
@@ -413,7 +413,7 @@ describe('WriteSlot — première réplique d’une scène vide (story 20.11 lot
   })
 
   it('coût annoncé au-delà du budget restant : l’alerte s’affiche et « Générer » s’éteint', async () => {
-    vi.mocked(getBudget).mockResolvedValue({ quota: 20, amount: 19.97, percentage: 99.8, remaining: 0.03 })
+    vi.mocked(getBudget).mockResolvedValue({ quota: 20, amount: 19.97, percentage: 99.8, remaining: 0.03, own_quota: false, team_quota: 20 })
     const generateOpening = stubAction('generateOpening', vi.fn())
     renderSlot({ opening: true, target: OPENING, label: 'Première réplique à écrire' })
     await waitFor(() => expect(generateButton()).toBeDisabled())

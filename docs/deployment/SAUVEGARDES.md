@@ -7,7 +7,7 @@ Story 10.3. L'application archive chaque nuit les scènes et les données d'aute
 Un fichier `scenes-AAAAMMJJTHHMMSSZ.zip` par archive (heure UTC), avec un `manifest.json` (scènes, dates, empreinte de chaque fichier) :
 
 - **Scènes** : dialogue, fiche, positions, journal d'édition, versions.
-- **Base de l'application** (`data/app.db`) : comptes, préférences, partages, collections, conversations avec l'IA. Copiée proprement pendant que l'application tourne.
+- **Base de l'application** (`data/app.db`) : comptes, préférences, collections, conversations avec l'IA. Copiée proprement pendant que l'application tourne.
 - **Fichiers d'auteur** : templates et leurs versions, profils, images des fiches, essais A/B, règles de contexte, budget.
 - **Réglages locaux** : modèles, prix et synchro Notion changés sur ce serveur (`*.local.json`).
 
@@ -83,7 +83,7 @@ L'envoi fait un commit par archive et n'est jamais forcé. Un échec ne touche p
 
 ## Être prévenu d'une panne
 
-- **Dans l'application** : une sauvegarde manquée ou un envoi en échec s'affiche à l'administrateur sur l'Accueil des scènes, et part au journal en `ERROR`.
+- **Dans l'application** : une sauvegarde manquée ou un envoi en échec s'affiche à l'administrateur sur l'Accueil des scènes, et part au journal en `ERROR`. En production, un dépôt privé jamais réglé s'y affiche aussi.
 - **Hors de l'application** : un surveillant extérieur, seul moyen d'apprendre que le serveur entier est tombé. L'application appelle `SCENE_BACKUP_HEARTBEAT_URL` une fois par archive, quand elle est gardée et, si un dépôt est réglé, envoyée. C'est l'absence d'appel qui prévient.
 
 Exemple avec healthchecks.io (n'importe quel service du même genre convient) :
@@ -150,7 +150,7 @@ sudo systemctl start dialogue-generator
    ```
 
    Un compte pas encore rouvert garde tout ce qu'il possède, mais personne ne peut s'y connecter. Une archive complète du serveur n'a rien à rouvrir.
-5. Démarrer l'application. L'archive apparaît dans Réglages › Sauvegardes à sa date d'origine : récupérer les scènes une par une. Chacune retrouve son propriétaire, ses partages et ses collections.
+5. Démarrer l'application. L'archive apparaît dans Réglages › Sauvegardes à sa date d'origine : récupérer les scènes une par une. Chacune retrouve son propriétaire et ses collections.
 
    Un onglet est resté ouvert sur une scène perdue : ne pas le recharger. Récupérer la scène depuis un autre onglet, puis écrire un mot dans le premier : il rend tout ce qu'il tient, texte et options. Onglet déjà fermé : rouvrir la scène dans le même navigateur propose de reprendre la saisie qui n'était pas partie.
 

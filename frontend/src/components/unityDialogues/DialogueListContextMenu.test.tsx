@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import * as unityDialoguesAPI from '../../api/unityDialogues'
+import { OWNER_ONLY_REASON } from '../../utils/inactiveReasons'
 import { DialogueListContextMenu } from './DialogueListContextMenu'
 
 vi.mock('../../api/unityDialogues', () => ({
@@ -70,7 +71,7 @@ describe('DialogueListContextMenu', () => {
     expect(onClose).toHaveBeenCalled()
   })
 
-  it('masque la suppression quand la capacité serveur la refuse', () => {
+  it('dit avant le clic qui peut supprimer, et ne supprime rien', () => {
     render(
       <DialogueListContextMenu
         state={{
@@ -78,7 +79,7 @@ describe('DialogueListContextMenu', () => {
             ...dialogue,
             capabilities: {
               can_read: true,
-              can_edit: false,
+              can_edit: true,
               can_delete: false,
               is_owner: false,
             },
@@ -90,7 +91,12 @@ describe('DialogueListContextMenu', () => {
       />,
     )
 
-    expect(screen.queryByTestId('dialogue-list-context-delete')).not.toBeInTheDocument()
+    const remove = screen.getByRole('menuitem', { name: 'Supprimer la scène' })
+    expect(remove).toHaveAttribute('aria-disabled', 'true')
+    expect(remove).toHaveAccessibleDescription(OWNER_ONLY_REASON)
+    fireEvent.click(remove)
+    expect(window.confirm).not.toHaveBeenCalled()
+    expect(unityDialoguesAPI.deleteUnityDialogue).not.toHaveBeenCalled()
   })
 
   it('masque la suppression quand les capacités sont absentes', () => {

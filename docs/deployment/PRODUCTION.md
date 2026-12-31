@@ -22,7 +22,7 @@ ssh ubuntu@137.74.115.203
 ### Déploiement : Git sur le VPS
 
 - `npm run deploy` part d'un dépôt local propre et identique à `origin/<branche>`, sinon il refuse (`-SkipPreflight` pour passer outre). `npm run deploy -- -DryRun` affiche les commandes distantes sans rien lancer.
-- Déroulé : build local → envoi dans `frontend/dist.next` → fin des générations en cours → sauvegarde → réglages du serveur gardés en surcharge → **`git reset --hard origin/main`** → **`pip install`** → fin des générations lancées entre-temps → redémarrage → attente de `/health` à la version de `package.json` (90 s) → bascule de `frontend/dist`. Au premier échec le script s'arrête en code 1, et l'ancien frontend reste en ligne tant que la nouvelle API n'a pas répondu.
+- Déroulé : build local → envoi dans `frontend/dist.next` → fin des générations en cours → sauvegarde → réglages du serveur gardés en surcharge → **`git reset --hard origin/main`** → **`pip install`** → fin des générations lancées entre-temps → redémarrage → attente de `/health` à la version de `package.json` (90 s) → bascule de `frontend/dist` → envoi des images, du vocabulaire et des guides plus récents en local ([DATA_MAINTENANCE.md](DATA_MAINTENANCE.md)). Au premier échec le script s'arrête en code 1, et l'ancien frontend reste en ligne tant que la nouvelle API n'a pas répondu. Seul l'envoi final avertit sans arrêter.
 - Les modifications faites sur le serveur dans des fichiers suivis (ex. `data/GDD_categories`) sont **écrasées** par GitHub — comportement voulu — mais copiées d'abord dans la sauvegarde.
 - Les modèles, tarifs et réglages de synchro changés depuis l'application vivent dans `config/llm_config.local.json`, `config/llm_pricing.local.json` et `data/gdd_notion_sync/settings.local.json` : git les ignore, un déploiement ne les touche pas. Les supprimer, c'est revenir aux valeurs livrées (puis redémarrer).
 - Ancien mode merge : lancer le script PowerShell avec **`-GitUseAutostash`** si tu dois absolument tenter un `git pull --autostash`.
@@ -247,7 +247,7 @@ pip list
 ### Gestion des Fichiers GDD
 
 Les fiches sont dans git : chaque déploiement les remet à la version commitée
-(`docs/deployment/DATA_MAINTENANCE.md`). Seules les images se copient à la main.
+(`docs/deployment/DATA_MAINTENANCE.md`). Images, vocabulaire et guides partent avec `npm run deploy`.
 
 ```bash
 # Vérifier les fichiers GDD
@@ -396,6 +396,13 @@ Toutes les scènes existantes deviennent fermées aux visiteurs sans compte. **A
 les scènes à montrer, sinon l'invité ne voit rien** : connecté en propriétaire ou en administrateur, ouvrir
 la scène, « fiche de scène ▾ » › Partager, cocher « Visible par les invités ». Vérifier ensuite dans une
 fenêtre de navigation privée : l'Accueil doit lister ces scènes, et elles seules.
+
+### Au déploiement qui crée le quota de l'équipe (migration 019)
+
+Un compte resté à 10 $ suit désormais le quota de l'équipe : rien ne distingue, dans les anciens budgets, un
+10 $ choisi exprès de la valeur posée d'office. **Avant de relever le quota de l'équipe**, retaper 10 dans
+Administration pour chaque compte qui doit rester à ce plafond : « Suivre le quota de l'équipe » y devient
+alors actif. Tout autre montant est gardé.
 
 ## 🐛 Troubleshooting
 

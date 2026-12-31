@@ -51,7 +51,7 @@ test.describe('Réglages (story 20.27)', () => {
       await expect(page.getByTestId('settings-breadcrumb-section')).toHaveText(label)
     }
 
-    const baseline = (await (await request.get(`${API_BASE}/api/v1/costs/budget`)).json()) as { quota: number }
+    const baseline = (await (await request.get(`${API_BASE}/api/v1/costs/budget`)).json()) as { quota: number; own_quota: boolean }
     const target = Math.round((baseline.quota + 1.37) * 100) / 100
     try {
       const quota = page.getByLabel(/Quota mensuel/i)
@@ -63,7 +63,7 @@ test.describe('Réglages (story 20.27)', () => {
       const saved = (await (await request.get(`${API_BASE}/api/v1/costs/budget`)).json()) as { quota: number }
       expect(saved.quota).toBeCloseTo(target, 2)
     } finally {
-      const restored = await request.put(`${API_BASE}/api/v1/costs/budget`, { data: { quota: baseline.quota } })
+      const restored = await request.put(`${API_BASE}/api/v1/costs/budget`, { data: { quota: baseline.own_quota ? baseline.quota : null } })
       expect(restored.ok()).toBe(true)
     }
 

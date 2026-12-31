@@ -67,6 +67,16 @@ class VocabularyStatsResponse(BaseModel):
     Attributes:
         total: Nombre total de termes.
         by_popularité: Nombre de termes par niveau de popularité.
+        last_sync: Date de la dernière synchronisation du vocabulaire.
+        guides_last_sync: Celle des guides, la plus ancienne des deux.
+        token_configured: Faux si le serveur n'a pas de token Notion.
     """
     total: int = Field(..., description="Nombre total de termes")
     by_popularité: Dict[str, int] = Field(default_factory=dict, description="Nombre par popularité")
+    last_sync: Optional[str] = Field(
+        ..., description="Dernière synchronisation (ISO) ; null : jamais faite"
+    )
+    guides_last_sync: Optional[str] = Field(
+        ..., description="Dernière synchronisation des guides (ISO), la plus ancienne des deux ; null : l'un ne l'a jamais été"
+    )
+    token_configured: bool = Field(..., description="Faux : synchronisation impossible")

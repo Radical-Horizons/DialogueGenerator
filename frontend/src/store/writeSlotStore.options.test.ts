@@ -50,7 +50,7 @@ vi.mock('../api/llmUsage', async (importOriginal) => ({
 }))
 
 vi.mock('../api/costs', () => ({
-  getBudget: vi.fn().mockResolvedValue({ quota: 20, amount: 1, percentage: 5, remaining: 19 }),
+  getBudget: vi.fn().mockResolvedValue({ quota: 20, amount: 1, percentage: 5, remaining: 19, own_quota: false, team_quota: 20 }),
 }))
 
 vi.mock('../api/documents', () => ({
@@ -755,7 +755,7 @@ describe('writeSlotStore — options sur place (story 20.11 lot C)', () => {
       expect(question()).toBeNull()
 
       await load(twoLinks)
-      useWriteSlotStore.setState({ reachedBudget: { quota: 20, amount: 20, percentage: 100, remaining: 0 } })
+      useWriteSlotStore.setState({ reachedBudget: { quota: 20, amount: 20, percentage: 100, remaining: 0, own_quota: false, team_quota: 20 } })
       expect(await ask(() => store().regenerate('gen-1'))).toBe(false)
       expect(question()).toBeNull()
     })
@@ -800,7 +800,7 @@ describe('writeSlotStore — options sur place (story 20.11 lot C)', () => {
 
     it('variante refusée (plafond atteint) : aucune option créée pour rien', async () => {
       await load(regenerateDoc({ choices: [{ choiceId: 'c-a', text: 'Réparez.', targetNode: 'gen-1' }] }))
-      useWriteSlotStore.setState({ reachedBudget: { quota: 20, amount: 20, percentage: 100, remaining: 0 } })
+      useWriteSlotStore.setState({ reachedBudget: { quota: 20, amount: 20, percentage: 100, remaining: 0, own_quota: false, team_quota: 20 } })
       let started = true
       await act(async () => {
         started = await useWriteSlotStore.getState().regenerate('gen-1')
@@ -1115,7 +1115,7 @@ describe('writeSlotStore — première réplique d’une scène vide (story 20.1
     vi.mocked(createOpeningJob).mockRejectedValue(
       Object.assign(new Error('quota'), { response: { status: 429, data: { error: { code: 'QUOTA_EXCEEDED', message: 'Budget atteint' } } } }),
     )
-    vi.mocked(getBudget).mockResolvedValueOnce({ quota: 20, amount: 20, percentage: 100, remaining: 0 })
+    vi.mocked(getBudget).mockResolvedValueOnce({ quota: 20, amount: 20, percentage: 100, remaining: 0, own_quota: false, team_quota: 20 })
     await act(async () => {
       await useWriteSlotStore.getState().generateOpening('Grish')
     })

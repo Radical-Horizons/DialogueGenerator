@@ -90,7 +90,7 @@ export function backupAlert(backups: SceneBackups): BackupAlert | null {
 }
 
 /**
- * Pour l'Accueil : aussi la copie hors du serveur en échec, et sans parler d'un bouton absent là-bas.
+ * Pour l'Accueil : aussi la copie hors du serveur en échec ou, en production, jamais réglée, et sans parler d'un bouton absent là-bas.
  * Une installation neuve n'a pas encore d'archive : ce n'est une panne que si un essai a échoué.
  */
 export function homeBackupAlert(backups: SceneBackups): BackupAlert | null {
@@ -99,6 +99,12 @@ export function homeBackupAlert(backups: SceneBackups): BackupAlert | null {
     return {
       title: late.title,
       text: backups.failure ? `Dernier essai en échec : ${backups.failure}.` : 'Rien n’a été gardé depuis.',
+    }
+  }
+  if (backups.remote.status === 'missing') {
+    return {
+      title: 'Aucune copie hors du serveur',
+      text: 'Copie jamais réglée. Si le disque du serveur est perdu, les archives le sont aussi.',
     }
   }
   if (backups.remote.status !== 'failed') return null

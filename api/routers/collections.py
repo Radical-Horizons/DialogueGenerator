@@ -6,7 +6,13 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, status
 
-from api.dependencies import get_collection_service, require_non_guest
+from api.dependencies import (
+    get_collection_service,
+    get_config_service,
+    get_document_persistence_service,
+    get_request_id,
+    require_non_guest,
+)
 from api.routers.auth import get_current_user
 from api.schemas.collections import (
     CollectionCreateRequest,
@@ -16,12 +22,15 @@ from api.schemas.collections import (
     CollectionUpdateRequest,
 )
 from services.collection_service import CollectionDeleteResult, CollectionService
+from services.configuration_service import ConfigurationService
 from services.document_id_validation import validate_document_id
+from services.document_persistence_service import DocumentPersistenceService
 from services.repositories.sqlite.collections_repository import (
     CollectionDocumentNotFoundError,
     CollectionEntry,
     CollectionNotFoundError,
 )
+from services.unity_persisted_document_io import resolve_unity_dir
 
 router = APIRouter(dependencies=[Depends(get_current_user)])
 
@@ -151,10 +160,18 @@ def add_dialogues_to_collection(
     collection_service: Annotated[
         CollectionService, Depends(get_collection_service)
     ],
+    persistence_service: Annotated[
+        DocumentPersistenceService, Depends(get_document_persistence_service)
+    ],
+    config_service: Annotated[ConfigurationService, Depends(get_config_service)],
+    request_id: Annotated[str, Depends(get_request_id)],
 ) -> CollectionResponse:
-    """Ajoute des dialogues à une collection (idempotent)."""
+    """Ajoute des scènes à une collection (idempotent), scènes d'avant l'index comprises."""
     require_non_guest(current_user)
     document_ids = _validate_document_ids(body.document_ids)
+    scenes_dir = resolve_unity_dir(config_service, request_id)
+    for document_id in document_ids:
+        persistence_service.register(scenes_dir, document_id)
     try:
         view = collection_service.add_dialogues(
             collection_id, current_user, document_ids

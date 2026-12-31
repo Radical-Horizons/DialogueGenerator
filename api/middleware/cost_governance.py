@@ -8,7 +8,7 @@ from starlette.middleware.base import BaseHTTPMiddleware
 
 from services.cost_governance_service import CostGovernanceService
 from services.llm_pricing_service import LLMPricingService
-from api.dependencies import get_cost_budget_repository
+from api.dependencies import get_cost_budget_repository, get_team_settings_repository
 from constants import Defaults, is_production_environment
 
 from services.billable_user import get_billable_user_id
@@ -146,7 +146,10 @@ class CostGovernanceMiddleware(BaseHTTPMiddleware):
         """429 si le budget est dépassé, 500 s'il ne se vérifie pas, ``None`` si la génération passe."""
         path = request.url.path
         try:
-            cost_service = CostGovernanceService(repository=get_cost_budget_repository())
+            cost_service = CostGovernanceService(
+                repository=get_cost_budget_repository(),
+                team_settings=get_team_settings_repository(request),
+            )
             estimated_cost = await self._estimate_cost(request)
             budget_check = cost_service.check_budget(
                 user_id=get_billable_user_id(),

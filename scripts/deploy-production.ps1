@@ -7,8 +7,9 @@
 #
 # Ordre : préalables -> build -> dist.next -> nginx -> fin des générations en cours -> sauvegarde
 #         -> réglages du serveur -> git -> pip -> générations lancées entre-temps -> redémarrage
-#         -> /health à la bonne version -> bascule de dist -> contrôle public.
+#         -> /health à la bonne version -> bascule de dist -> contrôle public -> données de Notion.
 # Le premier échec arrête tout avec le code 1 ; ce que les visiteurs voient ne change qu'à la bascule.
+# Seule la dernière étape avertit sans rien arrêter : la version est déjà en ligne.
 #
 # Fichier UTF-8 sans BOM : PowerShell 5.1 le lit en Windows-1252. D'où des messages affichés et des
 # scripts distants en ASCII, et ni guillemet typographique, ni tiret long, ni flèche nulle part :
@@ -518,9 +519,29 @@ if ($DryRun) {
     }
 }
 
+# --- Données de Notion --------------------------------------------------------------------------
+# Hors de git, et le serveur n'a pas de jeton Notion : scripts/send_notion_data.py décide quoi envoyer.
+Write-Step "Images des fiches, vocabulaire et guides"
+$sendNotionData = @("scripts/getPythonPath.js", "scripts/send_notion_data.py", "envoyer", $sshTarget, $ServerPath)
+$notionDataFailed = $false
+if ($DryRun) {
+    Write-Host "[DRY-RUN] (local) node $sendNotionData"
+} else {
+    $previousPreference = $ErrorActionPreference
+    $ErrorActionPreference = 'Continue'
+    $global:LASTEXITCODE = 255
+    & node @sendNotionData | Out-Host
+    $notionDataFailed = $LASTEXITCODE -ne 0
+    $ErrorActionPreference = $previousPreference
+}
+
 if ($DryRun) {
     Write-Host "`n=== -DryRun termine : rien n'a ete lance ===" -ForegroundColor Green
 } else {
     Write-Host "`n=== Deploiement termine : $expectedVersion ===" -ForegroundColor Green
     Write-Info "Site : https://$HealthCheckHost"
+}
+if ($notionDataFailed) {
+    Write-Warning "Images des fiches, vocabulaire et guides NON mis a jour sur le serveur (raison plus haut). La version, elle, est en ligne."
+    Write-Warning "Relancer cette seule etape : node $sendNotionData"
 }

@@ -1,15 +1,16 @@
 ---
 description: >-
-  Auth guest-first — initialize hors ProtectedRoute, isLoading, /login ; ce que l'invité lit et ce qui
-  lui est fermé. Apply when editing authStore, LoginForm, App routes, auth E2E, DISABLE_AUTH UX or guest rights.
+  Auth guest-first — initialize hors ProtectedRoute, isLoading, /login ; droits d'un compte et de l'invité
+  sur les scènes. Apply when editing authStore, LoginForm, App routes, auth E2E, DISABLE_AUTH UX or scene rights.
 paths:
   - "frontend/src/store/authStore.ts"
   - "frontend/src/components/auth/**"
   - "frontend/src/App.tsx"
   - "e2e/auth*.ts"
   - "api/authz.py"
-  - "services/{dialogue_access,guest_scene}.py"
-  - "tests/api/test_guest_*.py"
+  - "services/{dialogue_access,dialogue_sharing_service,guest_scene}.py"
+  - "api/routers/dialogue_sharing.py"
+  - "tests/api/test_{guest_*,team_rights}.py"
   - "frontend/src/api/{auth,client}.ts"
   - "frontend/src/store/authSelectors.ts"
   - "frontend/src/components/layout/Header.tsx"
@@ -35,12 +36,23 @@ cette méthode, jamais par `get_user_by_username` seul, et tout jeton de compte 
 incrémente la version ; `changePassword` (`frontend/src/api/auth.ts`) range le nouvel access token
 rendu par la réponse. Détail : `docs/guides/SECURITY.md`.
 
+## Compte : toutes les scènes de l'équipe (règle produit, 2026-12-31)
+
+Tout compte **lit et modifie toutes les scènes**, celles sans propriétaire connu comprises. **Supprimer** et
+**ouvrir aux invités** restent au propriétaire et à l'administrateur (`capabilities.can_delete`) ; le bouton
+fermé le dit avant le clic (`OWNER_ONLY_REASON`). Enregistrer ne change pas le propriétaire : seul le dernier
+auteur change. Une scène d'avant l'index y entre sans propriétaire à la première écriture, ouverture ou mise en
+collection (`DocumentPersistenceService.register`).
+
+Pas de partage par personne : la table `dialogue_shares` reste, sans code ni effet. Lots, discussions et
+collections sont, eux, au compte qui les a créés. Preuve : `tests/api/test_team_rights.py`.
+
 ## Invité : les scènes qu'on lui a ouvertes et la scène d'exemple, rien d'autre (règle produit, 2026-12-26)
 
 « L'invité doit surtout pouvoir voir quelques dialogues, c'est tout. » Le site ouvre une session
 invitée à **tout visiteur** : ce qu'un invité lit est public.
 
-**Une scène est fermée par défaut.** Son propriétaire ou l'administrateur l'ouvre (fenêtre de partage,
+**Une scène est fermée par défaut.** Son propriétaire ou l'administrateur l'ouvre (fenêtre « Partager »,
 `PUT /dialogues/{id}/guest-visibility`, inscrit à l'audit) : `dialogues_index.guest_visible`. Recréée
 ou revenue d'une sauvegarde, elle repart fermée. Aucune scène ouverte ⇒ l'exemple seul.
 

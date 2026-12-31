@@ -32,6 +32,7 @@ from api.schemas.scene_backups import (
     SceneBackupsResponse,
     SceneRecoveryResponse,
 )
+from constants import is_production_environment
 from services.dialogue_access import DialogueAccessDeniedError
 from services.scene_recovery_service import SceneContentUnreadableError
 from services.scene_backup_archive import SceneArchiveUnreadableError
@@ -88,6 +89,8 @@ def _chunks(copy: IO[bytes]) -> Iterator[bytes]:
 async def list_scene_backups(service: Service) -> SceneBackupsResponse:
     """Archives du serveur, retard éventuel et état de la copie hors du serveur."""
     overview = await asyncio.to_thread(service.overview)
+    remote = overview.remote
+    never_set_up = remote.status == "off" and is_production_environment()
     return SceneBackupsResponse(
         archives=[_item(archive) for archive in overview.archives],
         late=overview.late,
@@ -95,7 +98,7 @@ async def list_scene_backups(service: Service) -> SceneBackupsResponse:
         failure=overview.failure,
         running=overview.running,
         remote=SceneBackupRemoteStatus(
-            status=overview.remote.status, at=overview.remote.at, reason=overview.remote.reason
+            status="missing" if never_set_up else remote.status, at=remote.at, reason=remote.reason
         ),
     )
 

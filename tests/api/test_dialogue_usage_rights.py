@@ -1,4 +1,4 @@
-"""Prompts, réponses et coûts d'une scène : réservés à qui peut l'ouvrir."""
+"""Prompts, réponses et coûts d'une scène : à tout compte (l'invité : ``test_guest_deny_by_default``)."""
 
 from collections.abc import Iterator
 from datetime import UTC, datetime
@@ -100,25 +100,20 @@ def client(
 
 @pytest.mark.parametrize("scene", ["scene-a", "scene-a.json"])
 @pytest.mark.parametrize("url", READS)
-def test_only_who_can_open_the_scene_reads_its_calls(client: TestClient, url: str, scene: str) -> None:
-    """Un autre auteur reçoit la même réponse que pour une scène qui n'existe pas."""
+def test_every_account_reads_the_calls_of_a_scene(client: TestClient, url: str, scene: str) -> None:
+    """Le contrôle est celui de la scène, que tout compte lit."""
     path = url.format(scene=scene)
 
-    _login("writer-b")
-    refused = client.get(path)
-    unknown = client.get(url.format(scene="scene-inconnue"))
-    _login("writer-a")
-    own = client.get(path)
-    _login("admin-a", "admin")
-    admin = client.get(path)
+    statuses = []
+    for user_id, role in (("writer-a", "writer"), ("writer-b", "writer"), ("admin-a", "admin")):
+        _login(user_id, role)
+        statuses.append(client.get(path).status_code)
 
-    assert (refused.status_code, unknown.status_code) == (404, 404)
-    assert SECRET not in refused.text
-    assert (own.status_code, admin.status_code) == (200, 200)
+    assert statuses == [200, 200, 200]
 
 
 def test_the_author_still_reads_the_prompt(client: TestClient) -> None:
-    """Le contrôle ne coupe pas l'accès de l'autrice à ce qu'elle a payé."""
+    """Le nom avec ou sans ``.json`` mène aux mêmes appels."""
     _login("writer-a")
 
     prompt = client.get(READS[0].format(scene="scene-a.json")).json()
@@ -128,7 +123,7 @@ def test_the_author_still_reads_the_prompt(client: TestClient) -> None:
 
 
 def test_the_call_of_another_scene_is_not_served_under_mine(client: TestClient) -> None:
-    """``call_id`` d'une scène d'un autre, demandé sous une scène à soi : prompt reconstruit, pas le sien."""
+    """``call_id`` d'une autre scène : prompt reconstruit, pas le sien."""
     _login("writer-b")
 
     response = client.get(f"{READS[0].format(scene='scene-b')}&call_id=call-scene-a")
@@ -139,12 +134,16 @@ def test_the_call_of_another_scene_is_not_served_under_mine(client: TestClient) 
 
 @pytest.mark.parametrize(
     ("user_id", "role", "scenes"),
-    [("writer-a", "writer", {"scene-a"}), ("admin-a", "admin", {"scene-a", "scene-b"})],
+    [
+        ("writer-a", "writer", {"scene-a", "scene-b"}),
+        ("admin-a", "admin", {"scene-a", "scene-b"}),
+        ("invite", "guest", set()),
+    ],
 )
 def test_the_cost_list_names_only_readable_scenes(
     client: TestClient, user_id: str, role: str, scenes: set[str]
 ) -> None:
-    """La comparaison des coûts ne nomme pas la scène d'un autre."""
+    """La comparaison des coûts nomme à un compte toutes les scènes, à un invité aucune."""
     _login(user_id, role)
 
     listed = client.get("/api/v1/llm-usage/dialogues/costs").json()
@@ -153,33 +152,26 @@ def test_the_cost_list_names_only_readable_scenes(
     assert listed["total_dialogues"] == len(scenes)
 
 
-def test_marking_a_reply_deleted_needs_the_right_to_write(
+def test_a_colleague_marks_a_reply_deleted_then_restores_it(
     client: TestClient, usage: FileLLMUsageRepository
 ) -> None:
-    """Un autre auteur ne touche pas à l'historique, et la scène doit être nommée."""
+    """La scène d'un autre s'écrit, historique compris ; elle doit être nommée."""
     url = "/api/v1/llm-usage/nodes/START/mark-deleted"
 
     _login("writer-b")
-    refused = client.post(url, params={"dialogue_id": "scene-a"})
     unnamed = client.post(url)
-    untouched = {record.dialogue_id: record.deleted for record in usage.get_all()}
-    _login("writer-a")
     done = client.post(url, params={"dialogue_id": "scene-a.json"})
 
-    assert (refused.status_code, unnamed.status_code) == (403, 422)
-    assert untouched == {"scene-a": False, "scene-b": False}
+    assert unnamed.status_code == 422
     assert (done.status_code, done.json()["found"]) == (200, True)
     assert {record.dialogue_id: record.deleted for record in usage.get_all()} == {
         "scene-a": True, "scene-b": False
     }
 
     restore = {"url": "/api/v1/llm-usage/nodes/START/restore-calls", "json": {"call_ids": done.json()["call_ids"]}}
-    _login("writer-b")
-    refused = client.post(**restore, params={"dialogue_id": "scene-a"})
-    _login("writer-a")
     restored = client.post(**restore, params={"dialogue_id": "scene-a"})
 
-    assert (refused.status_code, restored.json()) == (403, {"restored": 1})
+    assert restored.json() == {"restored": 1}
     assert not any(record.deleted for record in usage.get_all())
 
 
@@ -197,4 +189,4 @@ def test_calls_recorded_under_the_file_name_belong_to_the_scene(
     listed = client.get("/api/v1/llm-usage/dialogues/costs").json()["dialogues"]
 
     assert costs["node_count"] == 2
-    assert [(entry["dialogue_id"], entry["node_count"]) for entry in listed] == [("scene-a", 2)]
+    assert [(entry["dialogue_id"], entry["node_count"]) for entry in listed] == [("scene-a", 2), ("scene-b", 1)]

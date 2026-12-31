@@ -140,13 +140,13 @@ def test_apply_reports_a_conflict_when_the_revision_moved(rename_client: tuple[T
     assert other["document"]["nodes"][0]["choices"][0]["traitRequirements"][0]["trait"] == "empatique"
 
 
-def test_documents_of_another_author_are_not_listed(rename_client: tuple[TestClient, Path]) -> None:
-    """Un document que l'utilisateur ne peut pas lister n'est ni lu ni compté."""
+def test_the_scenes_of_a_colleague_are_renamed_too(rename_client: tuple[TestClient, Path]) -> None:
+    """Le renommage couvre toute la bibliothèque : writer-b touche les scènes de writer-a."""
     client, _ = rename_client
     app.dependency_overrides[get_current_user] = lambda: _user("writer-b")
-    response = client.post(PREVIEW, json=_body(exclude_document_id=None))
-    assert response.status_code == 200
-    assert response.json()["documents"] == []
+    applied = client.post(APPLY, json={**_body(), "revisions": {"scene-autre": 1}})
+    assert applied.status_code == 200
+    assert applied.json()["results"][0]["status"] == "renamed"
 
 
 def test_flag_pose_is_renamed_in_other_documents(rename_client: tuple[TestClient, Path]) -> None:

@@ -25,7 +25,7 @@ vi.mock('../api/graphGenerationJobs', async (importOriginal) => ({
 }))
 
 vi.mock('../api/costs', () => ({
-  getBudget: vi.fn().mockResolvedValue({ quota: 20, amount: 1, percentage: 5, remaining: 19 }),
+  getBudget: vi.fn().mockResolvedValue({ quota: 20, amount: 1, percentage: 5, remaining: 19, own_quota: false, team_quota: 20 }),
 }))
 
 vi.mock('../api/documents', () => ({
@@ -281,7 +281,7 @@ describe('writeSlotStore (story 20.11 lot B)', () => {
     vi.mocked(createGenerateNodeJob).mockRejectedValue(
       Object.assign(new Error('quota'), { response: { status: 429, data: { error: { code: 'QUOTA_EXCEEDED', message: 'Budget atteint' } } } }),
     )
-    vi.mocked(getBudget).mockResolvedValueOnce({ quota: 20, amount: 20, percentage: 100, remaining: 0 })
+    vi.mocked(getBudget).mockResolvedValueOnce({ quota: 20, amount: 20, percentage: 100, remaining: 0, own_quota: false, team_quota: 20 })
     await generate()
     expect(slot()).toBeUndefined()
     expect(useWriteSlotStore.getState().reachedBudget).toMatchObject({ quota: 20 })

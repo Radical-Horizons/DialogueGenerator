@@ -10,12 +10,11 @@ export type UsageOutcome = 'success' | 'failure' | 'interrupted'
 export type UsageSort = 'date_desc' | 'date_asc' | 'duration_desc' | 'duration_asc'
 
 /**
- * Réplique écrite par un appel. `present` : identifiants et titres ; `forbidden` : scène non partagée,
- * titres seuls (`node_title` nul si la réplique n'en a pas) ; `missing` : réplique ou scène supprimée,
- * option non gardée.
+ * Réplique écrite par un appel. `present` : identifiants et titres ; `missing` : réplique ou scène
+ * supprimée, option non gardée.
  */
 export interface UsageReply {
-  state: 'present' | 'missing' | 'forbidden'
+  state: 'present' | 'missing'
   dialogue_id: string | null
   node_id: string | null
   scene_title: string | null

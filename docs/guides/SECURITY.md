@@ -125,12 +125,12 @@ Un jeton sans version (émis avant la migration `014`) vaut 0. Changer un rôle 
 | Rôle | Compte SQLite | Refresh cookie | Capacités |
 |------|---------------|----------------|-----------|
 | `admin` | Oui | Oui | Gestion utilisateurs, audit, paramètres app, CRUD dialogues (tous) |
-| `writer` | Oui | Oui | Édition dialogues (propriétaire ou partagé), préférences serveur |
+| `writer` | Oui | Oui | Lecture et écriture de toutes les scènes, suppression des siennes, préférences serveur |
 | `guest` | Non | Non | Lit les scènes qu'on lui a ouvertes, rien d'autre |
 
 **Entrée UI (défaut `DISABLE_AUTH=false`)** : sans JWT valide, le frontend appelle `POST /api/v1/auth/guest` et obtient un access token `role=guest` (TTL 8 h). Connexion explicite via `/login` pour `admin` / `writer`.
 
-**Ce que lit un invité, donc tout visiteur du site** : une scène est fermée tant que son propriétaire ou l'administrateur ne l'a pas ouverte (fenêtre de partage, « Visible par les invités », ou `PUT /api/v1/dialogues/{document_id}/guest-visibility`). Fermée, elle répond comme une scène qui n'existe pas : ni l'accueil, ni la recherche, ni les décomptes ne la trahissent. Ouverte, elle se lit sans le brief, les fiches du GDD choisies pour l'IA, les consignes de génération, ni les noms des comptes. Les images et les axes de caractère servis sont ceux de ses personnages et de son lieu. Toute autre route répond `403` : `api/authz.py` ne laisse passer que deux listes blanches, une de lectures, une d'écritures. Ouvrir et fermer une scène s'inscrit au journal d'audit.
+**Ce que lit un invité, donc tout visiteur du site** : une scène est fermée tant que son propriétaire ou l'administrateur ne l'a pas ouverte (fenêtre « Partager », « Visible par les invités », ou `PUT /api/v1/dialogues/{document_id}/guest-visibility`). Fermée, elle répond comme une scène qui n'existe pas : ni l'accueil, ni la recherche, ni les décomptes ne la trahissent. Ouverte, elle se lit sans le brief, les fiches du GDD choisies pour l'IA, les consignes de génération, ni les noms des comptes. Les images et les axes de caractère servis sont ceux de ses personnages et de son lieu. Toute autre route répond `403` : `api/authz.py` ne laisse passer que deux listes blanches, une de lectures, une d'écritures. Ouvrir et fermer une scène s'inscrit au journal d'audit.
 
 **`DISABLE_AUTH=true`** (pytest, Playwright E2E) : mock admin sans JWT — réservé au développement ; refusé au démarrage si `ENVIRONMENT=production`.
 
@@ -142,11 +142,11 @@ Les utilisateurs persistés vivent dans `data/app.db` (override `APP_DATABASE`).
 - **Provisioning** : `POST /api/v1/users` (admin only) crée des comptes `writer`.
 - **Changement de mot de passe** : `POST /api/v1/auth/me/password` (admin/writer ; `403` pour guest) ; révoque les autres sessions du compte.
 
-Contrats détaillés : [`docs/api/api-contracts-api.md`](../api/api-contracts-api.md) (sections Authentication, Administration, Dialogue Shares).
+Contrats détaillés : [`docs/api/api-contracts-api.md`](../api/api-contracts-api.md) (sections Authentication, Administration, Ouverture aux invités).
 
 ### Journal d'audit (FR71)
 
-Les mutations sensibles (création/utilisateur, sauvegarde/suppression dialogue, partages, ouverture aux invités) sont journalisées en append-only dans SQLite : des déclencheurs y refusent `UPDATE` et `DELETE`. L'enregistrement automatique d'une scène y laisse une ligne par auteur et par tranche de dix minutes. Consultation admin :
+Les mutations sensibles (création/utilisateur, sauvegarde/suppression dialogue, ouverture aux invités) sont journalisées en append-only dans SQLite : des déclencheurs y refusent `UPDATE` et `DELETE`. L'enregistrement automatique d'une scène y laisse une ligne par auteur et par tranche de dix minutes. Consultation admin :
 
 - `GET /api/v1/audit-logs` — pagination, filtres `user_id`, `action`, dates
 - `GET /api/v1/audit-logs/export` — export JSON/CSV (plafond 10 000 lignes)

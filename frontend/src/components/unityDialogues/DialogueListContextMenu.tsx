@@ -10,8 +10,10 @@ import type { UnityDialogueMetadata } from '../../types/api'
 import { getErrorMessage } from '../../types/errors'
 import { clampContextMenuToViewport } from '../../utils/contextMenuPlacement'
 import { getDialogueDisplayTitle } from '../../utils/formatDialogueTitle'
+import { OWNER_ONLY_REASON } from '../../utils/inactiveReasons'
 import { moveMenuFocus } from '../../utils/menuKeyboard'
 import { confirmDialogueDeletion, deleteDialogueAndNotify } from '../../utils/dialogueDeletion'
+import { InactiveAction } from '../shared/InactiveAction'
 import { redesignShadow } from '../../theme/redesignTokens'
 import { layer } from '../../theme/layers'
 
@@ -203,18 +205,22 @@ export function DialogueListContextMenu({
           {duplicating ? COPYING_SCENE : 'Dupliquer la scène'}
         </button>
       )}
-      {dialogue.capabilities?.can_delete === true && <button
-        type="button"
-        role="menuitem"
-        data-testid="dialogue-list-context-delete"
-        disabled={isDeleting}
-        className="dg-menu-item"
-        data-tone="danger"
-        style={MENU_ITEM_SIZE}
-        onClick={() => void handleDelete()}
-      >
-        {isDeleting ? 'Suppression…' : 'Supprimer la scène'}
-      </button>}
+      {dialogue.capabilities && (
+        <InactiveAction reason={dialogue.capabilities.can_delete ? null : OWNER_ONLY_REASON}>
+          <button
+            type="button"
+            role="menuitem"
+            data-testid="dialogue-list-context-delete"
+            disabled={isDeleting}
+            className="dg-menu-item"
+            data-tone="danger"
+            style={MENU_ITEM_SIZE}
+            onClick={() => void handleDelete()}
+          >
+            {isDeleting ? 'Suppression…' : 'Supprimer la scène'}
+          </button>
+        </InactiveAction>
+      )}
       {error && (
         <div
           style={{

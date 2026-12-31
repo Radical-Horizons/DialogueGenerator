@@ -78,7 +78,7 @@ const NO_ANSWER: Record<NoAnswer, { sentence: string; cause: string }> = {
 
 /** Phrases des codes dont le serveur n'écrit pas le message. */
 const CODE_MESSAGES: Record<string, string> = {
-  dialogue_access_denied: "Droits insuffisants sur cette scène. Demander l'accès à son propriétaire.",
+  dialogue_access_denied: 'Droits insuffisants sur cette scène.',
 }
 
 const SERVER_FAILURE_CAUSE = 'le serveur a rencontré une erreur'

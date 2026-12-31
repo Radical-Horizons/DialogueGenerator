@@ -23,7 +23,8 @@ export interface SceneArchive {
 }
 
 export interface SceneBackupRemote {
-  status: 'off' | 'pending' | 'sending' | 'sent' | 'failed'
+  /** `off` : jamais réglée ; `missing` : de même, en production. */
+  status: 'off' | 'missing' | 'pending' | 'sending' | 'sent' | 'failed'
   at: string | null
   reason: string | null
 }

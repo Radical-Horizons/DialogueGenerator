@@ -20,7 +20,6 @@ import { failureMessage } from '../../types/errors'
 import { formatCostEur } from '../../utils/dialogueMetadataFormat'
 import { formatNumber } from '../../utils/formatCurrency'
 import { DialogueCostBreakdown } from '../usage/DialogueCostBreakdown'
-import { DialoguePermissionsPanel } from './DialoguePermissionsPanel'
 import { useHeldFailure } from '../../hooks/useHeldFailure'
 
 export interface DialogueMetadataPanelProps {
@@ -109,7 +108,6 @@ export function DialogueMetadataPanel({
   const [error, setError] = useState<string | null>(null)
   const [isLoading, setIsLoading] = useState(false)
   const [showCosts, setShowCosts] = useState(false)
-  const [showPermissions, setShowPermissions] = useState(false)
   const loadGeneration = useRef(0)
   const failure = useHeldFailure(error, isLoading, documentId)
 
@@ -118,7 +116,6 @@ export function DialogueMetadataPanel({
     setMetadata(null)
     setError(null)
     setShowCosts(false)
-    setShowPermissions(false)
     setIsLoading(true)
     void dialogueMetadataAPI
       .getDialogueMetadata(documentId)
@@ -149,130 +146,101 @@ export function DialogueMetadataPanel({
   if (!open) return null
 
   return (
-    <>
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="dialogue-metadata-title"
+      data-testid="dialogue-metadata-panel"
+      style={{
+        position: 'fixed',
+        inset: 0,
+        zIndex: layer.popover,
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        padding: '1rem',
+        backgroundColor: redesignBackdrop.a45,
+      }}
+      onMouseDown={(event) => {
+        if (event.target === event.currentTarget) onClose()
+      }}
+    >
       <div
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="dialogue-metadata-title"
-        data-testid="dialogue-metadata-panel"
         style={{
-          position: 'fixed',
-          inset: 0,
-          zIndex: layer.popover,
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          padding: '1rem',
-          backgroundColor: redesignBackdrop.a45,
-        }}
-        onMouseDown={(event) => {
-          if (event.target === event.currentTarget) onClose()
+          width: 'min(720px, 100%)',
+          maxHeight: 'min(820px, calc(100vh - 2rem))',
+          overflowY: 'auto',
+          padding: redesignSpacing.lg,
+          borderRadius: redesignRadius.frame,
+          border: `1px solid ${redesignHairline.strong}`,
+          backgroundColor: theme.background.elevated,
+          color: redesignText.body,
+          boxShadow: theme.shadow.card,
         }}
       >
-        <div
+        <h2
+          id="dialogue-metadata-title"
           style={{
-            width: 'min(720px, 100%)',
-            maxHeight: 'min(820px, calc(100vh - 2rem))',
-            overflowY: 'auto',
-            padding: redesignSpacing.lg,
-            borderRadius: redesignRadius.frame,
-            border: `1px solid ${redesignHairline.strong}`,
-            backgroundColor: theme.background.elevated,
-            color: redesignText.body,
-            boxShadow: theme.shadow.card,
+            margin: `0 0 ${redesignSpacing.md}px`,
+            fontSize: '15px',
+            fontWeight: 600,
+            color: redesignText.strong,
           }}
         >
-          <h2
-            id="dialogue-metadata-title"
-            style={{
-              margin: `0 0 ${redesignSpacing.md}px`,
-              fontSize: '15px',
-              fontWeight: 600,
-              color: redesignText.strong,
-            }}
-          >
-            Métadonnées de la scène
-          </h2>
-          {isLoading && !failure && (
-            <p role="status" style={{ margin: 0, fontSize: '13px', color: redesignText.secondary }}>
-              Chargement…
-            </p>
-          )}
-          {failure && (
-            <RetryNotice message={failure} onRetry={load} busy={isLoading} />
-          )}
-          {metadata && (
-            <>
-              <dl style={{ margin: 0, borderTop: `1px solid ${redesignHairline.standard}` }}>
-                <MetadataRow label="Nom">{metadata.name}</MetadataRow>
-                <MetadataRow label="Auteur">{metadata.owner_username ?? 'Inconnu'}</MetadataRow>
-                <MetadataRow label="Créé le" mono>{formatDate(metadata.created_at)}</MetadataRow>
-                <MetadataRow label="Modifié le" mono>{formatDate(metadata.updated_at)}</MetadataRow>
-                <MetadataRow label="Dernier éditeur">
-                  {metadata.last_modified_by_username ?? 'Inconnu'}
-                </MetadataRow>
-                <MetadataRow label="Répliques" mono>{formatNumber(metadata.node_count)}</MetadataRow>
-                <MetadataRow label="Coût total" mono testId="dialogue-metadata-total-cost">
-                  {formatCostEur(metadata.total_cost_eur)}
-                </MetadataRow>
-                <MetadataRow label="Coût par réplique" mono>
-                  {formatCostEur(metadata.cost_per_node_eur)}
-                </MetadataRow>
-              </dl>
+          Métadonnées de la scène
+        </h2>
+        {isLoading && !failure && (
+          <p role="status" style={{ margin: 0, fontSize: '13px', color: redesignText.secondary }}>
+            Chargement…
+          </p>
+        )}
+        {failure && (
+          <RetryNotice message={failure} onRetry={load} busy={isLoading} />
+        )}
+        {metadata && (
+          <>
+            <dl style={{ margin: 0, borderTop: `1px solid ${redesignHairline.standard}` }}>
+              <MetadataRow label="Nom">{metadata.name}</MetadataRow>
+              <MetadataRow label="Propriétaire">{metadata.owner_username ?? 'Inconnu'}</MetadataRow>
+              <MetadataRow label="Créé le" mono>{formatDate(metadata.created_at)}</MetadataRow>
+              <MetadataRow label="Modifié le" mono>{formatDate(metadata.updated_at)}</MetadataRow>
+              <MetadataRow label="Dernier éditeur">
+                {metadata.last_modified_by_username ?? 'Inconnu'}
+              </MetadataRow>
+              <MetadataRow label="Répliques" mono>{formatNumber(metadata.node_count)}</MetadataRow>
+              <MetadataRow label="Coût total" mono testId="dialogue-metadata-total-cost">
+                {formatCostEur(metadata.total_cost_eur)}
+              </MetadataRow>
+              <MetadataRow label="Coût par réplique" mono>
+                {formatCostEur(metadata.cost_per_node_eur)}
+              </MetadataRow>
+            </dl>
 
-              <section style={{ marginTop: redesignSpacing.lg }}>
-                <h3 style={{ ...monoLabelStyle, margin: `0 0 ${redesignSpacing.sm}px`, fontWeight: 400 }}>
-                  Coût de chaque réplique générée
-                </h3>
-                <button
-                  type="button"
-                  style={secondaryButtonStyle}
-                  onClick={() => setShowCosts((current) => !current)}
-                >
-                  {showCosts ? 'Masquer le détail' : 'Voir le détail'}
-                </button>
-                {showCosts && (
-                  <div style={{ marginTop: redesignSpacing.md }}>
-                    <DialogueCostBreakdown dialogueId={metadata.document_id} />
-                  </div>
-                )}
-              </section>
-
-              <section style={{ marginTop: redesignSpacing.lg }}>
-                <h3 style={{ ...monoLabelStyle, margin: `0 0 ${redesignSpacing.sm}px`, fontWeight: 400 }}>
-                  Permissions
-                </h3>
-                <p
-                  style={{
-                    margin: `0 0 ${redesignSpacing.sm}px`,
-                    fontSize: '13px',
-                    color: redesignText.secondary,
-                  }}
-                >
-                  Propriétaire et co-éditeurs de la scène.
-                </p>
-                <button
-                  type="button"
-                  style={secondaryButtonStyle}
-                  onClick={() => setShowPermissions(true)}
-                >
-                  Voir les permissions
-                </button>
-              </section>
-            </>
-          )}
-          <div style={{ marginTop: redesignSpacing.lg, textAlign: 'right' }}>
-            <button type="button" style={secondaryButtonStyle} onClick={onClose}>
-              Fermer
-            </button>
-          </div>
+            <section style={{ marginTop: redesignSpacing.lg }}>
+              <h3 style={{ ...monoLabelStyle, margin: `0 0 ${redesignSpacing.sm}px`, fontWeight: 400 }}>
+                Coût de chaque réplique générée
+              </h3>
+              <button
+                type="button"
+                style={secondaryButtonStyle}
+                onClick={() => setShowCosts((current) => !current)}
+              >
+                {showCosts ? 'Masquer le détail' : 'Voir le détail'}
+              </button>
+              {showCosts && (
+                <div style={{ marginTop: redesignSpacing.md }}>
+                  <DialogueCostBreakdown dialogueId={metadata.document_id} />
+                </div>
+              )}
+            </section>
+          </>
+        )}
+        <div style={{ marginTop: redesignSpacing.lg, textAlign: 'right' }}>
+          <button type="button" style={secondaryButtonStyle} onClick={onClose}>
+            Fermer
+          </button>
         </div>
       </div>
-      <DialoguePermissionsPanel
-        documentId={documentId}
-        open={showPermissions}
-        onClose={() => setShowPermissions(false)}
-      />
-    </>
+    </div>
   )
 }

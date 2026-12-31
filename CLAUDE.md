@@ -2,7 +2,7 @@
 
 Fichier d'instructions canonique du dépôt. `AGENTS.md` n'est qu'un pointeur vers celui-ci.
 
-DialogueGenerator est une app React + FastAPI de génération de dialogues RPG via LLM. Pas de Docker ni de serveur de base : les scènes sont des fichiers JSON (`Assets/`), le GDD et les réglages des fichiers de `data/`, et une base **SQLite** (`data/app.db`) porte comptes, partages, collections, réglages par compte, conversations et recherche — `.claude/rules/storage.md`.
+DialogueGenerator est une app React + FastAPI de génération de dialogues RPG via LLM. Pas de Docker ni de serveur de base : les scènes sont des fichiers JSON (`Assets/`), le GDD et les réglages des fichiers de `data/`, et une base **SQLite** (`data/app.db`) porte comptes, collections, réglages par compte, conversations et recherche — `.claude/rules/storage.md`.
 
 ## Règles toujours actives
 

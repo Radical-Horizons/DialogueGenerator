@@ -16,28 +16,51 @@ class CostBudgetUnreadableError(RuntimeError):
     """Le fichier des budgets existe mais ne se lit pas : aucun budget ne peut être affirmé."""
 
 
-def budget_for_month(
-    stored: Optional[Dict[str, Any]], month: str, default_quota: float
-) -> Dict[str, Any]:
-    """Budget d'un compte pour un mois : le quota passe d'un mois à l'autre, pas la dépense.
+# Jusqu'au 2026-12-31, la première dépense d'un compte écrivait ce quota dans son budget, sans que
+# personne l'ait choisi. Valeur figée : elle ne suit pas ``DEFAULT_MONTHLY_LLM_QUOTA_USD``.
+_FORMER_DEFAULT_QUOTA_USD = 10.0
 
-    Seule règle de changement de mois, partagée par le repository et le service.
+
+def own_quota(stored: Optional[Dict[str, Any]]) -> Optional[float]:
+    """Quota choisi pour ce compte, ou None s'il suit celui de l'équipe.
+
+    Un ancien budget à 10 USD sans ``quota_chosen`` porte la valeur par défaut d'alors ; tout
+    autre montant n'a pu venir que de l'administrateur.
+
+    Args:
+        stored: Budget rangé, ou None pour un compte jamais vu.
+
+    Returns:
+        Quota mensuel en USD (0 : aucun plafond), ou None.
+    """
+    stored = stored or {}
+    quota = stored.get("quota")
+    if quota is None:
+        return None
+    if float(quota) == _FORMER_DEFAULT_QUOTA_USD and not stored.get("quota_chosen"):
+        return None
+    return float(quota)
+
+
+def spent_in_month(stored: Optional[Dict[str, Any]], month: str) -> float:
+    """Dépense d'un compte pour un mois : elle repart de zéro au changement de mois.
 
     Args:
         stored: Budget rangé, quel que soit son mois, ou None pour un compte jamais vu.
         month: Mois voulu, au format "YYYY-MM".
-        default_quota: Quota d'un compte qui n'en a pas.
 
     Returns:
-        Dictionnaire avec les clés: month, amount, quota.
+        Montant dépensé en USD.
     """
-    stored = stored or {}
-    spent = stored.get("amount", 0.0) if stored.get("month") == month else 0.0
-    return {
-        "month": month,
-        "amount": float(spent),
-        "quota": float(stored.get("quota", default_quota)),
-    }
+    if not stored or stored.get("month") != month:
+        return 0.0
+    return float(stored.get("amount", 0.0))
+
+
+def _budget_entry(month: str, amount: float, quota: Optional[float]) -> Dict[str, Any]:
+    """Budget à ranger ; sans quota propre, aucun quota n'est écrit."""
+    chosen = {} if quota is None else {"quota": quota, "quota_chosen": True}
+    return {"month": month, "amount": amount, **chosen, "updated_at": datetime.now().isoformat()}
 
 
 class ICostBudgetRepository(Protocol):
@@ -50,12 +73,12 @@ class ICostBudgetRepository(Protocol):
             user_id: ID de l'utilisateur.
 
         Returns:
-            Dictionnaire avec les clés: month, amount, quota, updated_at.
+            Dictionnaire avec les clés: month, amount, updated_at, et quota s'il en a un.
             Retourne None si l'utilisateur n'a jamais eu de budget.
         """
         ...
 
-    def add_cost(self, user_id: str, month: str, delta: float, quota: float) -> float:
+    def add_cost(self, user_id: str, month: str, delta: float) -> float:
         """Ajoute un coût au montant dépensé de manière atomique.
 
         Cette méthode est conçue pour les cas concurrents (read-modify-write sous lock).
@@ -64,20 +87,19 @@ class ICostBudgetRepository(Protocol):
             user_id: ID de l'utilisateur.
             month: Mois au format "YYYY-MM".
             delta: Coût à ajouter (>= 0).
-            quota: Quota mensuel (conservé si déjà présent).
 
         Returns:
             Nouveau montant total après ajout.
         """
         ...
 
-    def set_quota(self, user_id: str, month: str, quota: float) -> None:
+    def set_quota(self, user_id: str, month: str, quota: Optional[float]) -> None:
         """Change le quota sans toucher au montant dépensé, de manière atomique.
 
         Args:
             user_id: ID de l'utilisateur.
             month: Mois au format "YYYY-MM".
-            quota: Nouveau quota mensuel.
+            quota: Nouveau quota mensuel, ou None pour suivre celui de l'équipe.
         """
         ...
 
@@ -87,7 +109,8 @@ class FileCostBudgetRepository:
     
     Stocke les budgets dans un fichier JSON unique.
     Format: data/cost_budgets.json
-    Structure: {user_id: {month: "2026-01", amount: 90.0, quota: 100.0, updated_at: timestamp}}
+    Structure: {user_id: {month: "2026-01", amount: 90.0, quota: 100.0, quota_chosen: true,
+    updated_at: timestamp}} ; ni quota ni quota_chosen pour un compte qui suit celui de l'équipe.
     
     Protection contre les race conditions: utilise un verrou de fichier (threading.RLock)
     pour garantir l'atomicité des opérations read-modify-write.
@@ -176,19 +199,18 @@ class FileCostBudgetRepository:
             user_id: ID de l'utilisateur.
 
         Returns:
-            Dictionnaire avec les clés: month, amount, quota, updated_at.
+            Dictionnaire avec les clés: month, amount, updated_at, et quota s'il en a un.
             Retourne None si l'utilisateur n'a jamais eu de budget.
         """
         return self._load_all_budgets().get(user_id)
     
-    def add_cost(self, user_id: str, month: str, delta: float, quota: float) -> float:
+    def add_cost(self, user_id: str, month: str, delta: float) -> float:
         """Ajoute un coût au budget (opération atomique, thread-safe).
 
         Args:
             user_id: ID de l'utilisateur.
             month: Mois au format "YYYY-MM".
             delta: Coût à ajouter (>= 0).
-            quota: Quota mensuel (préservé si déjà présent).
 
         Returns:
             Nouveau montant total.
@@ -198,29 +220,23 @@ class FileCostBudgetRepository:
 
         with self._lock:
             budgets = self._load_all_budgets()
-            current = budget_for_month(budgets.get(user_id), month, quota)
-            new_amount = current["amount"] + float(delta)
-            budgets[user_id] = {
-                **current,
-                "amount": new_amount,
-                "updated_at": datetime.now().isoformat(),
-            }
+            stored = budgets.get(user_id)
+            new_amount = spent_in_month(stored, month) + float(delta)
+            budgets[user_id] = _budget_entry(month, new_amount, own_quota(stored))
             self._save_all_budgets(budgets)
             return new_amount
 
-    def set_quota(self, user_id: str, month: str, quota: float) -> None:
+    def set_quota(self, user_id: str, month: str, quota: Optional[float]) -> None:
         """Change le quota ; la dépense du mois est relue sous le verrou, donc jamais écrasée.
 
         Args:
             user_id: ID de l'utilisateur.
             month: Mois au format "YYYY-MM".
-            quota: Nouveau quota mensuel.
+            quota: Nouveau quota mensuel, ou None pour suivre celui de l'équipe.
         """
         with self._lock:
             budgets = self._load_all_budgets()
-            budgets[user_id] = {
-                **budget_for_month(budgets.get(user_id), month, quota),
-                "quota": quota,
-                "updated_at": datetime.now().isoformat(),
-            }
+            budgets[user_id] = _budget_entry(
+                month, spent_in_month(budgets.get(user_id), month), quota
+            )
             self._save_all_budgets(budgets)

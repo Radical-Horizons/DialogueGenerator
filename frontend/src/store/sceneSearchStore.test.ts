@@ -319,7 +319,7 @@ describe('sceneSearchStore (story 15.4)', () => {
   })
 
   it('budget mensuel atteint : avis de budget avec le plafond', async () => {
-    vi.mocked(getBudget).mockResolvedValue({ quota: 20, amount: 20, percentage: 100, remaining: 0 })
+    vi.mocked(getBudget).mockResolvedValue({ quota: 20, amount: 20, percentage: 100, remaining: 0, own_quota: false, team_quota: 20 })
     vi.mocked(contextAPI.selectContext).mockRejectedValue({
       isAxiosError: true,
       response: { status: 429, data: { error: { code: 'QUOTA_EXCEEDED', message: 'x' } } },

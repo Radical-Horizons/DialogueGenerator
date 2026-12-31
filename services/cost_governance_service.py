@@ -1,10 +1,15 @@
 """Service de gouvernance des coûts LLM."""
 import logging
 from datetime import datetime
-from typing import Any, Dict
+from typing import Any, Dict, Optional
 
 from constants import Defaults
-from services.repositories.cost_budget_repository import ICostBudgetRepository, budget_for_month
+from services.repositories.cost_budget_repository import (
+    ICostBudgetRepository,
+    own_quota,
+    spent_in_month,
+)
+from services.repositories.sqlite.team_settings_repository import TeamSettingsRepository
 
 logger = logging.getLogger(__name__)
 
@@ -16,13 +21,20 @@ class CostGovernanceService:
     contre les dépassements de budget.
     """
     
-    def __init__(self, repository: ICostBudgetRepository):
+    def __init__(
+        self,
+        repository: ICostBudgetRepository,
+        team_settings: Optional[TeamSettingsRepository] = None,
+    ):
         """Initialise le service de cost governance.
         
         Args:
             repository: Repository pour stocker et récupérer les budgets.
+            team_settings: Réglages de l'équipe, d'où vient le quota commun. À fournir partout où un
+                budget se lit ou se vérifie ; inutile pour seulement inscrire une dépense.
         """
         self.repository = repository
+        self._team_settings = team_settings
         logger.info("CostGovernanceService initialisé")
 
     def _budget_for_month(self, user_id: str, month: str) -> Dict[str, Any]:
@@ -37,13 +49,36 @@ class CostGovernanceService:
             month: Mois au format "YYYY-MM".
 
         Returns:
-            Dictionnaire avec les clés: month, amount, quota.
+            Dictionnaire avec les clés: amount, quota, own_quota, team_quota.
         """
-        return budget_for_month(
-            self.repository.get_stored_budget(user_id),
-            month,
-            float(Defaults.DEFAULT_MONTHLY_LLM_QUOTA_USD),
-        )
+        stored = self.repository.get_stored_budget(user_id)
+        own = own_quota(stored)
+        team = self.get_team_quota()
+        return {
+            "amount": spent_in_month(stored, month),
+            "quota": team if own is None else own,
+            "own_quota": own is not None,
+            "team_quota": team,
+        }
+
+    def get_team_quota(self) -> float:
+        """Quota mensuel (USD) des comptes sans quota propre."""
+        stored = self._team_settings.get_monthly_quota() if self._team_settings else None
+        return float(Defaults.DEFAULT_MONTHLY_LLM_QUOTA_USD) if stored is None else stored
+
+    def update_team_quota(self, new_quota: float) -> None:
+        """Change le quota des comptes sans quota propre, mois en cours compris.
+
+        Args:
+            new_quota: Nouveau quota mensuel en USD (0 : aucun plafond).
+
+        Raises:
+            RuntimeError: Service créé sans les réglages de l'équipe.
+        """
+        if self._team_settings is None:
+            raise RuntimeError("Réglages de l'équipe absents : quota commun non enregistré.")
+        self._team_settings.set_monthly_quota(new_quota)
+        logger.info("Quota mensuel de l'équipe : %.2f USD", new_quota)
     
     def check_budget(
         self,
@@ -108,7 +143,8 @@ class CostGovernanceService:
             user_id: ID de l'utilisateur.
             
         Returns:
-            Dictionnaire avec: quota, amount, percentage, remaining
+            Dictionnaire avec: quota, amount, percentage, remaining, own_quota (faux : le compte
+            suit l'équipe), team_quota
         """
         current_month = datetime.now().strftime("%Y-%m")
         budget = self._budget_for_month(user_id, current_month)
@@ -126,7 +162,9 @@ class CostGovernanceService:
             "quota": quota,
             "amount": amount,
             "percentage": percentage,
-            "remaining": remaining
+            "remaining": remaining,
+            "own_quota": budget["own_quota"],
+            "team_quota": budget["team_quota"],
         }
     
     def update_budget(self, user_id: str, cost: float) -> None:
@@ -137,21 +175,16 @@ class CostGovernanceService:
             cost: Coût réel de la génération.
         """
         current_month = datetime.now().strftime("%Y-%m")
-        new_amount = self.repository.add_cost(
-            user_id,
-            current_month,
-            cost,
-            quota=float(Defaults.DEFAULT_MONTHLY_LLM_QUOTA_USD),
-        )
+        new_amount = self.repository.add_cost(user_id, current_month, cost)
         logger.debug(f"Budget mis à jour pour {user_id}: {new_amount:.2f} USD")
 
-    def update_quota(self, user_id: str, new_quota: float) -> None:
+    def update_quota(self, user_id: str, new_quota: Optional[float]) -> None:
         """Met à jour le quota mensuel.
         
         Args:
             user_id: ID de l'utilisateur.
-            new_quota: Nouveau quota mensuel.
+            new_quota: Nouveau quota mensuel, ou None pour suivre celui de l'équipe.
         """
         current_month = datetime.now().strftime("%Y-%m")
         self.repository.set_quota(user_id, current_month, new_quota)
-        logger.debug(f"Quota mis à jour pour {user_id}: {new_quota:.2f} USD")
+        logger.debug("Quota mis à jour pour %s: %s USD", user_id, new_quota)

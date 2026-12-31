@@ -20,6 +20,7 @@ import * as documentsAPI from '../../api/documents'
 import * as graphAPI from '../../api/graph'
 import * as templatesAPI from '../../api/templates'
 import * as contextAPI from '../../api/context'
+import { OWNER_ONLY_REASON } from '../../utils/inactiveReasons'
 import { SAMPLE_SCENE_ID } from '../../utils/sampleScene'
 
 const toast = vi.hoisted(() => vi.fn())
@@ -82,15 +83,8 @@ vi.mock('../../api/dialogueMetadata', () => ({
     cost_per_node_eur: 0,
   }),
 }))
-vi.mock('../../api/dialogueShares', () => ({
-  listDialogueShares: vi.fn().mockResolvedValue([]),
-  createDialogueShare: vi.fn(),
-  deleteDialogueShare: vi.fn(),
-}))
 vi.mock('../../api/dialoguePermissions', () => ({
   getDialoguePermissions: vi.fn().mockResolvedValue({
-    owner: { user_id: '1', username: 'marc' },
-    co_editors: [],
     can_manage: false,
     guest_visible: false,
   }),
@@ -241,23 +235,17 @@ describe('entrées et droits', () => {
     'Dupliquer la scène',
     'Métadonnées',
     'Partager',
-    'Permissions',
     'Supprimer',
   ]
 
   it.each([
     ['propriétaire', 'writer', OWNER, ALL],
-    [
-      'co-éditeur',
-      'writer',
-      { can_edit: true, can_delete: false, is_owner: false },
-      ALL.filter((label) => label !== 'Partager' && label !== 'Supprimer'),
-    ],
+    ['collègue du propriétaire', 'writer', { can_edit: true, can_delete: false, is_owner: false }, ALL],
     [
       'writer sans droit d’écriture',
       'writer',
       { can_edit: false, can_delete: false, is_owner: false },
-      ['Flags de la scène', 'Enregistrer comme template', 'Métadonnées', 'Permissions'],
+      ['Flags de la scène', 'Enregistrer comme template', 'Métadonnées', 'Partager', 'Supprimer'],
     ],
     [
       'admin non propriétaire',
@@ -273,7 +261,22 @@ describe('entrées et droits', () => {
     expect(entryLabels()).toEqual(expected)
   })
 
-  it('scène d’exemple : ni partage, ni permissions, ni métadonnées, ni suppression, même pour un administrateur', async () => {
+  it('collègue du propriétaire : « Supprimer » dit avant le clic à qui elle revient, et ne fait rien', async () => {
+    const confirm = vi.spyOn(window, 'confirm')
+    render(<Harness />)
+    await open({ can_edit: true, can_delete: false, is_owner: false })
+    openMenu()
+
+    const remove = screen.getByRole('menuitem', { name: 'Supprimer' })
+    expect(remove).toHaveAccessibleDescription(OWNER_ONLY_REASON)
+    fireEvent.click(remove)
+
+    expect(screen.getByTestId('inactive-reason')).toHaveTextContent(OWNER_ONLY_REASON)
+    expect(confirm).not.toHaveBeenCalled()
+    expect(documentsAPI.deleteDocument).not.toHaveBeenCalled()
+  })
+
+  it('scène d’exemple : ni partage, ni métadonnées, ni suppression, même pour un administrateur', async () => {
     signIn('admin')
     render(<Harness />)
     await open({ can_edit: false, can_delete: false, is_owner: false }, { documentId: SAMPLE_SCENE_ID })
@@ -315,7 +318,8 @@ describe('entrées et droits', () => {
         'Flags de la scène',
         'Enregistrer comme template',
         'Métadonnées',
-        'Permissions',
+        'Partager',
+        'Supprimer',
       ])
       fireEvent.click(screen.getByRole('menuitem', { name: 'Versions de la scène' }))
       expect(useDrawerStore.getState().open).toEqual({ kind: 'versions', nodeId: null })
@@ -359,7 +363,6 @@ describe('clavier', () => {
     ['Appliquer un template…', 'Appliquer un template'],
     ['Métadonnées', 'Métadonnées de la scène'],
     ['Partager', 'Partager'],
-    ['Permissions', 'Permissions'],
   ])('« %s » ouvre une fenêtre nommée, que ÉCHAP ferme en rendant le focus', async (entry, name) => {
     render(<Harness />)
     await open()
@@ -371,19 +374,6 @@ describe('clavier', () => {
 
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     expect(document.activeElement).toBe(trigger())
-  })
-
-  it('permissions ouvertes depuis les métadonnées : ÉCHAP ne ferme qu’elles', async () => {
-    render(<Harness />)
-    await open()
-    choose('Métadonnées')
-    fireEvent.click(await screen.findByRole('button', { name: 'Voir les permissions' }))
-    await screen.findByRole('dialog', { name: 'Permissions' })
-
-    press('Escape')
-
-    expect(screen.queryByRole('dialog', { name: 'Permissions' })).not.toBeInTheDocument()
-    expect(screen.getByRole('dialog', { name: 'Métadonnées de la scène' })).toBeInTheDocument()
   })
 
   it('une frappe dans une fenêtre n’atteint pas les raccourcis de la page', async () => {
@@ -572,11 +562,11 @@ describe('suppression', () => {
     expect(screen.getByRole('menuitem', { name: 'Suppression…' })).toBeDisabled()
 
     press('End')
-    expect(document.activeElement).toHaveTextContent('Permissions')
+    expect(document.activeElement).toHaveTextContent('Partager')
     press('ArrowDown')
     expect(document.activeElement).toHaveTextContent('Flags de la scène')
     press('ArrowUp')
-    expect(document.activeElement).toHaveTextContent('Permissions')
+    expect(document.activeElement).toHaveTextContent('Partager')
   })
 
   it('en échec : message, scène intacte et saisie enregistrée', async () => {

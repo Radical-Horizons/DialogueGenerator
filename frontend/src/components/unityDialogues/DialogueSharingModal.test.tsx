@@ -1,5 +1,5 @@
 /**
- * Tests DialogueSharingModal — co-éditeurs et ouverture aux invités.
+ * Fenêtre « Partager » : ouverture aux invités, et à qui elle revient.
  */
 import { apiRefusal } from '../../testFixtures/apiErrors'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
@@ -8,26 +8,15 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { DialogueSharingModal } from './DialogueSharingModal'
 import * as dialoguePermissionsAPI from '../../api/dialoguePermissions'
-import * as dialogueSharesAPI from '../../api/dialogueShares'
+import { OWNER_ONLY_REASON } from '../../utils/inactiveReasons'
 import { SCENE_BINDER_QUERY_KEY } from '../../utils/sceneBinderQuery'
-
-vi.mock('../../api/dialogueShares', () => ({
-  listDialogueShares: vi.fn(),
-  createDialogueShare: vi.fn(),
-  deleteDialogueShare: vi.fn(),
-}))
 
 vi.mock('../../api/dialoguePermissions', () => ({
   getDialoguePermissions: vi.fn(),
   putGuestVisibility: vi.fn(),
 }))
 
-const permissions = (guest_visible: boolean) => ({
-  owner: { user_id: 'writer-a', username: 'writer-a' },
-  co_editors: [],
-  can_manage: true,
-  guest_visible,
-})
+const permissions = (guest_visible: boolean, can_manage = true) => ({ can_manage, guest_visible })
 
 const queryClient = new QueryClient()
 
@@ -42,69 +31,20 @@ function openModal() {
 describe('DialogueSharingModal', () => {
   beforeEach(() => {
     vi.clearAllMocks()
-    vi.mocked(dialogueSharesAPI.listDialogueShares).mockResolvedValue([])
     vi.mocked(dialoguePermissionsAPI.getDialoguePermissions).mockResolvedValue(permissions(false))
   })
 
-  it('charge la liste et invite un writer', async () => {
-    const created = {
-      document_id: 'doc-1',
-      user_id: 'writer-b',
-      username: 'writer-b',
-      permission: 'writer',
-      created_at: '2026-07-17T00:00:00Z',
-    }
-    vi.mocked(dialogueSharesAPI.createDialogueShare).mockResolvedValue(created)
-    vi.mocked(dialogueSharesAPI.listDialogueShares)
-      .mockResolvedValueOnce([])
-      .mockResolvedValueOnce([created])
-
+  it("un collègue du propriétaire lit l'état de la case sans pouvoir le changer, raison à l'appui", async () => {
+    vi.mocked(dialoguePermissionsAPI.getDialoguePermissions).mockResolvedValue(permissions(true, false))
     openModal()
 
-    await waitFor(() => {
-      expect(dialogueSharesAPI.listDialogueShares).toHaveBeenCalledWith('doc-1')
-    })
+    const field = await screen.findByRole('switch', { name: 'Visible par les invités' })
+    await waitFor(() => expect(field).toBeChecked())
+    fireEvent.click(field)
 
-    fireEvent.change(screen.getByTestId('dialogue-share-username'), {
-      target: { value: 'writer-b' },
-    })
-    fireEvent.click(screen.getByTestId('dialogue-share-invite'))
-
-    await waitFor(() => {
-      expect(dialogueSharesAPI.createDialogueShare).toHaveBeenCalledWith(
-        'doc-1',
-        'writer-b'
-      )
-    })
-    expect(await screen.findByTestId('dialogue-share-row-writer-b')).toBeInTheDocument()
-  })
-
-  it('révoque un co-éditeur listé', async () => {
-    vi.mocked(dialogueSharesAPI.listDialogueShares).mockResolvedValue([
-      {
-        document_id: 'doc-1',
-        user_id: 'writer-b',
-        username: 'writer-b',
-        permission: 'writer',
-        created_at: '2026-07-17T00:00:00Z',
-      },
-    ])
-    vi.mocked(dialogueSharesAPI.deleteDialogueShare).mockResolvedValue()
-
-    openModal()
-
-    expect(await screen.findByTestId('dialogue-share-row-writer-b')).toBeInTheDocument()
-    fireEvent.click(screen.getByTestId('dialogue-share-revoke-writer-b'))
-
-    await waitFor(() => {
-      expect(dialogueSharesAPI.deleteDialogueShare).toHaveBeenCalledWith(
-        'doc-1',
-        'writer-b'
-      )
-    })
-    await waitFor(() => {
-      expect(screen.queryByTestId('dialogue-share-row-writer-b')).not.toBeInTheDocument()
-    })
+    expect(field).toBeChecked()
+    expect(screen.getByTestId('inactive-reason')).toHaveTextContent(OWNER_ONLY_REASON)
+    expect(dialoguePermissionsAPI.putGuestVisibility).not.toHaveBeenCalled()
   })
 
   it('ouvre la scène aux invités dès le clic, et relit la liste des scènes', async () => {

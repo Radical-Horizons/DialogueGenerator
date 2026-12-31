@@ -1,12 +1,13 @@
 # Données : GDD, catalogues Unity, scènes
 
 Où vivent les données que l'application lit et écrit, et comment les tenir à jour. L'état de
-l'application elle-même (comptes, partages, réglages) est dans `data/app.db` : `.claude/rules/storage.md`.
+l'application elle-même (comptes, collections, réglages) est dans `data/app.db` : `.claude/rules/storage.md`.
 
 | Dossier | Contenu | Dans git |
 |---|---|---|
 | `data/GDD_categories/`, `data/Vision.json` | le GDD, extrait de Notion | oui |
 | `data/gdd_images/` | images des fiches | non |
+| `data/notion_cache/` | vocabulaire et guides, copiés de Notion | non |
 | `data/UnityData/` | catalogues Unity : traits, compétences, flags (CSV) | oui |
 | `Assets/Dialogue/` | les scènes, en JSON Unity | non |
 | `Assets/Scenes/` | la fiche de chaque scène (`{id}.scene.json`) | non |
@@ -24,8 +25,15 @@ L'application le synchronise depuis Notion : [GDD_NOTION_SYNC.md](../guides/GDD_
 
 **En production, une synchronisation ne tient pas** : chaque déploiement remet `data/GDD_categories/`
 dans l'état du dépôt (`git reset --hard`), et le serveur n'a pas de jeton Notion. Pour mettre à jour le
-GDD en ligne : synchronisation complète en local, PR, déploiement, puis copie des nouvelles images
-(`data/gdd_images/`) sur le serveur par `scp`.
+GDD en ligne : synchronisation complète en local, PR, puis déploiement **depuis le même dossier**.
+
+Images, vocabulaire et guides ne sont pas dans git : la dernière étape de `npm run deploy` les envoie,
+quand la copie du poste est plus récente que celle du serveur ou que le serveur ne l'a pas.
+
+- Une copie plus récente sur le serveur reste, et le déploiement l'annonce ; une image déposée à la main
+  sur le site n'est jamais remplacée par une image de Notion.
+- Rien ne se supprime sur le serveur, et une image retirée du site revient si le poste l'a encore.
+- Si l'étape échoue, le déploiement reste valable : il affiche la commande qui la rejoue seule.
 
 Une catégorie est un dossier de fiches (`personnages/*.json`, une fiche par fichier). Un ancien fichier
 unique à la racine (`personnages.json`) se lit encore quand le dossier est absent ; le découper :

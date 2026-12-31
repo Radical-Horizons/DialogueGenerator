@@ -19,14 +19,11 @@ from services.repositories.sqlite.dialogues_search_repository import (
     DialogueSearchStats,
     DialoguesSearchRepository,
 )
-from services.repositories.sqlite.dialogue_shares_repository import (
-    DialogueShareEntry,
-    DialogueSharesRepository,
-)
 from services.repositories.sqlite.dialogues_index_repository import (
     DialogueIndexEntry,
     DialoguesIndexRepository,
 )
+from services.repositories.sqlite.team_settings_repository import TeamSettingsRepository
 from services.repositories.sqlite.user_repository import UserRepository
 from services.repositories.sqlite.user_settings_repository import UserSettingsRepository
 
@@ -43,9 +40,8 @@ __all__ = [
     "DialoguesSearchRepository",
     "DatabaseConnection",
     "DialogueIndexEntry",
-    "DialogueShareEntry",
-    "DialogueSharesRepository",
     "DialoguesIndexRepository",
+    "TeamSettingsRepository",
     "UserRepository",
     "UserSettingsRepository",
 ]

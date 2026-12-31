@@ -118,11 +118,16 @@ describe('alerte et états', () => {
       title: 'La copie hors du serveur ne part plus',
       text: 'Accès refusé. Les archives restent sur le serveur seulement.',
     })
+    // `missing` : jamais réglée sur le serveur de production ; `off`, plus haut, ne dit rien.
+    expect(homeBackupAlert(backups({ remote: { status: 'missing', at: null, reason: null } }))?.title).toBe(
+      'Aucune copie hors du serveur',
+    )
   })
 
   it('copie hors du serveur : tous les états', () => {
     const at = '2026-12-24T03:01:00Z'
     expect(remoteStatus({ status: 'off', at: null, reason: null }, NOW).label).toBe('PAS ENCORE RÉGLÉE')
+    expect(remoteStatus({ status: 'missing', at: null, reason: null }, NOW).label).toBe('PAS ENCORE RÉGLÉE')
     expect(remoteStatus({ status: 'pending', at: null, reason: null }, NOW).label).toBe('ENVOI EN ATTENTE')
     expect(remoteStatus({ status: 'sending', at: null, reason: null }, NOW).label).toBe('ENVOI EN COURS…')
     expect(remoteStatus({ status: 'sent', at, reason: null }, NOW).label).toBe('ENVOYÉE · AUJOURD’HUI, 04:01')

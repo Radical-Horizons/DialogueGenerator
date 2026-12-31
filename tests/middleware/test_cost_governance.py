@@ -1,6 +1,7 @@
 """Tests pour le middleware de cost governance."""
 import pytest
 import threading
+from typing import Iterator
 from unittest.mock import patch
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
@@ -9,6 +10,15 @@ from fastapi.responses import JSONResponse
 from api.middleware.cost_governance import CostGovernanceMiddleware
 from services.cost_governance_service import CostGovernanceService
 from services.repositories.cost_budget_repository import FileCostBudgetRepository
+from services.repositories.sqlite import TeamSettingsRepository
+
+
+@pytest.fixture(autouse=True)
+def team_settings(isolated_app_database) -> Iterator[TeamSettingsRepository]:
+    """Réglages de l'équipe : ces apps de test n'ont pas de container."""
+    settings = TeamSettingsRepository(isolated_app_database)
+    with patch("api.middleware.cost_governance.get_team_settings_repository", return_value=settings):
+        yield settings
 
 
 # Note: Les apps de test sont créées dans chaque fixture pour éviter les conflits
@@ -63,7 +73,7 @@ def test_middleware_blocks_at_100_percent(temp_budget_file):
     repository = FileCostBudgetRepository(storage_file=str(temp_budget_file))
     current_month = datetime.now().strftime("%Y-%m")
     repository.set_quota("default_user", current_month, 100.0)
-    repository.add_cost("default_user", current_month, 100.0, 100.0)
+    repository.add_cost("default_user", current_month, 100.0)
     
     # Créer l'app de test avec le middleware
     test_app = FastAPI()
@@ -87,6 +97,23 @@ def test_middleware_blocks_at_100_percent(temp_budget_file):
         assert response.status_code == 429
         assert "error" in response.json()
         assert response.json()["error"]["code"] == "QUOTA_EXCEEDED"
+
+
+def test_middleware_applies_the_team_quota(temp_budget_file, team_settings) -> None:
+    """Un compte sans quota propre est refusé au quota de l'équipe, pas à la valeur de départ."""
+    team_settings.set_monthly_quota(0.0001)
+    test_app = FastAPI()
+    test_app.add_middleware(CostGovernanceMiddleware)
+
+    @test_app.post("/api/v1/unity-dialogues/graph/generate-node")
+    async def test_generate():
+        return JSONResponse(content={"status": "generated"})
+
+    repository = FileCostBudgetRepository(storage_file=str(temp_budget_file))
+    with patch("api.middleware.cost_governance.get_cost_budget_repository", return_value=repository):
+        response = TestClient(test_app).post("/api/v1/unity-dialogues/graph/generate-node", json={})
+
+    assert response.json()["error"]["code"] == "QUOTA_EXCEEDED"
 
 
 def test_middleware_blocks_when_budget_file_is_unreadable(temp_budget_file):
@@ -140,7 +167,7 @@ def test_middleware_warns_at_90_percent(temp_budget_file):
     repository = FileCostBudgetRepository(storage_file=str(temp_budget_file))
     current_month = datetime.now().strftime("%Y-%m")
     repository.set_quota("default_user", current_month, 100.0)
-    repository.add_cost("default_user", current_month, 90.0, 100.0)
+    repository.add_cost("default_user", current_month, 90.0)
     
     # Créer l'app de test avec le middleware
     test_app = FastAPI()
@@ -245,7 +272,7 @@ def test_middleware_concurrent_requests_at_90_percent(temp_budget_file):
     repository = FileCostBudgetRepository(storage_file=str(temp_budget_file))
     current_month = datetime.now().strftime("%Y-%m")
     repository.set_quota("default_user", current_month, 100.0)
-    repository.add_cost("default_user", current_month, 90.0, 100.0)
+    repository.add_cost("default_user", current_month, 90.0)
     
     # Créer l'app de test avec le middleware
     test_app = FastAPI()

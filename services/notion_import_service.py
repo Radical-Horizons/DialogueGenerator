@@ -56,6 +56,11 @@ class NotionImportService:
         
         logger.info("NotionImportService initialisé")
     
+    @property
+    def token_configured(self) -> bool:
+        """Vrai si le serveur a un token Notion."""
+        return self.api_client is not None
+
     def _extract_property_value(self, prop: Dict[str, Any]) -> Optional[str]:
         """Valeur d'une propriété Notion en texte, ou ``None`` si elle est vide ou d'un type ignoré.
 

@@ -50,4 +50,4 @@ paths:
 
 ## Mettre à jour le GDD en production
 
-Le serveur n'a pas de token Notion, et un déploiement remet `data/GDD_categories/` dans l'état du dépôt : une sync lancée depuis le site ne tient pas. Marche à suivre : sync complète en local (`POST /api/v1/gdd-notion-sync/sync?full=true`), PR, déploiement, puis `scp` des nouvelles images (`data/gdd_images/`, hors de git). Ne pas renvoyer l'utilisateur sur le bouton « Synchronisation complète » du site (vécu le 2026-12-25).
+Le serveur n'a pas de token Notion, et un déploiement remet `data/GDD_categories/` dans l'état du dépôt : une sync lancée depuis le site ne tient pas. Marche à suivre : sync complète en local (`POST /api/v1/gdd-notion-sync/sync?full=true`), PR, déploiement depuis le dossier où la sync a tourné : `npm run deploy` envoie aussi les images, le vocabulaire et les guides, hors de git (`deployment.md`). Ne pas renvoyer l'utilisateur sur le bouton « Synchronisation complète » du site (vécu le 2026-12-25).

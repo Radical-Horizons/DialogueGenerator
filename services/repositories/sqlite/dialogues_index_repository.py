@@ -97,7 +97,7 @@ class DialoguesIndexRepository:
     def put(self, entry: DialogueIndexEntry) -> None:
         """Écrit une entrée avec ses dates d'origine, en reprenant celle qui porterait déjà cet id.
 
-        Mise à jour sur place : supprimer d'abord emporterait les partages et les collections.
+        Mise à jour sur place : supprimer d'abord emporterait les collections.
         """
         with self._database.transaction(immediate=True) as connection:
             connection.execute(

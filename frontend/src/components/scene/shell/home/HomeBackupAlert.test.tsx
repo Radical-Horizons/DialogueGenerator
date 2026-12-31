@@ -14,7 +14,7 @@ import { useAuthStore } from '../../../../store/authStore'
 import type { UserResponse } from '../../../../types/api'
 import { SceneHome } from '../SceneHome'
 
-const user = (role: 'admin' | 'writer'): UserResponse => ({
+const user = (role: UserResponse['role']): UserResponse => ({
   id: 'u1',
   username: 'marc',
   email: '',
@@ -76,8 +76,8 @@ describe('HomeBackupAlert', () => {
     expect(screen.queryByRole('alert')).toBeNull()
   })
 
-  it('autre compte : ni alerte, ni requête', () => {
-    useAuthStore.setState({ user: user('writer') })
+  it.each(['writer', 'guest'] as const)('%s : ni alerte, ni requête', (role) => {
+    useAuthStore.setState({ user: user(role) })
     vi.mocked(getSceneBackups).mockResolvedValue(LATE)
     renderHome()
     expect(getSceneBackups).not.toHaveBeenCalled()

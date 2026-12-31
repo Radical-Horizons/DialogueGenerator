@@ -7,21 +7,18 @@ import { getErrorMessage } from '../types/errors'
 
 interface SyncState {
   // État de synchronisation
-  lastSyncTime: string | null
   isSyncing: boolean
   error: string | null
   
   // Actions
   syncFromNotion: () => Promise<{
     success: boolean
-    last_sync?: string | null
     error?: string
   }>
   clearError: () => void
 }
 
 export const useSyncStore = create<SyncState>()((set) => ({
-  lastSyncTime: null,
   isSyncing: false,
   error: null,
 
@@ -36,15 +33,7 @@ export const useSyncStore = create<SyncState>()((set) => ({
       ])
 
       if (vocabResult.success && guidesResult.success) {
-        // Utiliser la valeur la plus récente entre les deux synchronisations
-        const latestSync = vocabResult.last_sync && guidesResult.last_sync
-          ? (vocabResult.last_sync > guidesResult.last_sync ? vocabResult.last_sync : guidesResult.last_sync)
-          : (vocabResult.last_sync || guidesResult.last_sync)
-        set({
-          lastSyncTime: latestSync,
-        })
-        // Retourner le résultat pour permettre le rechargement dans les composants
-        return { success: true, last_sync: latestSync }
+        return { success: true }
       } else {
         const errors = [
           vocabResult.error,

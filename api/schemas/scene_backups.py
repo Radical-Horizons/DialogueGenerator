@@ -30,7 +30,9 @@ class SceneArchiveItem(BaseModel):
 class SceneBackupRemoteStatus(BaseModel):
     """Copie dans le dépôt privé ; jamais d'adresse ni d'identifiant."""
 
-    status: Literal["off", "pending", "sending", "sent", "failed"]
+    status: Literal["off", "missing", "pending", "sending", "sent", "failed"] = Field(
+        ..., description="« off » : copie jamais réglée ; « missing » : de même, en production."
+    )
     at: datetime | None = None
     reason: str | None = None
 

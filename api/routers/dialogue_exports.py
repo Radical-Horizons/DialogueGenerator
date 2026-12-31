@@ -66,7 +66,7 @@ def _require_dialogue_access(
     current_user: dict[str, object],
     config_service: ConfigurationService,
 ) -> None:
-    """Refuse toute lecture/export hors propriétaire ou administrateur, et l'exemple à tous."""
+    """Refuse l'export à qui ne lit pas la scène, et l'exemple à tous."""
     try:
         refuse_sample_scene(document_id)
         require_dialogue_read(document_id, persistence_service, current_user, config_service)

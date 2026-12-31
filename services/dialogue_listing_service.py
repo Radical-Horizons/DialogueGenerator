@@ -10,7 +10,6 @@ import os
 from pathlib import Path
 
 from services.dialogue_metadata_service import DialogueMetadataService
-from services.dialogue_sharing_service import DialogueSharingService
 from services.dialogue_access import DialogueCapabilities, is_guest
 from services.document_persistence_service import (
     DialogueListingIndexFields,
@@ -65,7 +64,6 @@ class DialogueListingItem:
     search_text: str | None
     owner_id: str | None
     owner_username: str | None
-    share_count: int
     capabilities: DialogueCapabilities
     guest_visible: bool
     total_cost_eur: float | None = None
@@ -91,7 +89,6 @@ def _for_guest(item: DialogueListingItem) -> DialogueListingItem:
         file_path=item.filename,
         owner_id=None,
         owner_username=None,
-        share_count=0,
         pending_count=None,
         open_slot_count=None,
         empty_choice_count=None,
@@ -99,19 +96,17 @@ def _for_guest(item: DialogueListingItem) -> DialogueListingItem:
 
 
 class DialogueListingService:
-    """Assemble la liste à partir des fichiers, de l'index, des partages et des coûts."""
+    """Assemble la liste à partir des fichiers, de l'index et des coûts."""
 
     def __init__(
         self,
         *,
         persistence_service: DocumentPersistenceService,
-        sharing_service: DialogueSharingService,
         user_repository: UserRepository,
         metadata_service: DialogueMetadataService,
     ) -> None:
         """Injecte les sources de la liste."""
         self._persistence = persistence_service
-        self._sharing = sharing_service
         self._users = user_repository
         self._metadata = metadata_service
 
@@ -120,14 +115,14 @@ class DialogueListingService:
         unity_dir: Path,
         current_user: Mapping[str, object],
     ) -> list[DialogueListingItem]:
-        """Scènes que le compte peut lire, la plus récemment modifiée d'abord.
+        """Scènes que l'acteur peut lire, la plus récemment modifiée d'abord ; un compte les lit toutes.
 
         Un invité reçoit de quoi montrer les scènes qui lui sont ouvertes, sans les comptes de
         l'équipe, ses dépenses ni le chemin du serveur.
 
         Args:
             unity_dir: Dossier des scènes.
-            current_user: Compte dont les droits filtrent la liste.
+            current_user: Acteur dont les droits filtrent la liste.
         """
         # Les documents techniques rangés à côté des scènes n'en sont pas.
         paths = [
@@ -136,7 +131,6 @@ class DialogueListingService:
             if not path.name.endswith((".layout.json", ".json.json"))
             and not is_sample_scene(path.stem)
         ]
-        share_counts = self._sharing.count_shares_by_document_ids([path.stem for path in paths])
         characters = self._characters()
         usernames: dict[str, str | None] = {}
         items: dict[str, DialogueListingItem] = {}
@@ -144,9 +138,7 @@ class DialogueListingService:
             try:
                 capabilities = self._persistence.access.capabilities(path.stem, current_user, path)
                 if capabilities.can_read:
-                    items[path.stem] = self._item(
-                        path, capabilities, characters, usernames, share_counts.get(path.stem, 0)
-                    )
+                    items[path.stem] = self._item(path, capabilities, characters, usernames)
             except OSError as exc:
                 logger.warning("Erreur lors de la lecture des métadonnées de %s: %s", path, exc)
 
@@ -195,7 +187,6 @@ class DialogueListingService:
         capabilities: DialogueCapabilities,
         characters: list[tuple[str, str]],
         usernames: dict[str, str | None],
-        share_count: int,
     ) -> DialogueListingItem:
         """Ligne d'une scène visible.
 
@@ -241,7 +232,6 @@ class DialogueListingService:
             search_text=fields.search_text,
             owner_id=index.owner_id,
             owner_username=self._username(index.owner_id, usernames),
-            share_count=share_count,
             capabilities=capabilities,
             guest_visible=index.guest_visible,
         )
