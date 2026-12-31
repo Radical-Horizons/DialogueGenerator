@@ -49,7 +49,6 @@ def mock_context_builder():
         "Guild of Mages": {"Nom": "Guild of Mages", "Description": "Guilde des mages"},
         "Thieves Guild": {"Nom": "Thieves Guild", "Description": "Guilde des voleurs"},
     }.get(name))
-    mock_builder.get_regions = MagicMock(return_value=["Forest", "Desert", "Mountain"])
     mock_builder.count_tokens = MagicMock(return_value=150)
     # Mocks pour build_context_json et serialize_context_to_text (nouveaux)
     from unittest.mock import MagicMock as Mock
@@ -131,17 +130,6 @@ def test_get_community_not_found(mock_context_builder, monkeypatch):
     test_client = TestClient(app)
     response = test_client.get("/api/v1/context/communities/Unknown")
     assert response.status_code == 404
-
-
-def test_list_regions(client):
-    """Test de liste des régions."""
-    response = client.get("/api/v1/context/locations/regions")
-    assert response.status_code == 200
-    data = response.json()
-    assert "regions" in data
-    assert "total" in data
-    assert isinstance(data["total"], int)
-    assert isinstance(data["regions"], list)
 
 
 class TestLocations:

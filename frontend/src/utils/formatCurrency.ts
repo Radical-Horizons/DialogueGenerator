@@ -3,12 +3,13 @@
  * montant, virgule décimale, séparateur de milliers tel qu'`Intl` le produit (U+202F), et
  * rendu en `redesignFont.mono` côté appelant.
  *
- * ⚠️ La devise se lit sur le **champ**, jamais sur l'écran : le backend calcule en USD
- * (`llm_pricing_service`) et n'expose en euros que les champs suffixés `_eur`. Budget,
- * quota et historique d'usage sont en dollars.
+ * Tout montant s'affiche en euros. Les fournisseurs facturent en dollars : un champ `_usd` ou `costUsd`
+ * et les coûts de l'historique d'usage (`estimated_cost`, `total_cost`, `cost`) passent par
+ * `formatUsdCost`. Budget, quotas et champs `_eur` sont déjà en euros.
  */
 
-export type CurrencyCode = 'USD' | 'EUR'
+/** Même valeur que `services/llm_cost_estimation.py`, qui en donne la source (test côté serveur). */
+export const USD_TO_EUR_RATE = 0.934
 
 export interface FormatCurrencyOptions {
   minimumFractionDigits?: number
@@ -33,26 +34,22 @@ function withoutNegativeZero(value: number): number {
 }
 
 /**
- * Montant en devise : « 0,18 $ », « 1 234,50 $ », « ≈ 0,0042 € ».
- *
- * `narrowSymbol` est obligatoire : sans lui fr-FR écrit « 0,18 $US ».
+ * Montant en euros : « 0,18 € », « 1 234,50 € », « ≈ 0,0042 € ».
  */
 export function formatCurrency(
   value: number | null | undefined,
-  currency: CurrencyCode,
   options: FormatCurrencyOptions = {}
 ): string {
   if (!isDisplayable(value)) return EMPTY_NUMBER
   const { maximumFractionDigits, approx = false } = options
-  // Un maximum seul sous le minimum par défaut de la devise (2) lève une RangeError
+  // Un maximum seul sous le minimum par défaut de l'euro (2) lève une RangeError
   // sur les moteurs antérieurs à ES2023.
   const minimumFractionDigits =
     options.minimumFractionDigits ??
     (maximumFractionDigits !== undefined ? Math.min(2, maximumFractionDigits) : undefined)
   const formatted = new Intl.NumberFormat(LOCALE, {
     style: 'currency',
-    currency,
-    currencyDisplay: 'narrowSymbol',
+    currency: 'EUR',
     minimumFractionDigits,
     maximumFractionDigits,
   }).format(withoutNegativeZero(value))
@@ -66,29 +63,32 @@ export function formatCurrency(
  */
 export function formatCost(
   value: number | null | undefined,
-  currency: CurrencyCode,
   options: Pick<FormatCurrencyOptions, 'approx'> = {}
 ): string {
   if (!isDisplayable(value)) return EMPTY_NUMBER
   const magnitude = Math.abs(value)
-  if (magnitude === 0 || magnitude >= 0.01) return formatCurrency(value, currency, options)
+  if (magnitude === 0 || magnitude >= 0.01) return formatCurrency(value, options)
   const formatted = new Intl.NumberFormat(LOCALE, {
     style: 'currency',
-    currency,
-    currencyDisplay: 'narrowSymbol',
+    currency: 'EUR',
     maximumSignificantDigits: 2,
   }).format(value)
   return options.approx ? `${APPROX_PREFIX}${formatted}` : formatted
+}
+
+/** `formatCost` d'un montant facturé en dollars. */
+export function formatUsdCost(usd: number | null | undefined): string {
+  return formatCost(isDisplayable(usd) ? usd * USD_TO_EUR_RATE : usd)
 }
 
 /**
  * Coût d'un appel ou d'un nœud dans une liste de logs : quatre décimales fixes pour que la
  * colonne s'aligne, six sous 0,0001 où quatre écriraient « 0,0000 ».
  */
-export function formatCostDetail(value: number | null | undefined, currency: CurrencyCode): string {
+export function formatCostDetail(value: number | null | undefined): string {
   if (!isDisplayable(value)) return EMPTY_NUMBER
   const digits = value !== 0 && Math.abs(value) < 0.0001 ? 6 : 4
-  return formatCurrency(value, currency, {
+  return formatCurrency(value, {
     minimumFractionDigits: digits,
     maximumFractionDigits: digits,
   })

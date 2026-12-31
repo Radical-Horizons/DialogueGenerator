@@ -16,6 +16,7 @@ import { buildInitialEvalState } from '../../../utils/playInitialState'
 import { replayPlaythrough } from '../../../utils/playthroughReplay'
 import { possessedCharacter } from '../../../utils/sceneDramatis'
 import { traitValueFromAxes } from '../../../utils/traitAxes'
+import { speakerEntryId } from '../script/scriptMarginModel'
 import { choicesOfNode, upper } from './playModel'
 
 /** Traits cités par une exigence de la scène, par ordre alphabétique. */
@@ -131,6 +132,8 @@ export function usePlaySession(sceneId: string) {
     possessedName: possessedCharacter(sheet.pc?.name, sheet.npcs.map((npc) => npc.name)),
     place: sheet.place?.name ?? '',
     npcs: sheet.npcs,
+    entryIdOf: (speaker: string) => speakerEntryId(speaker, sheet),
+    playerEntryId: pcEntryId,
     canGoBack: game.steps.length > 0,
   }
 }

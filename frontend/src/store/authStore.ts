@@ -10,6 +10,7 @@ import type { UserResponse } from '../types/api'
 import { AuthorError } from '../types/errors'
 import * as authAPI from '../api/auth'
 import { isSessionRefused } from '../api/client'
+import { useSessionExpiredStore } from './sessionExpiredStore'
 import { ACCESS_TOKEN_KEY } from '../utils/accessToken'
 import { readJwtPayload } from '../utils/jwt'
 import { safeStorage } from '../utils/safeStorage'
@@ -90,6 +91,7 @@ async function establishGuestSession(
     if (epoch !== authEpoch) {
       return null
     }
+    useSessionExpiredStore.getState().setExpired(false)
     set({ user, isAuthenticated: true, isLoading: false, bootError: null })
     await syncUserSettingsNonBlocking(user)
     return user
@@ -138,6 +140,7 @@ export const useAuthStore = create<AuthState>()(
           if (epoch !== authEpoch) return
           const user = await authAPI.getCurrentUser()
           if (epoch !== authEpoch) return
+          useSessionExpiredStore.getState().setExpired(false)
           set({ user, isAuthenticated: true })
           await syncUserSettingsNonBlocking(user)
         } finally {

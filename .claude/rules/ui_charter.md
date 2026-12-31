@@ -4,7 +4,7 @@ paths:
   - "frontend/src/**/*.{tsx,css}"
   - "frontend/src/theme/**"
   - "frontend/src/hooks/{useKeyboardShortcuts,useNarrowInlineSize,useModalDrawer,useEscapeLayer}.ts"
-  - "frontend/src/utils/{menuKeyboard,helpTerms,inactiveReasons,errorCodes,returnFocus,keepFocusInside}.ts"
+  - "frontend/src/utils/{menuKeyboard,helpTerms,inactiveReasons,errorCodes,returnFocus,keepFocusInside,writtenReplies}.ts"
   - "frontend/src/components/scene/sceneStyles.ts"
 ---
 # Charte de l'interface
@@ -63,4 +63,5 @@ Demande de l'auteur (2026-12-25), pour l'écran, les guides et les messages d'er
   recréer — hook aveugle après le premier paint.
 - **« NŒUDS » de la toolbar ≠ « RÉPLIQUES » de la liste.** Le canvas compte aussi les
   nœuds de test et de fin dérivés ; le fichier compte les nœuds écrits. Deux mesures,
-  deux mots — ne pas les uniformiser sans changer la logique.
+  deux mots — ne pas les uniformiser sans changer la logique. « n RÉPLIQUES » d'une scène ouverte (carte du
+  graphe, classeur, Versions) : `selectWrittenReplyCount` (`utils/writtenReplies.ts`), le compte du serveur.

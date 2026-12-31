@@ -7,7 +7,7 @@ import json
 
 from services.repositories.sqlite.connection import DatabaseConnection
 
-_MONTHLY_QUOTA_KEY = "monthly_llm_quota_usd"
+_MONTHLY_QUOTA_KEY = "monthly_llm_quota_eur"
 
 
 class TeamSettingsRepository:
@@ -18,14 +18,14 @@ class TeamSettingsRepository:
         self._database = database
 
     def get_monthly_quota(self) -> float | None:
-        """Quota mensuel (USD) des comptes sans quota propre, ``None`` s'il n'a jamais été réglé."""
+        """Quota mensuel (euros) des comptes sans quota propre, ``None`` s'il n'a jamais été réglé."""
         stored = self._database.execute_scalar(
             "SELECT value FROM team_settings WHERE key = ?", (_MONTHLY_QUOTA_KEY,)
         )
         return None if stored is None else float(json.loads(stored))
 
     def set_monthly_quota(self, quota: float) -> None:
-        """Enregistre le quota mensuel (USD) des comptes sans quota propre ; 0 : aucun plafond."""
+        """Enregistre le quota mensuel (euros) des comptes sans quota propre ; 0 : aucun plafond."""
         self._database.execute(
             """
             INSERT INTO team_settings (key, value, updated_at) VALUES (?, ?, ?)

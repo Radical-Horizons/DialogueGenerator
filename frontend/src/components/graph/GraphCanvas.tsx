@@ -27,11 +27,11 @@ import { useWriteSlotStore } from '../../store/writeSlotStore'
 import { redesignHairline, redesignSurface } from '../../theme/redesignTokens'
 import { GRAPH_CANVAS_COMFORT_MIN_WIDTH_PX } from '../../theme/responsiveChrome'
 import { EDGE_NEUTRAL_COLOR, EDGE_STROKE_WIDTH } from '../../utils/graphEdgeBuilders'
-import { frameWholeGraph } from '../../utils/frameWholeGraph'
 import { sameSetOr } from '../../utils/reuseUnchanged'
 import { GUTTER_EDGE_TYPE } from '../../utils/textCardGraph'
 import { CARD_KEYS_HELP_ID, textCardsDirection } from '../../utils/textCardLayout'
 import { isUnreachedFrameId, UNREACHED_FRAME_NODE_TYPE } from '../../utils/unreachedGroups'
+import { selectWrittenReplyCount } from '../../utils/writtenReplies'
 import { useScenePhone } from '../../hooks/useSceneBinderLayout'
 import { DetachWarning } from '../scene/slot/DetachWarning'
 import { CanvasViewFraming } from './CanvasViewFraming'
@@ -107,9 +107,9 @@ export const GraphCanvas = memo(function GraphCanvas({ hidden = false }: GraphCa
   const canvasReadOnly = isGuest || phone
   const canWrite = !sceneReadOnly && !phone
   const zoomTierHandlers = useZoomTierMoveHandlers()
-  // Nœuds du document, pas ceux du canvas : répliques comptées sur la carte, jamais atteintes.
+  // Nœuds du document, pas ceux du canvas : répliques jamais atteintes.
   const documentNodes = useGraphStore((s) => (s.document as { nodes?: unknown } | null)?.nodes)
-  const documentReplyCount = Array.isArray(documentNodes) ? documentNodes.length : 0
+  const replyCount = useGraphStore(selectWrittenReplyCount)
 
   const cardGraph = useTextCardGraph(storeNodes, storeEdges)
   const visibleStoreNodes = useMemo(
@@ -299,10 +299,10 @@ export const GraphCanvas = memo(function GraphCanvas({ hidden = false }: GraphCa
         <Background color={redesignHairline.grid} gap={22} size={1} />
         <SceneCanvasChrome
           narrow={isNarrowCanvas}
-          replyCount={documentReplyCount}
+          replyCount={replyCount}
           onZoomOut={() => reactFlowInstanceRef.current?.zoomOut()}
           onZoomIn={() => reactFlowInstanceRef.current?.zoomIn()}
-          onFit={() => reactFlowInstanceRef.current && frameWholeGraph(reactFlowInstanceRef.current, ref.current, 200)}
+          onFit={() => useGraphViewStore.getState().requestWholeGraph()}
         />
       </ReactFlow>
       </TextCardAmbianceProvider>

@@ -98,7 +98,7 @@ describe('UserManagementPanel', () => {
     vi.mocked(costsApi.updateAccountBudget).mockResolvedValue({ ...budget, quota: 25, percentage: 12.8 })
     render(<UserManagementPanel />)
 
-    const field = await screen.findByLabelText('Quota mensuel de writer (USD)')
+    const field = await screen.findByLabelText('Quota mensuel de writer (€)')
     expect(field).toHaveValue(10)
     expect(screen.getByText(/Dépensé ce mois/)).toHaveTextContent(/3,20/)
     fireEvent.change(field, { target: { value: '25' } })
@@ -115,7 +115,7 @@ describe('UserManagementPanel', () => {
     const follow = await screen.findByRole('button', { name: "Suivre le quota de l'équipe" })
     fireEvent.click(follow)
 
-    await waitFor(() => expect(screen.getByLabelText('Quota mensuel de writer (USD)')).toHaveValue(50))
+    await waitFor(() => expect(screen.getByLabelText('Quota mensuel de writer (€)')).toHaveValue(50))
     expect(costsApi.updateAccountBudget).toHaveBeenCalledExactlyOnceWith('writer', null)
     expect(follow).toHaveAccessibleDescription("Ce compte suit déjà le quota de l'équipe.")
   })
@@ -145,7 +145,7 @@ describe('UserManagementPanel', () => {
     expect(slot).toBeEmptyDOMElement()
 
     answer([{ username: 'writer', ...budget }])
-    expect(await screen.findByLabelText('Quota mensuel de writer (USD)')).toBeInTheDocument()
+    expect(await screen.findByLabelText('Quota mensuel de writer (€)')).toBeInTheDocument()
     expect(screen.getByTestId('account-quota').style.minHeight).toBe(reserved)
     unmount()
 

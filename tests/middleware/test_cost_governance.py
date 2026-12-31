@@ -69,11 +69,11 @@ def test_middleware_blocks_at_100_percent(temp_budget_file):
     """Teste que le middleware bloque à 100% du budget."""
     from datetime import datetime
     
-    # Configurer le budget à 100€ dépensés sur 100€ (100%)
+    # 110 $ dépensés (102,74 €) pour un quota de 100 €
     repository = FileCostBudgetRepository(storage_file=str(temp_budget_file))
     current_month = datetime.now().strftime("%Y-%m")
     repository.set_quota("default_user", current_month, 100.0)
-    repository.add_cost("default_user", current_month, 100.0)
+    repository.add_cost("default_user", current_month, 110.0)
     
     # Créer l'app de test avec le middleware
     test_app = FastAPI()

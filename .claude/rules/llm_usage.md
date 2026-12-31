@@ -9,7 +9,8 @@ paths:
   - "frontend/src/store/persistence/rejectedReplies.ts"
   - "e2e/usage-*.spec.ts"
   - "services/repositories/llm_usage_repository.py"
-  - "services/{cost_governance_service,csv_cells}.py"
+  - "services/{cost_governance_service,llm_cost_estimation,csv_cells}.py"
+  - "frontend/src/utils/formatCurrency.ts"
   - "core/llm/answers.py"
   - "models/llm_usage.py"
   - "api/schemas/*usage*.py"
@@ -23,3 +24,4 @@ paths:
 - **Droits** (2026-12-31) : l'historique, message d'un échec compris, les statistiques et le CSV sont les mêmes pour tous les comptes. Tout ce qui porte sur une scène (coûts, prompts, réponses, pertinence, `/dialogues/costs`) est réservé à qui peut l'ouvrir ; marquer une réplique supprimée (`mark-deleted`) ou la rendre (`restore-calls`) demande le droit d'écrire et le nom de la scène (`tests/api/test_dialogue_usage_rights.py`). `is_same_dialogue` compare les noms : d'anciens appels portent `D.json`.
 - **Un nom de scène repris** (2026-12-26) : un appel n'est rattaché qu'au nom de sa scène, et supprimer une scène ne touche pas à l'usage (elle peut revenir d'une sauvegarde). À la création d'une scène, `DocumentPersistenceService` range donc sous « nom (avant le …) » les appels d'autres comptes et les exports restés sous ce nom (`release_name`, `tests/api/test_other_author_leaks.py`) ; ceux du créateur restent, une ouverture se génère avant le premier enregistrement.
 - **Coût d'une réplique rejetée** (`store/persistence/rejectedReplies.ts`) : marqué supprimé quand le serveur a la scène sans elle ; un enregistrement qui la contient de nouveau, même texte, rend les seuls appels alors marqués (`call_ids`). Une autre réplique générée sous le même identifiant (START) ne rend rien. Le modèle factice n'inscrit pas d'appel : à prouver par les tests.
+- **Tout en euros à l'écran** (demande de l'auteur, 2026-12-31) : prix et dépenses se rangent en dollars, la monnaie facturée ; quotas saisis, rangés et rendus par `/costs` en euros (`quota_eur`, `monthly_llm_quota_eur`). Un montant en dollars s'affiche par `formatUsdCost` (`frontend/src/utils/formatCurrency.ts`), jamais par `formatCost`. Un seul taux, `USD_TO_EUR_RATE`, écrit de chaque côté et comparé par `tests/services/test_llm_cost_estimation.py` ; fixe, pour que les dépenses déjà lues ne bougent pas.

@@ -22,7 +22,7 @@ export function warnIfBudgetNear(runtime: SlotRuntime): void {
     .then((budget) => {
       if (budget.percentage < 90 || budget.percentage >= 100) return
       toastManager.show(
-        `Budget atteint à ${formatPercent(budget.percentage)} — ${formatCost(budget.remaining, 'USD')} restants`,
+        `Budget atteint à ${formatPercent(budget.percentage)} — ${formatCost(budget.remaining)} restants`,
         'warning',
         5000,
         undefined,

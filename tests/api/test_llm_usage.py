@@ -170,9 +170,9 @@ def test_get_dialogue_costs_endpoint(client, dialogue_records):
         data = response.json()
         assert data["dialogue_id"] == "dialogue_alpha"
         assert data["node_count"] == 4
-        # 4 × 0.01 USD × 0.92 = 0.0368 EUR
-        assert abs(data["total_cost_eur"] - 0.0368) < 1e-5
-        assert abs(data["avg_cost_per_node_eur"] - 0.0092) < 1e-5
+        # 4 × 0.01 USD × 0.934 = 0.03736 EUR
+        assert abs(data["total_cost_eur"] - 0.03736) < 1e-5
+        assert abs(data["avg_cost_per_node_eur"] - 0.00934) < 1e-5
         assert len(data["breakdown"]) == 4
         # Vérifier la structure d'un NodeCostEntry
         entry = data["breakdown"][0]

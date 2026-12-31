@@ -45,7 +45,7 @@ export function BudgetReachedNotice({
         <span aria-hidden="true" style={{ height: 2, borderRadius: 2, background: redesignState.pending, opacity: 0.85 }} />
       </div>
       <p style={{ margin: 0, fontSize: '12.5px', lineHeight: 1.5, color: redesignText.secondary }}>
-        Plafond de <span style={mono}>{formatCost(quota, 'USD')}</span> consommé : aucun appel avant le{' '}
+        Plafond de <span style={mono}>{formatCost(quota)}</span> consommé : aucun appel avant le{' '}
         <span style={mono}>1</span>er {nextBudgetResetMonth(now)}.{' '}
         {canChange ? (
           <>

@@ -37,7 +37,7 @@ const startLostStyle: CSSProperties = {
 }
 
 export function PlayStory({
-  session: { game, replay, traitValues, playerName, place, npcs, canGoBack },
+  session: { game, replay, traitValues, playerName, playerEntryId, place, npcs, entryIdOf, canGoBack },
   actions,
   titleOf,
   coverage,
@@ -96,8 +96,10 @@ export function PlayStory({
                 key={`${step.index}:${step.node.id}`}
                 step={step}
                 color={colorOf(step.node.speaker)}
+                entryId={entryIdOf(step.node.speaker)}
                 place={place}
                 playerName={playerName}
+                playerEntryId={playerEntryId}
                 onForce={force}
                 onOpenInScript={openInScript}
                 resolutionRef={step === lastStep ? lastResolutionRef : undefined}
@@ -112,7 +114,12 @@ export function PlayStory({
               >
                 <div data-testid="play-current">
                   <PlayEntryLines entry={replay.currentEntry} opening={replay.steps.length === 0} />
-                  <PlayNodeLine node={tail.node} color={colorOf(tail.node.speaker)} place={place} />
+                  <PlayNodeLine
+                    node={tail.node}
+                    color={colorOf(tail.node.speaker)}
+                    entryId={entryIdOf(tail.node.speaker)}
+                    place={place}
+                  />
                   {!compact &&
                     (tail.kind === 'choices' ? (
                       <PlayChoices

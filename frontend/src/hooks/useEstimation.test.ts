@@ -43,13 +43,13 @@ describe('useEstimation', () => {
     vi.clearAllMocks()
   })
 
-  it('compare au budget le coût en dollars, pas sa conversion en euros', async () => {
+  it('compare au budget le coût en euros, pas celui facturé en dollars', async () => {
     vi.mocked(getBudget).mockResolvedValue({ amount: 9.9905, quota: 10 } as Awaited<ReturnType<typeof getBudget>>)
     vi.mocked(estimateCost).mockResolvedValueOnce(response(200))
     const { result } = renderHook(() => useEstimation(input('au bord du budget')))
     await flushDebounce()
 
-    expect(result.current.budgetExceeded).toBe(true)
+    expect(result.current.budgetExceeded).toBe(false)
   })
 
   it('garde l’estimation de la dernière demande quand la précédente répond après elle', async () => {

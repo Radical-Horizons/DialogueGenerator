@@ -6,7 +6,7 @@ import type {
   UsageReply,
   UsageSort,
 } from '../../api/llmUsage'
-import { EMPTY_NUMBER, formatCost, formatDurationMs, formatNumber } from '../../utils/formatCurrency'
+import { EMPTY_NUMBER, formatDurationMs, formatNumber, formatUsdCost } from '../../utils/formatCurrency'
 import { setPendingValidationFocus } from '../../utils/pendingValidationFocus'
 import { buildSceneHref } from '../../utils/sceneRoute'
 import { formatCallDate, nextSort, OUTCOME_LABELS, sortState, type UsageSortColumn } from './usageModel'
@@ -99,7 +99,7 @@ function CallRow({ record }: { record: LLMUsageRecord }) {
         <Reply reply={record.reply} />
       </span>
       <span role="cell" className="usage__num usage__right usage__call-tokens">{formatNumber(record.total_tokens)}</span>
-      <span role="cell" className="usage__num usage__right usage__call-cost">{formatCost(record.estimated_cost, 'USD')}</span>
+      <span role="cell" className="usage__num usage__right usage__call-cost">{formatUsdCost(record.estimated_cost)}</span>
       <span role="cell" className="usage__num usage__strong usage__right usage__call-duration">
         {formatDurationMs(record.duration_ms)}
       </span>

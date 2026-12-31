@@ -131,7 +131,7 @@ function sceneRows(sources: PaletteSources, q: string, lineHit: boolean): Palett
     const title = getDialogueDisplayTitle(scene)
     const isOpen = isSameScene(scene.filename, sources.openSceneId)
     if (!textMatches(title, q) && !(isOpen && lineHit)) continue
-    const replies = sceneReplyLabel(scene)
+    const replies = sceneReplyLabel(scene.reply_count)
     const meta = isOpen ? ['OUVERTE', replies].filter(Boolean).join(' · ') : (replies ?? '')
     const row: PaletteRow = {
       key: `scene:${scene.filename}`,

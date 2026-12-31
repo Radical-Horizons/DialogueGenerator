@@ -166,7 +166,7 @@ def test_estimate_cost_provider_comparison_present(client, valid_estimate_body):
 
 
 def test_estimate_cost_eur_is_converted_from_usd(client, valid_estimate_body):
-    """Le coût EUR est inférieur au coût USD brut (facteur 0.92 appliqué — H2)."""
+    """Le coût EUR est inférieur au coût USD brut (taux appliqué — H2)."""
     response = client.post(
         "/api/v1/unity-dialogues/graph/estimate-cost",
         json=valid_estimate_body,
@@ -177,7 +177,7 @@ def test_estimate_cost_eur_is_converted_from_usd(client, valid_estimate_body):
     tokens_out = data["completion_tokens"]
     # Calcul USD brut gpt-4o : 2.50/1M input + 10.00/1M output
     cost_usd = (tokens_in / 1_000_000) * 2.50 + (tokens_out / 1_000_000) * 10.00
-    cost_eur_expected = round(cost_usd * 0.92, 6)
+    cost_eur_expected = usd_to_eur(cost_usd)
     assert abs(data["estimated_cost_eur"] - cost_eur_expected) < 1e-5
     assert usd_to_eur(data["estimated_cost_usd"]) == data["estimated_cost_eur"]
 

@@ -63,7 +63,7 @@ JUDGE_MODEL = BATCH_TEST_MODEL
 DECISION_MARGIN = 0.3
 DEFAULT_MAX_USD = 5.0
 #: Taux appliqué par ``estimate-cost`` (``api/routers/graph_cost.py``) pour passer de $ en €.
-USD_TO_EUR_RATE = 0.92
+USD_TO_EUR_RATE = 0.934
 #: Sortie estimée d'un jugement (deux notes et une justification courte).
 JUDGE_COMPLETION_TOKENS = 900
 #: Caractères par token pour estimer le prompt du juge (français, prudent).

@@ -56,7 +56,7 @@ class EstimateCostPerNodeBreakdown(BaseModel):
 
 class EstimateCostResponse(BaseModel):
     """Réponse d'estimation de coût (sans appel LLM)."""
-    estimated_cost_usd: float = Field(..., description="Coût total estimé, dans la monnaie du budget")
+    estimated_cost_usd: float = Field(..., description="Coût total estimé (USD, monnaie facturée)")
     estimated_cost_eur: float = Field(..., description="Coût total estimé (€, converti depuis USD)")
     prompt_tokens: int = Field(..., description="Tokens prompt estimés")
     completion_tokens: int = Field(..., description="Tokens completion estimés (total si batch)")

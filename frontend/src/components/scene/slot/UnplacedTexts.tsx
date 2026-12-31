@@ -12,7 +12,7 @@ import {
   type ReceivedText,
 } from '../../../store/receivedTexts'
 import { redesignHairline, redesignState, redesignSurface, redesignText } from '../../../theme/redesignTokens'
-import { formatCost } from '../../../utils/formatCurrency'
+import { formatUsdCost } from '../../../utils/formatCurrency'
 import { DialogueLineText } from '../../shared/DialogueLineText'
 import { monoText } from '../script/scriptModel'
 import { useScenePhone } from '../../../hooks/useSceneBinderLayout'
@@ -39,7 +39,7 @@ function UnplacedText({ text }: { text: ReceivedText }) {
         {text.speaker && <span style={{ color: redesignText.body }}>{text.speaker} · </span>}
         {UNPLACED_LABELS.reasons[text.reason]}{' '}
         {typeof text.costUsd === 'number' && (
-          <span style={{ ...monoText(10, '0.05em'), color: redesignText.muted }}>{formatCost(text.costUsd, 'USD')}</span>
+          <span style={{ ...monoText(10, '0.05em'), color: redesignText.muted }}>{formatUsdCost(text.costUsd)}</span>
         )}
       </span>
       <div data-testid="unplaced-line" style={{ fontSize: '15px', lineHeight: 1.6, color: redesignText.dialogue, userSelect: 'text' }}>

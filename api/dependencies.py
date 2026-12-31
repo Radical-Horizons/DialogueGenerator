@@ -336,13 +336,6 @@ def get_cost_governance_service(
     return CostGovernanceService(repository=repository, team_settings=team_settings)
 
 
-def create_llm_usage_service() -> LLMUsageService:
-    """Délègue à ``api.llm_usage_factory`` (évite cycle container ↔ dependencies)."""
-    from api.llm_usage_factory import create_llm_usage_service as _factory_create
-
-    return _factory_create()
-
-
 def get_llm_usage_service(request: Request) -> LLMUsageService:
     """Retourne le service de tracking d'utilisation LLM (singleton du ``ServiceContainer``)."""
     return get_service_container(request).get_llm_usage_service()

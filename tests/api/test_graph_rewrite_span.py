@@ -42,6 +42,7 @@ from services.graph_rewrite_span import (
     build_rewrite_body,
     clean_variants,
 )
+from services.llm_cost_estimation import USD_TO_EUR_RATE
 from services.llm_pricing_service import LLMPricingService
 from services.llm_usage_service import LLMUsageService
 from services.repositories.llm_usage_repository import FileLLMUsageRepository
@@ -216,7 +217,7 @@ def test_rewrite_returns_three_variants_cost_and_call_annotated(api: Dict[str, A
     data = response.json()
     assert data["variants"] == ["rien", "rien du tout", "aucune toile"]
     assert data["cost_usd"] == pytest.approx(0.0021)
-    assert data["cost_eur"] == pytest.approx(round(0.0021 * 0.92, 6))
+    assert data["cost_eur"] == pytest.approx(round(0.0021 * USD_TO_EUR_RATE, 6))
     assert data["call_id"]
     record = usage.get_record_by_call_id(data["call_id"])
     assert record is not None
@@ -264,7 +265,7 @@ def test_estimate_converts_to_euros_without_llm_call(api: Dict[str, Any]) -> Non
     data = response.json()
     assert data["prompt_tokens"] > 0
     assert data["completion_tokens"] > 0
-    assert data["estimated_cost_eur"] == pytest.approx(round(data["estimated_cost_usd"] * 0.92, 6))
+    assert data["estimated_cost_eur"] == pytest.approx(round(data["estimated_cost_usd"] * USD_TO_EUR_RATE, 6))
     assert api["state"]["clients"] == []
 
 

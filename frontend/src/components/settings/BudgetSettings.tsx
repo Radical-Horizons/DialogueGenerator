@@ -57,9 +57,6 @@ export function BudgetSettings({ onSaveStateChange }: BudgetSettingsProps) {
     }
   }, [attempt])
 
-  // Le budget est tenu en dollars côté backend (`DEFAULT_MONTHLY_LLM_QUOTA_USD`).
-  const formatUsd = (cost: number) => formatCost(cost, 'USD')
-
   if (loading && !loadError) {
     return <div style={{ color: redesignText.label }}>Chargement du budget…</div>
   }
@@ -86,12 +83,12 @@ export function BudgetSettings({ onSaveStateChange }: BudgetSettingsProps) {
             }}
           >
             {[
-              { label: 'Budget mensuel', value: formatUsd(budget.quota) },
+              { label: 'Budget mensuel', value: formatCost(budget.quota) },
               {
                 label: 'Dépensé',
-                value: `${formatUsd(budget.amount)} · ${formatPercent(budget.percentage)}`,
+                value: `${formatCost(budget.amount)} · ${formatPercent(budget.percentage)}`,
               },
-              { label: 'Restant', value: formatUsd(budget.remaining) },
+              { label: 'Restant', value: formatCost(budget.remaining) },
             ].map((row) => (
               <div
                 key={row.label}
@@ -124,7 +121,7 @@ export function BudgetSettings({ onSaveStateChange }: BudgetSettingsProps) {
           {canChange ? (
             <div style={{ display: 'grid', gap: redesignSpacing.lg }}>
               <QuotaField
-                label="Quota de l'équipe (USD)"
+                label="Quota de l'équipe (€)"
                 hint="Plafond mensuel de chaque compte sans quota propre. 0 : aucun plafond."
                 savedQuota={budget.team_quota}
                 save={saveTeamQuota}
@@ -132,7 +129,7 @@ export function BudgetSettings({ onSaveStateChange }: BudgetSettingsProps) {
                 onSaveStateChange={onSaveStateChange}
               />
               <OwnQuotaField
-                label="Quota mensuel de ce compte (USD)"
+                label="Quota mensuel de ce compte (€)"
                 hint="Plafond mensuel de vos appels LLM. 0 : aucun plafond."
                 budget={budget}
                 save={updateBudget}

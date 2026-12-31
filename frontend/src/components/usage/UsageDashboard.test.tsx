@@ -73,10 +73,10 @@ describe('Usage et coûts', () => {
       ['APPELS', '470', '452 réussis', '+61'],
       ['ÉCHECS', '9', '1,9 % des appels', '−4'],
       ['INTERROMPUS', '9', "par l'auteur", '+2'],
-      ['COÛT', '21,82 $', '6 412 380 tokens', '+3,05 $'],
+      ['COÛT', '20,38 €', '6 412 380 tokens', '+2,85 €'],
     ])
     expect(text(screen.getByRole('region', { name: 'Budget du mois' }))).toBe(
-      'BUDGET DU MOIS · VOTRE COMPTE18,40 $ dépensés sur 50,00 $37 %31,60 $ restantsDANS LES LIMITES',
+      'BUDGET DU MOIS · VOTRE COMPTE18,40 € dépensés sur 50,00 €37 %31,60 € restantsDANS LES LIMITES',
     )
   })
 

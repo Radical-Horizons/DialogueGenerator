@@ -159,11 +159,11 @@ describe('AskDrawer (story 20.22)', () => {
     expect(screen.getByTestId('ask-send')).toHaveAttribute('aria-disabled', 'true')
   })
 
-  it('réponse : texte, coût réel en $, puce SOURCES vers l’écran Fiches', () => {
+  it('réponse : texte, coût réel en €, puce SOURCES vers l’écran Fiches', () => {
     setup({ conversation: answered(), estimate })
     const answer = screen.getByTestId('ask-answer')
     expect(answer).toHaveTextContent('La Forgeronne [1].')
-    expect(answer).toHaveTextContent('0,002 $')
+    expect(answer).toHaveTextContent('0,0019 €')
     const chips = within(answer).getByTestId('ask-sources')
     expect(within(chips).getByRole('link', { name: /Forgeronne/ })).toHaveAttribute('href', '/fiches?cat=personnages&fiche=f1')
     expect(screen.getByTestId('ask-new')).toBeInTheDocument()

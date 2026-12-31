@@ -21,8 +21,6 @@ export const uiFontRem = {
   section: 0.875,
   /** Marque / titre barre d’app */
   title: 1.05,
-  /** Titre ligne liste Unity (explicite vs héritage global) */
-  unityListTitle: 0.8,
 } as const
 
 export type UiFontRemKey = keyof typeof uiFontRem

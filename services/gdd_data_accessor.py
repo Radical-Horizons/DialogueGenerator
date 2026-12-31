@@ -166,12 +166,6 @@ class GDDDataAccessor:
         return self._element_resolver.get_by_name("communities", name)
     
     # Méthodes de gestion des éléments liés via ElementLinker
-    def get_regions(self) -> List[str]:
-        """Retourne les noms pour le catalogue lieu (régions classiques ou toutes les fiches)."""
-        if self._element_linker is None or not self.locations:
-            return []
-        return self._element_linker.get_regions(self.locations)
-    
     def get_scene_region_names(self) -> List[str]:
         """Noms « région » pour le widget Scène principale."""
         if self._element_linker is None or not self.locations:

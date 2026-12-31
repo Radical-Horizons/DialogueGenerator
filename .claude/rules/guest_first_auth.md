@@ -12,7 +12,7 @@ paths:
   - "api/routers/dialogue_sharing.py"
   - "tests/api/test_{guest_*,team_rights}.py"
   - "frontend/src/api/{auth,client}.ts"
-  - "frontend/src/store/authSelectors.ts"
+  - "frontend/src/store/{authSelectors,sessionExpiredStore}.ts"
   - "frontend/src/components/layout/{AppPageShell,AppNavFooter,AccountMenu}.tsx"
   - "frontend/src/components/auth/*"
   - "api/routers/graph_router_helpers.py"
@@ -22,6 +22,7 @@ paths:
 - **Boot** : `isLoading` démarre à `true` jusqu’au premier `initialize()`. Toute route hors `ProtectedRoute` (surtout `/login`) **doit** appeler `initialize()` (App et/ou `LoginForm`) — sinon le bouton reste sur « Connexion... ».
 - **Guest-first** : sans JWT valide, `initialize` → refresh cookie puis `loginAsGuest`. Pas de mock admin Vite / bypass DEV UI.
 - **Panne ≠ session refusée** : seul un 401 ou 403 de `/refresh` efface la session (`isSessionRefused`, `api/client.ts`). Serveur injoignable, 429 ou 5xx : jeton gardé, l'appel échoue avec l'erreur du serveur (l'autosave réessaie) et `authStore` revalide toutes les 5 s. Ne jamais traiter « erreur » comme « déconnecté » : l'auteur passait en lecture seule après une courte coupure.
+- **Session d'un compte refusée en plein travail** : `sessionExpiredStore` (posé par `api/client.ts`) montre « Se reconnecter » (`SessionExpiredBanner`, monté dans `App.tsx`). Le compte et sa saisie restent en mémoire ; `/login` ne renvoie donc pas à la scène tant que `expired` est vrai, et la saisie part au retour.
 - **`/login`** : accessible en guest (ne pas rediriger les `role === 'guest'` vers `/`). Writer/admin déjà authentifiés → redirect `/`.
 - **Connexion sur une scène ouverte** : `/login` ne vide pas le store ; la scène lue par l'invité ou un autre compte se relit au retour (`loadedByUserId`, `scene_saving.md`).
 - **Logs** : ne pas POSTer `/api/v1/logs/frontend` sans `access_token` (endpoint JWT → 401 bruit prod).

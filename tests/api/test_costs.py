@@ -48,7 +48,7 @@ def test_get_budget(client, temp_budget_file):
         assert "amount" in data
         assert "percentage" in data
         assert "remaining" in data
-        # Budget par défaut (pas de budget configuré) — aligné sur Defaults.DEFAULT_MONTHLY_LLM_QUOTA_USD
+        # Budget par défaut (pas de budget configuré) — aligné sur Defaults.DEFAULT_MONTHLY_LLM_QUOTA_EUR
         assert data["quota"] == 10.0
         assert data["amount"] == 0.0
     finally:
@@ -107,7 +107,7 @@ def test_only_the_administrator_changes_a_quota(site: Site, budgets: CostGoverna
         assert site.ask("autrice", "PUT", BUDGET, json=body).status_code == 403
         assert site.ask("invite", "PUT", BUDGET, json=body).status_code == 403
     assert site.ask("autrice", "GET", f"{BUDGET}s").status_code == 403
-    assert site.ask("autrice", "GET", BUDGET).json()["quota"] == Defaults.DEFAULT_MONTHLY_LLM_QUOTA_USD
+    assert site.ask("autrice", "GET", BUDGET).json()["quota"] == Defaults.DEFAULT_MONTHLY_LLM_QUOTA_EUR
 
 
 def test_administrator_sets_the_quota_of_one_account(site: Site, budgets: CostGovernanceService) -> None:
@@ -117,12 +117,13 @@ def test_administrator_sets_the_quota_of_one_account(site: Site, budgets: CostGo
     changed = site.ask("admin", "PUT", BUDGET, json={"quota": 4.0, "username": "Autrice"})
 
     assert changed.json() == {
-        "quota": 4.0, "amount": 3.0, "percentage": 75.0, "remaining": 1.0,
-        "own_quota": True, "team_quota": Defaults.DEFAULT_MONTHLY_LLM_QUOTA_USD,
+        "quota": 4.0, "amount": pytest.approx(2.802), "percentage": pytest.approx(70.05),
+        "remaining": pytest.approx(1.198),
+        "own_quota": True, "team_quota": Defaults.DEFAULT_MONTHLY_LLM_QUOTA_EUR,
     }
     assert site.ask("autrice", "GET", BUDGET).json()["quota"] == 4.0
     assert budgets.check_budget("autrice", 2.0)["allowed"] is False
-    default = Defaults.DEFAULT_MONTHLY_LLM_QUOTA_USD
+    default = Defaults.DEFAULT_MONTHLY_LLM_QUOTA_EUR
     quotas = {row["username"]: row["quota"] for row in site.ask("admin", "GET", f"{BUDGET}s").json()}
     assert quotas == {"admin": default, "autrice": 4.0, "voisin": default}
 

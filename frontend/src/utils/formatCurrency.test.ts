@@ -11,86 +11,90 @@ import {
   formatDurationMs,
   formatNumber,
   formatPercent,
+  formatUsdCost,
 } from './formatCurrency'
 
 const NBSP = '\u00a0'
 const NNBSP = '\u202f'
 
 describe('formatCurrency', () => {
-  it('écrit le dollar après le montant, sans « US »', () => {
-    expect(formatCurrency(0.18, 'USD')).toBe(`0,18${NBSP}$`)
-    expect(formatCurrency(10, 'USD')).toBe(`10,00${NBSP}$`)
-  })
-
   it('écrit l’euro après le montant', () => {
-    expect(formatCurrency(8.2, 'EUR')).toBe(`8,20${NBSP}€`)
-    expect(formatCurrency(0.0042, 'EUR', { maximumFractionDigits: 4 })).toBe(`0,0042${NBSP}€`)
+    expect(formatCurrency(8.2)).toBe(`8,20${NBSP}€`)
+    expect(formatCurrency(0.0042, { maximumFractionDigits: 4 })).toBe(`0,0042${NBSP}€`)
   })
 
   it('garde six décimales quand l’écran les demande', () => {
     expect(
-      formatCurrency(0.000123, 'USD', { minimumFractionDigits: 6, maximumFractionDigits: 6 })
-    ).toBe(`0,000123${NBSP}$`)
+      formatCurrency(0.000123, { minimumFractionDigits: 6, maximumFractionDigits: 6 })
+    ).toBe(`0,000123${NBSP}€`)
   })
 
   it('sépare les milliers par une espace fine insécable', () => {
-    expect(formatCurrency(1234.5, 'USD')).toBe(`1${NNBSP}234,50${NBSP}$`)
+    expect(formatCurrency(1234.5)).toBe(`1${NNBSP}234,50${NBSP}€`)
   })
 
   it('préfixe « ≈ » une estimation', () => {
-    expect(formatCurrency(0.18, 'USD', { approx: true })).toBe(`≈ 0,18${NBSP}$`)
-    expect(formatCurrency(0.5, 'EUR', { maximumFractionDigits: 4, approx: true })).toBe(
+    expect(formatCurrency(0.18, { approx: true })).toBe(`≈ 0,18${NBSP}€`)
+    expect(formatCurrency(0.5, { maximumFractionDigits: 4, approx: true })).toBe(
       `≈ 0,50${NBSP}€`
     )
   })
 
   it('accepte un maximum seul inférieur au minimum de la devise', () => {
-    expect(formatCurrency(5, 'EUR', { maximumFractionDigits: 0 })).toBe(`5${NBSP}€`)
+    expect(formatCurrency(5, { maximumFractionDigits: 0 })).toBe(`5${NBSP}€`)
   })
 
   it('rend un tiret pour une valeur absente ou non numérique', () => {
-    expect(formatCurrency(Number.NaN, 'USD')).toBe(EMPTY_NUMBER)
-    expect(formatCurrency(undefined, 'EUR')).toBe(EMPTY_NUMBER)
-    expect(formatCurrency(null, 'EUR')).toBe(EMPTY_NUMBER)
-    expect(formatCurrency(Number.POSITIVE_INFINITY, 'USD')).toBe(EMPTY_NUMBER)
+    expect(formatCurrency(Number.NaN)).toBe(EMPTY_NUMBER)
+    expect(formatCurrency(undefined)).toBe(EMPTY_NUMBER)
+    expect(formatCurrency(null)).toBe(EMPTY_NUMBER)
+    expect(formatCurrency(Number.POSITIVE_INFINITY)).toBe(EMPTY_NUMBER)
   })
 
   it('n’écrit jamais « -0,00 »', () => {
-    expect(formatCurrency(-0, 'EUR')).toBe(`0,00${NBSP}€`)
+    expect(formatCurrency(-0)).toBe(`0,00${NBSP}€`)
   })
 })
 
 describe('formatCost', () => {
   it('deux décimales à partir du centime', () => {
-    expect(formatCost(8.2, 'EUR')).toBe(`8,20${NBSP}€`)
-    expect(formatCost(0.01, 'USD')).toBe(`0,01${NBSP}$`)
-    expect(formatCost(0, 'EUR')).toBe(`0,00${NBSP}€`)
+    expect(formatCost(8.2)).toBe(`8,20${NBSP}€`)
+    expect(formatCost(0.01)).toBe(`0,01${NBSP}€`)
+    expect(formatCost(0)).toBe(`0,00${NBSP}€`)
   })
 
   it('sous le centime, deux chiffres significatifs au lieu de « 0,00 »', () => {
-    expect(formatCost(0.0042, 'EUR')).toBe(`0,0042${NBSP}€`)
-    expect(formatCost(0.000774, 'EUR')).toBe(`0,00077${NBSP}€`)
-    expect(formatCost(0.000123, 'USD')).toBe(`0,00012${NBSP}$`)
+    expect(formatCost(0.0042)).toBe(`0,0042${NBSP}€`)
+    expect(formatCost(0.000774)).toBe(`0,00077${NBSP}€`)
+    expect(formatCost(0.000123)).toBe(`0,00012${NBSP}€`)
   })
 
   it('porte le préfixe d’estimation', () => {
-    expect(formatCost(0.0042, 'EUR', { approx: true })).toBe(`≈ 0,0042${NBSP}€`)
+    expect(formatCost(0.0042, { approx: true })).toBe(`≈ 0,0042${NBSP}€`)
   })
 
   it('rend un tiret pour une valeur absente', () => {
-    expect(formatCost(undefined, 'EUR')).toBe(EMPTY_NUMBER)
+    expect(formatCost(undefined)).toBe(EMPTY_NUMBER)
+  })
+})
+
+describe('formatUsdCost', () => {
+  it('convertit en euros un montant facturé en dollars', () => {
+    expect(formatUsdCost(10)).toBe(`9,34${NBSP}€`)
+    expect(formatUsdCost(0.004)).toBe(`0,0037${NBSP}€`)
+    expect(formatUsdCost(null)).toBe(EMPTY_NUMBER)
   })
 })
 
 describe('formatCostDetail', () => {
   it('quatre décimales fixes pour aligner une colonne de logs', () => {
-    expect(formatCostDetail(0.0092, 'EUR')).toBe(`0,0092${NBSP}€`)
-    expect(formatCostDetail(0.3, 'EUR')).toBe(`0,3000${NBSP}€`)
-    expect(formatCostDetail(0, 'EUR')).toBe(`0,0000${NBSP}€`)
+    expect(formatCostDetail(0.0092)).toBe(`0,0092${NBSP}€`)
+    expect(formatCostDetail(0.3)).toBe(`0,3000${NBSP}€`)
+    expect(formatCostDetail(0)).toBe(`0,0000${NBSP}€`)
   })
 
   it('six décimales sous 0,0001', () => {
-    expect(formatCostDetail(0.000042, 'EUR')).toBe(`0,000042${NBSP}€`)
+    expect(formatCostDetail(0.000042)).toBe(`0,000042${NBSP}€`)
   })
 })
 

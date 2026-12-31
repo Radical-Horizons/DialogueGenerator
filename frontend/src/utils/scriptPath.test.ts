@@ -305,7 +305,8 @@ function referenceCounters(nodes: ScriptNode[]) {
       openSlots += choiceHasNonemptyTest(choice) ? countOpenTestOutcomes(choice) : 1
     }
   }
-  return { replies: nodes.length, words, minutes: readingMinutes(words), openSlots, emptyResponses }
+  const replies = nodes.filter((node) => node.line?.trim()).length
+  return { replies, words, minutes: readingMinutes(words), openSlots, emptyResponses }
 }
 
 describe('scriptCounters', () => {
@@ -318,7 +319,7 @@ describe('scriptCounters', () => {
 
   it('forgeron : valeurs relevées à la main sur la fixture', () => {
     expect(scriptCounters(readFixture('forgeron-itinerant.json'))).toEqual({
-      replies: 19,
+      replies: 18,
       words: 3887,
       minutes: 19,
       openSlots: 209,

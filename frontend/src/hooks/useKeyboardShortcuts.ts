@@ -288,28 +288,6 @@ export function useKeyboardShortcuts(
 }
 
 /**
- * Formate une combinaison de touches pour affichage.
- */
-export function formatShortcut(key: string): string {
-  const parts = key.split(/[+_-]/).map(s => s.trim())
-  const formatted: string[] = []
-  
-  for (const part of parts) {
-    if (part === 'ctrl' || part === 'control') formatted.push('Ctrl')
-    else if (part === 'alt') formatted.push('Alt')
-    else if (part === 'shift') formatted.push('Shift')
-    else if (part === 'meta' || part === 'cmd') formatted.push('Cmd')
-    else if (part === 'enter') formatted.push('Enter')
-    else if (part === 'escape') formatted.push('Esc')
-    else if (part === 'space') formatted.push('Space')
-    else if (part === 'tab') formatted.push('Tab')
-    else formatted.push(part.toUpperCase())
-  }
-  
-  return formatted.join(' + ')
-}
-
-/**
  * Récupère tous les raccourcis enregistrés (pour l'aide).
  */
 export function getAllShortcuts(): Array<{ key: string; description: string }> {

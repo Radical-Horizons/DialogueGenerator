@@ -142,8 +142,11 @@ export async function seedCardPositions(
   throw new Error(`Seed layout : trop de conflits pour ${documentId}`)
 }
 
+/** Écart entre le coin du canvas et la carte placée. */
+const CARD_CORNER_PX = 40
+
 async function placeCardAtFullZoom(page: Page, nodeId: string): Promise<void> {
-  await page.evaluate((id) => {
+  await page.evaluate(({ id, corner }) => {
     type Flow = {
       getNode: (id: string) => { position: { x: number; y: number } } | undefined
       setViewport: (viewport: { x: number; y: number; zoom: number }) => void
@@ -154,8 +157,8 @@ async function placeCardAtFullZoom(page: Page, nodeId: string): Promise<void> {
     const flow = api?.getState().reactFlowInstance
     const node = flow?.getNode(id)
     if (!flow || !node) throw new Error(`Carte absente du canvas : ${id}`)
-    flow.setViewport({ x: 40 - node.position.x, y: 40 - node.position.y, zoom: 1 })
-  }, nodeId)
+    flow.setViewport({ x: corner - node.position.x, y: corner - node.position.y, zoom: 1 })
+  }, { id: nodeId, corner: CARD_CORNER_PX })
 }
 
 /** Coin haut gauche de la carte à 100 % : palier « écrire ». */
@@ -166,6 +169,11 @@ export async function showCardAtFullZoom(page: Page, nodeId: string): Promise<Lo
     await placeCardAtFullZoom(page, nodeId)
     await page.waitForTimeout(E2E_MS.viewSettle)
     await expect(page.getByTestId('graph-zoom-level')).toHaveText('100 % · ÉCRIRE', { timeout: 500 })
+    // Une scène d'une carte s'ouvre déjà à 100 %, mais centrée : le zoom seul ne prouve rien.
+    const pane = await page.locator('.react-flow').boundingBox()
+    const box = await sceneCardOf(page, nodeId).boundingBox()
+    expect(Math.abs(box!.x - pane!.x - CARD_CORNER_PX)).toBeLessThan(3)
+    expect(Math.abs(box!.y - pane!.y - CARD_CORNER_PX)).toBeLessThan(3)
   }).toPass({ timeout: E2E_MS.ui })
   const card = sceneCardOf(page, nodeId)
   await expect(card.locator('[data-card="text"]')).toHaveAttribute('data-tier', 'write')

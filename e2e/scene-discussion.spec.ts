@@ -95,7 +95,7 @@ test.describe('Discussion avec l’IA', () => {
     await expect(field).toHaveAttribute('readonly', '')
     await expect(drawer.getByTestId('discussion-answer')).toContainText('vocabulaire de l’atelier', { timeout: E2E_MS.ui })
     await expect(drawer.getByTestId('discussion-question')).toContainText('Pourquoi « Maîtresse » ?')
-    await expect(drawer.getByTestId('discussion-answer')).toContainText('0,004 $')
+    await expect(drawer.getByTestId('discussion-answer')).toContainText('0,0037 €')
     await expect(drawer.getByTestId('discussion-count')).toHaveText('2 / 40 MESSAGES')
     await expect(field).not.toHaveAttribute('readonly', '')
     expect(mock.questions).toEqual(['Pourquoi « Maîtresse » ?'])

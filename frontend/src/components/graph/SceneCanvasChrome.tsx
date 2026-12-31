@@ -76,7 +76,7 @@ function RecenterButton() {
 const SCENE_MINIMAP = { right: 20, bottom: 20, width: 196, height: 118, padding: 9, titleHeight: 13, gap: 5 }
 const SCENE_ZOOM_BAR_BOTTOM_ABOVE_MINIMAP = SCENE_MINIMAP.bottom + SCENE_MINIMAP.height + 10
 
-/** Répliques du document, pas nœuds du canvas. */
+/** Répliques écrites, comme au classeur ; pas les nœuds du canvas. */
 const sceneMinimapTitle = (replyCount: number) =>
   `CARTE · ${replyCount} ${replyCount > 1 ? 'RÉPLIQUES' : 'RÉPLIQUE'}`
 
@@ -90,7 +90,7 @@ function sceneMinimapNodeColor(node: ReactFlowNode): string {
 interface SceneCanvasChromeProps {
   /** Canvas étroit : compteur et RECENTRER (le pincement fait le reste, FR119), pas de carte. */
   narrow: boolean
-  /** Répliques du document. */
+  /** Répliques écrites. */
   replyCount: number
   onZoomOut: () => void
   onZoomIn: () => void

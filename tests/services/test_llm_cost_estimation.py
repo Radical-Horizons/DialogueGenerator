@@ -1,4 +1,4 @@
-"""Le taux USD → EUR n'est écrit qu'à un endroit : sinon deux écrans afficheraient deux coûts."""
+"""Le taux USD → EUR n'est écrit qu'une fois par côté : sinon deux écrans afficheraient deux coûts."""
 import re
 from pathlib import Path
 
@@ -18,4 +18,10 @@ def test_exchange_rate_is_written_once() -> None:
     ]
 
     assert sources == ["services/llm_cost_estimation.py"]
-    assert USD_TO_EUR_RATE == 0.92
+
+
+def test_the_screen_converts_at_the_same_rate() -> None:
+    """Le front convertit les coûts réels au taux du serveur, qui convertit les estimations."""
+    source = (_ROOT / "frontend/src/utils/formatCurrency.ts").read_text(encoding="utf-8")
+
+    assert re.findall(r"USD_TO_EUR_RATE = ([\d.]+)", source) == [str(USD_TO_EUR_RATE)]

@@ -216,7 +216,7 @@ test.describe('Cost Governance — UI (Story 0.7)', () => {
       quota: number
       own_quota: boolean
     }
-    // Sans restauration, le quota admin local restait à 0,0001 $ : toute génération
+    // Sans restauration, le quota admin local restait à 0,0001 € : toute génération
     // suivante (autres specs, usage réel du poste) tombait en QUOTA_EXCEEDED.
     try {
       // Sous l'estimation d'un seul appel : le refus ne dépend pas de ce qui a déjà été dépensé.

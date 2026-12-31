@@ -25,6 +25,7 @@ import { getErrorMessage } from '../../../types/errors'
 import { versionTime } from '../../../utils/editJournalModel'
 import { diffSceneVersion, type ModifiedReply, type SceneVersionDiff } from '../../../utils/sceneVersionDiff'
 import { scriptNodeTitle, type ScriptNode } from '../../../utils/scriptPath'
+import { selectWrittenReplyCount } from '../../../utils/writtenReplies'
 import { DialogueLineText } from '../../shared/DialogueLineText'
 import { LineDiff, LineDiffLegend } from '../../shared/LineDiff'
 import { RetryNotice } from '../../shared/RetryNotice'
@@ -457,12 +458,7 @@ export function SceneVersionsDrawer({ onClose, inertRootRef }: SceneVersionsDraw
   const readOnly = useSceneReadOnly()
   const documentId = useGraphStore((s) => openDialogueId(s))
   const sceneTitle = useGraphStore((s) => (typeof s.document?.title === 'string' ? s.document.title.trim() : ''))
-  // Même compte que le serveur (`count_replies`) : une barre de test porte dans `line` le texte de sa réponse.
-  const replyCount = useGraphStore(
-    (s) =>
-      s.nodes.filter((node) => node.type !== 'testNode' && typeof node.data?.line === 'string' && node.data.line.trim())
-        .length,
-  )
+  const replyCount = useGraphStore(selectWrittenReplyCount)
   const { list, failure, retry, retrying, rename } = useSceneVersionList(documentId)
   const versions = list?.versions ?? []
 

@@ -3,6 +3,7 @@ import { BrowserRouter, Routes, Route, Navigate, useLocation, useParams } from '
 import { QueryClientProvider } from '@tanstack/react-query'
 import { AccountRequiredPage } from './components/auth/AccountRequiredPage'
 import { LoginPage } from './components/auth/LoginPage'
+import { SessionExpiredBanner } from './components/auth/SessionExpiredBanner'
 import { LOGIN_PATH, useLoginReturn } from './components/auth/loginReturn'
 import { RootRedirect } from './components/scene/shell/RootRedirect'
 import { SceneShell } from './components/scene/shell/SceneShell'
@@ -264,6 +265,7 @@ function App() {
       <NewVersionBanner />
       <BrowserRouter>
         <SkipLink />
+        <SessionExpiredBanner />
         <RoutedErrorBoundary>
           <Suspense fallback={<PageLoading />}>
             <AppRoutes />

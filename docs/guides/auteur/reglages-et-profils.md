@@ -32,7 +32,7 @@ Images : [Images des fiches](fiches-et-contexte.md#images-des-fiches).
 ## Modèles et budget
 
 - Modèle par défaut (aussi **MODÈLE** dans la barre d'état d'une scène).
-- **BUDGET LLM** : Dépense IA du mois, remise à zéro chaque mois. Génération refusée si la dépense et le coût estimé atteignent le quota. Quota en dollars (0 : aucun plafond), réglé par l'administrateur : **Quota de l'équipe** pour tous les comptes, ou quota propre à un compte (**Suivre le quota de l'équipe** le retire). Écriture sans IA toujours possible.
+- **BUDGET LLM** : Dépense IA du mois, remise à zéro chaque mois. Génération refusée si la dépense et le coût estimé atteignent le quota. Quota en euros (0 : aucun plafond), réglé par l'administrateur : **Quota de l'équipe** pour tous les comptes, ou quota propre à un compte (**Suivre le quota de l'équipe** le retire). Écriture sans IA toujours possible.
 - **ORGANISATION DU PROMPT** : Ordre des champs d'une fiche dans le prompt des générations.
   - **Mode d'organisation** : Par défaut : ordre de la configuration. Narratif : identité, caractérisation, voix, histoire, mécaniques. Minimal : champs essentiels seulement.
 - **PROMPTS** : Emplacement des fichiers de prompt sur le serveur. Cliquer sur un chemin pour le copier.

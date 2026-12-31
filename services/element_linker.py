@@ -119,37 +119,6 @@ class ElementLinker:
             if isinstance(loc, dict) and loc.get("Nom")
         ]
     
-    def get_regions(self, locations: List[Dict]) -> List[str]:
-        """Retourne des noms de lieux pour l'index « régions » / catalogue.
-        
-        Comportement :
-        - Si au moins une fiche a ``Catégorie == "Région"`` (GDD agrégé classique), ne
-          retourne que ces noms (rétrocompatibilité).
-        - Sinon (fiches Notion individuelles sans champ ``Catégorie``), retourne tous
-          les ``Nom`` non vides, triés (insensible à la casse).
-        
-        Args:
-            locations: Liste des lieux depuis GDDData.
-            
-        Returns:
-            Noms de régions (mode classique) ou de tous les lieux (mode fiches).
-        """
-        if not locations:
-            return []
-        legacy_regions = [
-            loc["Nom"]
-            for loc in locations
-            if isinstance(loc, dict) and loc.get("Nom") and loc.get("Catégorie") == "Région"
-        ]
-        if legacy_regions:
-            return sorted(set(legacy_regions), key=lambda n: str(n).casefold())
-        names = [
-            loc["Nom"]
-            for loc in locations
-            if isinstance(loc, dict) and loc.get("Nom")
-        ]
-        return sorted(set(names), key=lambda n: str(n).casefold())
-    
     def get_sub_locations(self, region_name: str, locations: List[Dict]) -> List[str]:
         """Récupère les sous-lieux listés dans ``Contient`` (``values`` ou racine).
 

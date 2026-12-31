@@ -147,7 +147,7 @@ export function GenerationLogsPanel({ dialogueId }: GenerationLogsPanelProps) {
       <div className="glp__header">
         <h3>Logs de génération</h3>
         <div className="glp__summary">
-          {formatNumber(totalCount)} génération{totalCount !== 1 ? 's' : ''}, {formatCostDetail(totalCostEur, 'EUR')} total
+          {formatNumber(totalCount)} génération{totalCount !== 1 ? 's' : ''}, {formatCostDetail(totalCostEur)} total
         </div>
       </div>
 
@@ -240,7 +240,7 @@ export function GenerationLogsPanel({ dialogueId }: GenerationLogsPanelProps) {
                     <td className="glp__date">{formatLogTimestamp(entry.timestamp)}</td>
                     <td className="glp__node-id">{entry.node_id ?? '—'}</td>
                     <td className="glp__template">{entry.template_name || entry.template_id || '—'}</td>
-                    <td className="glp__num">{formatCostDetail(entry.cost_eur, 'EUR')}</td>
+                    <td className="glp__num">{formatCostDetail(entry.cost_eur)}</td>
                     <td className="glp__num">{formatNumber(entry.total_tokens)}</td>
                     <td className="glp__model">{entry.model_name}</td>
                     <td>
@@ -277,7 +277,7 @@ export function GenerationLogsPanel({ dialogueId }: GenerationLogsPanelProps) {
                 </span>
                 <span>
                   <span className="glp__label">Coût</span>
-                  <span className="glp__mono">{formatCostDetail(selectedEntry.cost_eur, 'EUR')}</span>
+                  <span className="glp__mono">{formatCostDetail(selectedEntry.cost_eur)}</span>
                 </span>
                 {(selectedEntry.template_name || selectedEntry.template_id) && (
                   <span>

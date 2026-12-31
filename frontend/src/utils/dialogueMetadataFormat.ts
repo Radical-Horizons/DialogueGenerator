@@ -5,5 +5,5 @@ import { formatCost } from './formatCurrency'
  * Même devise pour le total et le coût par nœud — plus de centimes « ¢ ».
  */
 export function formatCostEur(costEur: number | null | undefined): string {
-  return formatCost(costEur, 'EUR')
+  return formatCost(costEur)
 }

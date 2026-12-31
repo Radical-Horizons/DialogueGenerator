@@ -226,11 +226,6 @@ Get a specific community by name.
 
 **Response:** `CommunityResponse`
 
-### GET `/context/locations/regions`
-List all available regions.
-
-**Response:** `RegionListResponse`
-
 ### GET `/context/locations/scene/sub-locations/{name}`
 List the sub-locations of a scene region.
 

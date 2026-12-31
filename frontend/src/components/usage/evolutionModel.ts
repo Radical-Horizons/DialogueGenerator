@@ -1,6 +1,6 @@
 /** Évolution de l'usage (board `Usage`, états `evolution…`) : jours, échelles, lectures et écarts. */
 import type { LLMUsageStatistics, UsageDay, UsagePreviousPeriod } from '../../api/llmUsage'
-import { formatCost, formatDurationMs, formatNumber, formatPercent } from '../../utils/formatCurrency'
+import { formatDurationMs, formatNumber, formatPercent, formatUsdCost } from '../../utils/formatCurrency'
 
 /** Hauteur d'un graphique, en px du board. */
 export const PLOT_HEIGHT = 140
@@ -139,8 +139,6 @@ export interface DayReading {
 
 const NO_CALL: DayReading = { value: null, detail: 'aucun appel' }
 
-export const usd = (cost: number): string => formatCost(cost, 'USD')
-
 const plural = (count: number, one: string, many: string) => `${formatNumber(count)} ${count > 1 ? many : one}`
 
 export const failureShare = (day: UsageDay): string =>
@@ -166,10 +164,10 @@ export function costReading(day: UsageDay, series: readonly CostSeries[]): DayRe
   if (day.calls_count === 0) return NO_CALL
   const called = series.filter(({ models }) => day.cost_by_model.some(({ model }) => models.has(model)))
   return {
-    value: usd(day.total_cost),
+    value: formatUsdCost(day.total_cost),
     detail: null,
     parts:
-      series.length > 1 ? called.map((one) => ({ name: one.shortName, value: usd(seriesCost(day, one)) })) : undefined,
+      series.length > 1 ? called.map((one) => ({ name: one.shortName, value: formatUsdCost(seriesCost(day, one)) })) : undefined,
   }
 }
 
@@ -205,8 +203,8 @@ export function figureDeltas(statistics: LLMUsageStatistics): string[] | null {
     signed(statistics.calls_count - previous.calls_count, formatNumber),
     signed(statistics.error_count - previous.error_count, formatNumber),
     signed(statistics.interrupted_count - previous.interrupted_count, formatNumber),
-    // Au millionième : la somme de flottants laisse des restes que `formatCost` écrirait.
-    signed(Math.round((statistics.total_cost - previous.total_cost) * 1e6) / 1e6, usd),
+    // Au millionième : la somme de flottants laisse des restes que `formatUsdCost` écrirait.
+    signed(Math.round((statistics.total_cost - previous.total_cost) * 1e6) / 1e6, formatUsdCost),
   ]
 }
 

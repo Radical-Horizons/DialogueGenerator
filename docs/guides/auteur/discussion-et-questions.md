@@ -34,7 +34,7 @@ Recherche sans IA : [Aide](ecrans.md#aide).
 ## Envoyer et suivre le coût
 
 - Avant l'envoi : coût estimé, en euros.
-- Après la réponse : heure et coût réel, en dollars.
+- Après la réponse : heure et coût réel, en euros.
 - Champ verrouillé pendant la réponse. Tiroir fermé (ÉCHAP) : réponse en cours reçue à la réouverture.
 - Échange sur une réplique : gardé. Question au GDD ou sur l'outil : effacée à la fermeture du tiroir.
 - 40 messages au maximum, puis **Nouvelle discussion** ou **Nouvelle question**.

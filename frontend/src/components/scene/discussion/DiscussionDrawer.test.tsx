@@ -105,12 +105,12 @@ describe('DiscussionDrawer (story 20.21)', () => {
     expect(screen.getByTestId('discussion-cost')).toHaveTextContent('≈ 13 000 TOKENS · ≈ 0,03 €')
   })
 
-  it('conversation : résumé déplié (en anglais), messages avec heure et coût en $', () => {
+  it('conversation : résumé déplié (en anglais), messages avec heure et coût en €', () => {
     setup({ conversation: conversation(), conversationState: 'ready', estimate })
     expect(screen.getByText('Keep the craft vocabulary.')).toHaveAttribute('lang', 'en')
     expect(screen.getByText('OPENAI · EN ANGLAIS')).toBeInTheDocument()
     expect(screen.getByTestId('discussion-question')).toHaveTextContent('VOUS')
-    expect(screen.getByTestId('discussion-answer')).toHaveTextContent('0,004 $')
+    expect(screen.getByTestId('discussion-answer')).toHaveTextContent('0,0037 €')
     expect(screen.getByTestId('discussion-count')).toHaveTextContent('2 / 40 MESSAGES')
     expect(screen.getByTestId('discussion-new')).toBeInTheDocument()
     expect(screen.queryByTestId('discussion-empty')).toBeNull()

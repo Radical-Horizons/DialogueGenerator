@@ -52,12 +52,12 @@ def test_une_ligne_au_format_francais() -> None:
         list(EXPORT_COLUMNS),
         [
             "2026-12-11 14:18:05", "Suite", "gpt-6.2-sol", "auteur-a", "Le lac", "Le prix",
-            "12345", "678", "13023", "0,045678", "17,9", "Réussi",
+            "12345", "678", "13023", "0,042663252", "17,9", "Réussi",
         ],
     ]
     assert EXPORT_COLUMNS == (
         "Date", "Action", "Modèle", "Compte", "Scène", "Réplique",
-        "Tokens envoyés", "Tokens reçus", "Tokens", "Coût ($)", "Durée (s)", "Statut",
+        "Tokens envoyés", "Tokens reçus", "Tokens", "Coût (€)", "Durée (s)", "Statut",
     )
 
 

@@ -15,7 +15,7 @@ import { ABTestGeneration } from './ABTestGeneration'
 import { templateMono, templateNote, useTemplateWindowStyles } from './templateWindowStyles'
 import type { AbTests } from './useAbTests'
 
-const cost = (value: number | undefined) => formatCurrency(value ?? 0, 'EUR', { maximumFractionDigits: 4 })
+const cost = (value: number | undefined) => formatCurrency(value ?? 0, { maximumFractionDigits: 4 })
 
 function Comparison({ label, result }: { label: string; result: ABTestResult }) {
   const { templateA, templateB } = result.totals

@@ -151,8 +151,6 @@ class ContextBuilder:
     
     Voir docs/prompts/PROMPT_STRUCTURE.md pour le format du prompt.
     """
-    _last_no_config_log_time: dict = {}
-    _no_config_log_interval: float = 5.0
     _last_info_log_time: dict = {}
     _info_log_interval: float = 5.0
     _last_warning_log_time: dict = {}
@@ -733,21 +731,6 @@ class ContextBuilder:
             Représentation textuelle du contexte.
         """
         return self._context_serializer.serialize_to_text(structured_context)
-
-    def get_regions(self) -> list[str]:
-        """Retourne les noms du catalogue lieu (régions typées ou toutes les fiches lieux)."""
-        # Lazy-load GDD files if not already loaded
-        if self._gdd_data_accessor is None:
-            logger.warning("GDD data accessor not initialized, attempting to load GDD files...")
-            try:
-                self.load_gdd_files()
-            except Exception as e:
-                logger.error(f"Failed to load GDD files: {e}", exc_info=True)
-                return []
-        
-        if self._gdd_data_accessor is None:
-            return []
-        return self._gdd_data_accessor.get_regions()
 
     def get_scene_region_names(self) -> list[str]:
         """Noms pour le sélecteur région (Scène principale)."""

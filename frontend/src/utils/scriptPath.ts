@@ -397,6 +397,7 @@ export function pathAfterChoiceRemoved(
 }
 
 export interface ScriptCounters {
+  /** Répliques écrites, comme au classeur (`count_replies`) : une réplique vide n'en est pas une. */
   replies: number
   words: number
   minutes: number
@@ -431,16 +432,18 @@ function nodeCounters(node: ScriptNode): NodeCounters {
 /** Compteurs du fil, en une passe sur `document.nodes`. */
 export function scriptCounters(rawNodes: unknown): ScriptCounters {
   const nodes = readNodes(rawNodes)
+  let replies = 0
   let words = 0
   let openSlots = 0
   let emptyResponses = 0
   for (const node of nodes) {
     const counters = nodeCounters(node)
+    if (node.line?.trim()) replies += 1
     words += counters.words
     openSlots += counters.openSlots
     emptyResponses += counters.emptyResponses
   }
-  return { replies: nodes.length, words, minutes: readingMinutes(words), openSlots, emptyResponses }
+  return { replies, words, minutes: readingMinutes(words), openSlots, emptyResponses }
 }
 
 /** Milliers séparés par une espace, comme « 3 887 » du board. */

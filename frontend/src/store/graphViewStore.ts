@@ -108,6 +108,8 @@ export interface GraphViewState {
   // --- Focus / FitView (FIFO : plusieurs focusNode successifs ne s'écrasent pas) ---
   focusQueue: string[]
   pendingFitView: boolean
+  /** AJUSTER et CTRL+0 : l'auteur demande tout le graphe, même pendant le cadrage d'ouverture. */
+  pendingWholeGraph: boolean
   /** Demande ponctuelle de fitView sur un ensemble de nœuds (ex. cycle FR41). */
   pendingFitViewNodeIds: string[] | null
   /**
@@ -206,6 +208,8 @@ export interface GraphViewState {
   requestScriptView: () => void
   requestFitView: () => void
   clearFitView: () => void
+  requestWholeGraph: () => void
+  clearWholeGraphRequest: () => void
   /** Centre la vue sur les nœuds donnés (ids graphe), consommé par GraphCanvasInner. */
   requestFitViewOnNodeIds: (nodeIds: string[]) => void
   clearFitViewNodeIdsRequest: () => void
@@ -273,6 +277,7 @@ export const useGraphViewStore = create<GraphViewState>()((set, get) => ({
   canvasElement: null,
   focusQueue: [],
   pendingFitView: false,
+  pendingWholeGraph: false,
   pendingFitViewNodeIds: null,
   revealGraphRequests: 0,
   playViewRequests: 0,
@@ -328,6 +333,8 @@ export const useGraphViewStore = create<GraphViewState>()((set, get) => ({
 
   requestFitView: () => set({ pendingFitView: true }),
   clearFitView: () => set({ pendingFitView: false }),
+  requestWholeGraph: () => set({ pendingWholeGraph: true }),
+  clearWholeGraphRequest: () => set({ pendingWholeGraph: false }),
 
   requestFitViewOnNodeIds: (nodeIds) => {
     const unique = [...new Set(nodeIds.filter((id) => id && id.trim() !== ''))]

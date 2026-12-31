@@ -23,7 +23,6 @@ EXPECTED_CONTEXT_ROUTES: Set[Tuple[str, str]] = {
     ("GET", "/api/v1/context/items"),
     ("GET", "/api/v1/context/items/{name}"),
     ("GET", "/api/v1/context/locations"),
-    ("GET", "/api/v1/context/locations/regions"),
     ("GET", "/api/v1/context/locations/scene/regions"),
     ("GET", "/api/v1/context/locations/scene/sub-locations/{name}"),
     ("GET", "/api/v1/context/locations/{name}"),
@@ -86,7 +85,6 @@ def test_static_location_routes_resolve_before_dynamic_name() -> None:
     dynamic_index = ordered_paths.index("/api/v1/context/locations/{name}")
 
     for static_path in (
-        "/api/v1/context/locations/regions",
         "/api/v1/context/locations/scene/regions",
         "/api/v1/context/locations/scene/sub-locations/{name}",
     ):
