@@ -46,7 +46,7 @@ test.describe('Graphe — export en image', () => {
     await page.getByText('Exporter en image (PNG/SVG)').click()
     const [download] = await Promise.all([
       page.waitForEvent('download', { timeout: E2E_MS.graphField }),
-      page.getByRole('button', { name: /SVG \(Vectoriel\)/ }).click(),
+      page.getByRole('button', { name: /SVG \(image vectorielle\)/ }).click(),
     ])
     const svg = fs.readFileSync(await download.path(), 'utf-8')
 
