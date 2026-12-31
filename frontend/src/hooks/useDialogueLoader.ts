@@ -242,16 +242,12 @@ export function useDialogueLoader(
       return
     }
 
-    const finalizeLoad = async (loadSeq: number) => {
-      try {
-        await useGraphStore.getState().validateGraph()
-      } catch (err) {
-        console.error('Erreur lors de la validation automatique au chargement:', err)
-      }
-      if (useGraphStore.getState().activeLoadSeq !== loadSeq) {
-        setIsLoadingDialogue(false)
-        return
-      }
+    const finalizeLoad = () => {
+      // La scène est là : elle s'affiche et s'enregistre sans attendre la réponse de la validation.
+      void useGraphStore
+        .getState()
+        .validateGraph()
+        .catch((err) => console.error('Erreur lors de la validation automatique au chargement:', err))
       const focusNodeId = consumePendingValidationFocus()
       if (focusNodeId) {
         useGraphStore.getState().jumpToNode(focusNodeId)
@@ -282,7 +278,7 @@ export function useDialogueLoader(
           return
         }
         useTemplateSessionStore.getState().clearTemplateSession()
-        await finalizeLoad(loadSeq)
+        finalizeLoad()
       } catch (err) {
         if (useGraphStore.getState().activeLoadSeq !== loadSeq) {
           setIsLoadingDialogue(false)

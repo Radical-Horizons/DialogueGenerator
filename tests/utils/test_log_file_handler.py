@@ -3,9 +3,13 @@ import builtins
 import json
 import pytest
 import logging
+import subprocess
+import sys
 from datetime import date, timedelta
 from pathlib import Path
 from unittest.mock import patch
+from api.utils import exclusive_file, log_file_handler
+from api.utils.exclusive_file import exclusive
 from api.utils.log_file_handler import DateRotatingFileHandler
 
 
@@ -81,6 +85,85 @@ def test_handler_rotates_by_date(handler, tmp_log_dir):
     
     # Le test vérifie que _rotate_if_needed gère correctement le changement de date
     # En pratique, la rotation se fait automatiquement au changement réel de jour
+
+
+def _set_aside(log_dir: Path) -> list[Path]:
+    """Journaux abîmés gardés sous un autre nom."""
+    return list(log_dir.glob(f"logs_{date.today().isoformat()}_*_abime.json"))
+
+
+def test_a_damaged_file_is_kept_at_startup(tmp_log_dir: Path) -> None:
+    """Régression : au démarrage, un journal du jour abîmé était supprimé ; ses traces avec lui."""
+    damaged = b'[{"message": "avant"}' + b"\0" * 1000 + b"]"
+    log_path = tmp_log_dir / f"logs_{date.today().isoformat()}.json"
+    log_path.write_bytes(damaged)
+
+    handler = DateRotatingFileHandler(log_dir=str(tmp_log_dir))
+    handler.emit(logging.LogRecord("api", logging.INFO, __file__, 1, "après", (), None))
+    handler.close()
+
+    [kept] = _set_aside(tmp_log_dir)
+    assert kept.read_bytes() == damaged
+    assert [entry["message"] for entry in json.loads(log_path.read_text(encoding="utf-8"))] == ["après"]
+
+
+def test_a_damaged_file_expires_like_the_others(handler, tmp_log_dir: Path) -> None:
+    """Le nom gardé porte la date : la purge le comprend."""
+    old_day = (date.today() - timedelta(days=35)).isoformat()
+    kept = tmp_log_dir / f"logs_{old_day}_101530000000_abime.json"
+    kept.write_bytes(b"\0")
+
+    assert handler.cleanup_old_files() == 1
+    assert not kept.exists()
+
+
+def test_an_empty_file_is_not_damaged(tmp_log_dir: Path) -> None:
+    """Un autre processus vient de créer le fichier sans y avoir écrit."""
+    (tmp_log_dir / f"logs_{date.today().isoformat()}.json").touch()
+
+    DateRotatingFileHandler(log_dir=str(tmp_log_dir)).close()
+
+    assert _set_aside(tmp_log_dir) == []
+
+
+_WRITER = """
+import logging, sys
+from api.utils.log_file_handler import DateRotatingFileHandler
+
+handler = DateRotatingFileHandler(log_dir=sys.argv[1])
+print("prêt", flush=True)
+sys.stdin.readline()
+for index in range(300):
+    handler.emit(logging.LogRecord("api", logging.INFO, "", 1, f"{sys.argv[2]}-{index}", (), None))
+handler.close()
+"""
+
+
+def test_two_processes_keep_each_other_s_entries(tmp_log_dir: Path) -> None:
+    """Régression : deux serveurs sur le même journal écrasaient chacun la fin écrite par l'autre."""
+    writers = [
+        subprocess.Popen(
+            [sys.executable, "-X", "utf8", "-c", _WRITER, str(tmp_log_dir), name],
+            cwd=Path(__file__).resolve().parents[2],
+            stdin=subprocess.PIPE,
+            stdout=subprocess.PIPE,
+            text=True,
+            encoding="utf-8",
+        )
+        for name in ("a", "b")
+    ]
+    for writer in writers:
+        assert writer.stdout is not None and writer.stdout.readline().strip() == "prêt"
+    for writer in writers:
+        assert writer.stdin is not None
+        writer.stdin.write("\n")
+        writer.stdin.flush()
+    for writer in writers:
+        writer.communicate(timeout=60)
+
+    [log_path] = tmp_log_dir.iterdir()
+    messages = [entry["message"] for entry in json.loads(log_path.read_text(encoding="utf-8"))]
+    assert sorted(messages) == sorted(f"{name}-{index}" for name in ("a", "b") for index in range(300))
 
 
 def test_handler_handles_corrupted_file(handler, tmp_log_dir):
@@ -268,7 +351,7 @@ def test_un_saut_de_ligne_final_nefface_pas_la_journee(handler, tmp_log_dir):
 
 
 def test_un_tableau_vraiment_corrompu_est_signale(handler, tmp_log_dir, caplog):
-    """Repartir de zéro reste possible, mais ne doit plus être silencieux."""
+    """Repartir d'un fichier neuf garde l'ancien, et le dit."""
     logger = logging.getLogger("test_corrompu")
     logger.setLevel(logging.INFO)
     logger.propagate = False
@@ -289,13 +372,13 @@ def test_un_tableau_vraiment_corrompu_est_signale(handler, tmp_log_dir, caplog):
         logs = json.load(f)
     assert len(logs) == 1
 
-    assert any("non refermé" in message for message in caplog.messages), (
-        "la réinitialisation doit laisser une trace : une perte silencieuse est indétectable"
-    )
+    [kept] = _set_aside(tmp_log_dir)
+    assert kept.read_bytes() == b'[{"message": "tronqu'
+    assert any(kept.name in message for message in caplog.messages)
 
 
 def test_fichier_verrouille_ne_fait_pas_boucler_le_handler(handler, tmp_log_dir, monkeypatch):
-    """Fichier du jour corrompu et non supprimable (verrou Windows) : ni boucle, ni relance.
+    """Fichier du jour corrompu et tenu par un autre (verrou Windows) : ni boucle, ni relance.
 
     Le handler signale l'incident par ``logging`` ; attaché au logger racine comme dans
     l'app, ce signalement lui revenait : _open_file → warning → emit → _open_file… jusqu'à
@@ -319,7 +402,7 @@ def test_fichier_verrouille_ne_fait_pas_boucler_le_handler(handler, tmp_log_dir,
             ouvertures.append(1)
             ouvrir()
 
-        monkeypatch.setattr(Path, "unlink", verrouille)
+        monkeypatch.setattr(Path, "rename", verrouille)
         monkeypatch.setattr(handler, "_open_file", ouverture_comptee)
 
         root.warning("premier enregistrement")
@@ -327,8 +410,37 @@ def test_fichier_verrouille_ne_fait_pas_boucler_le_handler(handler, tmp_log_dir,
 
         assert len(ouvertures) == 1, "un échec d'ouverture ne se retente qu'à la rotation"
         assert log_path.read_bytes() == b'[{"message": "tronqu', "le fichier d'autrui reste intact"
+        [suite] = [path for path in tmp_log_dir.iterdir() if path != log_path]
+        messages = [entry["message"] for entry in json.loads(suite.read_text(encoding="utf-8"))]
+        assert messages == ["premier enregistrement", "second enregistrement"]
     finally:
         root.removeHandler(handler)
+
+
+def test_writing_resumes_once_another_process_frees_the_file(handler, tmp_log_dir, monkeypatch, caplog):
+    """Régression : deux attentes expirées de suite coupaient le journal jusqu'au lendemain."""
+    clock = [1000.0]
+    monkeypatch.setattr(log_file_handler.time, "monotonic", lambda: clock[0])
+    monkeypatch.setattr(exclusive_file.time, "sleep", lambda seconds: clock.__setitem__(0, clock[0] + 1.0))
+
+    def emit(message: str) -> None:
+        handler.emit(logging.LogRecord("api", logging.INFO, __file__, 1, message, (), None))
+
+    emit("avant")
+    log_path = tmp_log_dir / f"logs_{date.today().isoformat()}.json"
+    with open(log_path, "r+b", buffering=0) as held, exclusive(held.fileno()):
+        emit("première attente")
+        waited = clock[0]
+        emit("pendant la pause")
+        assert clock[0] == waited, "une entrée émise pendant la pause n'attend pas le verrou"
+        clock[0] += log_file_handler._BUSY_PAUSE_SECONDS
+        emit("seconde attente")
+    clock[0] += log_file_handler._BUSY_PAUSE_SECONDS
+    emit("après")
+
+    messages = [entry["message"] for entry in json.loads(log_path.read_text(encoding="utf-8"))]
+    assert messages == ["avant", "après"]
+    assert sum("réservé par un autre processus" in message for message in caplog.messages) == 2
 
 
 def test_rotation_cleans_the_folder(handler, tmp_log_dir, monkeypatch):

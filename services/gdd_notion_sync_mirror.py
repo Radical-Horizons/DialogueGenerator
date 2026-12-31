@@ -19,10 +19,9 @@ from services.gdd_notion_sync_utils import (
     category_file_matches_included,
     category_stem_to_list_category_key,
 )
+from services.gdd_paths import GDD_RESERVED_TOP_LEVEL
 
 logger = logging.getLogger(__name__)
-
-GDD_RESERVED_TOP_LEVEL: frozenset[str] = frozenset({".archive", ".staging"})
 
 _ARCHIVE_ID_RE = re.compile(r"^(\d{8}T\d{6}Z)_[0-9a-f]{8}$")
 

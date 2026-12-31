@@ -8,7 +8,8 @@ import pytest
 
 from services.gdd_cache import get_gdd_cache
 from constants import FilePaths
-from services.gdd_disk_cache import compute_gdd_fingerprint
+from services import gdd_disk_cache
+from services.gdd_disk_cache import compute_gdd_fingerprint, load_relation_index
 from services.gdd_loader import GDDData, GDDLoader
 from services.gdd_notion_manifest import (
     GddNotionManifest,
@@ -187,3 +188,48 @@ def test_disk_cache_never_keeps_an_incomplete_gdd(
         assert data.unreadable_files == ["especes/uthiens.json"]
 
     assert not (minimal_gdd_tree / "data" / ".gdd_snapshot" / "gdd_data.pkl").exists()
+
+
+FLAG_ID = "0123456789abcdef0123456789abcdef"
+
+
+def test_relation_index_is_reread_until_any_gdd_file_changes(
+    monkeypatch: pytest.MonkeyPatch, minimal_gdd_tree: Path
+) -> None:
+    """L'index lit aussi les pages système : les modifier l'invalide, comme une fiche."""
+    monkeypatch.setattr("services.gdd_disk_cache._disk_cache_enabled", lambda: True)
+    flags = minimal_gdd_tree / "data" / "GDD_categories" / "Flags.json"
+    flags.write_text(f'[{{"Nom": "Ancien", "notion_page_id": "{FLAG_ID}"}}]', encoding="utf-8")
+    builds: list[Path] = []
+    build = gdd_disk_cache.build_global_relation_index
+
+    def counted(root: Path, unreadable: list[Path] | None = None) -> dict[str, str]:
+        builds.append(root)
+        return build(root, unreadable)
+
+    monkeypatch.setattr(gdd_disk_cache, "build_global_relation_index", counted)
+
+    first = load_relation_index(_make_loader(minimal_gdd_tree))
+    assert load_relation_index(_make_loader(minimal_gdd_tree)) == first
+    assert (list(first.values()), len(builds)) == (["Ancien"], 1)
+
+    flags.write_text(f'[{{"Nom": "Nouveau nom", "notion_page_id": "{FLAG_ID}"}}]', encoding="utf-8")
+    assert list(load_relation_index(_make_loader(minimal_gdd_tree)).values()) == ["Nouveau nom"]
+
+
+def test_incomplete_or_damaged_relation_index_is_not_trusted(
+    monkeypatch: pytest.MonkeyPatch, minimal_gdd_tree: Path
+) -> None:
+    """Fichier du GDD illisible : rien d'enregistré. Cache abîmé : index reconstruit."""
+    monkeypatch.setattr("services.gdd_disk_cache._disk_cache_enabled", lambda: True)
+    flags = minimal_gdd_tree / "data" / "GDD_categories" / "Flags.json"
+    cache = minimal_gdd_tree / "data" / ".gdd_snapshot" / "relation_index.json"
+
+    flags.write_text("{", encoding="utf-8")
+    assert load_relation_index(_make_loader(minimal_gdd_tree)) == {}
+    assert not cache.exists()
+
+    flags.write_text(f'[{{"Nom": "Flag", "notion_page_id": "{FLAG_ID}"}}]', encoding="utf-8")
+    cache.parent.mkdir(exist_ok=True)
+    cache.write_text("{", encoding="utf-8")
+    assert list(load_relation_index(_make_loader(minimal_gdd_tree)).values()) == ["Flag"]

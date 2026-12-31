@@ -257,9 +257,7 @@ export function ChoiceMechanicsPopover({
           <button
             type="button"
             aria-label="Retirer la condition (ancien format)"
-            onClick={(event) => {
-              // Le bouton part avec la rangée : le focus reste dans le popover.
-              event.currentTarget.closest<HTMLElement>('[role="dialog"]')?.focus({ preventScroll: true })
+            onClick={() => {
               if (write('condition', undefined)) showUndoToast(`${LEGACY_CONDITION_LABEL} retirée`)
             }}
             style={linkButtonStyle}

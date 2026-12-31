@@ -27,6 +27,7 @@ from services.context_field_validator import ContextFieldValidator
 from services.repositories.sqlite.bootstrap import initialize_database
 from services.repositories.sqlite.state import mark_database_error, reset_database_status
 from services.scene_backup_scheduler import run_scene_backups
+from services.selected_context_service import index_gdd
 from services.template_convergence_service import TemplateConvergenceService
 
 logger = logging.getLogger(__name__)
@@ -87,6 +88,7 @@ class ApiLifecycle:
             asyncio.create_task(_sync_gdd_periodically(container)),
             asyncio.create_task(run_scene_backups(container.get_scene_backup_service)),
             asyncio.create_task(self._build_search_index(container)),
+            asyncio.create_task(self._index_gdd(container)),
         ]
 
     async def stop(self) -> None:
@@ -159,6 +161,18 @@ class ApiLifecycle:
             if unity_path:
                 await asyncio.to_thread(
                     container.get_dialogue_index_service().rebuild_if_needed, Path(unity_path)
+                )
+
+    async def _index_gdd(self, container: ServiceContainer) -> None:
+        """Indexe les fiches pour la recherche, avant que l'auteur ouvre le Contexte.
+
+        Une demande arrivée entre-temps attend cette construction ; après un échec, la suivante
+        reprend tout.
+        """
+        with self._optional_step("index de recherche des fiches"):
+            if not _env_flag("SKIP_STARTUP_GDD_INDEX"):
+                await asyncio.to_thread(
+                    lambda: index_gdd(container.get_context_builder(), container.get_gdd_system_pages())
                 )
 
 

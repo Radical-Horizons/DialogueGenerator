@@ -33,8 +33,11 @@ class SkillCatalogService:
         logger.info(f"SkillCatalogService initialisé avec le chemin: {self.csv_path}")
 
     def load_skill_entries(self) -> List[SkillCheckCatalogEntry]:
-        """Charge les entrées compétence (id Unity + libellé)."""
-        if self._entries is not None:
+        """Charge les entrées compétence (id Unity + libellé).
+
+        Un catalogue vide se relit à chaque demande : réparé, il sert sans redémarrer.
+        """
+        if self._entries:
             return self._entries
         self._entries = load_skill_entries(self.csv_path)
         return self._entries
@@ -45,7 +48,7 @@ class SkillCatalogService:
         Returns:
             Liste d'identifiants triés, utilisables dans ``Attribut+Compétence:DD``.
         """
-        if self._skills is not None:
+        if self._skills:
             return self._skills
         self._skills = [entry.id for entry in self.load_skill_entries()]
         if self._skills:

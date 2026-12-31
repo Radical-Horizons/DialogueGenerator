@@ -1,5 +1,5 @@
 import type { CSSProperties } from 'react'
-import { MiniMap, type Node as ReactFlowNode } from 'reactflow'
+import { MiniMap, useStore, type Node as ReactFlowNode } from 'reactflow'
 import {
   redesignAccent,
   redesignControl,
@@ -16,6 +16,7 @@ import { CANVAS_CORNER_CHROME } from '../../utils/frameWholeGraph'
 import { SELECT_LINE_REASON } from '../../utils/inactiveReasons'
 import { InactiveAction } from '../shared/InactiveAction'
 import { UNREACHED_FRAME_NODE_TYPE } from '../../utils/unreachedGroups'
+import { ZOOM_TIER_LABELS } from '../../utils/zoomTiers'
 
 /** Barrette de zoom de la scène (board `Graphe`) : à droite, au-dessus de la carte. */
 const sceneZoomBarButtonStyle: CSSProperties = {
@@ -37,6 +38,20 @@ const sceneZoomBarWordStyle: CSSProperties = {
 
 function ZoomBarRule() {
   return <span aria-hidden="true" style={{ width: 1, height: 18, background: redesignControl.border }} />
+}
+
+/**
+ * « 100 % · ÉCRIRE ». Seul abonné au zoom, arrondi au pourcent : déplacer la vue ne redessine ni lui ni
+ * le canvas (`GraphCanvas.renders.test.tsx`). Le palier est celui posé à la fin du geste.
+ */
+function ZoomLevel({ narrow }: { narrow: boolean }) {
+  const percent = useStore((s) => Math.round(s.transform[2] * 100))
+  const tier = useGraphViewStore((s) => s.zoomTier)
+  return (
+    <span data-testid="graph-zoom-level" style={{ padding: narrow ? '0 9px' : '0 5px', whiteSpace: 'nowrap' }}>
+      {`${percent} % · ${ZOOM_TIER_LABELS[tier]}`}
+    </span>
+  )
 }
 
 /** Ramène la réplique sélectionnée au milieu du canvas. */
@@ -73,8 +88,6 @@ function sceneMinimapNodeColor(node: ReactFlowNode): string {
 }
 
 interface SceneCanvasChromeProps {
-  zoom: number
-  tierLabel: string
   /** Canvas étroit : compteur et RECENTRER (le pincement fait le reste, FR119), pas de carte. */
   narrow: boolean
   /** Répliques du document. */
@@ -87,9 +100,9 @@ interface SceneCanvasChromeProps {
 /**
  * Chrome du canvas de la scène (story 20.7, lot B ; board `Graphe`) : barrette
  * « − 100 % · ÉCRIRE + │ RECENTRER │ AJUSTER » à droite, au-dessus de la carte « CARTE · n RÉPLIQUES »,
- * toujours affichée. Le palier est celui posé à la fin du geste, jamais image par image.
+ * toujours affichée.
  */
-export function SceneCanvasChrome({ zoom, tierLabel, narrow, replyCount, onZoomOut, onZoomIn, onFit }: SceneCanvasChromeProps) {
+export function SceneCanvasChrome({ narrow, replyCount, onZoomOut, onZoomIn, onFit }: SceneCanvasChromeProps) {
   const inner = SCENE_MINIMAP.padding + 1
   const barHeight = useSceneTargetHeight(30)
   return (
@@ -123,9 +136,7 @@ export function SceneCanvasChrome({ zoom, tierLabel, narrow, replyCount, onZoomO
             −
           </button>
         )}
-        <span data-testid="graph-zoom-level" style={{ padding: narrow ? '0 9px' : '0 5px', whiteSpace: 'nowrap' }}>
-          {`${Math.round(zoom * 100)} % · ${tierLabel}`}
-        </span>
+        <ZoomLevel narrow={narrow} />
         {!narrow && (
           <>
             <button type="button" aria-label="Zoomer" onClick={onZoomIn} style={sceneZoomBarButtonStyle}>

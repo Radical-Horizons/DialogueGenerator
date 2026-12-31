@@ -69,6 +69,7 @@ from services.scene_files import (
     SCENE_KEY,
     DialogueNotFoundError,
     DialogueRevisionConflictError,
+    LayoutNotSavedError,
     scene_exists,
 )
 from services.unity_document_format import to_canonical_document
@@ -255,6 +256,7 @@ def get_layout(
     """Retourne le layout persisté (sidecar) avec revision.
 
     404, la même pour les trois : scène absente, scène sans layout, scène fermée à l'invité.
+    Seule la scène sans layout, cas ordinaire, ne laisse pas d'avertissement au journal.
     Les layouts sont lus depuis Assets/Layouts (séparé de Assets/Dialogue).
     """
     try:
@@ -273,11 +275,12 @@ def get_layout(
         return LayoutGetResponse(layout=layout, revision=revision)
     except DialogueAccessDeniedError:
         _raise_access_denied(document_id)
-    except (FileNotFoundError, DialogueNotFoundError):
+    except (FileNotFoundError, DialogueNotFoundError) as e:
         raise NotFoundException(
             resource_type="Disposition de la scène",
             resource_id=document_id,
             request_id=request_id,
+            expected=isinstance(e, LayoutNotSavedError),
         )
     except AuthorFacingError:
         raise

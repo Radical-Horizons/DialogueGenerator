@@ -16,7 +16,7 @@ from services.opening_request import GenerateUnityDialogueRequest
 from api.schemas.graph import EstimateCostRequest
 from constants import Defaults, ModelNames, PlayableCharacters
 from core.context.context_builder import ContextBuilder
-from core.prompt.prompt_engine import BuiltPrompt
+from core.prompt.prompt_engine import BuiltPrompt, require_system_prompt
 from services.configuration_service import ConfigurationService
 from services.cost_governance_service import CostGovernanceService
 from services.generation_intention import resolve_intent_notes
@@ -340,6 +340,15 @@ async def raise_if_requests_over_budget(
     )
 
 
+def opening_system_prompt(override: Optional[str], config_service: ConfigurationService) -> str:
+    """Prompt système d'une première réplique : celui des Réglages, sinon celui du client.
+
+    Raises:
+        SystemPromptMissingError: Aucun des deux ; à appeler avant tout job et tout appel.
+    """
+    return require_system_prompt(override or config_service.get_llm_config().get("system_prompt_template"))
+
+
 def estimate_opening_tokens(
     request_data: GenerateUnityDialogueRequest,
     *,
@@ -352,9 +361,7 @@ def estimate_opening_tokens(
     Même calcul pour le coût annoncé à l'auteur et pour le contrôle de budget.
     """
     model_id = request_data.llm_model_identifier
-    system_prompt = request_data.system_prompt_override or config_service.get_llm_config().get(
-        "system_prompt_template", ""
-    )
+    system_prompt = opening_system_prompt(request_data.system_prompt_override, config_service)
     prompt = prompt_context_factory.build_opening(request_data).raw_prompt
     prompt_tokens, written_tokens = token_service.estimate_tokens(f"{system_prompt}\n\n{prompt}", model_id)
     return prompt_tokens, expected_completion_tokens(

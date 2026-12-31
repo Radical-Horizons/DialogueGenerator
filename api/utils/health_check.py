@@ -19,7 +19,20 @@ PUBLIC_REASONS = {
     "database": "Base de données indisponible",
     "gdd_files": "GDD incomplet : fichiers illisibles ou absents",
     "startup": "Démarrage incomplet : voir le journal du serveur",
+    "system_prompt": "Prompt système vide ou illisible",
+    "skill_catalog": "Catalogue des compétences absent, vide ou illisible",
+    "trait_catalog": "Catalogue des traits absent, vide ou illisible",
+    "flag_catalog": "Catalogue des flags absent, vide ou illisible",
     "llm_connectivity": "Clé d'API du modèle absente",
+}
+
+#: Ce qu'une génération lit hors du GDD, et le fichier à réparer. Sans prompt système elle est
+#: refusée ; sans catalogue elle a lieu, moins bien renseignée.
+PROMPT_SOURCES = {
+    "system_prompt": "config/system_prompts/default.txt",
+    "skill_catalog": "data/UnityData/SkillCatalog.csv",
+    "trait_catalog": "data/UnityData/TraitCatalog.csv",
+    "flag_catalog": "data/UnityData/FlagCatalog.csv",
 }
 
 
@@ -73,6 +86,23 @@ def check_gdd_files(unreadable_files: Sequence[str] = ()) -> HealthCheckResult:
             name="gdd_files", status="degraded", message="GDD incomplet", details={"issues": issues}
         )
     return HealthCheckResult(name="gdd_files", status="healthy", message="Fichiers GDD lisibles")
+
+
+def check_prompt_source(name: str, missing: Sequence[str] = ()) -> HealthCheckResult:
+    """Dit si une source du prompt (clé de ``PROMPT_SOURCES``) arrive aux générations.
+
+    Args:
+        name: Source vérifiée.
+        missing: Sources absentes, vides ou illisibles (``ServiceContainer.missing_prompt_sources``).
+    """
+    if name in missing:
+        return HealthCheckResult(
+            name=name,
+            status="degraded",
+            message=PUBLIC_REASONS[name],
+            details={"file": PROMPT_SOURCES[name]},
+        )
+    return HealthCheckResult(name=name, status="healthy", message="Lisible")
 
 
 def check_startup(failed_steps: Sequence[str] = ()) -> HealthCheckResult:
@@ -289,6 +319,7 @@ def perform_health_checks(
     detailed: bool = False,
     unreadable_gdd_files: Sequence[str] = (),
     startup_failures: Sequence[str] = (),
+    missing_prompt_sources: Sequence[str] = (),
 ) -> Dict[str, Any]:
     """Effectue les health checks.
 
@@ -296,6 +327,7 @@ def perform_health_checks(
         detailed: Ajoute la vérification du modèle.
         unreadable_gdd_files: Fichiers GDD illisibles au dernier chargement.
         startup_failures: Étapes facultatives du démarrage en échec.
+        missing_prompt_sources: Sources du prompt qui n'arrivent pas aux générations.
 
     Returns:
         État global, raisons publiques, détail par vérification et version servie.
@@ -306,6 +338,7 @@ def perform_health_checks(
         check_database(),
         check_gdd_files(unreadable_gdd_files),
         check_startup(startup_failures),
+        *(check_prompt_source(name, missing_prompt_sources) for name in PROMPT_SOURCES),
     ]
     if detailed:
         checks.append(check_llm_connectivity())

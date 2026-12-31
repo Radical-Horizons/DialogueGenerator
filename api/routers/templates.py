@@ -46,7 +46,11 @@ from models.template import (
     TemplateVersionSummary,
 )
 from api.services.template_ab_test_job_manager import TemplateABTestJobManager
-from api.utils.graph_estimation import REPRESENTATIVE_PARENT, representative_prompt_for_estimate
+from api.utils.graph_estimation import (
+    REPRESENTATIVE_PARENT,
+    opening_system_prompt,
+    representative_prompt_for_estimate,
+)
 from api.utils.owned_item_errors import not_found, owned_item_errors
 from services.job_ownership import template_owner_key
 from constants import ModelNames
@@ -303,6 +307,7 @@ def _check_ab_budget(
 
     Chaque réplique d'un arbre porte les fiches de son template : le prompt compté est le leur.
     """
+    opening_system_prompt(None, config_service)
     judge_calls = 2 * generations_per_template
     judge_model = LLMQualityJudgeService.resolve_default_model_id(config_service)
     estimated_cost = pricing_service.calculate_cost(

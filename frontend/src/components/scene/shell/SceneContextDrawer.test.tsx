@@ -4,6 +4,7 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { useRef } from 'react'
 import type { Node } from 'reactflow'
 import * as graphAPI from '../../../api/graph'
@@ -13,6 +14,7 @@ import { useDrawerHost } from '../../../hooks/useDrawerHost'
 import { useDrawerStore } from '../../../store/drawerStore'
 import { useContextConfigStore } from '../../../store/contextConfigStore'
 import { useSceneCatalogStore } from '../../../store/sceneCatalogStore'
+import { useGddRevisionStore } from '../../../store/gddRevisionStore'
 import { useGraphStore } from '../../../store/graphStore'
 import { expectInactive } from '../../../testFixtures/inactiveAction'
 import { useLLMStore } from '../../../store/llmStore'
@@ -289,6 +291,37 @@ describe('SceneContextDrawer (story 20.25, lot A)', () => {
     await waitFor(() =>
       expect(lastPreviewRequest()?.context_selections).toMatchObject({ chapters: ['Le retour du forgeron'] }),
     )
+  })
+
+  it('« Ajouter une fiche », structures non lues : un message, et « Réessayer » sans refermer le champ', async () => {
+    useSceneCatalogStore.setState({
+      loadedRevision: useGddRevisionStore.getState().revision,
+      narrativeRevision: null,
+      narrative_structures: [],
+      chapters: [],
+      scenes: [],
+    })
+    vi.mocked(contextAPI.listNarrativeContexts).mockRejectedValueOnce(networkFailure())
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
+    render(<Harness />)
+    const drawer = await openDrawer()
+    fireEvent.click(await within(drawer).findByRole('button', { name: /Ajouter une fiche/ }))
+
+    const notice = await within(drawer).findByTestId('catalog-failure')
+    expect(notice).toHaveTextContent('Fiches du GDD non chargées (structures, chapitres, scènes) : serveur injoignable.')
+    const search = within(drawer).getByRole('combobox', { name: 'Chercher une fiche du GDD' })
+    fireEvent.change(search, { target: { value: 'le retour' } })
+    expect(within(drawer).queryByText('Aucune fiche de ce nom à ajouter.')).toBeNull()
+    fireEvent.change(search, { target: { value: '' } })
+
+    vi.mocked(contextAPI.listNarrativeContexts).mockResolvedValue({
+      total: 1,
+      items: [{ name: 'Le retour au seuil', category: 'scenes', label: 'Scènes', data: {} }],
+    })
+    await user.click(within(notice).getByRole('button', { name: 'Réessayer' }))
+    await waitFor(() => expect(within(drawer).queryByTestId('catalog-failure')).toBeNull())
+    fireEvent.change(search, { target: { value: 'le retour' } })
+    expect(within(drawer).getByRole('button', { name: /Le retour au seuil/ })).toBeInTheDocument()
   })
 
   it('suit la réplique sélectionnée', async () => {

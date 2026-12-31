@@ -16,12 +16,13 @@ vi.mock('../api/documents', () => ({
   getDocument: (id: string) => getDocumentMock(id),
   getLayout: (id: string) => getLayoutMock(id),
   putLayout: () => Promise.resolve({ revision: 2 }),
+  putDocument: () => Promise.resolve({ revision: 2 }),
 }))
 
-// Le chargement attend la validation : sans ce mock, elle part sur le réseau.
+const validateGraphMock = vi.fn()
 vi.mock('../api/graph', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../api/graph')>()),
-  validateGraph: () => Promise.resolve({ valid: true, errors: [], warnings: [] }),
+  validateGraph: () => validateGraphMock(),
 }))
 
 describe('useDialogueLoader Race Conditions', () => {
@@ -29,6 +30,7 @@ describe('useDialogueLoader Race Conditions', () => {
     toastMock.mockReset()
     getDocumentMock.mockReset()
     getLayoutMock.mockReset()
+    validateGraphMock.mockReset().mockResolvedValue({ valid: true, errors: [], warnings: [] })
     useGraphStore.getState().resetGraph()
   })
 
@@ -122,5 +124,68 @@ describe('useDialogueLoader Race Conditions', () => {
 
     await waitFor(() => expect(useGraphStore.getState().selectedNodeId).toBe('node-7'))
     expect(consumePendingValidationFocus()).toBeUndefined()
+  })
+
+  it('validation sans réponse : la scène est ouverte, son début sélectionné', async () => {
+    getDocumentMock.mockResolvedValue({ document: { nodes: [{ id: 'START', line: 'Début' }] }, revision: 1 })
+    getLayoutMock.mockResolvedValue({ layout: {}, revision: 1 })
+    validateGraphMock.mockReturnValue(new Promise(() => {}))
+
+    const { result } = renderHook(() => useDialogueLoader(toastMock, 'korga'))
+
+    await waitFor(() => expect(validateGraphMock).toHaveBeenCalledTimes(1))
+    await waitFor(() => expect(result.current.isLoadingDialogue).toBe(false))
+    expect(useGraphStore.getState().selectedNodeId).toBe('START')
+  })
+
+  it('la validation d’une scène quittée ne marque pas la suivante, aux mêmes ids', async () => {
+    getDocumentMock.mockResolvedValue({ document: { nodes: [{ id: 'START', line: 'Début' }] }, revision: 1 })
+    getLayoutMock.mockResolvedValue({ layout: {}, revision: 1 })
+    let answerFirst!: (value: unknown) => void
+    validateGraphMock.mockReturnValueOnce(new Promise((resolve) => { answerFirst = resolve }))
+
+    const { rerender, result } = renderHook(({ target }) => useDialogueLoader(toastMock, target), {
+      initialProps: { target: 'korga' },
+    })
+    await waitFor(() => expect(validateGraphMock).toHaveBeenCalledTimes(1))
+    rerender({ target: 'taverne' })
+    await waitFor(() => expect(validateGraphMock).toHaveBeenCalledTimes(2))
+    await waitFor(() => expect(result.current.isLoadingDialogue).toBe(false))
+
+    const error = { type: 'missing_test', node_id: 'START', message: 'Test incomplet', severity: 'error' }
+    await act(async () => answerFirst({ valid: false, errors: [error], warnings: [] }))
+    expect(useGraphStore.getState().documentId).toBe('taverne')
+    expect(useGraphStore.getState().validationErrors).toEqual([])
+  })
+
+  const openWithSlowValidation = async () => {
+    getDocumentMock.mockResolvedValue({
+      document: { nodes: [{ id: 'START', line: 'Début' }, { id: 'node-b', line: 'Suite' }] },
+      revision: 1,
+    })
+    getLayoutMock.mockResolvedValue({ layout: {}, revision: 1 })
+    let answer!: (value: unknown) => void
+    validateGraphMock.mockReturnValueOnce(new Promise((resolve) => { answer = resolve }))
+    const { result } = renderHook(() => useDialogueLoader(toastMock, 'korga'))
+    await waitFor(() => expect(result.current.isLoadingDialogue).toBe(false))
+    return (value: unknown) => act(async () => answer(value))
+  }
+  const missingTest = (nodeId: string) => ({ type: 'missing_test', node_id: nodeId, message: 'Test incomplet', severity: 'error' })
+  const shownNodeIds = () => useGraphStore.getState().validationErrors.map((e) => e.node_id)
+
+  it('validation lente : une réplique supprimée entre-temps ne revient pas dans les problèmes', async () => {
+    const answer = await openWithSlowValidation()
+    act(() => useGraphStore.getState().deleteNode('node-b'))
+
+    await answer({ valid: false, errors: [missingTest('node-b'), missingTest('START')], warnings: [] })
+    expect(shownNodeIds()).toEqual(['START'])
+  })
+
+  it('validation lente : elle ne remplace pas le résultat d’une vérification plus récente', async () => {
+    const answer = await openWithSlowValidation()
+    await act(() => useGraphStore.getState().validateGraph())
+
+    await answer({ valid: false, errors: [missingTest('START')], warnings: [] })
+    expect(shownNodeIds()).toEqual([])
   })
 })

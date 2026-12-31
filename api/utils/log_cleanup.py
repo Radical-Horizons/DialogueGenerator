@@ -9,9 +9,12 @@ from constants import resolve_logs_dir
 
 logger = logging.getLogger(__name__)
 
+#: Fin du nom d'un journal abîmé, mis de côté par ``DateRotatingFileHandler`` et purgé comme les autres.
+DAMAGED_LOG_SUFFIX = "_abime"
+
 
 def _log_file_date(file_path: Path) -> Optional[date]:
-    """Lit la date dans ``logs_YYYY-MM-DD[_HHMMSS].json`` ; ``None`` si le nom n'en porte pas."""
+    """Lit la date dans ``logs_YYYY-MM-DD[_…].json`` ; ``None`` si le nom n'en porte pas."""
     try:
         return date.fromisoformat(file_path.stem.split("_")[1])
     except (ValueError, IndexError):

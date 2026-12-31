@@ -44,15 +44,14 @@ class TraitCatalogService:
             FileNotFoundError: Si le fichier CSV n'existe pas.
             ValueError: Si le CSV est mal formaté ou ne contient pas les colonnes attendues.
         """
-        if self._traits is not None:
+        if self._traits:
             return self._traits
         
         if not self.csv_path.exists():
             # Dégradation gracieuse : le catalogue Unity est optionnel (ex. en CI/tests).
-            # On renvoie une liste vide et on log un warning contextualisé.
+            # On renvoie une liste vide et on log un warning contextualisé ; `/health` le dit aussi.
             logger.warning(f"Fichier CSV des traits introuvable: {self.csv_path} (catalogue ignoré)")
-            self._traits = []
-            return self._traits
+            return []
         
         traits = []
         

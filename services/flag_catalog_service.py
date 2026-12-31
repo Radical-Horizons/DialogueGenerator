@@ -153,6 +153,14 @@ class FlagCatalogService:
         logger.info("Catalogue de flags : %d du GDD, %d du CSV Unity", len(in_gdd), len(definitions) - len(in_gdd))
         return definitions
 
+    def unity_definitions(self) -> List[Dict[str, Any]]:
+        """Définitions du seul CSV Unity, sans lire les fiches du GDD.
+
+        Raises:
+            FlagCatalogUnreadableError: CSV mal formaté ou sans les colonnes attendues.
+        """
+        return self._read_csv()
+
     def _read_csv(self) -> List[Dict[str, Any]]:
         """Définitions du CSV Unity ; vides si le fichier n'existe pas."""
         if not self.csv_path.exists():

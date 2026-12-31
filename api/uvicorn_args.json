@@ -1,0 +1,5 @@
+{
+  "serve": ["api.main:app", "--host=0.0.0.0", "--log-level=info"],
+  "reload": ["--reload", "--reload-delay=1.0"],
+  "reload_excluded_dirs": ["frontend", "node_modules", "tests", "docs", "Assets", "data", ".venv", ".claude"]
+}

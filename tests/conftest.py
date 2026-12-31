@@ -24,6 +24,8 @@ os.environ.setdefault("AUTH_RATE_LIMIT_ENABLED", "false")
 os.environ.setdefault("DISABLE_AUTH", "true")
 # Prometheus middleware + FastAPI récent (_IncludedRouter) → AttributeError sur TestClient en CI.
 os.environ.setdefault("PROMETHEUS_ENABLED", "false")
+# L'index des fiches (2 s) se construit à la demande : la plupart des démarrages de test n'en ont pas besoin.
+os.environ["SKIP_STARTUP_GDD_INDEX"] = "true"
 # ~30 000 entrées par run T2 : hors de `data/logs/`, que le diagnostic lit comme la trace
 # de l'app réelle. Dossier fixe, borné par la rétention du handler. Imposé, pas `setdefault` :
 # un `LOG_DIR` hérité de la machine passerait devant, comme les clés ci-dessous.

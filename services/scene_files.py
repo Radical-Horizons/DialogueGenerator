@@ -40,6 +40,10 @@ class DialogueNotFoundError(FileNotFoundError):
     """Signale l'absence d'un document ou d'un layout."""
 
 
+class LayoutNotSavedError(DialogueNotFoundError):
+    """Scène présente dont les positions n'ont jamais été enregistrées : un état ordinaire."""
+
+
 @dataclass(frozen=True)
 class DialogueRevisionConflictError(Exception):
     """Porte l'état serveur lors d'un conflit de révision."""

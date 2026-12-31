@@ -48,6 +48,17 @@ const CHUNK_GROUPS = [
 export default defineConfig({
   plugins: [
     react(),
+    {
+      // Lu au démarrage de l'API, qui avertit si elle sert une interface périmée (`api/utils/frontend_build.py`).
+      name: 'version-du-build',
+      generateBundle() {
+        this.emitFile({
+          type: 'asset',
+          fileName: 'version.json',
+          source: JSON.stringify({ version: appVersion }),
+        })
+      },
+    },
     VitePWA({
       // Story 17.5: installabilité PWA (sans offline-first).
       registerType: 'autoUpdate',

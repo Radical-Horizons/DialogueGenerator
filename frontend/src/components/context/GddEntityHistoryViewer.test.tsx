@@ -18,14 +18,14 @@ describe('GddEntityHistoryViewer', () => {
     vi.mocked(getGddEntityHistory).mockResolvedValue({
       category: 'personnages',
       name: 'A',
-      events: [{ at: '2026-01-01', source: 'notion_sync', summary: 'ok' }],
+      events: [{ at: '2026-01-01T09:05:00', source: 'notion_sync', summary: 'ok' }],
       diff_hint: null,
       previous_snapshot: null,
       current_snapshot: null,
     })
     render(<GddEntityHistoryViewer categoryStem="personnages" entityName="A" />)
     await userEvent.click(screen.getByRole('button', { name: /Historique des modifications/i }))
-    expect(await screen.findByText(/notion_sync/)).toBeInTheDocument()
+    expect(await screen.findByText('1 janv. 2026, 09:05')).toBeInTheDocument()
     expect(getGddEntityHistory).toHaveBeenCalledWith('personnages', 'A', {
       includeSnapshots: true,
     })
@@ -59,7 +59,7 @@ describe('GddEntityHistoryViewer', () => {
     await userEvent.click(screen.getByRole('button', { name: /Historique des modifications/i }))
     expect(await screen.findByText(/Changements depuis la version précédente/i)).toBeInTheDocument()
     expect(screen.getByText(/\+v: 2/)).toBeInTheDocument()
-    await userEvent.click(screen.getByRole('button', { name: /2026-01-01/ }))
+    await userEvent.click(screen.getByRole('button', { name: /1 janv\. 2026/ }))
     expect(screen.getByText(/"v": 1/)).toBeInTheDocument()
   })
 })

@@ -287,6 +287,19 @@ def test_frontend_logs_are_rate_limited(monkeypatch: pytest.MonkeyPatch) -> None
     assert statuses == [200] * allowed + [429]
 
 
+def test_every_file_of_a_day_is_read_except_a_damaged_one(tmp_path: Path) -> None:
+    """Régression : après une rotation par la taille, la suite de la journée ne se cherchait plus."""
+    day = date.today().isoformat()
+    for name, message in (("", "matin"), ("_101530", "midi")):
+        entry = {"timestamp": f"{day}T10:00:00Z", "level": "INFO", "message": message}
+        (tmp_path / f"logs_{day}{name}.json").write_text(json.dumps([entry]), encoding="utf-8")
+    (tmp_path / f"logs_{day}_111530_abime.json").write_bytes(b"[")
+
+    entries, total = LogService(log_dir=str(tmp_path)).search_logs()
+
+    assert (total, {entry["message"] for entry in entries}) == (2, {"matin", "midi"})
+
+
 def test_statistics_count_days_from_written_records(tmp_path: Path) -> None:
     """Un enregistrement écrit par le handler compte dans ``by_day``, comme une ligne à l'ancien format."""
     handler = DateRotatingFileHandler(log_dir=str(tmp_path))

@@ -161,7 +161,9 @@ def test_perform_health_checks_when_healthy(
     result = perform_health_checks(detailed=detailed)
 
     assert (result["status"], result["reasons"]) == ("healthy", [])
-    assert tuple(check["name"] for check in result["checks"]) == expected
+    names = tuple(check["name"] for check in result["checks"])
+    assert tuple(name for name in names if name not in health_check.PROMPT_SOURCES) == expected
+    assert set(names) - set(expected) == set(health_check.PROMPT_SOURCES)
     assert result["app_version"] == APP_VERSION
 
 
@@ -188,3 +190,15 @@ def test_the_worst_check_gives_the_status(check_statuses: dict[str, str]) -> Non
     assert result["reasons"] == [
         health_check.PUBLIC_REASONS["database"], health_check.PUBLIC_REASONS["gdd_files"]
     ]
+
+
+@pytest.mark.parametrize("name", list(health_check.PROMPT_SOURCES))
+def test_a_missing_prompt_source_is_named(check_statuses: dict[str, str], name: str) -> None:
+    """La raison publique nomme la source ; le fichier à réparer n'est que dans le détail."""
+    result = perform_health_checks(missing_prompt_sources=[name])
+
+    assert (result["status"], result["reasons"]) == ("degraded", [health_check.PUBLIC_REASONS[name]])
+    [check] = [check for check in result["checks"] if check["status"] != "healthy"]
+    assert check["details"]["file"] == health_check.PROMPT_SOURCES[name]
+    assert (Path(__file__).resolve().parents[2] / check["details"]["file"]).is_file()
+    assert check["details"]["file"] not in result["reasons"][0]

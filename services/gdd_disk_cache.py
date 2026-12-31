@@ -14,15 +14,20 @@ import sys
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Dict, List, Optional
 
+from services.atomic_io import write_text_atomic
+from services.gdd_paths import gdd_json_files
+from services.gdd_relation_resolver import build_global_relation_index
+
 if TYPE_CHECKING:
     from services.gdd_loader import GDDData, GDDLoader
 
 logger = logging.getLogger(__name__)
 
-DISK_CACHE_FORMAT_VERSION = 2
+DISK_CACHE_FORMAT_VERSION = 3
 # ``manifest.json`` du même dossier appartient à la synchro Notion.
 MANIFEST_NAME = "gdd_data.manifest.json"
 PICKLE_NAME = "gdd_data.pkl"
+RELATION_INDEX_NAME = "relation_index.json"
 SNAPSHOT_SUBDIR = ".gdd_snapshot"
 
 
@@ -39,14 +44,11 @@ def _snapshot_dir(loader: GDDLoader) -> Path:
 
 
 def compute_gdd_fingerprint(loader: GDDLoader) -> str:
-    """Empreinte des chemins GDD + mtimes + tailles (ordre stable).
+    """Empreinte des chemins GDD + dates + tailles (ordre stable).
 
-    Inclut les répertoires de **shards** (ex. ``especes/*.json``) : sans eux, une sync
-    Notion qui ne met à jour que les shards ne changeait pas l'empreinte et le pickle
-    ``gdd_data.pkl`` restait obsolète alors que le preview (Notion live) était à jour.
+    Porte sur tous les fichiers de fiches, pages système et bases annexes comprises : l'index des
+    relations les lit tous, et une synchro peut n'en changer qu'un.
     """
-    from services.gdd_cache import gdd_shard_directory_fingerprint
-
     lines: List[str] = [
         f"categories_path|{loader._categories_path.resolve()}",
         f"import_path|{loader._import_path.resolve()}",
@@ -59,19 +61,12 @@ def compute_gdd_fingerprint(loader: GDDLoader) -> str:
     else:
         lines.append("vision|MISSING")
 
-    for category_name in loader.CATEGORIES_CONFIG:
-        sd = loader._resolve_category_shard_directory(category_name)
-        if sd is not None:
-            mmax, cnt = gdd_shard_directory_fingerprint(sd)
-            lines.append(f"{category_name}_shards|{sd.resolve()}|{mmax:.9f}|{cnt}")
-        else:
-            lines.append(f"{category_name}_shards|MISSING")
-        p = loader._resolve_category_json_path(category_name)
-        if p is not None:
-            st = p.stat()
-            lines.append(f"{category_name}|{p.resolve()}|{st.st_mtime_ns}|{st.st_size}")
-        else:
-            lines.append(f"{category_name}|MISSING")
+    for path in gdd_json_files(loader._categories_path):
+        try:
+            st = path.stat()
+        except OSError:  # Retiré par une synchro entre la liste et la lecture.
+            continue
+        lines.append(f"{path.relative_to(loader._categories_path).as_posix()}|{st.st_mtime_ns}|{st.st_size}")
 
     payload = "\n".join(lines).encode("utf-8")
     return hashlib.sha256(payload).hexdigest()
@@ -148,8 +143,7 @@ def try_save_gdd_to_disk(loader: GDDLoader, gdd_data: "GDDData") -> None:
         with open(tmp, "wb") as f:
             pickle.dump(gdd_data, f, protocol=pickle.HIGHEST_PROTOCOL)
         tmp.replace(pickle_file)
-        with open(snap / MANIFEST_NAME, "w", encoding="utf-8") as f:
-            json.dump(manifest, f, indent=0)
+        write_text_atomic(snap / MANIFEST_NAME, json.dumps(manifest, indent=0))
         logger.debug("Cache disque GDD écrit (%s).", pickle_file)
     except OSError as e:
         logger.warning("Cache disque GDD: écriture échouée (%s).", e)
@@ -158,3 +152,36 @@ def try_save_gdd_to_disk(loader: GDDLoader, gdd_data: "GDDData") -> None:
                 tmp.unlink()
         except OSError:
             pass
+
+
+def load_relation_index(loader: GDDLoader) -> Dict[str, str]:
+    """Index ``{uuid Notion: Nom}`` de toutes les fiches, relu du cache si le GDD n'a pas changé.
+
+    Args:
+        loader: Chargeur dont les chemins désignent le GDD et le dossier du cache.
+    """
+    if not _disk_cache_enabled():
+        return build_global_relation_index(loader._categories_path)
+
+    # Prise avant la lecture : un fichier modifié pendant qu'on lit invalide le cache écrit ensuite.
+    header = {"format": DISK_CACHE_FORMAT_VERSION, "fingerprint": compute_gdd_fingerprint(loader)}
+    cache_file = _snapshot_dir(loader) / RELATION_INDEX_NAME
+    try:
+        cached = json.loads(cache_file.read_text(encoding="utf-8"))
+        if {key: cached[key] for key in header} == header:
+            return dict(cached["names"])
+    except FileNotFoundError:
+        pass
+    except (OSError, ValueError, KeyError, TypeError) as e:
+        logger.warning("Index des relations illisible (%s), reconstruction.", e)
+
+    unreadable: List[Path] = []
+    index = build_global_relation_index(loader._categories_path, unreadable)
+    if unreadable:
+        # Un fichier verrouillé un instant manquerait à l'index jusqu'à sa prochaine modification.
+        return index
+    try:
+        write_text_atomic(cache_file, json.dumps({**header, "names": index}, ensure_ascii=False))
+    except OSError as e:
+        logger.warning("Index des relations non enregistré (%s).", e)
+    return index

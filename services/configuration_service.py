@@ -195,16 +195,13 @@ class ConfigurationService:
             file_path: The path to the text file.
             
         Returns:
-            The content of the file as a string, or empty string if file not found.
+            The content of the file as a string, or empty string if file not found or unreadable.
         """
-        if file_path.exists():
-            try:
-                with open(file_path, "r", encoding="utf-8") as f:
-                    return f.read().strip()
-            except IOError as e:
-                logger.error(f"Could not read {file_path}: {e}")
-                return ""
-        return ""
+        try:
+            return file_path.read_text(encoding="utf-8").strip()
+        except (OSError, UnicodeDecodeError) as e:
+            logger.error(f"Could not read {file_path}: {e}")
+            return ""
     
     def get_default_system_prompt(self) -> str:
         """Gets the default system prompt.

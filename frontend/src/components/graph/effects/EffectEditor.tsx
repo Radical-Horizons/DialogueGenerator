@@ -1,13 +1,11 @@
 /**
  * Liste ordonnée d'effets catalogue sur un choix (Story 9.3).
  */
-import { memo, useEffect, useMemo, useState } from 'react'
+import { memo, useMemo } from 'react'
 import { useFieldArray, useFormContext } from 'react-hook-form'
-import * as contextAPI from '../../../api/context'
 import { theme } from '../../../theme'
 import type { DialogueNodeData } from '../../../types/dialogueNode'
 import type { ChoiceEffect } from '../../../types/choiceEffects'
-import type { CommunityResponse } from '../../../types/api'
 import {
   applyChoiceEffectsToEvalState,
   formatChoiceEffectsSummary,
@@ -15,6 +13,8 @@ import {
 import { HELP_TERMS, type HelpTermId } from '../../../utils/helpTerms'
 import { FieldHelp } from '../../help/FieldHelp'
 import { useGraphViewStore } from '../../../store/graphViewStore'
+import { CatalogFailureNotice } from '../../shared/CatalogFailureNotice'
+import { CommunitySelect } from '../../shared/CommunitySelect'
 import { FlagIdField } from '../../shared/flags/FlagIdField'
 import { useFlagChoices } from '../../shared/flags/useFlagChoices'
 
@@ -69,21 +69,6 @@ export const EffectEditor = memo(function EffectEditor({ choiceIndex }: EffectEd
 
   const flagChoices = useFlagChoices()
   const { catalogById } = flagChoices
-  const [communities, setCommunities] = useState<CommunityResponse[]>([])
-  useEffect(() => {
-    let c = false
-    contextAPI
-      .listCommunities({ fields: 'index' })
-      .then((res) => {
-        if (!c) setCommunities(res.communities)
-      })
-      .catch((err: unknown) => {
-        console.warn('[EffectEditor] listCommunities failed', err)
-      })
-    return () => {
-      c = true
-    }
-  }, [])
 
   const visibilityEvalState = useGraphViewStore((s) => s.visibilityEvalState)
   const applySimulation = useGraphViewStore((s) => s.applyChoiceEffectsSimulation)
@@ -277,19 +262,12 @@ export const EffectEditor = memo(function EffectEditor({ choiceIndex }: EffectEd
                       </option>
                     ))}
                   </select>
-                  <select
-                    aria-label="Communauté réputation effet"
+                  <CommunitySelect
+                    label="Communauté réputation effet"
                     value={eff.factionId}
-                    onChange={(e) => update(idx, { ...eff, factionId: e.target.value })}
+                    onChange={(factionId) => update(idx, { ...eff, factionId })}
                     style={{ flex: '1 1 140px' }}
-                  >
-                    <option value="">— communauté —</option>
-                    {communities.map((community) => (
-                      <option key={community.name} value={community.name}>
-                        {community.name}
-                      </option>
-                    ))}
-                  </select>
+                  />
                   <input
                     aria-label="Delta réputation"
                     type="number"
@@ -305,6 +283,9 @@ export const EffectEditor = memo(function EffectEditor({ choiceIndex }: EffectEd
           )
         })}
       </ul>
+      {watchEffects?.some((effect) => effect?.kind === 'reputation_delta') && (
+        <CatalogFailureNotice only="communities" />
+      )}
       {fields.length > 0 ? (
         <>
           <button

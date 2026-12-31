@@ -10,6 +10,7 @@ import { useAuthStore } from '../../store/authStore'
 import { useGraphStore } from '../../store/graphStore'
 import { useGddRevisionStore } from '../../store/gddRevisionStore'
 import { useSceneCatalogStore } from '../../store/sceneCatalogStore'
+import { networkFailure } from '../../testFixtures/apiErrors'
 import { sceneRefFor } from '../../utils/sceneSheet'
 
 vi.mock('../../api/context', () => ({
@@ -59,6 +60,7 @@ beforeEach(() => {
     species: [],
     communities: [],
     loadedRevision: null,
+    failures: {},
   })
 })
 
@@ -144,5 +146,33 @@ describe('SceneSheetBar — catalogue GDD', () => {
 
     expect(contextAPI.listSpecies).toHaveBeenCalledTimes(2)
     expect(contextAPI.listCharacters).toHaveBeenCalledTimes(2)
+  })
+
+  it('catégories en échec : un seul message les nomme, « Réessayer » les relit', async () => {
+    vi.mocked(contextAPI.listLocations).mockRejectedValueOnce(networkFailure())
+    vi.mocked(contextAPI.listItems).mockRejectedValueOnce(networkFailure())
+    render(<SceneSheetBar />, { wrapper: AppProviders })
+
+    const notice = await screen.findByTestId('catalog-failure')
+    expect(screen.getAllByRole('alert')).toEqual([notice])
+    expect(notice).toHaveTextContent('Fiches du GDD non chargées (lieux, objets) : serveur injoignable.')
+
+    fireEvent.click(within(notice).getByRole('button', { name: 'Réessayer' }))
+    // Le message garde sa place pendant le réessai.
+    expect(screen.getByTestId('catalog-failure')).toBeInTheDocument()
+    await waitFor(() => expect(screen.queryByTestId('catalog-failure')).toBeNull())
+    expect(names(useSceneCatalogStore.getState().places)).toEqual(['La Forge'])
+  })
+
+  it('GDD changé pendant la lecture : la réponse de l’ancien n’écrit rien', async () => {
+    let answerOld!: (value: Awaited<ReturnType<typeof contextAPI.listCharacters>>) => void
+    vi.mocked(contextAPI.listCharacters).mockReturnValueOnce(new Promise((resolve) => { answerOld = resolve }))
+    const old = useSceneCatalogStore.getState().load(7)
+    await useSceneCatalogStore.getState().load(8)
+
+    answerOld({ characters: [{ name: 'Ancien nom', data: {} }], total: 1 })
+    await old
+    expect(names(useSceneCatalogStore.getState().characters)).toEqual(['Korga'])
+    expect(useSceneCatalogStore.getState().loadedRevision).toBe(8)
   })
 })

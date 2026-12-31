@@ -37,6 +37,7 @@ import {
 } from '../../../utils/sceneSheet'
 import { speakerKey } from '../../../utils/sceneDramatis'
 import { useFieldHelp } from '../../help/useFieldHelp'
+import { CatalogFailureNotice } from '../../shared/CatalogFailureNotice'
 import { ChosenFicheReason } from './ChosenFicheReason'
 import { DroppedFiches } from './DroppedFiches'
 import { LostFicheRow } from './LostFicheRow'
@@ -243,6 +244,9 @@ function AddFiche({ sheet }: { sheet: SceneSheet }) {
   const structures = useSceneCatalogStore((s) => s.narrative_structures)
   const chapters = useSceneCatalogStore((s) => s.chapters)
   const scenes = useSceneCatalogStore((s) => s.scenes)
+  const incomplete = useSceneCatalogStore(
+    (s) => s.narrativeFailure !== null || Object.keys(s.failures).length > 0,
+  )
   const gddRevision = useGddRevisionStore((s) => s.revision)
   useEffect(() => {
     if (open) void useSceneCatalogStore.getState().loadNarrative(gddRevision)
@@ -309,7 +313,13 @@ function AddFiche({ sheet }: { sheet: SceneSheet }) {
     )
   }
   return (
-    <div style={{ margin: '5px 0 0 17px', display: 'flex', flexDirection: 'column', gap: 5 }}>
+    <div
+      // Le champ vide se referme quand le focus quitte le bloc, pas quand il va sur « Réessayer ».
+      onBlur={(event) => {
+        if (!query && !event.currentTarget.contains(event.relatedTarget)) setOpen(false)
+      }}
+      style={{ margin: '5px 0 0 17px', display: 'flex', flexDirection: 'column', gap: 5 }}
+    >
       <input
         autoFocus
         type="search"
@@ -327,9 +337,6 @@ function AddFiche({ sheet }: { sheet: SceneSheet }) {
             add(candidates[0])
           }
         }}
-        onBlur={() => {
-          if (!query) setOpen(false)
-        }}
         style={{
           height: 28,
           boxSizing: 'border-box',
@@ -342,6 +349,7 @@ function AddFiche({ sheet }: { sheet: SceneSheet }) {
           fontSize: '12.5px',
         }}
       />
+      <CatalogFailureNotice narrative />
       <ul id={listId} role="listbox" aria-label="Fiches du GDD" style={{ listStyle: 'none', margin: 0, padding: 0 }}>
         {candidates.map((candidate) => (
           <li key={`${candidate.category}:${candidate.name}`} role="option" aria-selected={false}>
@@ -365,7 +373,7 @@ function AddFiche({ sheet }: { sheet: SceneSheet }) {
             </button>
           </li>
         ))}
-        {query && candidates.length === 0 && (
+        {query && candidates.length === 0 && !incomplete && (
           <li style={{ fontSize: '12px', color: redesignText.muted }}>Aucune fiche de ce nom à ajouter.</li>
         )}
       </ul>

@@ -54,8 +54,6 @@ describe('RECENTRER, dans la barre de zoom', () => {
     render(
       <ReactFlowProvider>
         <SceneCanvasChrome
-          zoom={1}
-          tierLabel="ÉCRIRE"
           narrow={narrow}
           replyCount={1}
           onZoomOut={vi.fn()}

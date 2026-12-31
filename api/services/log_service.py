@@ -5,6 +5,7 @@ from datetime import date, datetime, timedelta
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
+from api.utils.log_cleanup import DAMAGED_LOG_SUFFIX
 from constants import resolve_logs_dir
 
 
@@ -56,16 +57,7 @@ class LogService:
         if start_date is None:
             start_date = end_date - timedelta(days=30)
         
-        all_logs: List[Dict[str, Any]] = []
-        
-        # Parcourir les fichiers de logs dans la plage de dates
-        current_date = start_date
-        while current_date <= end_date:
-            file_path = self._get_file_path(current_date)
-            if file_path.exists():
-                logs = self._load_logs_from_file(file_path)
-                all_logs.extend(logs)
-            current_date += timedelta(days=1)
+        all_logs = self._load_logs_between(start_date, end_date)
         
         # Filtrer selon les critères
         filtered_logs = self._filter_logs(
@@ -104,16 +96,7 @@ class LogService:
         if start_date is None:
             start_date = end_date - timedelta(days=30)
         
-        all_logs: List[Dict[str, Any]] = []
-        
-        # Charger tous les logs dans la plage
-        current_date = start_date
-        while current_date <= end_date:
-            file_path = self._get_file_path(current_date)
-            if file_path.exists():
-                logs = self._load_logs_from_file(file_path)
-                all_logs.extend(logs)
-            current_date += timedelta(days=1)
+        all_logs = self._load_logs_between(start_date, end_date)
         
         # Statistiques par niveau
         level_counts: Dict[str, int] = {}
@@ -196,17 +179,20 @@ class LogService:
         
         return files_info
     
-    def _get_file_path(self, target_date: date) -> Path:
-        """Génère le chemin du fichier pour une date donnée.
-        
-        Args:
-            target_date: Date pour laquelle générer le chemin.
-            
-        Returns:
-            Chemin du fichier JSON.
+    def _load_logs_between(self, start_date: date, end_date: date) -> List[Dict[str, Any]]:
+        """Entrées de chaque jour de la plage, tous fichiers du jour compris.
+
+        Un jour a plusieurs fichiers après une rotation par la taille. Ceux mis de côté parce
+        qu'abîmés ne se lisent pas : ils restent sur le disque, pour un diagnostic à la main.
         """
-        filename = f"logs_{target_date.isoformat()}.json"
-        return self.log_dir / filename
+        all_logs: List[Dict[str, Any]] = []
+        current_date = start_date
+        while current_date <= end_date:
+            for file_path in sorted(self.log_dir.glob(f"logs_{current_date.isoformat()}*.json")):
+                if not file_path.stem.endswith(DAMAGED_LOG_SUFFIX):
+                    all_logs.extend(self._load_logs_from_file(file_path))
+            current_date += timedelta(days=1)
+        return all_logs
     
     def _load_logs_from_file(self, file_path: Path) -> List[Dict[str, Any]]:
         """Charge les logs depuis un fichier JSON.

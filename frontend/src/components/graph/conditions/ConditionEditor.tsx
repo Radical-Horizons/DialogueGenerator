@@ -5,17 +5,17 @@
  * du dialogue (`dialogueFlags`) ; une saisie inconnue reste dans son champ sans être écrite au
  * formulaire (donc au store), avec la raison et la suggestion la plus proche.
  */
-import { memo, useEffect, useMemo, useState } from 'react'
+import { memo } from 'react'
 import { useFieldArray, useFormContext, Controller } from 'react-hook-form'
-import * as contextAPI from '../../../api/context'
 import { useFieldFlags } from '../../../hooks/useCatalogField'
+import { CatalogFailureNotice } from '../../shared/CatalogFailureNotice'
+import { CommunitySelect } from '../../shared/CommunitySelect'
 import { FlagIdField } from '../../shared/flags/FlagIdField'
 import { useFlagChoices, type FlagChoices } from '../../shared/flags/useFlagChoices'
 import { theme } from '../../../theme'
 import type { DialogueNodeData } from '../../../types/dialogueNode'
 import type { ConditionAtom } from '../../../types/visibilityConditions'
 import type { FlagDefinition } from '../../../types/flags'
-import type { CommunityResponse } from '../../../types/api'
 import {
   formatVisibilityConditionsSummary,
   evaluateVisibilityConditions,
@@ -93,67 +93,37 @@ export const ConditionEditor = memo(function ConditionEditor({
       : (`choices.${choiceIndex}.visibilityConditions` as const)
 
   const watchBlock = watch(blockPath as 'visibilityConditions')
-  const summary = useMemo(
-    () => formatVisibilityConditionsSummary(watchBlock),
-    [watchBlock],
-  )
+  // Ni `useMemo` ni dépendance sur `watchBlock` : le formulaire modifie cet objet sur place, sa référence
+  // ne dit pas qu'une condition a changé.
+  const summary = formatVisibilityConditionsSummary(watchBlock)
 
   const flagChoices = useFlagChoices()
   const { catalogById } = flagChoices
-  const [communities, setCommunities] = useState<CommunityResponse[]>([])
 
   const onFlagPending = useFieldFlags(onPendingChange)
   const onFlagRefused = useFieldFlags(onRefusedChange)
-
-  useEffect(() => {
-    let c = false
-    contextAPI
-      .listCommunities({ fields: 'index' })
-      .then((res) => {
-        if (!c) setCommunities(res.communities)
-      })
-      .catch((err: unknown) => {
-        console.warn('[ConditionEditor] listCommunities failed', err)
-      })
-    return () => {
-      c = true
-    }
-  }, [])
 
   const visibilityEvalState = useGraphViewStore((s) => s.visibilityEvalState)
   const setVisibilityEvalFlag = useGraphViewStore((s) => s.setVisibilityEvalFlag)
   const setVisibilityEvalReputation = useGraphViewStore((s) => s.setVisibilityEvalReputation)
   const clearVisibilityEvalState = useGraphViewStore((s) => s.clearVisibilityEvalState)
 
-  const simPreview = useMemo(() => {
-    const hasKeys =
-      Object.keys(visibilityEvalState.flags).length > 0 ||
-      Object.keys(visibilityEvalState.reputation).length > 0
-    if (!hasKeys || !watchBlock?.items?.length) return null
-    const { satisfied } = evaluateVisibilityConditions(watchBlock, visibilityEvalState)
-    return satisfied ? 'ok' : 'fail'
-  }, [visibilityEvalState, watchBlock])
+  const simulating =
+    Object.keys(visibilityEvalState.flags).length > 0 || Object.keys(visibilityEvalState.reputation).length > 0
+  const simPreview =
+    simulating && watchBlock?.items?.length
+      ? evaluateVisibilityConditions(watchBlock, visibilityEvalState).satisfied
+        ? 'ok'
+        : 'fail'
+      : null
 
-  const flagIdsUsed = useMemo(() => {
-    const ids = new Set<string>()
-    const items = watchBlock?.items || []
-    for (const it of items as ConditionAtom[]) {
-      if (!it) continue
-      if ('flagId' in it && it.flagId) ids.add(it.flagId)
-    }
-    return [...ids]
-  }, [watchBlock])
-
-  const reputationKeys = useMemo(() => {
-    const keys: { axisId: string; factionId: string }[] = []
-    const items = watchBlock?.items || []
-    for (const it of items as ConditionAtom[]) {
-      if (it?.kind === 'reputation') {
-        keys.push({ axisId: it.axisId, factionId: it.factionId })
-      }
-    }
-    return keys
-  }, [watchBlock])
+  const atoms = (watchBlock?.items ?? []) as Array<ConditionAtom | undefined>
+  const flagIdsUsed = [
+    ...new Set(atoms.flatMap((atom) => (atom && 'flagId' in atom && atom.flagId ? [atom.flagId] : []))),
+  ]
+  const reputationKeys = atoms.flatMap((atom) =>
+    atom?.kind === 'reputation' ? [{ axisId: atom.axisId, factionId: atom.factionId }] : [],
+  )
 
   return (
     <div
@@ -235,7 +205,6 @@ export const ConditionEditor = memo(function ConditionEditor({
                 flagChoices={flagChoices}
                 onFlagPending={onFlagPending}
                 onFlagRefused={onFlagRefused}
-                communities={communities}
                 onRemove={() => {
                   remove(index)
                   const b = getValues(blockPath as 'visibilityConditions')
@@ -246,6 +215,8 @@ export const ConditionEditor = memo(function ConditionEditor({
               />
             </div>
           ))}
+
+          {reputationKeys.length > 0 && <CatalogFailureNotice only="communities" />}
 
           {summary ? (
             <div
@@ -354,7 +325,6 @@ const ConditionRow = memo(function ConditionRow({
   flagChoices,
   onFlagPending,
   onFlagRefused,
-  communities,
   onRemove,
 }: {
   index: number
@@ -363,7 +333,6 @@ const ConditionRow = memo(function ConditionRow({
   flagChoices: FlagChoices
   onFlagPending: (key: string, pending: boolean) => void
   onFlagRefused: (key: string, refused: boolean) => void
-  communities: CommunityResponse[]
   onRemove: () => void
 }) {
   const { watch, setValue } = useFormContext<DialogueNodeData>()
@@ -508,18 +477,11 @@ const ConditionRow = memo(function ConditionRow({
               </option>
             ))}
           </select>
-          <select
-            aria-label="Communauté de la réputation"
+          <CommunitySelect
+            label="Communauté de la réputation"
             value={(atom as { factionId?: string })?.factionId ?? ''}
-            onChange={(e) => setValue(`${base}.factionId` as never, e.target.value as never)}
-          >
-            <option value="">— communauté —</option>
-            {communities.map((community) => (
-              <option key={community.name} value={community.name}>
-                {community.name}
-              </option>
-            ))}
-          </select>
+            onChange={(factionId) => setValue(`${base}.factionId` as never, factionId as never)}
+          />
           <div style={{ display: 'flex', gap: 4 }}>
             <select
               aria-label="Comparaison de la réputation"

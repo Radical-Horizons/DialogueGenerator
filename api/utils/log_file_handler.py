@@ -3,17 +3,21 @@ import os
 import json
 import logging
 import threading
+import time
 from pathlib import Path
 from datetime import date, datetime, timezone
 from typing import Any, BinaryIO, Dict, Optional
 from logging.handlers import BaseRotatingHandler
 
-from api.utils.log_cleanup import cleanup_old_logs
+from api.utils.exclusive_file import exclusive
+from api.utils.log_cleanup import DAMAGED_LOG_SUFFIX, cleanup_old_logs
 from api.utils.timestamps import utc_now_iso
 
 # Fenêtre suffisante pour retrouver le « ] » final malgré du whitespace de fin.
 _TAIL_PROBE_BYTES = 64
 
+#: Fichier réservé par un autre processus : sans cette pause, chaque entrée attendrait le verrou.
+_BUSY_PAUSE_SECONDS = 5.0
 
 
 def _warn_from_emit(message: str, *args: Any) -> None:
@@ -21,8 +25,8 @@ def _warn_from_emit(message: str, *args: Any) -> None:
 
     Depuis Python 3.13, ``Logger.handle`` ignore tout enregistrement émis pendant qu'un
     handler écrit (garde ``_tls.in_progress``) : un ``logger.warning`` ici serait perdu en
-    silence. ``callHandlers`` n'a pas cette garde ; l'appel vient après l'écriture, le
-    fichier est donc déjà sain si ce même handler reçoit l'avertissement.
+    silence. ``callHandlers`` n'a pas cette garde ; le handler qui avertit, lui, s'ignore
+    (``_emitting``).
     """
     logger = logging.getLogger(__name__)
     # Pas `isEnabledFor` : en 3.13 il consulte la même garde et répond toujours non ici.
@@ -31,12 +35,16 @@ def _warn_from_emit(message: str, *args: Any) -> None:
     record = logger.makeRecord(logger.name, logging.WARNING, __file__, 0, message, args, None)
     logger.callHandlers(record)
 
+
 class DateRotatingFileHandler(BaseRotatingHandler):
     """Handler de logging qui écrit dans des fichiers JSON rotatifs par date.
     
     Les logs sont écrits dans des fichiers nommés `logs_YYYY-MM-DD.json`.
     Chaque fichier contient un tableau JSON d'objets log.
     La rotation se fait automatiquement au changement de jour.
+
+    Plusieurs processus peuvent écrire le même fichier (deux serveurs, ou un rechargement) : chaque
+    ajout se fait sous verrou. Un fichier abîmé est renommé à côté, jamais effacé.
     """
     
     def __init__(
@@ -65,6 +73,8 @@ class DateRotatingFileHandler(BaseRotatingHandler):
         self._emitting = threading.local()
         # Fichier dont l'ouverture a échoué : pas de nouvel essai avant la rotation.
         self._unopenable_path: Optional[Path] = None
+        # Fichier réservé par un autre processus : nouvel essai à cette heure (``time.monotonic``).
+        self._retry_at = 0.0
         
         # Créer le dossier s'il n'existe pas
         try:
@@ -78,7 +88,9 @@ class DateRotatingFileHandler(BaseRotatingHandler):
         self._rotate_if_needed()
         
         # Appeler le constructeur parent (sans baseFilename car on gère nous-mêmes)
-        super().__init__(filename=str(self.current_file_path), mode='a', encoding=encoding, delay=False)
+        # ``delay`` : le flux du parent ne sert pas, et le garder ouvert interdit sous Windows de
+        # renommer un fichier abîmé.
+        super().__init__(filename=str(self.current_file_path), mode='a', encoding=encoding, delay=True)
     
     def _get_file_path(self, target_date: date) -> Path:
         """Génère le chemin du fichier pour une date donnée.
@@ -119,49 +131,82 @@ class DateRotatingFileHandler(BaseRotatingHandler):
         if self.current_file_path and self.current_file_path.exists():
             file_size = self.current_file_path.stat().st_size
             if file_size > self.max_file_size_bytes:
-                # Créer un nouveau fichier avec timestamp pour éviter les collisions
-                timestamp = datetime.now(timezone.utc).strftime("%H%M%S")
-                new_path = self.log_dir / f"logs_{today.isoformat()}_{timestamp}.json"
                 self._close_current_file()
-                self.current_file_path = new_path
+                self.current_file_path = self._side_path(today)
                 self._open_file()
                 self.cleanup_old_files()
     
+    def _side_path(self, day: date, suffix: str = "") -> Path:
+        """Nom daté d'un fichier de plus pour ce jour, que la purge et la lecture reconnaissent."""
+        timestamp = datetime.now(timezone.utc).strftime("%H%M%S%f")
+        return self.log_dir / f"logs_{day.isoformat()}_{timestamp}{suffix}.json"
+
     def _open_file(self) -> None:
-        """Ouvre le fichier de log actuel.
-        
-        Si le fichier n'existe pas, crée un tableau JSON vide.
-        Si le fichier existe mais est corrompu, le recrée.
-        """
+        """Ouvre le fichier de log actuel, créé au besoin ; un fichier abîmé est mis de côté."""
         if not self.current_file_path:
             return
-        
+
         try:
-            # Si le fichier existe, vérifier qu'il est valide
-            if self.current_file_path.exists():
-                try:
-                    with open(self.current_file_path, 'r', encoding=self.encoding) as f:
-                        json.load(f)  # Vérifier que c'est du JSON valide
-                except ValueError:
-                    # Fichier corrompu (JSON ou encodage), le recréer. Un fichier illisible
-                    # parce que verrouillé n'est pas corrompu : OSError va au bloc externe.
-                    logging.getLogger(__name__).warning(
-                        f"Fichier de log corrompu, recréation: {self.current_file_path}"
-                    )
-                    self.current_file_path.unlink()
-            
-            # Lecture/écriture binaire : l'ajout écrase le « ] » final plutôt que de
-            # réécrire le tableau, d'où un coût constant quel que soit le volume déjà écrit.
-            if not self.current_file_path.exists():
-                self.current_file_path.touch()
-            self._file_handle = open(self.current_file_path, 'r+b')
+            if self._is_damaged(self.current_file_path):
+                self._set_aside(self.current_file_path)
+            self.current_file_path.touch()
+            # Sans tampon : le verrou et l'ajout portent sur le fichier lui-même.
+            self._file_handle = open(self.current_file_path, 'r+b', buffering=0)
             self._unopenable_path = None
-            
-        except IOError as e:
-            logging.getLogger(__name__).error(f"Impossible d'ouvrir le fichier de log {self.current_file_path}: {e}")
+
+        except TimeoutError:
+            self._pause_while_busy()
+
+        except OSError as e:
+            _warn_from_emit("Impossible d'ouvrir le fichier de log %s : %s", self.current_file_path, e)
             self._file_handle = None
             self._unopenable_path = self.current_file_path
-    
+
+    def _pause_while_busy(self) -> None:
+        """Suspend le journal quelques secondes : un verrou se rend, le fichier n'est pas perdu."""
+        self._close_current_file()
+        self._retry_at = time.monotonic() + _BUSY_PAUSE_SECONDS
+        _warn_from_emit(
+            "Fichier de log réservé par un autre processus (%s) : nouvel essai dans %d s, "
+            "les entrées d'ici là n'y seront pas.",
+            self.current_file_path, _BUSY_PAUSE_SECONDS,
+        )
+
+    def _is_damaged(self, path: Path) -> bool:
+        """Dit si un fichier existant n'est plus un tableau JSON ; un fichier vide est neuf.
+
+        Raises:
+            OSError: Fichier illisible parce que tenu par un autre : il n'est pas abîmé pour autant.
+        """
+        if not path.exists():
+            return False
+        with open(path, 'r+b', buffering=0) as f:
+            # Sous verrou : un autre processus est peut-être en train d'écrire la fin du tableau.
+            with exclusive(f.fileno()):
+                f.seek(0)
+                content = f.read()
+        if not content:
+            return False
+        try:
+            return not isinstance(json.loads(content.decode(self.encoding or 'utf-8')), list)
+        except ValueError:
+            return True
+
+    def _set_aside(self, damaged: Path) -> None:
+        """Renomme un fichier abîmé ; s'il est tenu par un autre, le journal continue ailleurs."""
+        day = self.current_date or date.today()
+        kept_as = self._side_path(day, DAMAGED_LOG_SUFFIX)
+        try:
+            damaged.rename(kept_as)
+        except OSError as error:
+            self.current_file_path = self._side_path(day)
+            _warn_from_emit(
+                "Fichier de log abîmé (%s), impossible à renommer (%s) : la suite va dans %s.",
+                damaged, error, self.current_file_path.name,
+            )
+        else:
+            _warn_from_emit("Fichier de log abîmé (%s), gardé sous le nom %s.", damaged, kept_as.name)
+
     def _close_current_file(self) -> None:
         """Ferme le fichier de log actuel."""
         if self._file_handle:
@@ -190,8 +235,13 @@ class DateRotatingFileHandler(BaseRotatingHandler):
             # Vérifier si rotation nécessaire
             self._rotate_if_needed()
             
-            # Si le fichier n'est pas ouvert, essayer de l'ouvrir (une fois par fichier)
-            if not self._file_handle and self._unopenable_path != self.current_file_path:
+            # Si le fichier n'est pas ouvert, essayer de l'ouvrir (une fois par fichier, sauf s'il
+            # est seulement réservé)
+            if (
+                not self._file_handle
+                and self._unopenable_path != self.current_file_path
+                and time.monotonic() >= self._retry_at
+            ):
                 self._open_file()
             
             # Si toujours pas de fichier, fallback vers console
@@ -201,11 +251,12 @@ class DateRotatingFileHandler(BaseRotatingHandler):
             # Formater le record en JSON
             log_entry = self._format_record(record)
             
-            # Écrire dans le fichier
-            # Format: un objet JSON par ligne (JSONL-like, mais on maintient un tableau)
-            # Pour simplifier la lecture, on lit tout, ajoute, et réécrit
-            # (peut être optimisé plus tard avec un buffer)
-            self._append_log_entry(log_entry)
+            if not self._append_log_entry(log_entry):
+                # Tableau non refermé : rouvrir le met de côté, ou trouve le fichier sain qu'un
+                # autre processus vient de recréer.
+                self._close_current_file()
+                self._open_file()
+                self._append_log_entry(log_entry)
             
         except Exception as e:
             # En cas d'erreur, ne pas bloquer l'application
@@ -264,7 +315,7 @@ class DateRotatingFileHandler(BaseRotatingHandler):
         
         return log_data
     
-    def _append_log_entry(self, log_entry: Dict[str, Any]) -> None:
+    def _append_log_entry(self, log_entry: Dict[str, Any]) -> bool:
         """Ajoute une entrée au tableau JSON du fichier courant.
 
         L'entrée est épissée à la place du « ] » final : le coût ne dépend pas du
@@ -272,57 +323,52 @@ class DateRotatingFileHandler(BaseRotatingHandler):
         le fichier entier à chaque enregistrement, ce qui rendait le coût d'une
         session quadratique — la CI y perdait plus d'une heure.
 
-        Le fichier reste un tableau JSON valide après chaque écriture.
+        Le fichier reste un tableau JSON valide après chaque écriture : la nouvelle fin recouvre
+        l'ancienne en une fois, sans troncature intermédiaire.
 
         Args:
             log_entry: L'entrée de log à ajouter.
+
+        Returns:
+            Faux si le tableau n'est pas refermé (écriture interrompue) : rien n'est écrit.
         """
-        if not self.current_file_path or not self._file_handle:
-            return
+        handle = self._file_handle
+        if not self.current_file_path or not handle:
+            return True
 
         payload = json.dumps(
             log_entry, ensure_ascii=False, separators=(',', ':')
         ).encode(self.encoding or 'utf-8')
 
-        lost_bytes = 0
         try:
-            handle = self._file_handle
-            handle.seek(0, os.SEEK_END)
-            size = handle.tell()
-
-            if size == 0:
-                handle.write(b'[' + payload + b']')
-            else:
+            with exclusive(handle.fileno()):
+                size = handle.seek(0, os.SEEK_END)
+                if size == 0:
+                    handle.write(b'[' + payload + b']')
+                    return True
                 # Le « ] » final se cherche en ignorant le whitespace de fin : ouvrir
                 # data/logs/*.json dans un éditeur pour déboguer suffit à y laisser un
-                # saut de ligne, et le prendre pour une corruption effacerait la
-                # journée entière — silencieusement.
+                # saut de ligne, qui n'est pas une corruption.
                 queue_len = min(size, _TAIL_PROBE_BYTES)
                 handle.seek(size - queue_len)
                 queue = handle.read(queue_len)
                 depouillee = queue.rstrip(b' \t\r\n')
-                if depouillee.endswith(b']'):
-                    handle.seek(size - (len(queue) - len(depouillee)) - 1)
-                    handle.truncate()
-                    handle.write(b',' + payload + b']')
-                else:
-                    # Tableau réellement non refermé (écriture interrompue) : on repart
-                    # d'un fichier sain, mais on le dit — la perte doit être visible.
-                    lost_bytes = size
-                    handle.seek(0)
-                    handle.truncate()
-                    handle.write(b'[' + payload + b']')
-            handle.flush()
-            if lost_bytes:
-                _warn_from_emit(
-                    "Fichier de log non refermé (%s) : réinitialisation, %d octets perdus.",
-                    self.current_file_path,
-                    lost_bytes,
-                )
+                if not depouillee.endswith(b']'):
+                    return False
+                handle.seek(size - (len(queue) - len(depouillee)) - 1)
+                # Une entrée est toujours plus longue que la fin sondée : rien ne dépasse derrière.
+                separator = b'' if depouillee == b'[]' else b','
+                handle.write(separator + payload + b']')
+                return True
 
-        except (IOError, OSError) as e:
-            logging.getLogger(__name__).error(f"Erreur lors de l'écriture du log: {e}")
-            self._file_handle = None
+        except TimeoutError:
+            self._pause_while_busy()
+            return True
+
+        except OSError as e:
+            _warn_from_emit("Erreur lors de l'écriture du log : %s", e)
+            self._close_current_file()
+            return True
 
     def close(self) -> None:
         """Ferme le handler et libère les ressources."""

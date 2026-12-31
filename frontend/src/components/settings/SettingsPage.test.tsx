@@ -30,6 +30,7 @@ vi.mock('../../api/config', () => ({
   invalidateContextFieldsCache: vi.fn().mockResolvedValue(undefined),
   getDefaultSystemPrompt: vi.fn().mockResolvedValue({ prompt: 'PROMPT DU SERVEUR' }),
 }))
+vi.mock('../../api/serverHealth', () => ({ SERVER_HEALTH_QUERY_KEY: ['server-health'], getServerProblems: vi.fn() }))
 vi.mock('../../api/userSettings', () => ({
   getAllUserSettings: vi.fn().mockResolvedValue({}),
   putUserSettingsNamespace: vi.fn(),
@@ -60,6 +61,7 @@ vi.mock('../auth/ChangePasswordModal', () => ({
 }))
 
 import { getBudget, updateBudget } from '../../api/costs'
+import { getServerProblems } from '../../api/serverHealth'
 import { listGddFiches } from '../../api/gddFiches'
 import { getGddFullSyncCheckpoint } from '../../api/gddNotionSync'
 import { invalidateContextFieldsCache } from '../../api/config'
@@ -136,6 +138,7 @@ const location = () => screen.getByTestId('location').textContent
 const saveState = () => screen.getByTestId('settings-save-state')
 
 beforeEach(() => {
+  vi.mocked(getServerProblems).mockResolvedValue([])
   vi.mocked(getBudget).mockResolvedValue(BUDGET)
   vi.mocked(updateBudget).mockImplementation(async (quota: number) => ({ ...BUDGET, quota }))
   vi.mocked(listGddFiches).mockResolvedValue({ total: 333, categories: [] })
@@ -219,6 +222,13 @@ describe('SettingsPage — coque et sections (story 20.27)', () => {
 })
 
 describe('SettingsPage — Modèles et budget', () => {
+  it('catalogue absent sur le serveur : dit en tête de section', async () => {
+    vi.mocked(getServerProblems).mockResolvedValue(['Catalogue des traits absent, vide ou illisible'])
+    renderPage()
+    const alert = await screen.findByText('Catalogue des traits absent, vide ou illisible. Prévenir l’administrateur.')
+    expect(alert.closest('[role="alert"]')).toHaveTextContent('Problème sur le serveur')
+  })
+
   beforeEach(() => setUser('admin'))
 
   it('modèle par défaut : celui du store (MODÈLE de la barre d’état), gardé', async () => {
