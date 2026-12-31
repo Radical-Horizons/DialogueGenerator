@@ -4,7 +4,7 @@
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { SchemaValidationIssue, ValidateSchemaResponse } from '../types/graph'
-import { exportFailureMessage, schemaIssues } from '../utils/graphApiErrors'
+import { exportFailureMessage, issuesOfScene, schemaIssues } from '../utils/graphApiErrors'
 
 export interface SchemaPanelFailure {
   message: string
@@ -69,7 +69,7 @@ export function useSchemaValidationPanel(scope: string | null = null): SchemaVal
       isOpen: previous.isOpen || !validation.is_valid,
       isValid: validation.is_valid,
       issues: schemaIssues(validation, documentId),
-      warnings: validation.warnings ?? [],
+      warnings: issuesOfScene(validation.warnings ?? [], documentId),
     }))
   }, [])
 

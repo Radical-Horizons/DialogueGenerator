@@ -224,7 +224,7 @@ class TestGraphValidate:
         assert response.status_code == 200
         data = response.json()
         types = {e["type"] for e in data["errors"]}
-        assert "missing_display_name" in types
+        assert "missing_display_name" in {w["type"] for w in data["warnings"]}
         assert "missing_dialogue_text" in types
 
         bad_id = {

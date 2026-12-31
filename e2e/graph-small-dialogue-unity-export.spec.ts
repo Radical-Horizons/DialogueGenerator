@@ -13,7 +13,7 @@ import { toastText } from './helpers/toast'
 const API_BASE = process.env.API_BASE ?? 'http://127.0.0.1:4243'
 const FIXTURE_PREFIX = 'e2e-small-dialogue-unity-export'
 
-const NODE_A = 'node-a1b2c3d4e5f6789012345678abcdef01'
+const NODE_A = 'START'
 const NODE_B = 'node-b2c3d4e5f678901234567890abcdef12'
 
 const FIXTURE_DOC = {
@@ -21,7 +21,7 @@ const FIXTURE_DOC = {
   nodes: [
     {
       id: NODE_A,
-      stableId: NODE_A,
+      stableId: 'node-a1b2c3d4e5f6789012345678abcdef01',
       displayName: 'Racine',
       speaker: 'E2E',
       line: 'Racine avec un choix',

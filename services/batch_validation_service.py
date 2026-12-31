@@ -28,6 +28,9 @@ IssueSource = Literal["graph", "schema"]
 
 BATCH_VALIDATE_JOB_MIN = 20
 
+#: Constats du graphe que l'export fait lui-même : une scène a le même verdict seule et dans un lot.
+_JUDGED_BY_EXPORT = frozenset({"broken_reference", "missing_dialogue_text", "missing_start"})
+
 
 @dataclass
 class BatchValidationIssue:
@@ -165,6 +168,7 @@ class BatchValidationService:
         return [
             _reported(found.to_dict(), severity="error", source="graph", default_type="graph_error")
             for found in result.errors
+            if found.type not in _JUDGED_BY_EXPORT
         ] + [
             _reported(found.to_dict(), severity="warning", source="graph", default_type="graph_warning")
             for found in result.warnings

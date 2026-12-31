@@ -307,7 +307,8 @@ class GraphValidationService:
             )
             display = str(raw_display).strip() if raw_display is not None else ""
             if not display:
-                result.add_error(
+                # Le jeu n'en a pas besoin : signalé, jamais bloquant.
+                result.add_warning(
                     "missing_display_name",
                     node_id,
                     "Réplique sans titre.",

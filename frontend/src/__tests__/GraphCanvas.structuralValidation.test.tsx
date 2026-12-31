@@ -36,7 +36,7 @@ describe('GraphCanvas validation structurelle FR36', () => {
     capturedReactFlowProps = null
   })
 
-  it('applique bordure erreur aux nœuds avec erreur FR36 (missing_display_name)', () => {
+  it('applique bordure erreur aux nœuds avec erreur FR36 (missing_stable_id)', () => {
     useGraphStore.setState({
       nodes: [
         {
@@ -55,9 +55,9 @@ describe('GraphCanvas validation structurelle FR36', () => {
       edges: [],
       validationErrors: [
         {
-          type: 'missing_display_name',
+          type: 'missing_stable_id',
           node_id: 'n1',
-          message: 'Nœud [n1] : DisplayName manquant',
+          message: 'Identifiant à réparer',
           severity: 'error' as const,
         },
       ],
@@ -77,6 +77,26 @@ describe('GraphCanvas validation structurelle FR36', () => {
     expect(n2?.style?.border === undefined || !String(n2?.style?.border).includes(theme.state.error.border)).toBe(
       true
     )
+  })
+
+  it('réplique sans titre : ni bordure ni ▲, son en-tête le dit déjà', () => {
+    useGraphStore.setState({
+      nodes: [{ id: 'n1', type: 'dialogueNode', position: { x: 0, y: 0 }, data: { id: 'n1', line: 'x' } }],
+      edges: [],
+      validationErrors: [
+        { type: 'missing_display_name', node_id: 'n1', message: 'Réplique sans titre.', severity: 'warning' as const },
+      ],
+    })
+
+    renderCanvas()
+
+    const [n1] = capturedReactFlowProps?.nodes as Array<{
+      style?: { border?: string }
+      data: { validationErrors: unknown[]; validationWarnings: unknown[] }
+    }>
+    expect(n1.style?.border).toBeUndefined()
+    expect(n1.data.validationErrors).toEqual([])
+    expect(n1.data.validationWarnings).toEqual([])
   })
 
   it('applique bordure complétude (orange) pour missing_dialogue_text seul (FR37)', () => {
@@ -108,7 +128,7 @@ describe('GraphCanvas validation structurelle FR36', () => {
     expect(String(n1?.style?.border)).not.toContain(theme.state.error.border)
   })
 
-  it('priorise le rouge structure si missing_display_name et missing_dialogue_text (FR36 > FR37)', () => {
+  it('priorise le rouge structure si missing_stable_id et missing_dialogue_text (FR36 > FR37)', () => {
     useGraphStore.setState({
       nodes: [
         {
@@ -121,9 +141,9 @@ describe('GraphCanvas validation structurelle FR36', () => {
       edges: [],
       validationErrors: [
         {
-          type: 'missing_display_name',
+          type: 'missing_stable_id',
           node_id: 'n1',
-          message: 'Nœud [n1] : DisplayName manquant',
+          message: 'Identifiant à réparer',
           severity: 'error' as const,
         },
         {

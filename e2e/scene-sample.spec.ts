@@ -102,7 +102,10 @@ test.describe('Scène d’exemple', () => {
 
     await page.keyboard.press('Alt+2')
     const cards = page.locator('.react-flow__node')
-    await expect(cards).toHaveCount(nodes.length, { timeout: E2E_MS.graphLoad })
+    await expect(cards.first()).toBeVisible({ timeout: E2E_MS.graphLoad })
+    // La scène s'ouvre sur sa première réplique, à taille lisible : AJUSTER les montre toutes.
+    await page.keyboard.press('Control+0')
+    await expect(cards).toHaveCount(nodes.length)
     await expect(page.getByTestId('scene-health-button')).toContainText('AUCUN PROBLÈME')
     const boxes = await cards.evaluateAll((all) =>
       all.map((card) => {

@@ -126,6 +126,21 @@ describe('useDialogueLoader Race Conditions', () => {
     expect(consumePendingValidationFocus()).toBeUndefined()
   })
 
+  it('la dernière réplique travaillée est reprise, et reste mémorisée', async () => {
+    window.localStorage.setItem('ui.lastReply.korga', 'node-7')
+    getDocumentMock.mockResolvedValue({
+      document: { nodes: [{ id: 'START', line: 'Début' }, { id: 'node-7', line: 'En cours' }] },
+      revision: 1,
+    })
+    getLayoutMock.mockResolvedValue({ layout: {}, revision: 1 })
+
+    renderHook(() => useDialogueLoader(toastMock, 'korga'))
+
+    await waitFor(() => expect(useGraphStore.getState().selectedNodeId).toBe('node-7'))
+    expect(window.localStorage.getItem('ui.lastReply.korga')).toBe('node-7')
+    window.localStorage.removeItem('ui.lastReply.korga')
+  })
+
   it('validation sans réponse : la scène est ouverte, son début sélectionné', async () => {
     getDocumentMock.mockResolvedValue({ document: { nodes: [{ id: 'START', line: 'Début' }] }, revision: 1 })
     getLayoutMock.mockResolvedValue({ layout: {}, revision: 1 })

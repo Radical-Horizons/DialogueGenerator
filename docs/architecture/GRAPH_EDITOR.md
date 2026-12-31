@@ -62,7 +62,7 @@ un joueur (`simulate-flow`). Codes rendus :
 |---|---|
 | `missing_start` | aucune réplique de départ |
 | `missing_stable_id` | identifiant absent, ou différent entre la réplique et son nœud |
-| `missing_display_name` | nœud sans nom affiché |
+| `missing_display_name` | nœud sans nom affiché (alerte) |
 | `missing_dialogue_text` | ni réplique ni réponse écrite |
 | `broken_reference` | lien vers une réplique qui n'existe pas |
 | `missing_test` | barre de test sans test |

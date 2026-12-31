@@ -65,7 +65,10 @@ export function useCanvasCards(
     const enrich = (node: ReactFlowNode) => {
       const nodeErrors = shownErrors.filter((err) => err.node_id === node.id)
       const errors = nodeErrors.filter((err) => err.severity === 'error')
-      const warnings = nodeErrors.filter((err) => err.severity === 'warning')
+      // « Sans titre » se lit déjà dans l'en-tête : pas de ▲ de plus sur chaque carte.
+      const warnings = nodeErrors.filter(
+        (err) => err.severity === 'warning' && err.type !== 'missing_display_name'
+      )
       const highlightKind = getValidationHighlightKind(nodeErrors.map((e) => e.type))
       const hasStructuralHighlight = highlightKind === 'structural'
       const hasContentCompletenessHighlight = highlightKind === 'content'

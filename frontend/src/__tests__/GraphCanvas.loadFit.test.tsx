@@ -13,13 +13,14 @@ import type { Node, Viewport } from 'reactflow'
 import { GraphCanvas } from '../components/graph/GraphCanvas'
 import { useGraphStore } from '../store/graphStore'
 import { useGraphViewStore } from '../store/graphViewStore'
+import { writeLastReply } from '../utils/lastReply'
 
 const FITTED: Viewport = { x: 40, y: 30, zoom: 0.4 }
 let viewport: Viewport = { x: 0, y: 120, zoom: 1 }
 
 const fitViewSpy = vi.fn<(options?: { nodes?: unknown[] }) => boolean>(() => true)
 /** Cadrage d'ensemble, celui que la garde doit retenir. Comme React Flow, il s'applique au tour suivant. */
-const frameSpy = vi.fn(() => {
+const frameSpy = vi.fn<(...args: unknown[]) => Viewport>(() => {
   setTimeout(() => {
     viewport = { ...FITTED }
   })
@@ -40,7 +41,7 @@ vi.mock('reactflow', async (importOriginal) => {
 
 vi.mock('../utils/frameWholeGraph', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../utils/frameWholeGraph')>()),
-  frameWholeGraph: () => frameSpy(),
+  frameOpening: (...args: unknown[]) => frameSpy(...args),
 }))
 
 vi.mock('../api/graph', () => ({
@@ -68,6 +69,7 @@ const wholeGraphFits = () => frameSpy.mock.calls.length
 
 describe('GraphCanvas — garde des ajustements automatiques', () => {
   beforeEach(() => {
+    localStorage.clear()
     viewport = { x: 0, y: 120, zoom: 1 }
     useGraphStore.getState().resetGraph()
     useGraphViewStore.getState().clearFocus()
@@ -144,5 +146,16 @@ describe('GraphCanvas — garde des ajustements automatiques', () => {
     await act(async () => useGraphStore.setState({ documentId: 'autre.json' }))
     await settle()
     expect(viewport).toEqual(FITTED)
+  })
+
+  it('ouvre sur la dernière réplique travaillée, sinon sur la première', async () => {
+    writeLastReply('scene.json', 'n2')
+    renderCanvas()
+    await settle()
+    expect(frameSpy.mock.calls.at(-1)?.[2]).toBe('n2')
+
+    await act(async () => useGraphStore.setState({ documentId: 'autre.json' }))
+    await settle()
+    expect(frameSpy.mock.calls.at(-1)?.[2]).toBe('n1')
   })
 })

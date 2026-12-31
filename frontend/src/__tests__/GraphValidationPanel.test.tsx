@@ -77,13 +77,13 @@ describe('GraphValidationPanel (FR36)', () => {
         type: 'missing_display_name',
         node_id: 'n1',
         message: 'Réplique sans titre.',
-        severity: 'error',
+        severity: 'warning',
       },
       {
         type: 'missing_display_name',
         node_id: 'n2',
         message: 'Réplique sans titre.',
-        severity: 'error',
+        severity: 'warning',
       },
     ]
     render(
@@ -104,7 +104,7 @@ describe('GraphValidationPanel (FR36)', () => {
       render(
         <GraphValidationPanel
           validationErrors={[
-            { type: 'missing_display_name', node_id: 'n1', message: 'Réplique sans titre.', severity: 'error' },
+            { type: 'missing_display_name', node_id: 'n1', message: 'Réplique sans titre.', severity: 'warning' },
             { type: 'missing_stable_id', node_id: 'n2', message: '« La rive » : identifiant à réparer.', severity: 'error', target: 'data.id' },
           ]}
           onClose={noopClose}
@@ -169,13 +169,13 @@ describe('GraphValidationPanel (FR36)', () => {
         type: 'missing_display_name',
         node_id: 'n1',
         message: 'Réplique sans titre.',
-        severity: 'error',
+        severity: 'warning',
       },
       {
         type: 'missing_display_name',
         node_id: 'n2',
         message: 'Réplique sans titre.',
-        severity: 'error',
+        severity: 'warning',
       },
     ]
     render(
@@ -279,7 +279,7 @@ describe('GraphValidationPanel (FR36)', () => {
         type: 'missing_display_name',
         node_id: 'n1',
         message: 'Réplique sans titre.',
-        severity: 'error',
+        severity: 'warning',
       },
       {
         type: 'orphan_node',

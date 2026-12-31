@@ -37,6 +37,7 @@ import * as aiConversationsAPI from '../../../api/aiConversations'
 import { SCENE_BINDER_COLLAPSED_STORAGE_KEY } from '../../../hooks/useSceneBinderLayout'
 import { useSceneFocusStore } from './useSceneFocus'
 import { SCENE_RESUME_STORAGE_KEY, readSceneResume } from '../../../utils/sceneResume'
+import { resolveScriptPath, type ScriptStep } from '../../../utils/scriptPath'
 import { networkFailure } from '../../../testFixtures/apiErrors'
 import { mockViewportWidth, type ViewportMock } from '../../../test/mockViewportWidth'
 import { redesignDim } from '../../../theme/redesignTokens'
@@ -1647,6 +1648,23 @@ describe('SceneShell — reprise de l’Accueil (story 20.26, lot A)', () => {
     ;(document.activeElement as HTMLElement | null)?.blur()
     fireEvent.keyDown(document.body, { key: 'Enter' })
     await waitFor(() => expect(location()).toBe('/scene?scene=forgeron&vue=jouer'))
+  })
+
+  it('dernière réplique travaillée : la carte sélectionnée, puis la fin du chemin suivi dans le Script', async () => {
+    const lastReply = () => window.localStorage.getItem('ui.lastReply.forgeron')
+    const lastRead = (steps: ScriptStep[]) => resolveScriptPath(NODES, steps).blocks.at(-1)?.node.id
+    renderShell('/scene?scene=forgeron&vue=graphe')
+    await screen.findByTestId('graph-editor-stub')
+    await waitFor(() => expect(readSceneResume()).not.toBeNull())
+
+    act(() => useGraphStore.setState({ selectedNodeId: 'START' }))
+    expect(lastReply()).toBe('START')
+    act(() => useGraphStore.setState({ selectedNodeId: null }))
+    expect(lastReply()).toBe('START')
+
+    act(() => useScriptPathStore.getState().setPath('forgeron', [{ choiceIndex: 0 }]))
+    expect(lastReply()).toBe(lastRead([{ choiceIndex: 0 }]))
+    window.localStorage.removeItem('ui.lastReply.forgeron')
   })
 
   it('le changement de vue est gardé ; rien n’est écrit sans scène chargée', async () => {

@@ -8,11 +8,19 @@ from __future__ import annotations
 
 import json
 import logging
+import re
 from dataclasses import dataclass
 from typing import Any, Optional
 
 from services.configuration_service import ConfigurationService
 from services.document_id_validation import validate_document_id
+from services.unity_export_integrity import (
+    IntegrityReport,
+    answer_label,
+    check_export_integrity,
+    document_nodes,
+    written_choice_indexes,
+)
 from services.unity_export_normalizer import normalize_unity_export_document
 from services.unity_export_validation_service import (
     UnityExportValidationResult,
@@ -97,6 +105,35 @@ class UnityExport:
         ]
 
 
+_CHOICE_PATH = re.compile(r"^nodes\.(\d+)\.choices\.(\d+)")
+
+
+def _with_answer_number(error: dict[str, Any], kept_choices: list[list[int]]) -> dict[str, Any]:
+    """Erreur du schéma sur une réponse, avec le numéro que l'auteur lit à l'écran."""
+    place = _CHOICE_PATH.match(error.get("path", ""))
+    if place is None:
+        return error
+    node_index, choice_index = int(place[1]), int(place[2])
+    return {**error, "message": f"{answer_label(kept_choices[node_index][choice_index])} : {error['message']}"}
+
+
+def _whole_verdict(
+    schema: UnityExportValidationResult, integrity: IntegrityReport, kept_choices: list[list[int]]
+) -> UnityExportValidationResult:
+    """Verdict du schéma et de la cohérence de la scène, réunis."""
+    errors = [
+        *(_with_answer_number(error, kept_choices) for error in schema.errors_structured),
+        *(issue.to_dict() for issue in integrity.errors),
+    ]
+    return UnityExportValidationResult(
+        is_valid=schema.is_valid and not integrity.errors,
+        errors=[error["message"] for error in errors],
+        errors_structured=errors,
+        warnings=[*(issue.to_dict() for issue in integrity.warnings), *schema.warnings],
+        error_count=len(errors),
+    )
+
+
 def render_persisted_export(
     config_service: ConfigurationService,
     document_id: str,
@@ -124,12 +161,14 @@ def render_persisted_export(
     except ValueError as exc:
         logger.warning("Fichier de scène abîmé (%s) : %s", doc_id, exc)
         raise ValueError(DAMAGED_SCENE_MESSAGE) from exc
+    integrity = check_export_integrity(stored)
+    kept_choices = [written_choice_indexes(node) for node in document_nodes(stored)]
     document = normalize_unity_export_document(stored, in_place=True)
     return UnityExport(
         document_id=doc_id,
         document=document,
         json_content=json.dumps(document, ensure_ascii=False, indent=2),
-        validation=validate_unity_export_document(document),
+        validation=_whole_verdict(validate_unity_export_document(document), integrity, kept_choices),
     )
 
 

@@ -62,9 +62,10 @@ export function SchemaValidationPanel({
         onClose={onClose}
         dataTestId="schema-validation-panel"
         storageKey="schema-unity"
-        initialOffset={{ top: 56, left: 320 }}
+        // Sous la barre de vue et le bandeau « Export réussi », dont il couvrirait « Télécharger à nouveau ».
+        initialOffset={{ top: 252, left: 320 }}
         width="min(400px, calc(100vw - 24px))"
-        maxHeight="min(70vh, 540px)"
+        maxHeight="clamp(240px, calc(100vh - 264px), 540px)"
         closeButtonTestId="schema-close-btn"
         closeAriaLabel="Fermer"
         closeButtonChildren="✕"
@@ -141,6 +142,8 @@ export function SchemaValidationPanel({
                 title="Avertissements"
                 issues={warnings}
                 variant="warning"
+                onReveal={onReveal}
+                whereOf={whereOf}
                 testIdPrefix="schema-warning"
               />
             )}

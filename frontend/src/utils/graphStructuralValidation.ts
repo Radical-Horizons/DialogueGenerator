@@ -5,7 +5,6 @@
  */
 
 const STRUCTURAL_VALIDATION_ERROR_TYPES = new Set<string>([
-  'missing_display_name',
   'missing_stable_id',
 ])
 
