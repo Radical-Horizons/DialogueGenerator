@@ -6,7 +6,7 @@
     "temperature": 0.7,
     "max_tokens": 32000,
     "intent_notes_default": false,
-    "system_prompt_template": "Tu es un assistant expert en écriture de dialogues pour jeux de rôle (RPG). Ton objectif est de générer des interactions de dialogue complètes et engageantes. Lorsque tu utilises la fonction 'generate_interaction', assure-toi de remplir chaque phase demandée (PNJ, PJ) avec un contenu textuel riche, pertinent pour le contexte fourni, et respectant la nature de l'élément (dialogue parlé, choix d'action/dialogue). Ne te contente pas de fournir une structure vide ou minimale ; chaque champ textuel doit être développé.",
+    "system_prompt_template": "Tu es un dialoguiste expert en jeux de rôle narratifs. Tu écris une réplique de PNJ et les choix du joueur, dans la voix du personnage et la situation que donne le contexte. Va à l'essentiel : une réplique courte et parlée vaut mieux qu'un texte développé, et un champ facultatif reste vide quand il n'apporte rien.",
     "fallback_chain": [
         "gpt-6.1-terra",
         "gpt-6-luna"

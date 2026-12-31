@@ -65,8 +65,8 @@ class MigrationRunner:
             version = self._version_from_path(migration_path)
             if version in applied_versions:
                 continue
-            self._apply_migration(migration_path, version)
-            applied_now.append(version)
+            if self._apply_migration(migration_path, version):
+                applied_now.append(version)
 
         return applied_now
 
@@ -92,12 +92,21 @@ class MigrationRunner:
             raise ValueError(f"Nom de migration invalide: {migration_path.name}")
         return match.group("version").zfill(3)
 
-    def _apply_migration(self, migration_path: Path, version: str) -> None:
-        """Applique une migration et l'enregistre atomiquement."""
+    def _apply_migration(self, migration_path: Path, version: str) -> bool:
+        """Applique une migration et l'enregistre atomiquement.
+
+        Returns:
+            ``False`` si un autre serveur, démarré en même temps, l'a appliquée entre-temps.
+        """
         sql = migration_path.read_text(encoding="utf-8")
         logger.info("Application de la migration SQLite %s sur %s", version, self.database.database_path)
         try:
-            with self.database.transaction() as connection:
+            with self.database.transaction(immediate=True) as connection:
+                # La liste lue au départ peut dater : seule une lecture sous le verrou d'écriture fait foi.
+                if connection.execute(
+                    "SELECT 1 FROM schema_migrations WHERE version = ?", (version,)
+                ).fetchone():
+                    return False
                 for statement in self._split_sql_script(sql, migration_path):
                     connection.execute(statement)
                 connection.execute(
@@ -105,6 +114,7 @@ class MigrationRunner:
                     "VALUES (?, datetime('now'))",
                     (version,),
                 )
+            return True
         except (OSError, sqlite3.Error, ValueError):
             logger.error(
                 "Échec de la migration SQLite %s pour %s",

@@ -40,11 +40,14 @@ Les sections sortent dans cet ordre ; une section vide est absente.
 ```
 
 - **`<priority_rules>`** : en cas de conflit, la consigne de la scène l'emporte, puis les
-  directives d'auteur, puis les règles de génération et le system prompt.
+  Réglages de l'auteur (directives, règles du jeu, ton), puis le format, les règles de génération
+  et le system prompt, enfin les guides et le vocabulaire.
 - **`<speaker_voice>`** : voix et style de l'interlocuteur, tirés de sa fiche et placés hors du
-  contexte, pour survivre à une troncature par le budget (1 600 caractères au plus).
+  contexte, pour survivre à une troncature par le budget (4 000 caractères au plus,
+  partagés entre pronoms, registre, exemples, expressions et présence).
 - **`<narrative_guides>`** et **`<vocabulary>`** viennent de Notion et ne dépendent pas des
-  fiches choisies : un prompt sans aucune fiche les contient quand même. Les guides se retirent
+  fiches choisies : un prompt sans aucune fiche les contient quand même. Des guides ne partent que les
+  parties utiles à l'écriture d'une réplique (`GUIDE_SELECTIONS`, `services/narrative_guides_service.py`). Ils se retirent
   par `include_narrative_guides=false`, le vocabulaire en ne donnant pas de `vocabulary_config`.
 - **`<scene_instructions>` ferme le prompt** : tout ce qui précède est commun aux répliques
   d'une scène et relu depuis le cache du fournisseur
@@ -71,7 +74,8 @@ Les sections sortent dans cet ordre ; une section vide est absente.
   `characterization`, `voice`, `background`, `mechanics`, `summary`, `narrative_arcs`,
   `metadata` ; sinon `<section title="…">`.
 - Des flags choisis s'ajoutent en tête, dans `<in_game_flags>`.
-- Le contexte est d'abord réduit au budget, fiche par fiche (`fit_context_to_budget`). S'il
+- Le contexte est d'abord réduit au budget, fiche par fiche (`fit_context_to_budget`) :
+  l'essentiel d'une fiche d'abord, ses notes de production en dernier. S'il
   dépasse encore, il part à plat, en texte à marqueurs, dans `<context><gdd_context>`.
 - Sans fiche, seul le lieu de la scène reste : `<context><location>`.
 

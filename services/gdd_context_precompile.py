@@ -29,7 +29,8 @@ logger = logging.getLogger(__name__)
 # 3 : valeurs nettoyées du balisage Notion et propriétés de production retirées (2026-11-18).
 # 4 : un extrait a les mêmes champs que son rendu direct, résumé compris (2026-12-23).
 # 5 : le registre de langage d'un personnage entre dans son extrait sous ses deux noms de section (2026-12-24).
-SCHEMA_VERSION = 5
+# 6 : extrait coupé champ par champ, sections sous leur titre Notion (2026-12-30).
+SCHEMA_VERSION = 6
 _PRECOMPILE_ROOT = Path("data") / ".gdd_context_precompile"
 _ORGANIZATION_MODES = ("narrative", "default", "minimal")
 _ELEMENT_MODES = ("full", "excerpt")

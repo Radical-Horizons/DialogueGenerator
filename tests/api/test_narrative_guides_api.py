@@ -5,7 +5,9 @@ from unittest.mock import MagicMock, AsyncMock, patch
 
 from core.errors import INTERNAL_ERROR_MESSAGE
 from api.main import app
-from api.dependencies import get_notion_import_service
+from api.dependencies import get_narrative_guides_service, get_notion_import_service
+from services.narrative_guides_service import NarrativeGuidesService
+from services.notion_cache import NotionCache
 from services.notion_import_service import NotionImportService
 
 
@@ -48,6 +50,26 @@ def test_sync_error_text_is_hidden_in_production(
     assert client.post(url).json()["error"] == INTERNAL_ERROR_MESSAGE
     monkeypatch.setenv("ENVIRONMENT", "development")
     assert client.post(url).json()["error"] == str(failure)
+
+
+def test_status_names_the_parts_sent_and_the_missing_titles(client: TestClient, tmp_path) -> None:
+    """Réglages › Notion lit ce que le prompt envoie, et ce que la page n'a plus."""
+    cache = NotionCache(cache_dir=tmp_path)
+    cache.set("dialogue_guide", {"content": "## Niveau de langue\nSoutenu"})
+    app.dependency_overrides[get_narrative_guides_service] = lambda: NarrativeGuidesService(cache=cache)
+
+    response = client.get("/api/narrative-guides/status")
+
+    assert response.status_code == 200
+    assert response.json()["guides"] == [
+        {
+            "label": "Guide des dialogues",
+            "synchronized": True,
+            "sent": ["Niveau de langue"],
+            "missing": ["Complexité de langage", "Structure type", "Choix dans les dialogues"],
+        },
+        {"label": "Guide de narration", "synchronized": False, "sent": [], "missing": []},
+    ]
 
 
 class TestSyncNarrativeGuides:

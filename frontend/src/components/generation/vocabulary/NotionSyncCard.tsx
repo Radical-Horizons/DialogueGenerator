@@ -1,5 +1,6 @@
 import { useAuthStore } from '../../../store/authStore'
 import { selectIsActiveAdmin } from '../../../store/authSelectors'
+import { useNarrativeGuidesStore } from '../../../store/narrativeGuidesStore'
 import { useSyncStore } from '../../../store/syncStore'
 import { useVocabularyStore } from '../../../store/vocabularyStore'
 import { theme } from '../../../theme'
@@ -13,15 +14,16 @@ function syncDate(date: string | null): string {
   return date ? `le ${new Date(date).toLocaleString('fr-FR')}` : 'jamais'
 }
 
-/** Relit vocabulaire et guides depuis Notion, puis les comptes de termes. */
+/** Relit vocabulaire et guides depuis Notion, puis les comptes de termes et l'état des guides. */
 export function NotionSyncCard({ statsLoading }: { statsLoading: boolean }) {
   const { isSyncing, syncFromNotion } = useSyncStore()
   const canSync = useAuthStore(selectIsActiveAdmin)
   const loadStats = useVocabularyStore((s) => s.loadStats)
+  const loadGuides = useNarrativeGuidesStore((s) => s.loadGuides)
 
   const sync = async () => {
     await syncFromNotion()
-    await loadStats()
+    await Promise.all([loadStats(), loadGuides()])
   }
 
   const lastSync = useVocabularyStore((s) => s.lastSync)

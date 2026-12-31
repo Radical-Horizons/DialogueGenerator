@@ -3,6 +3,7 @@ import { networkFailure } from '../../testFixtures/apiErrors'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import * as vocabularyAPI from '../../api/vocabulary'
+import { useNarrativeGuidesStore } from '../../store/narrativeGuidesStore'
 import { useSyncStore } from '../../store/syncStore'
 import { useVocabularyStore } from '../../store/vocabularyStore'
 import { signInAs, signOut } from '../../testFixtures/accounts'
@@ -12,6 +13,7 @@ vi.mock('../../api/vocabulary', () => ({
   getVocabularyStats: vi.fn(),
   syncVocabulary: vi.fn(),
   syncNarrativeGuides: vi.fn(),
+  getNarrativeGuidesStatus: vi.fn(),
 }))
 
 const LAST_SYNC = '2026-12-25T10:00:00'
@@ -29,6 +31,8 @@ describe('VocabularyGuidesTab', () => {
       guides_last_sync: null,
       token_configured: true,
     })
+    useNarrativeGuidesStore.setState(useNarrativeGuidesStore.getInitialState(), true)
+    vi.mocked(vocabularyAPI.getNarrativeGuidesStatus).mockResolvedValue([])
     signInAs('admin')
   })
   afterEach(signOut)
@@ -75,6 +79,7 @@ describe('VocabularyGuidesTab', () => {
 
     expect(await screen.findByText('Total : 9 termes')).toBeInTheDocument()
     expect(screen.getByText(/synchronisation du vocabulaire : le 25\/12\/2026/)).toBeInTheDocument()
+    expect(vocabularyAPI.getNarrativeGuidesStatus).toHaveBeenCalledTimes(2)
   })
 
   it('guides en échec : raison dite, seule la date du vocabulaire avance', async () => {
@@ -121,6 +126,25 @@ describe('VocabularyGuidesTab', () => {
     expect(button).toHaveAccessibleDescription('Token Notion absent.')
     await userEvent.click(button)
     expect(vocabularyAPI.syncVocabulary).not.toHaveBeenCalled()
+  })
+
+  it('nomme les parties envoyées, et un titre que Notion n’a plus', async () => {
+    vi.mocked(vocabularyAPI.getNarrativeGuidesStatus).mockResolvedValue([
+      { label: 'Guide des dialogues', synchronized: true, sent: ['Niveau de langue'], missing: ['Structure type'] },
+      { label: 'Guide de narration', synchronized: false, sent: [], missing: [] },
+    ])
+    render(<VocabularyGuidesTab />)
+
+    expect(await screen.findByText(/Guide des dialogues : Niveau de langue/)).toBeInTheDocument()
+    expect(screen.getByText('Titre introuvable dans Notion, non envoyé : Structure type')).toBeInTheDocument()
+    expect(screen.getByText("Guide de narration : jamais synchronisé, rien n'est envoyé")).toBeInTheDocument()
+  })
+
+  it("dit que l'état des guides n'a pas pu être lu", async () => {
+    vi.mocked(vocabularyAPI.getNarrativeGuidesStatus).mockRejectedValue(networkFailure())
+    render(<VocabularyGuidesTab />)
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(/serveur injoignable/i)
   })
 
   it("dit l'échec de la lecture, sans bloc de statistiques", async () => {

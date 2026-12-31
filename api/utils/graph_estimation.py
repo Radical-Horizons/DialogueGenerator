@@ -20,7 +20,8 @@ from core.prompt.prompt_engine import BuiltPrompt, require_system_prompt
 from services.configuration_service import ConfigurationService
 from services.cost_governance_service import CostGovernanceService
 from services.generation_intention import resolve_intent_notes
-from services.graph_choice_slots import count_generation_calls, split_test_node_id
+from services.graph_choice_slots import count_generation_calls
+from services.graph_prompt_body import next_prompt
 from services.graph_prompt_context import (
     GraphPromptContext,
     GraphPromptContextFactory,
@@ -30,6 +31,7 @@ from services.llm_pricing_service import LLMPricingService
 from services.prompt_settings import PromptSettings
 from services.scene_dramatis import SceneDramatis, resolve_scene_dramatis
 from services.token_estimation_service import TokenEstimationService, expected_completion_tokens
+from services.unity_node_validation_service import ChoicesMode
 
 
 @dataclass(frozen=True)
@@ -43,6 +45,8 @@ class GraphEstimatePrompt:
     enriched_selections: Optional[dict] = None
     path_steps: tuple = ()
     prompt_context: Optional[GraphPromptContext] = None
+    instructions: str = ""
+    """Consigne de l'auteur avec la progression et les contraintes ajoutées."""
 
 
 def build_graph_prompt_for_estimate(
@@ -66,42 +70,35 @@ def build_graph_prompt_for_estimate(
     system_prompt_override: Optional[str] = None,
     game_rules: Optional[str] = None,
     prompt_settings: Optional[PromptSettings] = None,
+    choices_mode: Optional[ChoicesMode] = None,
+    max_depth: Optional[int] = None,
+    target_choice_index: Optional[int] = None,
+    generate_all_choices: bool = False,
+    target_outcome: Optional[str] = None,
 ) -> GraphEstimatePrompt:
     """Construit le prompt d'une suite sans appel LLM (estimation, budget, aperçu).
 
-    Avec ``prompt_context_factory``, c'est le prompt réellement envoyé par
-    ``generate-node`` : fiches GDD, catalogues et historique. Sans elle, repli sur
+    Avec ``prompt_context_factory``, c'est le prompt réellement envoyé par ``generate-node`` :
+    fiches GDD, catalogues, et le corps écrit par ``services/graph_prompt_body.py``, comme lui
+    (premier appel d'un lot ou d'un test). ``max_depth`` : arbre planifié. Sans elle, repli sur
     l'historique précédé des seuls noms sélectionnés (sous-estimation).
     ``max_context_tokens`` absent = budget AUTO (plafond serveur).
     ``system_prompt_override`` et ``game_rules`` : ceux des Réglages, comme ``generate-node``
     (une surcharge vide vaut le prompt système du serveur).
     """
-    from services.dialogue_path_context import (
-        ancestor_path_node_ids,
-        build_ancestor_path_steps,
-        build_enriched_generation_prompt,
-        format_dialogue_reference,
-    )
-
-    prompt_body = build_enriched_generation_prompt(
-        nodes=dialogue_nodes if parent_node_id else None,
-        parent_node_id=parent_node_id or "",
-        parent_speaker=str(parent_node_content.get("speaker") or "PNJ"),
-        parent_line=str(parent_node_content.get("line") or ""),
-        user_instructions=user_instructions or "",
+    prompt = next_prompt(
+        parent_node_id=parent_node_id,
+        parent_node_content=parent_node_content,
+        user_instructions=user_instructions,
+        dialogue_nodes=dialogue_nodes,
         player_choice_label=player_choice_label,
+        max_choices=max_choices,
+        choices_mode=choices_mode,
+        max_depth=max_depth,
+        target_choice_index=target_choice_index,
+        generate_all_choices=generate_all_choices,
+        target_outcome=target_outcome,
     )
-    path_steps: tuple = ()
-    if parent_node_id:
-        prompt_body = (
-            format_dialogue_reference(
-                dialogue_nodes,
-                ancestor_path_node_ids(dialogue_nodes, parent_node_id),
-                player_choice_label=player_choice_label,
-            )
-            + prompt_body
-        )
-        path_steps = tuple(build_ancestor_path_steps(dialogue_nodes or [], parent_node_id))
     if prompt_context_factory is not None:
         dramatis, enriched = resolve_and_enrich_graph_context(
             context_selections or {},
@@ -113,7 +110,7 @@ def build_graph_prompt_for_estimate(
             enriched,
             npc_speaker_id=dramatis.npc_speaker_id,
             player_character_id=dramatis.player_character_id,
-            scene_instruction=user_instructions or "",
+            scene_instruction=prompt.raw_instructions,
             narrative_tags=narrative_tags,
             author_profile=author_profile,
             game_rules=game_rules,
@@ -126,22 +123,24 @@ def build_graph_prompt_for_estimate(
             if system_prompt_override and system_prompt_override.strip()
             else prompt_context_factory.default_system_prompt()
         )
-        built = prompt_context.render_built(prompt_body, max_choices)
+        built = prompt_context.render_built(prompt.body, prompt.max_choices)
         return GraphEstimatePrompt(
             full_prompt=f"{system_prompt}\n\n{built.raw_prompt}",
-            body=prompt_body,
+            body=prompt.body,
             built=built,
             dramatis=dramatis,
             enriched_selections=enriched,
-            path_steps=path_steps,
+            path_steps=prompt.path_steps,
             prompt_context=prompt_context,
+            instructions=prompt.instructions,
         )
 
     context_blob = json.dumps(context_selections, ensure_ascii=False) if context_selections else ""
     return GraphEstimatePrompt(
-        full_prompt=f"{context_blob}\n\n{prompt_body}" if context_blob else prompt_body,
-        body=prompt_body,
-        path_steps=path_steps,
+        full_prompt=f"{context_blob}\n\n{prompt.body}" if context_blob else prompt.body,
+        body=prompt.body,
+        path_steps=prompt.path_steps,
+        instructions=prompt.instructions,
     )
 
 
@@ -187,13 +186,11 @@ def build_request_prompt(
     prompt_context_factory: Union[GraphPromptContextFactory, MemoizedPromptContextFactory],
     context_builder: ContextBuilder,
 ) -> GraphEstimatePrompt:
-    """Prompt d'un nœud de cette requête, sans appel LLM (bloquant).
+    """Prompt du premier nœud de cette requête, sans appel LLM (bloquant).
 
     Seule construction partagée par ``estimate-cost``, le contrôle de budget et
     ``prompt-preview`` : l'aperçu montre le prompt que la génération enverrait.
     """
-    # Une barre de test n'est pas dans le chemin : l'historique est celui de son dialogue.
-    test_node_ref = split_test_node_id(request_data.parent_node_id)
     dramatis = resolve_scene_dramatis(
         player_character_id=request_data.player_character_id,
         npc_speaker_id=request_data.npc_speaker_id,
@@ -203,7 +200,7 @@ def build_request_prompt(
         request_data.parent_node_content,
         request_data.user_instructions,
         request_data.context_selections,
-        parent_node_id=test_node_ref[0] if test_node_ref else request_data.parent_node_id,
+        parent_node_id=request_data.parent_node_id,
         dialogue_nodes=request_data.dialogue_nodes,
         player_choice_label=dramatis.player_character_id,
         prompt_context_factory=prompt_context_factory,
@@ -217,6 +214,10 @@ def build_request_prompt(
         system_prompt_override=request_data.system_prompt_override,
         game_rules=request_data.game_rules,
         prompt_settings=request_data.prompt_settings(),
+        choices_mode=request_data.choices_mode,
+        target_choice_index=request_data.target_choice_index,
+        generate_all_choices=request_data.generate_all_choices,
+        target_outcome=request_data.target_outcome,
     )
 
 

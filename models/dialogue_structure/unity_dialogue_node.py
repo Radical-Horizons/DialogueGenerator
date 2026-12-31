@@ -34,8 +34,8 @@ class UnityDialogueChoiceContent(BaseModel):
     text: str = Field(
         ...,
         description=(
-            "Réplique du joueur entre guillemets « … », ou geste en *[italique crochets]* "
-            "(ex. *[Lui tend la main.]*)."
+            "Réplique du joueur entre guillemets « … », ou geste à la 2e personne en "
+            "*[italique crochets]* (ex. *[Vous lui tendez la main.]*)."
         ),
     )
     test: Optional[str] = Field(None, description="Format: AttributeType+SkillId:DD (ex: 'Sociabilité+Rhétorique:8')")

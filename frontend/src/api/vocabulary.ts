@@ -29,6 +29,15 @@ export interface VocabularyStatsResponse {
   token_configured: boolean
 }
 
+/** Ce que le prompt reçoit d'un guide. */
+export interface NarrativeGuideStatus {
+  label: string
+  synchronized: boolean
+  sent: string[]
+  /** Titres attendus que la page Notion n'a plus : rien n'est envoyé à leur place. */
+  missing: string[]
+}
+
 /**
  * Synchronise le vocabulaire depuis Notion.
  */
@@ -47,6 +56,14 @@ export async function getVocabularyStats(): Promise<VocabularyStatsResponse> {
     '/api/vocabulary/stats'
   )
   return response.data
+}
+
+/**
+ * Lit, par guide, les titres envoyés au modèle et ceux qui manquent.
+ */
+export async function getNarrativeGuidesStatus(): Promise<NarrativeGuideStatus[]> {
+  const response = await apiClient.get<{ guides: NarrativeGuideStatus[] }>('/api/narrative-guides/status')
+  return response.data.guides
 }
 
 /**

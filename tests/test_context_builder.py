@@ -659,16 +659,6 @@ class TestContextBuilderLinkedElements:
         cb.load_gdd_files()
         return cb
 
-    def test_extract_linked_names(self, cb_for_linking: ContextBuilder):
-        from services.element_linker import ElementLinker
-        linker = ElementLinker()
-        item_names = [item["Nom"] for item in cb_for_linking.items]
-        field_text = "Dague Empoisonnée, Messages Codés, Artefact Inconnu"
-        extracted = linker.extract_linked_names(field_text, item_names)
-        assert extracted == {"Dague Empoisonnée", "Messages Codés"}
-        assert linker.extract_linked_names(None, item_names) == set()
-        assert linker.extract_linked_names("", item_names) == set()
-
     def test_get_linked_elements_for_character_alice(self, cb_for_linking: ContextBuilder):
         linked = cb_for_linking.get_linked_elements(character_name="Alice")
         assert linked["items"] == {"Dague Empoisonnée", "Passe-Partout"}

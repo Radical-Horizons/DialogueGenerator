@@ -200,3 +200,32 @@ def test_scenes_already_there_start_closed_to_guests(tmp_path: Path) -> None:
         ) == [("ancienne", "c", "m", 0)]
     finally:
         database.close()
+
+
+def test_two_servers_creating_the_same_database_both_start(tmp_path: Path) -> None:
+    """Un serveur qui a lu la liste des migrations avant qu'un autre les applique ne les rejoue pas.
+
+    Quatre serveurs e2e lancés ensemble sur une base neuve répondaient 503 jusqu'à leur arrêt.
+    """
+    path = tmp_path / "app.db"
+
+    class OvertakenRunner(migrations_runner.MigrationRunner):
+        overtaken = False
+
+        def _apply_migration(self, migration_path: Path, version: str) -> bool:
+            if not self.overtaken:
+                self.overtaken = True
+                other = DatabaseConnection(path)
+                migrations_runner.MigrationRunner(other).run_pending()
+                other.close()
+            return super()._apply_migration(migration_path, version)
+
+    database = DatabaseConnection(path)
+    try:
+        assert OvertakenRunner(database).run_pending() == []
+        assert (
+            database.execute_fetchall("SELECT version FROM schema_migrations ORDER BY version")
+            == EXPECTED_MIGRATION_VERSIONS
+        )
+    finally:
+        database.close()

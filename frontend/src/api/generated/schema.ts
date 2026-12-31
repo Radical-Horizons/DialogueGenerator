@@ -1,5 +1,5 @@
 // Généré par `npm run api:contract` ; ne pas éditer.
-// Schéma : 747a4dbaaf5b2bba
+// Schéma : ac3bc9338f070f18
 
 export type paths = Record<string, never>;
 export type webhooks = Record<string, never>;
@@ -927,6 +927,7 @@ export interface components {
             generate_all_choices?: boolean;
             target_outcome?: ("critical-failure" | "failure" | "success" | "critical-success") | null;
             dialogue_nodes?: any[] | null;
+            choices_mode?: ("free" | "capped") | null;
         };
         EstimateCostResponse: {
             estimated_cost_usd: number;
@@ -1906,6 +1907,15 @@ export interface components {
             category: "narrative_structures" | "chapters" | "scenes";
             label: string;
             data: any;
+        };
+        NarrativeGuideStatus: {
+            label: string;
+            synchronized: boolean;
+            sent: string[];
+            missing: string[];
+        };
+        NarrativeGuidesStatusResponse: {
+            guides: components["schemas"]["NarrativeGuideStatus"][];
         };
         NarrativeGuidesSyncResponse: {
             success: boolean;

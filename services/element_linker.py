@@ -1,6 +1,8 @@
 """Service pour gérer les relations et liens entre éléments GDD."""
 import logging
 import re
+from dataclasses import dataclass
+from functools import cached_property
 from typing import Any, Dict, List, Optional, Set, Tuple, TYPE_CHECKING
 
 if TYPE_CHECKING:
@@ -18,20 +20,43 @@ logger = logging.getLogger(__name__)
 
 _CATEGORIES = ("characters", "locations", "items", "species", "communities", "quests")
 
-# Colonnes de la fiche qui nomment d'autres fiches, avec la catégorie des noms qu'elles portent.
+# Colonnes de la fiche qui désignent d'autres fiches, avec la catégorie de celles qu'elles désignent.
+# Notion les exporte sous ``values``, en ids de page ; les fiches écrites à la main les portent à la racine, en noms.
 _CHARACTER_LINK_FIELDS = (
-    ("Détient", "items"),
     ("Espèce", "species"),
     ("Communautés", "communities"),
+    ("Relations principales", "characters"),
+    ("Relations secondaires", "characters"),
+    ("Objets détenus", "items"),
+    ("Détient", "items"),
+    ("A créé", "items"),
     ("Lieux de vie", "locations"),
+    ("Lieux de travail", "locations"),
+    ("Domaine", "locations"),
 )
 _LOCATION_LINK_FIELDS = (
-    ("Personnages présents", "characters"),
-    ("Communautés présentes", "communities"),
-    ("Faunes & Flores présentes", "species"),
     ("Contient", "locations"),
     ("Contenu par", "locations"),
+    ("Zones limitrophes", "locations"),
+    ("Personnages liés", "characters"),
+    ("Personnages vivant ici", "characters"),
+    ("Personnages travaillant ici", "characters"),
+    ("Personnages présents", "characters"),
+    ("Rêveur local", "characters"),
+    ("Communautés présentes", "communities"),
+    ("Communautés souveraines", "communities"),
+    ("Espèces présentes", "species"),
+    ("Faunes & Flores présentes", "species"),
+    ("Objets présents", "items"),
 )
+
+
+@dataclass(frozen=True)
+class _Catalogue:
+    """Fiches d'une catégorie, telles qu'une relation peut les désigner."""
+
+    names: List[str]
+    names_by_page_id: Dict[str, str]
 
 
 def _is_region_location(location: Dict[str, Any]) -> bool:
@@ -190,25 +215,29 @@ class ElementLinker:
             return []
         return self.get_sub_locations(parent_name, locations)
     
-    def extract_linked_names(self, text_field: Optional[str], known_names_list: List[str]) -> Set[str]:
-        """Extrait les noms liés depuis un champ texte.
-        
-        Args:
-            text_field: Champ texte contenant des noms séparés par virgules.
-            known_names_list: Liste des noms valides à rechercher.
-            
-        Returns:
-            Ensemble des noms trouvés dans le champ texte.
-        """
-        linked_found: Set[str] = set()
-        if not text_field or not isinstance(text_field, str):
-            return linked_found
-        potential_names = [name.strip() for name in text_field.split(',') if name.strip()]
-        for pname in potential_names:
-            if pname in known_names_list:
-                linked_found.add(pname)
-        return linked_found
-    
+    @cached_property
+    def _catalogues(self) -> Dict[str, _Catalogue]:
+        """Noms et ids de page par catégorie, relevés une fois : un GDD relu refait le service."""
+        if self._element_resolver is None:
+            return {}
+        return {
+            category: _Catalogue(
+                names=self._element_resolver.get_names(category),
+                names_by_page_id=build_notion_page_id_index(self._element_resolver.get_all(category)),
+            )
+            for category in _CATEGORIES
+        }
+
+    def _names_in_relation(self, fiche: Dict[str, Any], field: str, category: str) -> Set[str]:
+        """Fiches désignées par une colonne de relation ; ce qui n'est pas une fiche connue est écarté."""
+        catalogue = self._catalogues[category]
+        names = resolve_relation_field_to_names(
+            get_gdd_property(fiche, field),
+            notion_id_index=catalogue.names_by_page_id,
+            known_names=catalogue.names,
+        )
+        return set(names).intersection(catalogue.names)
+
     @staticmethod
     def _sections_narrative_text(entity: Optional[Dict]) -> str:
         """Concatène les champs texte sous ``sections`` (fiches shard / export Notion)."""
@@ -237,7 +266,8 @@ class ElementLinker:
             return set()
         found_names = set()
         for known_name in known_character_names:
-            if re.search(r"\b" + re.escape(known_name) + r"\b", text):
+            # Presque aucun nom n'est dans le texte : le chercher d'abord tel quel évite la regex.
+            if known_name in text and re.search(r"\b" + re.escape(known_name) + r"\b", text):
                 found_names.add(known_name)
         return found_names
     
@@ -258,21 +288,20 @@ class ElementLinker:
         linked: Dict[str, Set[str]] = {category: set() for category in _CATEGORIES}
         if self._element_resolver is None:
             return linked
-        known_names = {category: self._element_resolver.get_names(category) for category in _CATEGORIES}
 
         def link(fiche: Dict[str, Any], fields: Tuple[Tuple[str, str], ...]) -> None:
             for field, category in fields:
-                linked[category] |= self.extract_linked_names(fiche.get(field), known_names[category])
+                linked[category] |= self._names_in_relation(fiche, field, category)
             narrative = self._sections_narrative_text(fiche)
-            for category, names in known_names.items():
-                linked[category] |= self.find_related_names_in_text(narrative, names)
+            for category, catalogue in self._catalogues.items():
+                linked[category] |= self.find_related_names_in_text(narrative, catalogue.names)
 
         if character_name:
             character = self._element_resolver.get_by_name("characters", character_name)
             if character:
                 link(character, _CHARACTER_LINK_FIELDS)
                 linked["characters"] |= self.find_related_names_in_text(
-                    _relations_text(character), known_names["characters"]
+                    _relations_text(character), self._catalogues["characters"].names
                 )
         for location_name in location_names or []:
             location = self._element_resolver.get_by_name("locations", location_name)

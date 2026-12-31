@@ -555,6 +555,7 @@ Préfixe `/api`, sans `v1`. Le contenu (termes, texte des guides) ne sort pas pa
 |--------|--------|------|
 | `GET` | `/api/vocabulary/stats` | `VocabularyStatsResponse` : `total` et nombre de termes par popularité (`by_popularité`), `last_sync` et `guides_last_sync` (`null` : jamais), `token_configured` |
 | `POST` | `/api/vocabulary/sync` | Relit le vocabulaire dans Notion ; administrateur seulement. `VocabularySyncResponse` : `success`, `terms_count`, `last_sync`, `error` |
+| `GET` | `/api/narrative-guides/status` | `NarrativeGuidesStatusResponse` : par guide, les titres envoyés au modèle (`sent`) et ceux que la page Notion n'a plus (`missing`) |
 | `POST` | `/api/narrative-guides/sync` | Relit les guides dans Notion ; administrateur seulement. `NarrativeGuidesSyncResponse` : `success`, longueur de chaque guide, `last_sync`, `error`. Un guide non lu : `success` faux, nommé dans `error`, son ancien texte et sa date restent |
 
 ---
