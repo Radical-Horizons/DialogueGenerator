@@ -43,7 +43,7 @@
 | `v1.16.1` | 1.16.1 | #278–#282 | GDD à jour depuis Notion, aide depuis tous les écrans (story 11.2), illustration d'en-tête fondue, CTRL+↵ gardé pendant la lecture d'un lot, coût d'un essai A/B au jour UTC | merge de `data/synchro-gdd-2026-12-27` (`0706be8a8`) | 2026-12-27 |
 | `v1.17.0` | 1.17.0 | #285, #286, #288 | explications sur place des réglages, des refus et des erreurs (story 11.3), scène d'exemple « Le passeur du gué » (11.4), lecteur d'écran (14.4) ; epics 10 à 15 fermés | merge de `release/v1.17.0` | 2026-12-28 |
 | `v1.17.1` | 1.17.1 | #292, #293 | patch — réglages du prompt pris en compte dans les scènes, « Flag posé » accepte les flags du GDD | `732506603` | 2026-12-28 |
-| `v1.18.0` | 1.18.0 | #294–#301 | polish après les epics : prompt recentré sur l'essentiel des fiches, scène au quotidien, un seul vocabulaire, démarrage et graphe plus rapides, droits et quota de l'équipe, Templates en liste, scènes retrouvées après un déplacement du projet | merge de `fix/scene-neuve-introuvable` | 2026-12-31 |
+| `v1.18.0` | 1.18.0 | #294–#301 | polish après les epics : prompt recentré sur l'essentiel des fiches, scène au quotidien, un seul vocabulaire, démarrage et graphe plus rapides, droits et quota de l'équipe, Templates en liste, scènes retrouvées après un déplacement du projet | `a0d33723c` | 2026-12-31 |
 
 Baseline : `v1.0.0` → `fe9c3374`. Doc complète : `docs/releases/semver-and-tags.md`.
 
