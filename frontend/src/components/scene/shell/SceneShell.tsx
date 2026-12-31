@@ -43,7 +43,7 @@ import { RenameMechanicHost } from '../mechanics/RenameMechanicHost'
 import { ReplyComparisonHost } from '../compare/ReplyComparisonHost'
 import { sceneAskScreen } from '../../../utils/askScreens'
 import { useDiscussionAccess } from '../discussion/discussionAccess'
-import { SCENE_BINDER_QUERY_KEY } from '../../../utils/sceneBinderQuery'
+import { reloadSceneList, SCENE_BINDER_QUERY_KEY } from '../../../utils/sceneBinderQuery'
 import { useBinderRefreshAfterSave } from './useBinderRefreshAfterSave'
 import { useNewScene, useNewSceneStore } from '../../../hooks/useNewScene'
 import { useSceneReadOnly } from '../../../hooks/useSceneReadOnly'
@@ -78,7 +78,7 @@ export function SceneShell() {
   const [homeShown, setHomeShown] = useState<string | null>(null)
 
   const refreshBinder = useCallback(() => {
-    void queryClient.invalidateQueries({ queryKey: SCENE_BINDER_QUERY_KEY })
+    void reloadSceneList(queryClient)
   }, [queryClient])
 
   // Chaque enregistrement automatique change le nombre de répliques et l'ordre du classeur.
@@ -162,7 +162,7 @@ export function SceneShell() {
       }
     : undefined
   const reloadScenes = useCallback(
-    () => queryClient.invalidateQueries({ queryKey: SCENE_BINDER_QUERY_KEY }),
+    () => reloadSceneList(queryClient),
     [queryClient],
   )
   // Adresse d'une scène : ses morceaux partent sans attendre la liste. Accueil : une fois affiché, au repos.

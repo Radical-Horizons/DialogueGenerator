@@ -60,7 +60,7 @@ describe('DialogueSharingModal', () => {
 
     expect(field).toBeChecked()
     expect(dialoguePermissionsAPI.putGuestVisibility).toHaveBeenCalledWith('doc-1', true)
-    await waitFor(() => expect(invalidate).toHaveBeenCalledWith({ queryKey: SCENE_BINDER_QUERY_KEY }))
+    await waitFor(() => expect(invalidate).toHaveBeenCalledWith(expect.objectContaining({ queryKey: SCENE_BINDER_QUERY_KEY })))
   })
 
   it("revient à l'état du serveur quand le changement échoue", async () => {

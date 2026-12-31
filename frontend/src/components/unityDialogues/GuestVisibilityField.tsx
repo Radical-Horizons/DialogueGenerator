@@ -12,7 +12,7 @@ import { RetryNotice } from '../shared/RetryNotice'
 import { theme } from '../../theme'
 import { failureMessage, getErrorMessage } from '../../types/errors'
 import { OWNER_ONLY_REASON } from '../../utils/inactiveReasons'
-import { SCENE_BINDER_QUERY_KEY } from '../../utils/sceneBinderQuery'
+import { reloadSceneList } from '../../utils/sceneBinderQuery'
 import { useHeldFailure } from '../../hooks/useHeldFailure'
 
 export function GuestVisibilityField({ documentId }: { documentId: string }) {
@@ -48,7 +48,7 @@ export function GuestVisibilityField({ documentId }: { documentId: string }) {
     setPermissions({ ...permissions, guest_visible: next })
     try {
       setPermissions(await putGuestVisibility(documentId, next))
-      void queryClient.invalidateQueries({ queryKey: SCENE_BINDER_QUERY_KEY })
+      void reloadSceneList(queryClient)
     } catch (reason) {
       setPermissions(permissions)
       setError(getErrorMessage(reason))

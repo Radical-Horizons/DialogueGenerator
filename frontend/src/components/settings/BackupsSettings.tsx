@@ -32,7 +32,7 @@ import {
 } from '../../theme/redesignTokens'
 import { getErrorMessage } from '../../types/errors'
 import { triggerBlobDownload } from '../../utils/downloadBlob'
-import { SCENE_BINDER_QUERY_KEY } from '../../utils/sceneBinderQuery'
+import { reloadSceneList } from '../../utils/sceneBinderQuery'
 import { buildSceneHref } from '../../utils/sceneRoute'
 import {
   archiveDate,
@@ -415,7 +415,7 @@ function ArchivedSceneRow({ archiveId, scene, stacked }: { archiveId: string; sc
     mutationFn: () => recoverArchivedScene(archiveId, scene.document_id),
     onSuccess: () => {
       // L'Accueil, le classeur et la palette lisent cette même liste.
-      void queryClient.invalidateQueries({ queryKey: SCENE_BINDER_QUERY_KEY })
+      void reloadSceneList(queryClient)
     },
     // Présence de la scène, et archive devenue illisible : le serveur vient de les relire.
     onSettled: () => queryClient.invalidateQueries({ queryKey: SCENE_BACKUPS_QUERY_KEY }),

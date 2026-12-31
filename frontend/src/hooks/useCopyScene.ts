@@ -11,7 +11,7 @@ import { copyDocument } from '../api/documents'
 import { saveGraphBeforeLeaving } from '../store/utils/saveGraphBeforeLeaving'
 import { failureMessage } from '../types/errors'
 import { dialogueDocumentId } from '../utils/formatDialogueTitle'
-import { SCENE_BINDER_QUERY_KEY } from '../utils/sceneBinderQuery'
+import { reloadSceneList } from '../utils/sceneBinderQuery'
 import { SCENE_PATH, buildSceneHref, readSceneLocation } from '../utils/sceneRoute'
 import { useIsSceneWriter } from './useNewScene'
 import { useToast } from './useToast'
@@ -43,7 +43,7 @@ export function useCopyScene() {
         }
         const copy = await copyDocument(dialogueDocumentId(documentId))
         // Liste relue avant d'ouvrir : une scène absente de la liste est dite introuvable.
-        await queryClient.invalidateQueries({ queryKey: SCENE_BINDER_QUERY_KEY, refetchType: 'all' })
+        await reloadSceneList(queryClient, 'all')
         const open = readSceneLocation(new URLSearchParams(search))
         navigate(buildSceneHref(copy.documentId, pathname === SCENE_PATH && open.sceneId ? open.view : undefined))
         toast(`Scène copiée : « ${copy.title} ».`, 'success')
