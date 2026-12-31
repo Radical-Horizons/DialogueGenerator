@@ -330,6 +330,8 @@ test.describe('Aide', () => {
       await expect.poll(titles).toEqual(accented)
     }
     await field.fill('test issue')
+    // La liste suit la frappe avec un temps de retard : attendre qu'elle ait changé avant de la lire.
+    await expect.poll(titles).not.toEqual(accented)
     await expect(page.getByTestId('help-count')).toHaveText(/^\d+ RÉSULTATS$/)
     const first = page.getByTestId('help-result').first()
     const target = new URL((await first.getAttribute('href'))!, page.url())
