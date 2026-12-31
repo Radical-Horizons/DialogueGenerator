@@ -20,12 +20,12 @@
     ],
     "3": [
       {"path": "sections.contexte", "label": "Contexte Background", "truncate": 1200},
-      {"path": "sections.voix_et_pre_sence", "label": "Voix et présence", "truncate": 1000, "truncate_excerpt": 600, "is_excerpt": true},
-      {"path": "sections.voix_et_pre_sence_physique", "label": "Présence physique", "truncate": 600},
+      {"path": "sections.voix_et_pre_sence", "label": "Voix et présence", "truncate": 1000, "truncate_excerpt": 1200, "is_excerpt": true},
+      {"path": "sections.voix_et_pre_sence_physique", "label": "Présence physique", "truncate": 600, "truncate_excerpt": 1200, "is_excerpt": true},
       {"path": "sections.apparence_et_voix", "label": "Apparence", "truncate": 600},
-      {"path": "sections.registre_de_langage_du_personnage", "label": "Style de dialogue", "truncate": 700, "truncate_excerpt": 500, "condition_flag": "include_dialogue_type", "is_excerpt": true},
-      {"path": "sections.registre_de_langage", "label": "Style de dialogue", "truncate": 700, "truncate_excerpt": 500, "condition_flag": "include_dialogue_type", "is_excerpt": true},
-      {"path": "sections.expressions_courantes", "label": "Expressions courantes", "truncate": 500, "truncate_excerpt": 300, "condition_flag": "include_dialogue_type", "is_excerpt": true}
+      {"path": "sections.registre_de_langage_du_personnage", "label": "Style de dialogue", "truncate": 700, "truncate_excerpt": 1000, "condition_flag": "include_dialogue_type", "is_excerpt": true},
+      {"path": "sections.registre_de_langage", "label": "Style de dialogue", "truncate": 700, "truncate_excerpt": 1000, "condition_flag": "include_dialogue_type", "is_excerpt": true},
+      {"path": "sections.expressions_courantes", "label": "Expressions courantes", "truncate": 500, "truncate_excerpt": 500, "condition_flag": "include_dialogue_type", "is_excerpt": true}
     ]
   },
   "location": {

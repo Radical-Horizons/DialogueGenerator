@@ -23,7 +23,8 @@ from services.gdd_passage_selector import context_build_selection
 from tests.fixtures.context_gdd import RESUME, build_context_gdd
 
 REFERENCE_PATH = Path(__file__).parents[1] / "fixtures" / "context_reference.json"
-"""Rendu du code d'avant ``section_filters`` (révision f9739638e), jamais régénéré avec le code testé."""
+"""Rendu du code d'avant ``section_filters`` (révision f9739638e), jamais régénéré avec le code testé,
+sauf les libellés des sections, passés au titre Notion (2026-12-30)."""
 
 CONFIGURED: Dict[str, List[str]] = {
     "characters": ["La Veilleuse", "Le Passeur"],

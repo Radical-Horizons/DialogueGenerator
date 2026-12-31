@@ -35,20 +35,21 @@ from services.graph_choice_slots import (
 from services.dialogue_path_context import (
     DialoguePathStep,
     ancestor_path_node_ids,
-    build_ancestor_path_steps,
-    build_enriched_generation_prompt,
     format_dialogue_reference,
-    format_generation_prompt,
-    infer_child_generation_depth,
-)
-from services.dialogue_dramatic_progression import (
-    compose_generation_instructions,
-    DEFAULT_NODE_SCENE_INSTRUCTIONS,
 )
 from services.graph_generation_service import GraphGenerationService
 from services.generation_intention import record_node_intention
 from services.llm_call_provenance import capture_llm_calls, link_nodes_to_calls
 from services.graph_prompt_context import GraphPromptContextFactory, PromptRenderer
+from services.graph_prompt_body import (
+    followup_body,
+    followup_instructions,
+    parent_of_test_node,
+    prompt_max_choices,
+    resolve_instructions,
+    resolve_path_steps,
+    tested_choice_text,
+)
 from services.json_renderer.unity_json_renderer import UnityJsonRenderer
 from services.prompt_settings import PromptSettings
 from services.scene_slots import OPENING_NODE_ID
@@ -66,7 +67,6 @@ from services.unity_node_validation_service import (
 
 logger = logging.getLogger(__name__)
 
-DEFAULT_INSTRUCTIONS = DEFAULT_NODE_SCENE_INSTRUCTIONS
 DEFAULT_PLAYER_CHARACTER = PlayableCharacters.DEFAULT_PLAYER
 
 TEST_RESULT_MAPPINGS: list[tuple[str, str]] = [
@@ -121,13 +121,6 @@ def targets_tested_choice(
     return isinstance(choice, dict) and choice_has_test(choice)
 
 
-def _resolve_instructions(raw: Optional[str]) -> str:
-    """Retourne les instructions nettoyées ou la valeur par défaut."""
-    if raw and raw.strip():
-        return raw.strip()
-    return DEFAULT_INSTRUCTIONS
-
-
 def _build_test_connections(
     source_node_id: str,
     connection_data: Dict[str, Any],
@@ -156,32 +149,6 @@ def _unwritten_outcomes(result: Dict[str, Any]) -> Dict[str, Any]:
     return {"failed_choices_count": 1, "warnings": [unwritten_outcomes_message(failed)]}
 
 
-def _resolve_path_steps(
-    dialogue_nodes: Optional[List[Dict[str, Any]]],
-    parent_node_id: str,
-) -> Optional[List[DialoguePathStep]]:
-    """Chemin ancêtre complet si la liste de nœuds est fournie."""
-    if not dialogue_nodes:
-        return None
-    steps = build_ancestor_path_steps(dialogue_nodes, parent_node_id)
-    return steps or None
-
-
-def _tested_choice_text(
-    dialogue_nodes: Optional[List[Dict[str, Any]]],
-    dialogue_node_id: str,
-    choice_index: int,
-) -> str:
-    """Texte du choix testé, lu sur le nœud de dialogue (le TestNode n'en garde qu'une copie)."""
-    for node in dialogue_nodes or []:
-        if str(node.get("id")) != dialogue_node_id:
-            continue
-        choices = node.get("choices") or []
-        if 0 <= choice_index < len(choices):
-            return str(choices[choice_index].get("text") or "")
-    return ""
-
-
 def _resolve_npc_speaker(
     npc_speaker_id: Optional[str],
     context_selections: Optional[Dict[str, Any]],
@@ -193,40 +160,6 @@ def _resolve_npc_speaker(
     protagonists = (context_selections or {}).get("scene_protagonists") or {}
     from_context = protagonists.get("personnage_b") if isinstance(protagonists, dict) else None
     return str(from_context or parent_node_content.get("speaker") or "PNJ")
-
-
-def _build_enriched_instructions(
-    parent_speaker: str,
-    parent_line: str,
-    user_instructions: str,
-    choice_text: Optional[str] = None,
-    *,
-    dialogue_nodes: Optional[List[Dict[str, Any]]] = None,
-    parent_node_id: Optional[str] = None,
-    path_steps: Optional[List[DialoguePathStep]] = None,
-    player_choice_label: str = DEFAULT_PLAYER_CHARACTER,
-) -> str:
-    """Construit le prompt enrichi avec le chemin ancêtre ou le parent immédiat."""
-    if path_steps is None and dialogue_nodes and parent_node_id:
-        path_steps = _resolve_path_steps(dialogue_nodes, parent_node_id)
-
-    if path_steps:
-        return format_generation_prompt(
-            path_steps,
-            user_instructions,
-            choice_text,
-            player_choice_label=player_choice_label,
-        )
-
-    return build_enriched_generation_prompt(
-        nodes=None,
-        parent_node_id=parent_node_id or "",
-        parent_speaker=parent_speaker,
-        parent_line=parent_line,
-        user_instructions=user_instructions,
-        choice_text=choice_text,
-        player_choice_label=player_choice_label,
-    )
 
 
 def _with_dialogue_reference(
@@ -242,13 +175,6 @@ def _with_dialogue_reference(
         return render_prompt(full_body, max_choices) if render_prompt else full_body
 
     return render
-
-
-def _prompt_max_choices(max_choices: Optional[int], choices_mode: ChoicesMode) -> Optional[int]:
-    """Plafond de réponses à mettre au prompt : ``None`` en mode libre, 0 reste 0."""
-    if max_choices == 0:
-        return 0
-    return None if choices_mode == "free" else max_choices
 
 
 class GraphNodeOrchestrator:
@@ -355,16 +281,12 @@ class GraphNodeOrchestrator:
             generate_all_choices=generate_all_choices,
         ):
             raise ValueError(TARGET_OUTCOME_WITHOUT_TEST)
-        raw_instructions = _resolve_instructions(user_instructions)
+        raw_instructions = resolve_instructions(user_instructions)
         test_node_ref = split_test_node_id(parent_node_id)
         history_parent_id = test_node_ref[0] if test_node_ref else parent_node_id
-        path_steps = _resolve_path_steps(dialogue_nodes, history_parent_id)
-        instructions = compose_generation_instructions(
-            raw_instructions,
-            depth=infer_child_generation_depth(path_steps),
-            max_depth=max_depth,
-            is_leaf=max_choices == 0,
-            interactive=max_depth is None,
+        path_steps = resolve_path_steps(dialogue_nodes, history_parent_id)
+        instructions = followup_instructions(
+            raw_instructions, path_steps, max_choices=max_choices, max_depth=max_depth
         )
         choice_label = player_character_id or DEFAULT_PLAYER_CHARACTER
         effective_choices_mode = infer_choices_mode(choices_mode, max_choices)
@@ -434,7 +356,7 @@ class GraphNodeOrchestrator:
                     player_choice_label=choice_label,
                     render_prompt=render_prompt,
                     target_outcome=target_outcome,
-                    max_choices=_prompt_max_choices(max_choices, effective_choices_mode),
+                    max_choices=prompt_max_choices(max_choices, effective_choices_mode),
                 )
                 if result is not None:
                     return result
@@ -503,7 +425,7 @@ class GraphNodeOrchestrator:
                 llm_client=llm_client,
                 prompt=built.raw_prompt,
                 system_prompt_override=request.system_prompt_override,
-                max_choices=_prompt_max_choices(
+                max_choices=prompt_max_choices(
                     request.max_choices,
                     infer_choices_mode(request.choices_mode, request.max_choices),
                 ),
@@ -614,24 +536,15 @@ class GraphNodeOrchestrator:
         if not test_value:
             return None
 
-        parent_speaker = (
-            parent_node_content.get("parent_speaker")
-            or parent_node_content.get("speaker")
-            or "PNJ"
-        )
-        parent_line = (
-            parent_node_content.get("parent_line")
-            or parent_node_content.get("line")
-            or ""
-        )
+        parent_speaker, parent_line = parent_of_test_node(parent_node_content)
         outcomes = _outcomes_to_write(
             read_test_node_choice(test_node_id, parent_node_content, dialogue_nodes),
             target_outcome,
         )
-        tested_choice_text = _tested_choice_text(dialogue_nodes, parent_dialogue_id, choice_index)
+        choice_text = tested_choice_text(dialogue_nodes, parent_dialogue_id, choice_index)
 
         choice_content = UnityDialogueChoiceContent.model_validate(
-            {"text": tested_choice_text, "test": test_value}
+            {"text": choice_text, "test": test_value}
         )
         result = await self._generation_service.generate_nodes_for_choice_with_test(
             llm_client=llm_client,
@@ -708,17 +621,15 @@ class GraphNodeOrchestrator:
                 player_choice_label=player_choice_label,
                 render_prompt=render_prompt,
                 target_outcome=target_outcome,
-                max_choices=_prompt_max_choices(max_choices, choices_mode),
+                max_choices=prompt_max_choices(max_choices, choices_mode),
             )
 
         choice_text = choice_data.get("text", "")
-        enriched = _build_enriched_instructions(
+        enriched = followup_body(
             parent_speaker,
             parent_line,
             instructions,
             choice_text=choice_text,
-            dialogue_nodes=dialogue_nodes,
-            parent_node_id=parent_node_id,
             path_steps=path_steps,
             player_choice_label=player_choice_label,
         )
@@ -808,12 +719,10 @@ class GraphNodeOrchestrator:
         path_steps: Optional[List[DialoguePathStep]] = None,
         render_prompt: Optional[PromptRenderer] = None,
     ) -> GenerationResult:
-        enriched = _build_enriched_instructions(
+        enriched = followup_body(
             parent_speaker,
             parent_line,
             instructions,
-            dialogue_nodes=dialogue_nodes,
-            parent_node_id=parent_node_id,
             path_steps=path_steps,
             player_choice_label=player_choice_label,
         )
@@ -847,13 +756,7 @@ class GraphNodeOrchestrator:
         render_prompt: Optional[PromptRenderer] = None,
     ) -> GenerationResult:
         """Génération standard + enrichissement IDs + construction des connexions."""
-        if max_choices == 0:
-            llm_max_choices: Optional[int] = 0
-        elif choices_mode == "free":
-            llm_max_choices = None
-        else:
-            llm_max_choices = max_choices
-
+        llm_max_choices = prompt_max_choices(max_choices, choices_mode)
         prompt = (
             render_prompt(enriched_instructions, llm_max_choices)
             if render_prompt

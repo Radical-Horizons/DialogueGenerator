@@ -66,3 +66,14 @@ class TestComposeGenerationInstructions:
         joined = "\n".join(DIALOGUE_ORALITY_PROMPT_LINES)
         assert "italique" in joined
         assert "guillemets" in joined
+
+    def test_only_the_opening_chooses_between_tu_and_vous(self) -> None:
+        """Répété à chaque suite, le choix faisait changer d'adresse au milieu d'une scène."""
+        opening = compose_generation_instructions("Scène", depth=0, is_start=True)
+        following = compose_generation_instructions("Scène", depth=2, interactive=True)
+
+        assert "Tu ou vous entre PNJ et PJ : à choisir" in opening
+        assert "dialogue déjà écrit" not in opening
+        assert "à choisir" not in following
+        assert "même tu/vous" in following
+        assert "tu ou vous" not in "\n".join(DIALOGUE_ORALITY_PROMPT_LINES).lower()

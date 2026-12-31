@@ -23,7 +23,8 @@ from services.generation_stream import (
     unusable_answer_message,
 )
 from services.graph_choice_slots import TEST_OUTCOMES
-from services.dialogue_path_context import DialoguePathStep, format_path_history_lines
+from services.dialogue_path_context import DialoguePathStep
+from services.graph_prompt_body import OutcomeBrief, outcome_body, outcome_briefs
 from services.llm_call_provenance import capture_llm_calls, link_nodes_to_calls
 from services.document_choice_id_service import stable_choice_id
 from services.generated_markup_cleanup import tidy_choice_action_markup
@@ -95,42 +96,6 @@ def unwritten_outcomes_message(failed_outcomes: List[Dict[str, str]]) -> str:
     subject = "Issue non écrite" if len(failed_outcomes) == 1 else "Issues non écrites"
     labels = ", ".join(failed["label"] for failed in failed_outcomes)
     return f"{subject} : {labels}. {failed_outcomes[0]['error']}"
-
-
-def _test_difficulty(test: str) -> int:
-    """DD d'un test ``Attribut+Compétence:DD`` ; 8 s'il est illisible."""
-    _attribute, _separator, difficulty = test.partition(":")
-    try:
-        return int(difficulty)
-    except ValueError:
-        logger.warning("DD illisible dans le test %s : 8 par défaut", test)
-        return 8
-
-
-def _outcome_contexts(dd: int) -> List[Dict[str, str]]:
-    """Ce que le prompt dit de chaque issue d'un test, dans l'ordre où elles s'écrivent."""
-    return [
-        {
-            "name": "critical-failure",
-            "label": "Échec critique",
-            "description": f"Le joueur a échoué de manière critique (score < {dd} - 5). La réponse doit être très négative avec des conséquences graves.",
-        },
-        {
-            "name": "failure",
-            "label": "Échec",
-            "description": f"Le joueur a échoué (score >= {dd} - 5 et < {dd}). La réponse doit être négative avec des conséquences modérées.",
-        },
-        {
-            "name": "success",
-            "label": "Réussite",
-            "description": f"Le joueur a réussi (score >= {dd} et < {dd} + 5). La réponse doit être positive avec des conséquences favorables.",
-        },
-        {
-            "name": "critical-success",
-            "label": "Réussite critique",
-            "description": f"Le joueur a réussi de manière exceptionnelle (score >= {dd} + 5). La réponse doit être très positive avec des conséquences exceptionnelles.",
-        },
-    ]
 
 
 def _node_fields(node: UnityDialogueNodeContent) -> Dict[str, Any]:
@@ -429,35 +394,21 @@ class UnityDialogueGenerationService:
         
         logger.info(f"Génération des issues pour choix avec test: {choice_content.test}")
         
-        dd = _test_difficulty(choice_content.test)
-        result_contexts = [
-            context for context in _outcome_contexts(dd) if outcomes is None or context["name"] in outcomes
-        ]
-
-        if path_steps:
-            history_block = "\n".join(format_path_history_lines(path_steps, player_choice_label))
-            choice_header = "Réponse du joueur (choix testé):"
-        else:
-            history_block = f"Contexte précédent:\n{parent_speaker}: {parent_line}"
-            choice_header = "Réponse du joueur:"
+        test = choice_content.test
+        briefs = [brief for brief in outcome_briefs(test) if outcomes is None or brief.name in outcomes]
 
         # Générer les 4 nœuds en parallèle (réduit le temps total vs 4 appels séquentiels)
-        async def generate_one(
-            result_context: Dict[str, str],
-        ) -> tuple[str, List[Dict[str, Any]]]:
-            enriched_prompt = f"""{history_block}
-
-{choice_header}
-{choice_content.text}
-
-Test d'attribut: {choice_content.test} (DD={dd})
-
-Résultat du test: {result_context["label"]}
-{result_context["description"]}
-
-Instructions pour la suite:
-{instructions}
-"""
+        async def generate_one(brief: OutcomeBrief) -> tuple[str, List[Dict[str, Any]]]:
+            enriched_prompt = outcome_body(
+                parent_speaker,
+                parent_line,
+                instructions,
+                choice_content.text,
+                test,
+                brief,
+                path_steps=path_steps,
+                player_choice_label=player_choice_label,
+            )
             prompt = (
                 render_prompt(enriched_prompt, max_choices) if render_prompt else enriched_prompt
             )
@@ -473,7 +424,7 @@ Instructions pour la suite:
             enriched = self.enrich_with_ids(
                 content=response,
                 start_id=node_id,
-                display_name_override=result_context["label"],
+                display_name_override=brief.label,
             )
             for node in enriched:
                 validate_enriched_node(
@@ -486,27 +437,27 @@ Instructions pour la suite:
             record_node_intention(produced_ids, response)
             return node_id, enriched
 
-        async def write_or_fail(result_context: Dict[str, str]) -> tuple[str, List[Dict[str, Any]]] | Exception:
+        async def write_or_fail(brief: OutcomeBrief) -> tuple[str, List[Dict[str, Any]]] | Exception:
             """Issue écrite, ou son erreur : elle ne perd pas les autres, déjà payées."""
             try:
-                return await generate_one(result_context)
+                return await generate_one(brief)
             except Exception as exc:
                 if not allow_partial:
                     raise
                 return exc
 
         async with sibling_tasks() as group:
-            tasks = [group.create_task(write_or_fail(rc)) for rc in result_contexts]
-        results = [(context, task.result()) for context, task in zip(result_contexts, tasks)]
-        failures = [(context, result) for context, result in results if isinstance(result, Exception)]
-        written = [(context, result) for context, result in results if not isinstance(result, Exception)]
-        for context, error in failures:
-            logger.error("Issue %s en échec: %s", context["name"], error, exc_info=error)
+            tasks = [group.create_task(write_or_fail(brief)) for brief in briefs]
+        results = [(brief, task.result()) for brief, task in zip(briefs, tasks)]
+        failures = [(brief, result) for brief, result in results if isinstance(result, Exception)]
+        written = [(brief, result) for brief, result in results if not isinstance(result, Exception)]
+        for brief, error in failures:
+            logger.error("Issue %s en échec: %s", brief.name, error, exc_info=error)
         if failures and not written:
             raise failures[0][1]
 
-        generated_nodes = [node for _context, (_node_id, nodes) in written for node in nodes]
-        node_ids = {context["name"]: node_id for context, (node_id, _nodes) in written}
+        generated_nodes = [node for _brief, (_node_id, nodes) in written for node in nodes]
+        node_ids = {brief.name: node_id for brief, (node_id, _nodes) in written}
         connection = {
             "from": parent_node_id,
             "choice_index": choice_index,
@@ -519,11 +470,11 @@ Instructions pour la suite:
             "connections": [connection],
             "failed_outcomes": [
                 {
-                    "outcome": context["name"],
-                    "label": context["label"],
+                    "outcome": brief.name,
+                    "label": brief.label,
                     "error": describe_generation_error(error)[0],
                 }
-                for context, error in failures
+                for brief, error in failures
             ],
         }
     

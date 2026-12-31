@@ -116,6 +116,7 @@ def _estimate_tree_cost_usd(
         npc_speaker_id=request_data.npc_speaker_id,
         model_id=model_id,
         max_choices=request_data.max_choices,
+        max_depth=request_data.max_depth,
         max_context_tokens=request_data.max_context_tokens,
         system_prompt_override=request_data.system_prompt_override,
         game_rules=request_data.game_rules,

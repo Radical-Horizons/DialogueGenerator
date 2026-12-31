@@ -9,24 +9,23 @@ from unittest.mock import MagicMock, AsyncMock, patch
 from services.graph_node_orchestrator import (
     GraphNodeOrchestrator,
     GenerationResult,
-    _resolve_instructions,
     _build_test_connections,
-    _build_enriched_instructions,
-    DEFAULT_INSTRUCTIONS,
 )
+from services.dialogue_dramatic_progression import DEFAULT_NODE_SCENE_INSTRUCTIONS
+from services.graph_prompt_body import followup_body, resolve_instructions, resolve_path_steps
 
 
 class TestHelperFunctions:
     """Tests pour les fonctions utilitaires."""
 
     def test_resolve_instructions_with_value(self):
-        assert _resolve_instructions("  Do something  ") == "Do something"
+        assert resolve_instructions("  Do something  ") == "Do something"
 
     def test_resolve_instructions_empty(self):
-        assert _resolve_instructions("") == DEFAULT_INSTRUCTIONS
+        assert resolve_instructions("") == DEFAULT_NODE_SCENE_INSTRUCTIONS
 
     def test_resolve_instructions_none(self):
-        assert _resolve_instructions(None) == DEFAULT_INSTRUCTIONS
+        assert resolve_instructions(None) == DEFAULT_NODE_SCENE_INSTRUCTIONS
 
     def test_build_test_connections(self):
         connection_data = {
@@ -48,13 +47,13 @@ class TestHelperFunctions:
         assert len(result) == 1
         assert result[0]["to"] == "NODE_S"
 
-    def test_build_enriched_instructions_with_choice(self):
-        result = _build_enriched_instructions("PNJ", "Hello", "Continue", choice_text="Bye")
+    def test_followup_body_with_choice(self):
+        result = followup_body("PNJ", "Hello", "Continue", choice_text="Bye")
         assert "PNJ: Hello" in result
         assert "Bye" in result
         assert "Continue" in result
 
-    def test_build_enriched_instructions_with_path(self):
+    def test_followup_body_with_path(self):
         nodes = [
             {
                 "id": "START",
@@ -69,21 +68,20 @@ class TestHelperFunctions:
                 "choices": [],
             },
         ]
-        result = _build_enriched_instructions(
+        result = followup_body(
             "PNJ",
             "Parent line",
             "Continue",
             choice_text="Go",
-            dialogue_nodes=nodes,
-            parent_node_id="P",
+            path_steps=resolve_path_steps(nodes, "P"),
             player_choice_label="PJ",
         )
         assert "Historique du dialogue" in result
         assert "Start line" in result
         assert "PJ: Go" in result
 
-    def test_build_enriched_instructions_without_choice(self):
-        result = _build_enriched_instructions("PNJ", "Hello", "Continue")
+    def test_followup_body_without_choice(self):
+        result = followup_body("PNJ", "Hello", "Continue")
         assert "PNJ: Hello" in result
         assert "Continue" in result
         assert "joueur" not in result
@@ -533,7 +531,7 @@ class TestGraphNodeOrchestrator:
 
         call_args = mock_generation_service.generate_dialogue_node.call_args
         prompt = call_args.kwargs.get("prompt", call_args[1].get("prompt", ""))
-        assert DEFAULT_INSTRUCTIONS in prompt
+        assert DEFAULT_NODE_SCENE_INSTRUCTIONS in prompt
 
     # --- _build_normal_connections ---
 

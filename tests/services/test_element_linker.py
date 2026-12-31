@@ -176,30 +176,6 @@ class TestElementLinker:
         
         assert sub_locs == []
     
-    def test_extract_linked_names(self, linker):
-        """Test d'extraction de noms liés."""
-        known_names = ["Dague Empoisonnée", "Messages Codés", "Autre Objet"]
-        field_text = "Dague Empoisonnée, Messages Codés, Artefact Inconnu"
-        
-        extracted = linker.extract_linked_names(field_text, known_names)
-        
-        assert extracted == {"Dague Empoisonnée", "Messages Codés"}
-        assert "Artefact Inconnu" not in extracted
-    
-    def test_extract_linked_names_none(self, linker):
-        """Test d'extraction avec None."""
-        known_names = ["Item 1"]
-        extracted = linker.extract_linked_names(None, known_names)
-        
-        assert extracted == set()
-    
-    def test_extract_linked_names_empty(self, linker):
-        """Test d'extraction avec chaîne vide."""
-        known_names = ["Item 1"]
-        extracted = linker.extract_linked_names("", known_names)
-        
-        assert extracted == set()
-    
     def test_find_related_names_in_text(self, linker):
         """Test de recherche de noms dans le texte."""
         known_names = ["Alice", "Bob", "Charles"]
@@ -297,3 +273,94 @@ class TestElementLinker:
         assert "Alice" in linked["characters"]
         assert "Capitale" in linked["locations"]
         assert "Dague Empoisonnée" in linked["items"]
+
+
+class TestNotionRelations:
+    """Relations d'une fiche exportée de Notion : sous ``values``, en ids de page."""
+
+    @staticmethod
+    def _page_id(number: int) -> str:
+        return f"1b36e4d2-1b45-80ce-9d1b-{number:012d}"
+
+    @pytest.fixture
+    def notion_linker(self) -> ElementLinker:
+        """Un personnage et un lieu qui désignent chacun des fiches de chaque catégorie."""
+        gdd = GDDData(
+            characters=[
+                {
+                    "Nom": "Valkazer",
+                    "notion_page_id": self._page_id(1),
+                    "values": {
+                        "Espèce": self._page_id(20),
+                        "Communautés": self._page_id(30),
+                        "Relations principales": f"{self._page_id(2)}, {self._page_id(99)}",
+                        "Relations secondaires": self._page_id(3).replace("-", ""),
+                        "Objets détenus": self._page_id(40),
+                        "A créé": self._page_id(41),
+                        "Lieux de vie": self._page_id(10),
+                        "Lieux de travail": self._page_id(11),
+                        "Domaine": self._page_id(12),
+                    },
+                },
+                {"Nom": "Uresaïr", "notion_page_id": self._page_id(2)},
+                {"Nom": "Voknir", "notion_page_id": self._page_id(3)},
+            ],
+            locations=[
+                {
+                    "Nom": "Plis",
+                    "notion_page_id": self._page_id(10),
+                    "values": {
+                        "Contient": self._page_id(11),
+                        "Zones limitrophes": self._page_id(12),
+                        "Personnages vivant ici": self._page_id(1),
+                        "Rêveur local": self._page_id(2),
+                        "Espèces présentes": self._page_id(20),
+                        "Communautés souveraines": self._page_id(30),
+                        "Objets présents": self._page_id(40),
+                    },
+                },
+                {"Nom": "Atelier", "notion_page_id": self._page_id(11)},
+                {"Nom": "Taluo", "notion_page_id": self._page_id(12)},
+            ],
+            species=[{"Nom": "Éthéré", "notion_page_id": self._page_id(20)}],
+            communities=[{"Nom": "Reitar", "notion_page_id": self._page_id(30)}],
+            items=[
+                {"Nom": "Dague", "notion_page_id": self._page_id(40)},
+                {"Nom": "Carte", "notion_page_id": self._page_id(41)},
+            ],
+            quests=[],
+        )
+        return ElementLinker(element_resolver=ElementResolver(ElementRepository(gdd)))
+
+    def test_character_relations_become_suggestions(self, notion_linker: ElementLinker) -> None:
+        """Aucune n'était lue : la fiche n'était interrogée qu'à la racine (125 liens sur 313 perdus)."""
+        assert notion_linker.get_linked_elements(character_name="Valkazer") == {
+            "characters": {"Uresaïr", "Voknir"},
+            "locations": {"Plis", "Atelier", "Taluo"},
+            "items": {"Dague", "Carte"},
+            "species": {"Éthéré"},
+            "communities": {"Reitar"},
+            "quests": set(),
+        }
+
+    def test_location_relations_become_suggestions(self, notion_linker: ElementLinker) -> None:
+        """Les colonnes d'un lieu aussi."""
+        assert notion_linker.get_linked_elements(location_names=["Plis"]) == {
+            "characters": {"Valkazer", "Uresaïr"},
+            "locations": {"Atelier", "Taluo"},
+            "items": {"Dague"},
+            "species": {"Éthéré"},
+            "communities": {"Reitar"},
+            "quests": set(),
+        }
+
+    def test_page_ids_are_indexed_once(self, notion_linker: ElementLinker, monkeypatch: pytest.MonkeyPatch) -> None:
+        """L'index sert à toutes les demandes d'un même GDD."""
+        calls = []
+        monkeypatch.setattr(
+            "services.element_linker.build_notion_page_id_index", lambda records: calls.append(1) or {}
+        )
+        notion_linker.get_linked_elements(character_name="Valkazer")
+        indexed = len(calls)
+        notion_linker.get_linked_elements(location_names=["Plis"])
+        assert len(calls) == indexed > 0

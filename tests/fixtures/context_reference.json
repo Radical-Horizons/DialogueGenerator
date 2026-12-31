@@ -5,7 +5,7 @@
     "type": "context",
     "title": "CONTEXTE GÉNÉRAL DE LA SCÈNE",
     "content": "",
-    "tokenCount": 575,
+    "tokenCount": 574,
     "categories": [
      {
       "type": "characters",
@@ -29,7 +29,7 @@
           "title": "VOIX ET STYLE",
           "content": "",
           "raw_content": {
-           "Registre De Langage Du Personnage": "Phrases brèves, jamais de question."
+           "Registre de langage du personnage": "Phrases brèves, jamais de question."
           },
           "tokenCount": 27
          },
@@ -47,7 +47,7 @@
           "content": "",
           "raw_content": {
            "Espèce": "Volutes",
-           "Re Sume De La Fiche": "Elle entretient la flamme depuis la noyade de sa sœur.",
+           "Re sume de la fiche": "Elle entretient la flamme depuis la noyade de sa sœur.",
            "Secrets": "Elle a éteint la flamme une nuit, exprès."
           },
           "tokenCount": 56
@@ -85,7 +85,7 @@
           "title": "AUTRES INFORMATIONS",
           "content": "",
           "raw_content": {
-           "Re Sume De La Fiche": "Il traverse le détroit sans boussole.",
+           "Re sume de la fiche": "Il traverse le détroit sans boussole.",
            "Secrets": "Il est aveugle."
           },
           "tokenCount": 35
@@ -203,21 +203,21 @@
           "title": "HISTOIRE ET RELATIONS",
           "content": "",
           "raw_content": {
-           "Histoire Du Lieu": "Bâti sur une épave."
+           "Histoire du lieu": "Bâti sur une épave."
           },
-          "tokenCount": 25
+          "tokenCount": 24
          },
          {
           "title": "AUTRES INFORMATIONS",
           "content": "",
           "raw_content": {
-           "Re Sume De La Fiche": "Une tour noire battue par les vagues.",
+           "Re sume de la fiche": "Une tour noire battue par les vagues.",
            "Ambiance": "Une odeur d'huile froide."
           },
           "tokenCount": 39
          }
         ],
-        "tokenCount": 90,
+        "tokenCount": 89,
         "metadata": {
          "element_name": "Phare du Détroit",
          "real_name": "Phare du Détroit",
@@ -225,7 +225,7 @@
         }
        }
       ],
-      "tokenCount": 94
+      "tokenCount": 93
      },
      {
       "type": "items",
@@ -249,7 +249,7 @@
           "content": "",
           "raw_content": {
            "Créé Par (personne)": "La Veilleuse",
-           "Re Sume De La Fiche": "Elle brûle sans mèche.",
+           "Re sume de la fiche": "Elle brûle sans mèche.",
            "Fonctionnement": "On la nourrit de sel."
           },
           "tokenCount": 50
@@ -269,7 +269,7 @@
    }
   ],
   "metadata": {
-   "totalTokens": 575,
+   "totalTokens": 574,
    "organizationMode": "narrative"
   }
  },
@@ -279,7 +279,7 @@
     "type": "context",
     "title": "CONTEXTE GÉNÉRAL DE LA SCÈNE",
     "content": "",
-    "tokenCount": 479,
+    "tokenCount": 478,
     "categories": [
      {
       "type": "characters",
@@ -297,10 +297,10 @@
            "Alias": "Celle qui veille",
            "Occupation": "Gardienne du phare",
            "Espèce": "Volutes",
-           "Re Sume De La Fiche": "Elle entretient la flamme depuis la noyade de sa sœur.",
+           "Re sume de la fiche": "Elle entretient la flamme depuis la noyade de sa sœur.",
            "Contexte": "Le phare guide les navires du détroit.",
            "Histoire": "Née sur un récif. Elle a compté chaque marée. Elle a compté chaque marée. Elle a compté chaque marée. Elle a compté chaque marée. Elle a compté chaque marée.",
-           "Registre De Langage Du Personnage": "Phrases brèves, jamais de question.",
+           "Registre de langage du personnage": "Phrases brèves, jamais de question.",
            "Secrets": "Elle a éteint la flamme une nuit, exprès."
           },
           "tokenCount": 163
@@ -323,7 +323,7 @@
           "raw_content": {
            "Nom": "Le Passeur",
            "Occupation": "Batelier",
-           "Re Sume De La Fiche": "Il traverse le détroit sans boussole.",
+           "Re sume de la fiche": "Il traverse le détroit sans boussole.",
            "Histoire": "Il a fui une dette.",
            "Secrets": "Il est aveugle."
           },
@@ -414,14 +414,14 @@
           "raw_content": {
            "Nom": "Phare du Détroit",
            "Rôle": "Refuge",
-           "Re Sume De La Fiche": "Une tour noire battue par les vagues.",
-           "Histoire Du Lieu": "Bâti sur une épave.",
+           "Re sume de la fiche": "Une tour noire battue par les vagues.",
+           "Histoire du lieu": "Bâti sur une épave.",
            "Ambiance": "Une odeur d'huile froide."
           },
-          "tokenCount": 64
+          "tokenCount": 63
          }
         ],
-        "tokenCount": 72,
+        "tokenCount": 71,
         "metadata": {
          "element_name": "Phare du Détroit",
          "real_name": "Phare du Détroit",
@@ -429,7 +429,7 @@
         }
        }
       ],
-      "tokenCount": 76
+      "tokenCount": 75
      },
      {
       "type": "items",
@@ -446,7 +446,7 @@
            "Nom": "Lanterne de sel",
            "Type": "Relique",
            "Créé Par (personne)": "La Veilleuse",
-           "Re Sume De La Fiche": "Elle brûle sans mèche.",
+           "Re sume de la fiche": "Elle brûle sans mèche.",
            "Fonctionnement": "On la nourrit de sel."
           },
           "tokenCount": 58
@@ -466,7 +466,7 @@
    }
   ],
   "metadata": {
-   "totalTokens": 479,
+   "totalTokens": 478,
    "organizationMode": "default"
   }
  },
@@ -476,7 +476,7 @@
     "type": "context",
     "title": "CONTEXTE GÉNÉRAL DE LA SCÈNE",
     "content": "",
-    "tokenCount": 331,
+    "tokenCount": 330,
     "categories": [
      {
       "type": "characters",
@@ -490,8 +490,8 @@
           "title": "",
           "content": "",
           "raw_content": {
-           "Re Sume De La Fiche": "Elle entretient la flamme depuis la noyade de sa sœur.",
-           "Registre De Langage Du Personnage": "Phrases brèves, jamais de question."
+           "Re sume de la fiche": "Elle entretient la flamme depuis la noyade de sa sœur.",
+           "Registre de langage du personnage": "Phrases brèves, jamais de question."
           },
           "tokenCount": 48
          }
@@ -511,7 +511,7 @@
           "title": "",
           "content": "",
           "raw_content": {
-           "Re Sume De La Fiche": "Il traverse le détroit sans boussole."
+           "Re sume de la fiche": "Il traverse le détroit sans boussole."
           },
           "tokenCount": 22
          }
@@ -600,14 +600,14 @@
           "raw_content": {
            "Nom": "Phare du Détroit",
            "Rôle": "Refuge",
-           "Re Sume De La Fiche": "Une tour noire battue par les vagues.",
-           "Histoire Du Lieu": "Bâti sur une épave.",
+           "Re sume de la fiche": "Une tour noire battue par les vagues.",
+           "Histoire du lieu": "Bâti sur une épave.",
            "Ambiance": "Une odeur d'huile froide."
           },
-          "tokenCount": 64
+          "tokenCount": 63
          }
         ],
-        "tokenCount": 72,
+        "tokenCount": 71,
         "metadata": {
          "element_name": "Phare du Détroit",
          "real_name": "Phare du Détroit",
@@ -615,7 +615,7 @@
         }
        }
       ],
-      "tokenCount": 76
+      "tokenCount": 75
      },
      {
       "type": "items",
@@ -632,7 +632,7 @@
            "Nom": "Lanterne de sel",
            "Type": "Relique",
            "Créé Par (personne)": "La Veilleuse",
-           "Re Sume De La Fiche": "Elle brûle sans mèche.",
+           "Re sume de la fiche": "Elle brûle sans mèche.",
            "Fonctionnement": "On la nourrit de sel."
           },
           "tokenCount": 58
@@ -652,7 +652,7 @@
    }
   ],
   "metadata": {
-   "totalTokens": 331,
+   "totalTokens": 330,
    "organizationMode": "minimal"
   }
  },
@@ -872,7 +872,7 @@
           "title": "AUTRES INFORMATIONS",
           "content": "",
           "raw_content": {
-           "Re Sume De La Fiche (extrait)": "Elle brûle sans mèche."
+           "Re sume de la fiche (extrait)": "Elle brûle sans mèche."
           },
           "tokenCount": 28
          }
@@ -1055,7 +1055,7 @@
           "raw_content": {
            "Nom Objet (extrait)": "Lanterne de sel",
            "Type/Rareté (extrait)": "Relique",
-           "Re Sume De La Fiche (extrait)": "Elle brûle sans mèche."
+           "Re sume de la fiche (extrait)": "Elle brûle sans mèche."
           },
           "tokenCount": 47
          }
@@ -1233,7 +1233,7 @@
           "raw_content": {
            "Nom Objet (extrait)": "Lanterne de sel",
            "Type/Rareté (extrait)": "Relique",
-           "Re Sume De La Fiche (extrait)": "Elle brûle sans mèche."
+           "Re sume de la fiche (extrait)": "Elle brûle sans mèche."
           },
           "tokenCount": 47
          }
@@ -1262,7 +1262,7 @@
     "type": "context",
     "title": "CONTEXTE GÉNÉRAL DE LA SCÈNE",
     "content": "",
-    "tokenCount": 420,
+    "tokenCount": 419,
     "categories": [
      {
       "type": "characters",
@@ -1429,21 +1429,21 @@
           "title": "HISTOIRE ET RELATIONS",
           "content": "",
           "raw_content": {
-           "Histoire Du Lieu": "Bâti sur une épave."
+           "Histoire du lieu": "Bâti sur une épave."
           },
-          "tokenCount": 25
+          "tokenCount": 24
          },
          {
           "title": "AUTRES INFORMATIONS",
           "content": "",
           "raw_content": {
-           "Re Sume De La Fiche": "Une tour noire battue par les vagues.",
+           "Re sume de la fiche": "Une tour noire battue par les vagues.",
            "Ambiance": "Une odeur d'huile froide."
           },
           "tokenCount": 39
          }
         ],
-        "tokenCount": 90,
+        "tokenCount": 89,
         "metadata": {
          "element_name": "Phare du Détroit",
          "real_name": "Phare du Détroit",
@@ -1451,7 +1451,7 @@
         }
        }
       ],
-      "tokenCount": 94
+      "tokenCount": 93
      },
      {
       "type": "items",
@@ -1475,7 +1475,7 @@
           "content": "",
           "raw_content": {
            "Créé Par (personne)": "La Veilleuse",
-           "Re Sume De La Fiche": "Elle brûle sans mèche.",
+           "Re sume de la fiche": "Elle brûle sans mèche.",
            "Fonctionnement": "On la nourrit de sel."
           },
           "tokenCount": 50
@@ -1495,7 +1495,7 @@
    }
   ],
   "metadata": {
-   "totalTokens": 420,
+   "totalTokens": 419,
    "organizationMode": "narrative"
   }
  },
@@ -1707,7 +1707,7 @@
           "title": "AUTRES INFORMATIONS",
           "content": "",
           "raw_content": {
-           "Re Sume De La Fiche (extrait)": "Elle brûle sans mèche."
+           "Re sume de la fiche (extrait)": "Elle brûle sans mèche."
           },
           "tokenCount": 28
          }

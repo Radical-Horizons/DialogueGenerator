@@ -328,6 +328,7 @@ def _check_ab_budget(
             context_builder=context_builder,
             model_id=ModelNames.ECONOMY,
             max_choices=max_choices,
+            max_depth=max_depth,
         )
         prompt_tokens, written_tokens = token_service.estimate_tokens(prompt, ModelNames.ECONOMY)
         completion_tokens = expected_completion_tokens(written_tokens, ModelNames.ECONOMY)
