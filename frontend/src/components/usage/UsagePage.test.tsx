@@ -1,6 +1,6 @@
 /** Écran `/usage` dans la coque : colonne des parties, barre d'état, un seul titre principal. */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { fireEvent, render, screen, within } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter } from 'react-router-dom'
 import * as costsApi from '../../api/costs'
@@ -65,6 +65,18 @@ describe('UsagePage', () => {
       fireEvent.click(link)
       expect(scrollIntoView.mock.contexts).toEqual([target])
     }
+  })
+
+  it('un filtre sans aucun appel, puis élargi : la page ne redescend pas à la partie visée', async () => {
+    renderAt('/usage#historique')
+    await waitFor(() => expect(scrollIntoView).toHaveBeenCalledTimes(1))
+    vi.mocked(usageApi.getUsageStatistics).mockResolvedValue({ ...STATISTICS, calls_count: 0 })
+    fireEvent.change(screen.getByLabelText('DU'), { target: { value: '2026-12-01' } })
+    await screen.findByTestId('usage-empty')
+    vi.mocked(usageApi.getUsageStatistics).mockResolvedValue(STATISTICS)
+    fireEvent.change(screen.getByLabelText('DU'), { target: { value: '2026-11-20' } })
+    await screen.findByText('HISTORIQUE DES APPELS')
+    expect(scrollIntoView).toHaveBeenCalledTimes(1)
   })
 
   it('sans appel : aucune partie à viser', async () => {

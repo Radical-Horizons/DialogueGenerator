@@ -70,6 +70,21 @@ test.describe('Profils d’auteur (story 20.27 lot B)', () => {
         .poll(() => readVoice(request, createdId), { timeout: E2E_MS.ui })
         .toMatchObject({ name: voiceName, content: 'Phrases courtes. Aucun adverbe.', visibility: 'shared' })
 
+      // Tablette pivotée en pleine frappe : l'éditeur passe sous sa ligne puis revient, texte et focus gardés.
+      const content = page.getByTestId('voice-editor-content')
+      await content.press('End')
+      await content.pressSequentially(' Un')
+      for (const [width, ending] of [[820, ' silence'], [1180, ' ici.']] as const) {
+        await page.setViewportSize({ width, height: 900 })
+        await expect(page.getByTestId('voices-section')).toHaveCSS('flex-direction', width < 1024 ? 'column' : 'row')
+        await expect(content).toBeFocused()
+        await page.keyboard.type(ending)
+      }
+      await expect(content).toHaveValue('Phrases courtes. Aucun adverbe. Un silence ici.')
+      await expect
+        .poll(async () => (await readVoice(request, createdId))?.content, { timeout: E2E_MS.ui })
+        .toBe('Phrases courtes. Aucun adverbe. Un silence ici.')
+
       await page.getByTestId('voice-editor-visibility-private').click()
       await expect
         .poll(async () => (await readVoice(request, createdId))?.visibility, { timeout: E2E_MS.ui })

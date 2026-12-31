@@ -4,7 +4,8 @@
  * l'éditeur ; une voix fournie se lit et se duplique (« Dupliquer en voix »), sans s'éditer. Sous
  * 1024 px, la voix choisie s'ouvre sous sa ligne : après la liste, elle s'ouvrait hors de l'écran.
  */
-import { useCallback, useEffect, useMemo, useState, type CSSProperties, type ReactNode } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
+import { createPortal } from 'react-dom'
 import {
   createAuthorProfileApi,
   listAuthorProfilesApi,
@@ -26,7 +27,9 @@ import {
 } from '../../theme/redesignTokens'
 import type { SettingsSaveState } from '../../utils/settingsModel'
 import { settingsHairline, settingsMonoLabel, settingsOutlineButton } from '../settings/settingsStyles'
-import { VoiceEditor } from './VoiceEditor'
+import { useVoiceDetailHost } from './useVoiceDetailHost'
+import { VoiceDetailSlot } from './VoiceDetailSlot'
+import { VoiceEditor, type VoiceDraft } from './VoiceEditor'
 import { duplicatedVoiceName, groupVoices, type VoiceSelection } from './profilesModel'
 
 export const NEW_VOICE_NAME = 'Nouvelle voix'
@@ -99,6 +102,13 @@ export function VoicesSection({ stacked, onSaveStateChange }: VoicesSectionProps
   const [selection, setSelection] = useState<VoiceSelection | null>(null)
   const [openedName, setOpenedName] = useState('')
   const [justCreatedId, setJustCreatedId] = useState<string | null>(null)
+  const detailHost = useVoiceDetailHost()
+  /** Saisies que le serveur n'a pas encore rendues : une voix rouverte trop vite, ou après un échec, les retrouve. */
+  const unsavedRef = useRef(new Map<string, VoiceDraft>())
+  const keepUnsaved = useCallback((id: string, draft: VoiceDraft | null) => {
+    if (draft) unsavedRef.current.set(id, draft)
+    else unsavedRef.current.delete(id)
+  }, [])
   const clearJustCreated = useCallback(() => setJustCreatedId(null), [])
   const [busy, setBusy] = useState(false)
   const [actionError, setActionError] = useState<string | null>(null)
@@ -198,6 +208,8 @@ export function VoicesSection({ stacked, onSaveStateChange }: VoicesSectionProps
       <VoiceEditor
         key={selectedOwn.id}
         profile={selectedOwn}
+        unsaved={unsavedRef.current.get(selectedOwn.id)}
+        onUnsaved={keepUnsaved}
         touch={touch}
         autoFocusName={justCreatedId === selectedOwn.id}
         onNameAutoFocused={clearJustCreated}
@@ -295,7 +307,7 @@ export function VoicesSection({ stacked, onSaveStateChange }: VoicesSectionProps
                   touch={touch}
                   onSelect={() => toggle('own', voice)}
                 >
-                  {detail}
+                  <VoiceDetailSlot host={detailHost} />
                 </VoiceRow>
               ))}
             </ul>
@@ -316,7 +328,7 @@ export function VoicesSection({ stacked, onSaveStateChange }: VoicesSectionProps
                   touch={touch}
                   onSelect={() => toggle('own', voice)}
                 >
-                  {detail}
+                  <VoiceDetailSlot host={detailHost} />
                 </VoiceRow>
               ))}
             </ul>
@@ -337,7 +349,7 @@ export function VoicesSection({ stacked, onSaveStateChange }: VoicesSectionProps
                   touch={touch}
                   onSelect={() => toggle('prebuilt', voice)}
                 >
-                  {detail}
+                  <VoiceDetailSlot host={detailHost} />
                 </VoiceRow>
               ))}
             </ul>
@@ -368,7 +380,12 @@ export function VoicesSection({ stacked, onSaveStateChange }: VoicesSectionProps
       >
         {list}
       </div>
-      {!stacked && <div style={{ flex: 1, minWidth: 0, padding: '20px 0 20px 34px', maxWidth: 720 }}>{detail}</div>}
+      {!stacked && (
+        <div style={{ flex: 1, minWidth: 0, padding: '20px 0 20px 34px', maxWidth: 720 }}>
+          <VoiceDetailSlot host={detailHost} />
+        </div>
+      )}
+      {createPortal(detail, detailHost.element)}
     </div>
   )
 }

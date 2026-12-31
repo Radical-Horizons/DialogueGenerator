@@ -11,7 +11,7 @@ const WHOLE_GRAPH_STORE = {
 }
 
 const HOVER_CLASSES =
-  '`dg-menu-item`, `dg-list-row`, `dg-tinted-row`, `dg-label-btn`, `dg-segment`, `dg-btn-primary`, `dg-btn-danger`, ou le `<button>` nu'
+  '`dg-menu-item`, `dg-list-row`, `dg-tinted-row`, `dg-label-btn`, `dg-btn-primary`, `dg-btn-danger`, ou le `<button>` nu'
 
 const HOVER_IN_JS = [
   // Le style de l'élément de l'événement, quelle que soit l'écriture : affectation, `setProperty`, `Object.assign`.

@@ -81,24 +81,26 @@ function LocationProbe() {
   return <output data-testid="location">{`${location.pathname}${location.search}`}</output>
 }
 
-function renderPage(url = '/profils') {
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-  return render(
-    <QueryClientProvider client={client}>
-      <MemoryRouter initialEntries={[url]}>
-        <Routes>
-          <Route path="/profils" element={<ProfilesPage />} />
-          <Route path="*" element={<div>ailleurs</div>} />
-        </Routes>
-        <LocationProbe />
-      </MemoryRouter>
-    </QueryClientProvider>,
-  )
-}
+const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+
+const pageTree = (url: string) => (
+  <QueryClientProvider client={client}>
+    <MemoryRouter initialEntries={[url]}>
+      <Routes>
+        <Route path="/profils" element={<ProfilesPage />} />
+        <Route path="*" element={<div>ailleurs</div>} />
+      </Routes>
+      <LocationProbe />
+    </MemoryRouter>
+  </QueryClientProvider>
+)
+
+const renderPage = (url = '/profils') => render(pageTree(url))
 
 const location = () => screen.getByTestId('location').textContent
 
 beforeEach(() => {
+  client.clear()
   wide = true
   vi.mocked(listAuthorProfilesApi).mockResolvedValue(OWN)
   vi.mocked(listPrebuiltAuthorProfilesApi).mockResolvedValue(PREBUILT)
@@ -294,5 +296,52 @@ describe('ProfilesPage — petits écrans', () => {
     expect(name).toHaveFocus()
     fireEvent.click(screen.getAllByTestId('voice-row')[0])
     expect(mine()).toEqual(['SobrePARTAGÉE', 'ZéléPRIVÉE'])
+  })
+
+  it.each([[true, false], [false, true]])('fenêtre qui passe 1024 px (large %s → %s) : frappe et focus gardés', async (before, after) => {
+    wide = before
+    const { rerender } = renderPage()
+    fireEvent.click((await screen.findAllByTestId('voice-row'))[1])
+    const content = screen.getByTestId('voice-editor-content')
+    content.focus()
+    fireEvent.change(content, { target: { value: 'Phrase en cours' } })
+    wide = after
+    rerender(pageTree('/profils'))
+    expect(screen.getByTestId('voices-section')).toHaveStyle({ flexDirection: after ? 'row' : 'column' })
+    expect(screen.getByTestId('voice-editor-content')).toBe(content)
+    expect(content).toHaveValue('Phrase en cours')
+    expect(content).toHaveFocus()
+    expect(updateAuthorProfileApi).not.toHaveBeenCalled()
+  })
+
+  it('refermée avec un nom vide : le texte part avec l’ancien nom et se retrouve à la réouverture', async () => {
+    wide = false
+    renderPage()
+    const row = (await screen.findAllByTestId('voice-row'))[1]
+    fireEvent.click(row)
+    fireEvent.change(screen.getByTestId('voice-editor-name'), { target: { value: '' } })
+    fireEvent.change(screen.getByTestId('voice-editor-content'), { target: { value: 'Réécrit' } })
+    fireEvent.click(row)
+    await waitFor(() => expect(updateAuthorProfileApi).toHaveBeenCalledWith('v-sobre', { content: 'Réécrit' }))
+    fireEvent.click(row)
+    expect(screen.getByTestId('voice-editor-name')).toHaveValue('Sobre')
+    expect(screen.getByTestId('voice-editor-content')).toHaveValue('Réécrit')
+  })
+
+  it('refermée pendant une panne : la saisie revient à la réouverture et repart', async () => {
+    wide = false
+    renderPage()
+    const row = (await screen.findAllByTestId('voice-row'))[1]
+    vi.mocked(updateAuthorProfileApi).mockRejectedValue(networkFailure())
+    fireEvent.click(row)
+    fireEvent.change(screen.getByTestId('voice-editor-content'), { target: { value: 'Hors ligne' } })
+    fireEvent.click(row)
+    await waitFor(() => expect(updateAuthorProfileApi).toHaveBeenCalledTimes(1))
+    vi.mocked(updateAuthorProfileApi).mockResolvedValue({ ...OWN[0], content: 'Hors ligne' })
+    fireEvent.click(row)
+    const content = screen.getByTestId('voice-editor-content')
+    expect(content).toHaveValue('Hors ligne')
+    fireEvent.blur(content)
+    await waitFor(() => expect(updateAuthorProfileApi).toHaveBeenCalledTimes(2))
   })
 })

@@ -5,6 +5,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, fireEvent } from '@testing-library/react'
 import { TemplateSuggestionsModal } from '../components/generation/TemplateSuggestionsModal'
 import type { TemplateSuggestion } from '../types/template'
+import { mockViewportWidth } from '../test/mockViewportWidth'
 import { networkFailure } from '../testFixtures/apiErrors'
 
 const mockSuggest = vi.fn()
@@ -46,6 +47,14 @@ describe('TemplateSuggestionsModal', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     mockSuggest.mockResolvedValue([])
+  })
+
+  it.each([[820, '44px'], [1440, '32px']])('à %i px, boutons de %s', async (width, minHeight) => {
+    const viewport = mockViewportWidth(width)
+    render(<TemplateSuggestionsModal onClose={vi.fn()} request={emptyRequest} />)
+    await screen.findByTestId('suggestions-empty')
+    expect(screen.getByRole('button', { name: /Fermer/ })).toHaveStyle({ minHeight })
+    viewport.restore()
   })
 
   it('affiche l’empty state sans suggestion', async () => {

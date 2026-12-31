@@ -2,7 +2,7 @@
  * Écran « Usage et coûts » (`/usage`) : le tableau de bord dans la coque commune. La colonne mène aux
  * parties de la page dès qu'il y a des appels ; empilée, elle ne garde que la navigation.
  */
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useLocation } from 'react-router-dom'
 import type { LLMUsageStatistics } from '../../api/llmUsage'
 import { useAppPageSize } from '../../hooks/useAppPageSize'
@@ -34,9 +34,15 @@ export function UsagePage() {
   const hasCalls = calls > 0
 
   // Le lien peut viser une partie qui n'est affichée qu'une fois les appels lus (F5, adresse collée).
+  // Une fois par navigation : un filtre qui repasse par zéro appel ne ramène pas l'auteur à cette partie.
   const { hash, key } = useLocation()
+  const servedKey = useRef<string | null>(null)
   useEffect(() => {
-    if (hash && hasCalls) document.getElementById(hash.slice(1))?.scrollIntoView({ block: 'start' })
+    if (!hash || !hasCalls || servedKey.current === key) return
+    const part = document.getElementById(hash.slice(1))
+    if (!part) return
+    servedKey.current = key
+    part.scrollIntoView({ block: 'start' })
   }, [hash, key, hasCalls])
 
   return (

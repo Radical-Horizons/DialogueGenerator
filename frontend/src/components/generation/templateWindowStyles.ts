@@ -1,5 +1,6 @@
 import type { CSSProperties } from 'react'
 import { TOUCH_TARGET_MIN_PX } from '../../constants'
+import { useAppPageSize } from '../../hooks/useAppPageSize'
 import {
   redesignControl,
   redesignFont,
@@ -24,7 +25,9 @@ export const templateNote: CSSProperties = {
 /** Champs, boutons et blocs des fenêtres de templates (création, éditeur, suggestions, essai A/B). */
 export function useTemplateWindowStyles() {
   const isNarrow = useTemplatesNarrow()
-  const minHeight = isNarrow ? TOUCH_TARGET_MIN_PX : 32
+  // Cible de 44 px dès la tablette ; `isNarrow` ne règle que la mise en page du téléphone.
+  const { stacked } = useAppPageSize()
+  const minHeight = stacked ? TOUCH_TARGET_MIN_PX : 32
   const fieldStyle: CSSProperties = {
     width: '100%',
     boxSizing: 'border-box',
