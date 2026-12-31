@@ -70,7 +70,7 @@ logger = logging.getLogger(__name__)
 
 router = APIRouter()
 
-ACCESS_DENIED_MESSAGE = "Relecture refusée : ce dialogue ne vous est pas ouvert en écriture."
+ACCESS_DENIED_MESSAGE = "Relecture refusée : droits insuffisants sur cette scène."
 
 
 SCENE_EMPTY_MESSAGE = "Scène vide : rien à relire."

@@ -64,7 +64,7 @@ describe('ShortcutsSheet — raccourcis annoncés', () => {
   it('story 18.9 et 20.14 : TAB, ENTRÉE, ÉCHAP disent leur sens dans chaque contexte', () => {
     const describe = (context: string, key: string) =>
       GENERAL_SHORTCUTS.find((s) => s.context === context && s.keys.includes(key))?.description
-    expect(describe('Graphe', 'tab')).toMatch(/ordre du flux \(rang depuis l’ouverture, puis par position\), amenée en vue/)
+    expect(describe('Graphe', 'tab')).toMatch(/depuis l’ouverture ; après la dernière, sortir du graphe/)
     expect(describe('Script', 'tab')).toMatch(/Suite vide suivante/)
     expect(describe('Scène', 'shift+tab')).toMatch(/retour à la carte/)
     expect(describe('Graphe', 'enter')).toMatch(/écrire sa réplique/)

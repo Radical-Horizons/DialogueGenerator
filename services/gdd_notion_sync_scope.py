@@ -85,7 +85,7 @@ def collect_eligible_sources(
         cat_file = str(src.get("category_file", "")).strip()
         ds_ids = data_source_ids_from_settings_source(src)
         if not nid or not cat_file:
-            partial_out.append("Source ignorée (notion_id ou category_file vide)")
+            partial_out.append("Base ignorée : réglages incomplets (identifiant Notion ou fichier absent)")
             continue
         if kind == "page":
             if restrict_to_databases_only:
@@ -138,7 +138,7 @@ def resolve_run_scope(
     if not sources:
         return None, GddNotionSyncResult(
             success=False,
-            message="Aucune source Notion configurée (sources[] vide).",
+            message="Aucune base Notion configurée.",
         )
 
     persisted_included_list = persisted_included_categories(settings)
@@ -172,7 +172,7 @@ def resolve_run_scope(
                 return None, GddNotionSyncResult(
                     success=False,
                     message=(
-                        "category_file inconnu ou absent des sources database : "
+                        "Base inconnue : "
                         + ", ".join(unknown)
                     ),
                 )
@@ -188,8 +188,7 @@ def resolve_run_scope(
             return None, GddNotionSyncResult(
                 success=False,
                 message=(
-                    "included_categories ne correspond à aucune base (database) "
-                    "parmi les sources configurées."
+                    "Aucune base cochée ne correspond à la configuration."
                 ),
             )
 
@@ -206,10 +205,7 @@ def resolve_run_scope(
     if not eligible:
         return None, GddNotionSyncResult(
             success=False,
-            message=(
-                "Aucune source Notion éligible pour ce run "
-                "(category_file / included_categories / sources)."
-            ),
+            message="Aucune base à synchroniser.",
         )
     if scope_set:
         log_sync_event(

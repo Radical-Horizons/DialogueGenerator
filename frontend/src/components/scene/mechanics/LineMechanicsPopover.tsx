@@ -43,7 +43,7 @@ const flagInputStyle: CSSProperties = {
   letterSpacing: '0.04em',
 }
 
-const EFFECT_INSTEAD = 'Passer par un effet de réponse, après ajout dans « Flags du dialogue ».'
+const EFFECT_INSTEAD = 'Passer par un effet de réponse, après ajout dans « Flags de la scène ».'
 
 /** Pourquoi un flag connu ne se pose pas ici ; `null` s'il est inconnu. */
 function unposableReason(raw: string, choices: FlagChoices): string | null {

@@ -12,8 +12,8 @@ import { ModalFocusTrap } from '../shared/ModalFocusTrap'
 import { layer } from '../../theme/layers'
 
 const NODE_TYPE_LABELS: Record<NodeType, string> = {
-  dialogue: 'Dialogue',
-  end: 'Fin',
+  dialogue: 'Afficher les répliques',
+  end: 'Afficher les fins',
 }
 
 export interface GraphFiltersPanelProps {
@@ -102,7 +102,7 @@ export function GraphFiltersPanel({ isOpen, onClose }: GraphFiltersPanelProps) {
 
           <fieldset style={{ border: 'none', padding: 0, marginBottom: '1rem' }}>
             <legend style={{ marginBottom: 6, color: theme.text.secondary, fontSize: '0.9rem' }}>
-              Types de nœuds
+              Types de cartes
             </legend>
             {(['dialogue', 'end'] as const).map((type) => (
               <label
@@ -120,9 +120,9 @@ export function GraphFiltersPanel({ isOpen, onClose }: GraphFiltersPanelProps) {
                   type="checkbox"
                   checked={typeChecked(type)}
                   onChange={() => toggleType(type)}
-                  aria-label={`Afficher nœuds ${NODE_TYPE_LABELS[type]}`}
+                  aria-label={NODE_TYPE_LABELS[type]}
                 />
-                <span>Afficher nœuds {NODE_TYPE_LABELS[type]}</span>
+                <span>{NODE_TYPE_LABELS[type]}</span>
               </label>
             ))}
           </fieldset>
@@ -130,7 +130,7 @@ export function GraphFiltersPanel({ isOpen, onClose }: GraphFiltersPanelProps) {
           {speakers.length > 0 && (
             <fieldset style={{ border: 'none', padding: 0, marginBottom: '1rem' }}>
               <legend style={{ marginBottom: 6, color: theme.text.secondary, fontSize: '0.9rem' }}>
-                Speakers (afficher uniquement)
+                Locuteurs (afficher seulement)
               </legend>
               {speakers.map((speaker) => (
                 <label
@@ -148,7 +148,7 @@ export function GraphFiltersPanel({ isOpen, onClose }: GraphFiltersPanelProps) {
                     type="checkbox"
                     checked={speakerChecked(speaker)}
                     onChange={() => toggleSpeaker(speaker)}
-                    aria-label={`Afficher uniquement speaker ${speaker}`}
+                    aria-label={`Afficher seulement le locuteur ${speaker}`}
                   />
                   <span>{speaker}</span>
                 </label>
@@ -158,7 +158,7 @@ export function GraphFiltersPanel({ isOpen, onClose }: GraphFiltersPanelProps) {
 
           {hiddenCount > 0 && (
             <p style={{ margin: '0 0 0.75rem', fontSize: '0.9rem', color: theme.text.secondary }}>
-              {hiddenCount} nœud{hiddenCount > 1 ? 's' : ''} masqué{hiddenCount > 1 ? 's' : ''}
+              {hiddenCount} carte{hiddenCount > 1 ? 's' : ''} masquée{hiddenCount > 1 ? 's' : ''}
             </p>
           )}
 
@@ -174,9 +174,9 @@ export function GraphFiltersPanel({ isOpen, onClose }: GraphFiltersPanelProps) {
               color: theme.button.default.color,
               cursor: 'pointer',
             }}
-            aria-label="Réinitialiser filtres"
+            aria-label="Réinitialiser les filtres"
           >
-            Réinitialiser filtres
+            Réinitialiser les filtres
           </button>
         </div>
       </div>

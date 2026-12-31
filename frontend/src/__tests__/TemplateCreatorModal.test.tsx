@@ -165,7 +165,7 @@ describe('TemplateCreatorModal', () => {
     fireEvent.click(screen.getByTestId('template-modal-create-btn'))
 
     await waitFor(() => {
-      expect(screen.getByTestId('template-modal-create-btn')).toHaveTextContent('Sauvegarde')
+      expect(screen.getByTestId('template-modal-create-btn')).toHaveTextContent('Création…')
     })
 
     fireEvent.click(screen.getByTestId('template-creator-modal'))

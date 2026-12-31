@@ -65,7 +65,7 @@ export function PaneContextMenu({
           className="dg-menu-item"
           style={MENU_ITEM_SIZE}
         >
-          <span>Nouveau nœud</span>
+          <span>Nouvelle réplique</span>
         </button>
       </InactiveAction>
       <InactiveAction reason={readOnlyReason}>
@@ -79,7 +79,7 @@ export function PaneContextMenu({
           className="dg-menu-item"
           style={MENU_ITEM_SIZE}
         >
-          <span>Auto-layout</span>
+          <span>Disposer les répliques</span>
         </button>
       </InactiveAction>
     </div>

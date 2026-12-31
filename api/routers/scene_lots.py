@@ -443,7 +443,7 @@ def _refuse_if_another_lot_writes(
         raise APIException(
             status_code=409,
             code="SCENE_LOT_BUSY",
-            message="Un autre auteur a un lot en cours sur cette scène : attendez qu'il finisse.",
+            message="Un autre auteur a un lot en cours sur cette scène : attendre qu'il finisse.",
             request_id=request_id,
         )
 
@@ -460,7 +460,7 @@ def _refuse_if_dialogue_has_lot(
         raise APIException(
             status_code=409,
             code="SCENE_LOT_EXISTS",
-            message="Cette scène a déjà un lot : reprenez-le ou abandonnez-le.",
+            message="Cette scène a déjà un lot : le reprendre ou l'abandonner.",
             details={"job_id": existing["job_id"], "status": existing.get("status")},
             request_id=request_id,
         )
@@ -676,7 +676,7 @@ async def start_scene_lot(
         _refuse_if_lot_busy(job_manager, job, request_id)
         if job.get("dialogue_id") != request_data.dialogue_id:
             raise ValidationException(
-                message="Ce lot appartient à un autre dialogue.",
+                message="Ce lot appartient à une autre scène.",
                 details={"job_id": job["job_id"], "dialogue_id": job.get("dialogue_id")},
                 request_id=request_id,
             )

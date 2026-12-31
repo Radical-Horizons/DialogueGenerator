@@ -301,7 +301,7 @@ export function getChoicePresentation(
   },
   ctx: PlaythroughRuntimeContext,
 ): PlaythroughChoicePresentation {
-  const text = choice.text?.trim() || `Choix ${choiceIndex + 1}`
+  const text = choice.text?.trim() || `Réponse ${choiceIndex + 1}`
   const key = playthroughChoiceKey(nodeId, choiceIndex)
   const tested = Boolean(ctx.visitedChoiceKeys[key])
   const maskReason = choiceBlockReason(choice.visibilityConditions, ctx.evalState)
@@ -377,7 +377,7 @@ export function applyPlaythroughChoice(
 ): PlaythroughChoiceResult | { error: string } {
   const node = nodeById(graph.nodes, nodeId)
   if (!node || node.type !== 'dialogueNode') {
-    return { error: 'Nœud dialogue introuvable.' }
+    return { error: 'Réplique introuvable.' }
   }
   const data = dialogueData(node)
   const choices = (data.choices ?? []) as Array<{
@@ -394,7 +394,7 @@ export function applyPlaythroughChoice(
     traitRequirements?: PlaythroughTraitRequirement[]
   }>
   const choice = choices[choiceIndex]
-  if (!choice) return { error: 'Choix invalide.' }
+  if (!choice) return { error: 'Réponse introuvable.' }
 
   const ctx: PlaythroughRuntimeContext = {
     evalState,
@@ -406,7 +406,7 @@ export function applyPlaythroughChoice(
   }
   const presentation = getChoicePresentation(nodeId, choiceIndex, choice, ctx)
   if (!presentation.selectable) {
-    return { error: presentation.disabledReason ?? 'Choix inaccessible.' }
+    return { error: presentation.disabledReason ?? 'Réponse fermée (condition non remplie).' }
   }
 
   const prevEval = evalState

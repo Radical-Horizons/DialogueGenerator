@@ -64,7 +64,7 @@ const FIELD_LABELS: Record<MechanicOccurrence['field'], string> = {
   legacy_condition: 'ancienne condition',
   effect: 'effet',
   pose: 'flag posé',
-  declaration: 'déclaration du dialogue',
+  declaration: 'flags de la scène',
 }
 
 const PREVIEW_DELAY_MS = 300

@@ -231,7 +231,7 @@ class BatchNodeGenerationService:
                 break
 
             free_choices = _count_free_choices(parent.parent_node_content)
-            shown = f"Nœud {index + 1 + label_offset}/{shown_total}"
+            shown = f"Réplique {index + 1 + label_offset}/{shown_total}"
             detail = f"{shown} — 0/{free_choices}" if free_choices > 0 else shown
             if on_progress:
                 on_progress(index, total, detail)
@@ -315,7 +315,7 @@ class BatchNodeGenerationService:
                 if inspect.isawaitable(outcome):
                     await outcome
             if on_progress:
-                on_progress(index + 1, total, f"{shown} terminé")
+                on_progress(index + 1, total, f"{shown} terminée")
 
         return BatchNodeGenerationReport(
             items=items,

@@ -250,7 +250,7 @@ export function diffSceneVersion(before: ComparableScene, after: ComparableScene
   const also: string[] = []
   if (text(before.document.title).trim() !== text(after.document.title).trim()) also.push('titre de la scène')
   also.push(...sheetChanges(before.scene, after.scene))
-  if (!sameJson(before.document.dialogueFlags ?? [], after.document.dialogueFlags ?? [])) also.push('flags du dialogue')
+  if (!sameJson(before.document.dialogueFlags ?? [], after.document.dialogueFlags ?? [])) also.push('flags de la scène')
   const tagsChanged = [...common].some((id) => text(byIdBefore.get(id)?.tag) !== text(byIdAfter.get(id)?.tag))
   if (tagsChanged) also.push('étiquettes des répliques')
   if (positionsChanged(before.positions, after.positions, common)) also.push('positions du graphe')

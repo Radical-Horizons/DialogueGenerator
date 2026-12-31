@@ -46,12 +46,12 @@ export function PlayTools({
       <button
         type="button"
         aria-disabled={!canGoBack || undefined}
-        aria-label={shortLabels ? "Revenir d'un choix" : undefined}
+        aria-label={shortLabels ? "Revenir à la réponse précédente" : undefined}
         aria-keyshortcuts="Backspace"
         onClick={back}
         style={{ ...tool, color: canGoBack ? redesignText.body : redesignText.label, cursor: canGoBack ? 'pointer' : 'default' }}
       >
-        {shortLabels ? '↶ Revenir' : "↶ Revenir d'un choix"}
+        {shortLabels ? '↶ Revenir' : "↶ Revenir à la réponse précédente"}
         {!noHints && <span style={keyHintStyle}>RETOUR ARRIÈRE</span>}
       </button>
       <button

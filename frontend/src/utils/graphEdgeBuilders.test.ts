@@ -24,8 +24,8 @@ import { redesignAccent, redesignGraphEdge, redesignOutcome } from '../theme/red
 
 describe('truncateChoiceLabel', () => {
   it('should return fallback "Choix N" when choiceText is undefined', () => {
-    expect(truncateChoiceLabel(undefined, 0)).toBe('Choix 1')
-    expect(truncateChoiceLabel(undefined, 2)).toBe('Choix 3')
+    expect(truncateChoiceLabel(undefined, 0)).toBe('Réponse 1')
+    expect(truncateChoiceLabel(undefined, 2)).toBe('Réponse 3')
   })
 
   it('should return choiceText as-is when shorter than max length', () => {
@@ -93,7 +93,7 @@ describe('buildChoiceEdge', () => {
       edgeId: 'src-choice-0-to-test',
     })
     expect(edge.id).toBe('src-choice-0-to-test')
-    expect(edge.label).toBe('Choix 1')
+    expect(edge.label).toBe('Réponse 1')
   })
 
   it('should truncate long choice text in label', () => {

@@ -348,10 +348,10 @@ async def sync_entity(
         return answer("Le paramètre category_file est requis.")
     token = config_store.read_token()
     if not token:
-        return answer("Token Notion absent : configurez notion_token.secret ou NOTION_API_KEY.")
+        return answer("Token Notion absent : le renseigner dans Réglages › Notion et GDD.")
     source = _database_source(config_store.load_settings(), cat_file)
     if source is None:
-        return answer(f"Aucune source Notion database pour category_file={cat_file!r}.")
+        return answer(f"Base inconnue : {cat_file}.")
 
     client = client_factory(token)
     retry_policy = SyncBackoffPolicy()
@@ -368,7 +368,7 @@ async def sync_entity(
             pages = await read_notion_with_retries(_load_pages, retry_policy=retry_policy)
         except SYNC_RECOVERABLE_ERRORS as exc:
             return answer(
-                f"Impossible de lister Notion pour {cat_file}: {exc}",
+                f"Lecture de la base Notion {cat_file} impossible : {exc}",
                 resolved_name=resolution.resolved_name,
             )
         resolution = resolve_entity_page(
@@ -377,7 +377,7 @@ async def sync_entity(
     page_id = resolution.notion_page_id
     known: Dict[str, Any] = {"resolved_name": resolution.resolved_name}
     if not page_id:
-        return answer(f"Aucune fiche trouvée pour {query!r} dans {cat_file}.", **known)
+        return answer(f"Aucune fiche « {query} » dans {cat_file}.", **known)
 
     known.update(notion_page_id=page_id, gdd_relative_path=resolution.gdd_relative_path)
     try:
@@ -389,21 +389,21 @@ async def sync_entity(
             retry_policy=retry_policy,
         )
     except SYNC_RECOVERABLE_ERRORS as exc:
-        return answer(f"Échec lecture Notion pour {page_id}: {exc}", **known)
+        return answer(f"Lecture de la fiche Notion impossible : {exc}", **known)
 
     canonical = str(fetched.record.get("Nom") or resolution.resolved_name)
     known.update(
         resolved_name=canonical, last_edited_time=fetched.page.get("last_edited_time")
     )
     if is_record_empty_for_sync(fetched.record):
-        return answer("Fiche Notion vide (corps et colonnes absents).", **known)
+        return answer("Fiche Notion vide : rien n'est enregistré.", **known)
     try:
         known["gdd_relative_path"], warnings = await asyncio.to_thread(
             _write_entity, workspace, cat_file, page_id, fetched, request_id=request_id
         )
     except EntityNotWrittenError as exc:
-        return answer(f"Échec écriture disque: {exc}", **known)
+        return answer(f"Fiche non enregistrée : {exc}", **known)
     log_sync_event(f"Sync entité {cat_file}: {canonical} ({page_id})", request_id=request_id)
     return answer(
-        " ".join([f"{canonical} synchronisé depuis Notion.", *warnings]), success=True, **known
+        " ".join([f"Fiche « {canonical} » synchronisée depuis Notion.", *warnings]), success=True, **known
     )

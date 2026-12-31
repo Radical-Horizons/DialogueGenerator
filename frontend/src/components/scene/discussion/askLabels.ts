@@ -49,11 +49,11 @@ export const ASK_LABELS = {
   fullText: 'Cette question reste lisible. Pour continuer, en poser une nouvelle depuis la palette ou ce tiroir.',
   previewFailed: "Les extraits n'ont pas pu être préparés. Rien n'a été envoyé.",
   previewFailedCost: 'AUCUN APPEL · EXTRAITS ILLISIBLES',
-  typeQuestion: 'TAPEZ LA QUESTION',
+  typeQuestion: 'TAPER LA QUESTION',
   loading: 'RECHERCHE DES EXTRAITS…',
   readerLock: 'LECTURE SEULE',
   readerText: 'Ce compte ne peut pas poser de question au modèle.',
-  readerHint: 'Demandez un compte d’écriture à l’administrateur.',
+  readerHint: 'Demander un compte d’écriture à l’administrateur.',
   lockedFoot: 'Les fiches et les guides restent lisibles ; seule la question au modèle est fermée.',
 } as const
 

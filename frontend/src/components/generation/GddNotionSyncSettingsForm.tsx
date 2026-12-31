@@ -1,4 +1,4 @@
-/** Paramètres de la synchro GDD : intervalle, rétention, bases, token. Écrits par « Sauver sans sync ». */
+/** Paramètres de la synchro GDD : intervalle, rétention, bases, token. Écrits par « Enregistrer sans synchroniser ». */
 import { theme } from '../../theme'
 import { PasswordInput } from '../shared/PasswordInput'
 import { GddNotionSyncDatabaseList, type GddNotionSyncDatabaseListProps } from './GddNotionSyncDatabaseList'
@@ -31,7 +31,7 @@ export function GddNotionSyncSettingsForm({
       </p>
       <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
         <label style={labelStyle}>
-          <span>Intervalle auto-sync (minutes)</span>
+          <span>Intervalle de la synchronisation automatique (minutes)</span>
           <input
             type="number"
             min={1}
@@ -48,10 +48,10 @@ export function GddNotionSyncSettingsForm({
             checked={autoSync}
             onChange={(e) => setAutoSync(e.target.checked)}
           />
-          <span>Activer la synchronisation automatique (côté serveur)</span>
+          <span>Synchronisation automatique (par le serveur)</span>
         </label>
         <label style={labelStyle}>
-          <span>Conserver les N dernières sauvegardes automatiques (dossiers sous .archive/)</span>
+          <span>Nombre de sauvegardes automatiques gardées</span>
           <input
             type="number"
             min={1}
@@ -83,10 +83,8 @@ export function GddNotionSyncSettingsForm({
             lineHeight: 1.45,
           }}
         >
-          <strong style={{ color: theme.text.primary }}>Sauver sans sync</strong> : écrit sur le serveur
-          l’intervalle, l’auto-sync, la rétention <code style={{ fontSize: '0.85em' }}>.archive/</code>, le token
-          ci-dessus et les cases des bases — <strong style={{ color: theme.text.primary }}>sans</strong>{' '}
-          lancer de synchronisation.
+          <strong style={{ color: theme.text.primary }}>Enregistrer sans synchroniser</strong> : enregistre tous ces
+          réglages, token et bases cochées compris.
         </p>
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem', alignItems: 'center' }}>
           <button
@@ -95,7 +93,7 @@ export function GddNotionSyncSettingsForm({
             onClick={() => void onSave()}
             style={buttonStyle(saving || busy)}
           >
-            {saving ? 'Sauvegarde…' : 'Sauver sans sync'}
+            {saving ? 'Enregistrement…' : 'Enregistrer sans synchroniser'}
           </button>
           <button
             type="button"
@@ -103,7 +101,7 @@ export function GddNotionSyncSettingsForm({
             onClick={() => void loadConfig()}
             style={buttonStyle(saving || busy)}
           >
-            Recharger la config
+            Recharger les réglages
           </button>
           {saveMessage && (
             <span style={{ color: theme.state.success.color, fontSize: '0.88rem' }}>

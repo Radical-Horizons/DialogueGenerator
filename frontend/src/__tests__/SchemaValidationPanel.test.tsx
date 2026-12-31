@@ -42,7 +42,7 @@ describe('SchemaValidationPanel (FR48 / FR51)', () => {
 
     const badge = screen.getByTestId('schema-status-badge')
     expect(badge.getAttribute('data-valid')).toBe('true')
-    expect(screen.getByTestId('schema-valid-label')).toHaveTextContent(/100 % conforme/i)
+    expect(screen.getByTestId('schema-valid-label')).toHaveTextContent('La scène peut être exportée vers Unity.')
   })
 
   it('renders error summary and list when schema is invalid', () => {
@@ -58,7 +58,7 @@ describe('SchemaValidationPanel (FR48 / FR51)', () => {
       />
     )
 
-    expect(screen.getByTestId('schema-error-summary')).toHaveTextContent(/2 erreurs de schéma détectées/i)
+    expect(screen.getByTestId('schema-error-summary')).toHaveTextContent("2 erreurs d'export")
     expect(screen.getAllByTestId('schema-error-item')).toHaveLength(2)
   })
 

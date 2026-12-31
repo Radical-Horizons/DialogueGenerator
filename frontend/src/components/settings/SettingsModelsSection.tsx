@@ -152,7 +152,7 @@ function PromptOrganization() {
           style={fieldStyle}
           wrapperStyle={{ maxWidth: 420 }}
         >
-          <option value="default">Par défaut (ordre de la config)</option>
+          <option value="default">Par défaut (ordre de la configuration)</option>
           <option value="narrative">Narratif (groupé par pertinence)</option>
           <option value="minimal">Minimal (seulement l'essentiel)</option>
         </StyledSelect>
@@ -173,7 +173,7 @@ function PromptOrganization() {
 
       <p style={{ margin: `0 0 ${redesignSpacing.md}px`, fontSize: '13px', lineHeight: 1.5, color: redesignText.secondary }}>
         {sceneName === null
-          ? 'Aucune scène ouverte : ouvrez une scène, puis revenez ici pour prévisualiser son contexte.'
+          ? 'Aucune scène ouverte : ouvrir une scène, puis revenir ici pour prévisualiser son contexte.'
           : `Fiches de « ${sceneName} » : PNJ, PJ, lieu et fiches liées. Le prompt exact se lit dans le tiroir Contexte de la scène.`}
       </p>
       {previewError && (
@@ -209,7 +209,7 @@ function PromptOrganization() {
   )
 }
 
-/** Logs de génération (US 1-15) : un dialogue choisi, puis liste + détail, export JSON/CSV. */
+/** Logs de génération (US 1-15) : une scène choisie, puis liste + détail, export JSON/CSV. */
 function GenerationLogs() {
   const [selectedDialogueId, setSelectedDialogueId] = useState<string>('')
   const query = useQuery({
@@ -225,7 +225,7 @@ function GenerationLogs() {
     <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem', minHeight: 120 }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', flexWrap: 'wrap' }}>
         <label htmlFor="logs-dialogue-select" style={{ color: theme.text.secondary, fontSize: remSize('accent') }}>
-          Dialogue :
+          Scène :
         </label>
         <StyledSelect
           id="logs-dialogue-select"
@@ -242,7 +242,7 @@ function GenerationLogs() {
           }}
           wrapperStyle={{ width: 'auto', maxWidth: '100%' }}
         >
-          <option value="">— Choisir un dialogue —</option>
+          <option value="">— Choisir une scène —</option>
           {dialogues.map((d) => (
             <option key={d.filename} value={d.filename}>
               {d.title ?? d.filename}
@@ -262,7 +262,7 @@ function GenerationLogs() {
           key={selectedDialogueId}
           fallback={
             <div style={{ padding: '1rem', color: theme.state.error.color, border: `1px solid ${theme.border.primary}`, borderRadius: 8 }}>
-              L'affichage des logs s'est arrêté. Choisir un autre dialogue ou recharger la page.
+              L'affichage des logs s'est arrêté. Choisir une autre scène ou recharger la page.
             </div>
           }
         >
@@ -270,7 +270,7 @@ function GenerationLogs() {
         </ErrorBoundary>
       ) : (
         <div style={{ color: theme.text.secondary, fontSize: remSize('body') }}>
-          Sélectionnez un dialogue pour afficher les logs de génération (prompts, réponses, coûts).
+          Choisir une scène pour afficher ses logs de génération (prompts, réponses, coûts).
         </div>
       )}
     </div>

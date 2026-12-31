@@ -84,7 +84,7 @@ export const HELP_TERMS = {
   },
   relevance: {
     name: 'Pertinence du contexte',
-    definition: "Part des mots du contexte repris dans la réplique. Un score bas n'indique pas une erreur.",
+    definition: "Part des mots du contexte repris dans la réplique. Un pourcentage bas n'indique pas une erreur.",
     ...RELEVANCE,
   },
   entryCondition: {
@@ -190,7 +190,7 @@ export const HELP_TERMS = {
   },
   settingsLogs: {
     name: 'LOGS DE GÉNÉRATION',
-    definition: "Prompts envoyés, réponses reçues et coûts d'un dialogue.",
+    definition: "Prompts envoyés, réponses reçues et coûts d'une scène.",
     ...MODELS,
   },
   settingsContext: {

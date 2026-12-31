@@ -101,9 +101,9 @@ export function ABTestForm({
         onChange={(event) => onChange({ winnerMode: event.target.value as ABTestWinnerMode })}
         style={fieldStyle}
       >
-        <option value="score">Score juge</option>
-        <option value="score_thumbs">Pouces puis score</option>
-        <option value="score_cost">Coût puis score</option>
+        <option value="score">Note du juge (IA)</option>
+        <option value="score_thumbs">Pouces, puis note</option>
+        <option value="score_cost">Coût, puis note</option>
       </select>
       <InactiveAction reason={busy ? null : launchReason(settings)}>
         <button

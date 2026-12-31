@@ -53,7 +53,7 @@ describe('SceneHomeSelectionBar', () => {
   it('chaque bouton déclenche son geste ; aucun bouton plein', () => {
     const h = renderBar()
     fireEvent.click(screen.getByRole('button', { name: 'Tout sélectionner' }))
-    fireEvent.click(screen.getByRole('button', { name: 'Valider' }))
+    fireEvent.click(screen.getByRole('button', { name: "Vérifier l'export Unity" }))
     fireEvent.click(screen.getByRole('button', { name: "Aperçu de l'export" }))
     fireEvent.click(screen.getByRole('button', { name: 'Exporter' }))
     fireEvent.click(screen.getByRole('button', { name: 'Désélectionner' }))
@@ -92,7 +92,7 @@ describe('SceneHomeSelectionBar', () => {
   it('sans collection, l’ajout est inactif ; pendant un lot, les gestes attendent', () => {
     renderBar({ collections: [], busy: true })
     expect(screen.getByRole('combobox', { name: 'Ajouter à une collection' })).toHaveAttribute('aria-disabled', 'true')
-    expect(screen.getByRole('button', { name: 'Valider' })).toHaveAttribute('aria-disabled', 'true')
+    expect(screen.getByRole('button', { name: "Vérifier l'export Unity" })).toHaveAttribute('aria-disabled', 'true')
     expect(screen.getByRole('button', { name: 'Exporter' })).toHaveAttribute('aria-disabled', 'true')
     expect(screen.getByRole('button', { name: 'Désélectionner' })).toBeEnabled()
   })

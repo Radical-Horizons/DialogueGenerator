@@ -117,7 +117,7 @@ describe('ScenePalette (story 20.25, lot C)', () => {
     useGraphStore.setState({ nodes: NODES })
     useCommandPaletteStore.setState({ isOpen: false, commandSources: {} })
     useCommandPaletteStore.getState().publishCommands('graph-actions', [
-      { id: 'graph.new-node', label: 'Nouveau nœud', run: () => run.newNode() },
+      { id: 'graph.new-node', label: 'Nouvelle réplique', run: () => run.newNode() },
       { id: GRAPH_JUMP_PALETTE_ID, label: 'Aller à une réplique', shortcut: GRAPH_SHORTCUT_KEYS.jumpToNode, run: () => run.jump() },
     ])
   })
@@ -140,7 +140,7 @@ describe('ScenePalette (story 20.25, lot C)', () => {
       'Aller à une réplique' + 'CTRL+J' + '↵',
       'Vue Graphe' + 'ALT+2',
       'Mode focus' + 'CTRL+\\',
-      'Nouveau nœud',
+      'Nouvelle réplique',
       "Ouvrir l'aide" + 'Guides et recherche',
     ])
     expect(screen.getByTestId('scene-palette-total')).toHaveTextContent('0 RÉSULTATS · 5 COMMANDES')
@@ -385,11 +385,11 @@ describe('ScenePalette (story 20.25, lot C)', () => {
   it('les commandes publiées disparaissent quand leur source se retire', () => {
     renderPalette()
     openWithFocusOn('avant')
-    expect(screen.getByText('Nouveau nœud')).toBeInTheDocument()
+    expect(screen.getByText('Nouvelle réplique')).toBeInTheDocument()
 
     act(() => useCommandPaletteStore.getState().withdrawCommands('graph-actions'))
 
-    expect(screen.queryByText('Nouveau nœud')).toBeNull()
+    expect(screen.queryByText('Nouvelle réplique')).toBeNull()
     expect(screen.queryByText('Aller à une réplique')).toBeNull()
   })
 
@@ -456,7 +456,7 @@ describe('ScenePalette (story 20.25, lot C)', () => {
       'Aller à une réplique',
       'Vue Graphe',
       'Mode focus',
-      'Nouveau nœud',
+      'Nouvelle réplique',
       'Usage et coûts',
       "Ouvrir l'aide",
     ])
@@ -547,6 +547,7 @@ describe('ScenePalette (story 20.25, lot C)', () => {
     const table = GENERAL_SHORTCUTS.flatMap((s) => s.keys)
     for (const key of shortcuts) expect(table).toContain(key)
     expect(paletteShortcutLabel('ctrl+\\')).toBe('CTRL+\\')
-    expect(paletteShortcutLabel('ctrl+g')).toBe('')
+    expect(paletteShortcutLabel('ctrl+g')).toBe('CTRL+G')
+    expect(paletteShortcutLabel('ctrl+e')).toBe('')
   })
 })

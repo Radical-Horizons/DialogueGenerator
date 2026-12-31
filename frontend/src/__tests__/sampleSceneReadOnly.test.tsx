@@ -144,20 +144,20 @@ describe('scène d’exemple, administrateur', () => {
     expect(screen.queryByTestId('text-card-grip')).toBeNull()
 
     const pane = container.querySelector('.react-flow__pane') as HTMLElement
-    for (const name of ['Nouveau nœud', 'Auto-layout']) {
+    for (const name of ['Nouvelle réplique', 'Disposer les répliques']) {
       fireEvent.contextMenu(pane, { clientX: 300, clientY: 300 })
       expectInactive(screen.getByRole('menuitem', { name }), SAMPLE_READ_ONLY_REASON)
     }
   })
 
-  it('barre du graphe : ni ↶ ↷, écriture, export et « Qualité LLM » inactifs ; le reste s’ouvre', () => {
+  it('barre du graphe : ni ↶ ↷, écriture, export et « Note de qualité » inactifs ; le reste s’ouvre', () => {
     renderGraphEditorHeader({
       toolbar: makeMockToolbar({ showActionsDropdown: true, showValidationToolsDropdown: true }),
     })
-    for (const name of ['Nouveau nœud', 'Générer nœud', 'Export Unity', 'Prévisualiser export', 'Qualité LLM', 'Validation schéma'])
+    for (const name of ['Nouvelle réplique', 'Générer une réplique', 'Export Unity', "Aperçu de l'export", 'Note de qualité', "Vérifier l'export Unity"])
       expectInactive(screen.getByRole('menuitem', { name }), SAMPLE_READ_ONLY_REASON)
     expectInactive(screen.getByRole('button', { name: /^Disposer/ }), SAMPLE_READ_ONLY_REASON)
-    for (const name of ['Filtres', 'Simulation flow', 'Anti-slop IA', 'Preview scénario'])
+    for (const name of ['Filtres', 'Vérifier les chemins', "Tics d'écriture IA", 'Jouer'])
       expect(screen.getByRole('menuitem', { name })).not.toHaveAttribute('aria-disabled', 'true')
     expect(screen.queryByRole('button', { name: /Annuler|Refaire|Rétablir/ })).toBeNull()
   })
@@ -190,14 +190,14 @@ describe('scène d’exemple, administrateur', () => {
 })
 
 describe('scène partagée en lecture, et invité', () => {
-  it('compte lecteur : écriture inactive, export et « Qualité LLM » ouverts', async () => {
+  it('compte lecteur : écriture inactive, export et « Note de qualité » ouverts', async () => {
     signInAs('writer')
     await load('partagee')
     renderGraphEditorHeader({
       toolbar: makeMockToolbar({ showActionsDropdown: true, showValidationToolsDropdown: true }),
     })
-    expectInactive(screen.getByRole('menuitem', { name: 'Nouveau nœud' }), READ_ONLY_REASON)
-    for (const name of ['Export Unity', 'Prévisualiser export', 'Qualité LLM', 'Validation schéma'])
+    expectInactive(screen.getByRole('menuitem', { name: 'Nouvelle réplique' }), READ_ONLY_REASON)
+    for (const name of ['Export Unity', "Aperçu de l'export", 'Note de qualité', "Vérifier l'export Unity"])
       expect(screen.getByRole('menuitem', { name })).not.toHaveAttribute('aria-disabled', 'true')
     const before = snapshot()
     act(tryEveryWrite)
@@ -208,9 +208,9 @@ describe('scène partagée en lecture, et invité', () => {
     await load('partagee')
     act(() => useGraphStore.setState({ selectedNodeIds: ['START', 'N2'] }))
     renderGraphEditorHeader()
-    for (const name of ['Tagger sélection', 'Générer batch depuis sélection', 'Supprimer sélection'])
+    for (const name of ['Ajouter une étiquette', 'Générer en lot', 'Supprimer la sélection'])
       expectInactive(screen.getByRole('button', { name }), READ_ONLY_REASON)
-    expect(screen.getByRole('button', { name: 'Valider sélection' })).not.toHaveAttribute('aria-disabled', 'true')
+    expect(screen.getByRole('button', { name: 'Valider la sélection' })).not.toHaveAttribute('aria-disabled', 'true')
   })
 
   it('invité, scène ouverte aux invités : aucune écriture non plus', async () => {

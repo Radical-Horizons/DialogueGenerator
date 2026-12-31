@@ -102,7 +102,7 @@ describe('graphStore - Accept/Reject Nodes (Story 1.4)', () => {
 
     it('should throw error if node not found', async () => {
       await expect(useGraphStore.getState().acceptNode('non-existent')).rejects.toThrow(
-        'Nœud non-existent introuvable',
+        'Réplique non-existent introuvable',
       )
     })
 
@@ -179,7 +179,7 @@ describe('graphStore - Accept/Reject Nodes (Story 1.4)', () => {
 
     it('should throw error if node not found', async () => {
       await expect(useGraphStore.getState().rejectNode('non-existent')).rejects.toThrow(
-        'Nœud non-existent introuvable',
+        'Réplique non-existent introuvable',
       )
     })
 

@@ -80,7 +80,7 @@ describe('diffSceneVersion', () => {
       'titre de la scène',
       'brief de la fiche de scène',
       'contexte de la scène',
-      'flags du dialogue',
+      'flags de la scène',
       'positions du graphe',
     ])
     expect(diff.identical).toBe(false)

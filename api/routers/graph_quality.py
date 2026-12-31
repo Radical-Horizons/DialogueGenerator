@@ -52,6 +52,7 @@ from services.llm_quality_judge_service import LLMQualityJudgeService
 from services.llm_usage_service import LLMUsageService
 from services.token_estimation_service import TokenEstimationService, expected_completion_tokens
 from api.routers.graph_router_helpers import create_llm_client_for_router, raise_if_over_budget
+from utils.french_text import counted
 
 logger = logging.getLogger(__name__)
 
@@ -140,21 +141,22 @@ def _detect_ai_slop_response_from_result(raw: AiSlopDetectionResult) -> DetectAi
     gpt_nodes = len({x.node_id for x in gpt_occs})
     gen_nodes = len({x.node_id for x in gen_occs})
     summary_gpt = (
-        f"GPT-isms : {len(gpt_occs)} occurrence(s) dans {gpt_nodes} nœud(s)"
+        f"Tournures d'IA : {len(gpt_occs)} dans {counted(gpt_nodes, 'réplique')}"
         if gpt_occs
-        else "GPT-isms : 0 occurrence"
+        else "Tournures d'IA : aucune"
     )
     summary_gen = (
-        f"Phrases génériques : {len(gen_occs)} occurrence(s) dans {gen_nodes} nœud(s)"
+        f"Phrases génériques : {len(gen_occs)} dans {counted(gen_nodes, 'réplique')}"
         if gen_occs
-        else "Phrases génériques : 0 occurrence"
+        else "Phrases génériques : aucune"
     )
     n_rep_groups = len(raw.repetition_groups)
     total_rep_segs = sum(g.occurrence_count for g in raw.repetition_groups)
     summary_rep = (
-        f"Répétitions : {n_rep_groups} phrase(s) répétée(s), {total_rep_segs} occurrence(s) au total"
+        f"Répétitions : {counted(n_rep_groups, 'phrase répétée', 'phrases répétées')}, "
+        f"{counted(total_rep_segs, 'occurrence')} au total"
         if n_rep_groups
-        else "Répétitions : aucune phrase détectée"
+        else "Répétitions : aucune"
     )
     items = [
         AiSlopOccurrenceItem(
@@ -218,7 +220,7 @@ def detect_ai_slop(
             request_id,
         )
         raise InternalServerException(
-            message="Erreur lors de la détection AI slop",
+            message="Erreur lors de la recherche des tics d'écriture IA",
             details={"error": str(e)},
             request_id=request_id,
         ) from e
@@ -251,7 +253,7 @@ def detect_context_dropping(
             request_id,
         )
         raise InternalServerException(
-            message="Erreur lors de la détection context dropping",
+            message="Erreur lors de la recherche des fiches non utilisées",
             details={"error": str(e)},
             request_id=request_id,
         ) from e

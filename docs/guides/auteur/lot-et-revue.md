@@ -55,8 +55,8 @@ Corriger une réplique ou une réponse : cliquer dans son texte.
 1. MAJ+glisser autour des cartes, ou MAJ+clic sur chaque carte.
 2. Choisir une action :
 
-- **Tagger sélection** : À réviser, Validé, Brouillon ou À relire.
-- **Valider sélection** : liste des problèmes des cartes. L'état « À VALIDER » ne change pas.
-- **Générer batch depuis sélection** : suites des cartes sélectionnées.
-- **Supprimer sélection** : **Annuler** pendant 6 secondes.
+- **Ajouter une étiquette** : À réviser, Validé, Brouillon ou À relire.
+- **Valider la sélection** : liste des problèmes des cartes. L'état « À VALIDER » ne change pas.
+- **Générer en lot** : suites des réponses libres des cartes sélectionnées.
+- **Supprimer la sélection** : **Annuler** pendant 6 secondes.
 - **Comparer** : exactement deux répliques.

@@ -184,7 +184,7 @@ describe('Toast d’annulation — 6 s et barre de décompte (story 20.18 lot C)
     render(<ToastContainer />)
     act(() => {
       undoToast()
-      toastManager.show('Layout appliqué', 'success', 2000)
+      toastManager.show('Disposition appliquée', 'success', 2000)
     })
     expect(screen.getAllByTestId('toast-countdown')).toHaveLength(1)
   })

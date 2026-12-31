@@ -8,8 +8,8 @@ import { GraphMenuItems } from './GraphMenuItems'
 
 const run = vi.fn()
 const ITEMS = [
-  { id: 'a', label: 'Nouveau nœud', disabledReason: null, run },
-  { id: 'b', label: 'Générer nœud', disabledReason: "Sélectionner d'abord une réplique.", run },
+  { id: 'a', label: 'Nouvelle réplique', disabledReason: null, run },
+  { id: 'b', label: 'Générer une réplique', disabledReason: "Sélectionner d'abord une réplique.", run },
   { id: 'c', label: 'Filtres', disabledReason: null, run },
 ]
 
@@ -38,11 +38,11 @@ describe('menu de la barre au clavier', () => {
     render(<Menu />)
     await user.tab()
     await user.keyboard('{Enter}')
-    expect(item('Nouveau nœud')).toHaveFocus()
+    expect(item('Nouvelle réplique')).toHaveFocus()
     await user.keyboard('{End}')
     expect(item('Filtres')).toHaveFocus()
     await user.keyboard('{ArrowDown}')
-    expect(item('Nouveau nœud')).toHaveFocus()
+    expect(item('Nouvelle réplique')).toHaveFocus()
     await user.keyboard('{ArrowUp}{Home}{Escape}')
     expect(screen.queryByRole('menu')).toBeNull()
     expect(trigger()).toHaveFocus()
@@ -54,7 +54,7 @@ describe('menu de la barre au clavier', () => {
     render(<Menu />)
     await user.tab()
     await user.keyboard('{Enter}{ArrowDown}')
-    expect(item('Générer nœud')).toHaveFocus()
+    expect(item('Générer une réplique')).toHaveFocus()
     expect(screen.getByRole('note')).toHaveTextContent("Sélectionner d'abord une réplique.")
     await user.keyboard('{Enter}')
     expect(run).not.toHaveBeenCalled()

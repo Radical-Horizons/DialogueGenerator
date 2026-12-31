@@ -35,7 +35,7 @@ export function AdminPanel() {
       },
       {
         id: 'search-index',
-        label: 'Index recherche',
+        label: 'Index de recherche',
         content: <SearchIndexPanel />,
       },
     ],

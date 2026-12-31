@@ -42,7 +42,7 @@ def notion_failure_cause(exc: BaseException) -> str:
     if isinstance(exc, httpx.HTTPStatusError):
         status_code = exc.response.status_code
         if status_code == httpx.codes.UNAUTHORIZED:
-            return "jeton refusé, le remplacer dans Réglages › Notion et GDD"
+            return "token refusé, le remplacer dans Réglages › Notion et GDD"
         if not is_transient_notion_http_error(exc):
             return f"Notion refuse la demande (code {status_code}). Prévenir l'administrateur"
     if isinstance(exc, httpx.HTTPError):
@@ -53,7 +53,7 @@ def notion_failure_cause(exc: BaseException) -> str:
 def fatal_sync_message(exc: BaseException) -> str:
     """Phrase d'une synchronisation arrêtée ; l'adresse et le code HTTP restent au journal."""
     if isinstance(exc, NotionTokenRefusedError):
-        return f"Sync Notion échouée — {exc}"
+        return f"Synchronisation échouée : {exc}."
     if isinstance(exc, GddCategoryFileUnreadableError):
         return f"Synchronisation échouée : {exc}"
     if isinstance(exc, httpx.HTTPError):
@@ -69,7 +69,7 @@ def stop_if_token_refused(exc: BaseException) -> None:
     """
     if isinstance(exc, httpx.HTTPStatusError) and exc.response.status_code == httpx.codes.UNAUTHORIZED:
         raise NotionTokenRefusedError(
-            "jeton Notion refusé (401) : remplacez-le dans Réglages › Notion et GDD"
+            "token Notion refusé (401), le remplacer dans Réglages › Notion et GDD"
         ) from exc
 
 

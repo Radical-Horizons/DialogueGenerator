@@ -1,5 +1,5 @@
 /**
- * Modale de confirmation de restauration d'un snapshot GDD.
+ * Modale de confirmation de restauration d'une sauvegarde du GDD.
  */
 import { theme } from '../../theme'
 import { postGddNotionArchiveRestore } from '../../api/gddNotionSync'
@@ -64,11 +64,9 @@ export function GddNotionSyncRestoreModal({
             Restaurer cette sauvegarde ?
           </h3>
           <p style={{ margin: '0 0 0.75rem 0', color: theme.text.secondary, fontSize: '0.9rem' }}>
-            Le contenu actuel de <code style={{ fontSize: '0.85em' }}>GDD_categories</code> sera
-            remplacé par le snapshot{' '}
-            <code style={{ fontSize: '0.8em', wordBreak: 'break-all' }}>{restoreTargetId}</code>.
-            Le manifeste Notion sera réinitialisé (prochaine sync incrémentale rechargera depuis
-            Notion).
+            Le GDD local est remplacé par la sauvegarde{' '}
+            <code style={{ fontSize: '0.8em', wordBreak: 'break-all' }}>{restoreTargetId}</code>. La prochaine
+            synchronisation relit tout Notion.
           </p>
           <label
             style={{
@@ -86,7 +84,7 @@ export function GddNotionSyncRestoreModal({
               checked={restoreBackupCurrent}
               onChange={(e) => setRestoreBackupCurrent(e.target.checked)}
             />
-            <span>Sauvegarder l’état actuel dans .archive/ avant restauration</span>
+            <span>Sauvegarder d’abord le GDD local actuel</span>
           </label>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem', justifyContent: 'flex-end' }}>
             <button

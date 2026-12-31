@@ -70,11 +70,11 @@ def test_batch_node_generation_job_manager_inherits_cleanup() -> None:
     """La sous-classe génération garde bien create_job/set_progress spécifiques."""
     manager = BatchNodeGenerationJobManager()
     job_id = manager.create_job(["n1", "n2"], "writer-1")
-    manager.set_progress(job_id, 1, "Nœud 1/2")
+    manager.set_progress(job_id, 1, "Réplique 1/2")
     job = manager.get_job(job_id)
     assert job is not None
     assert job["parent_ids"] == ["n1", "n2"]
-    assert job["detail"] == "Nœud 1/2"
+    assert job["detail"] == "Réplique 1/2"
     assert hasattr(manager, "start_cleanup_task")
 
 

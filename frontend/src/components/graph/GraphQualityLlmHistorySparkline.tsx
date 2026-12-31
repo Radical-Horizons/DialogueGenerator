@@ -36,7 +36,7 @@ export function GraphQualityLlmHistorySparkline({
       width={W}
       height={H}
       viewBox={`0 0 ${W} ${H}`}
-      aria-label="Historique des scores"
+      aria-label="Notes de la session"
       role="img"
     >
       <polyline

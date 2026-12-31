@@ -35,6 +35,11 @@ export function formatArchiveSizeBytes(n: number): string {
   return `${rounded} ${units[i]}`
 }
 
+/** Nom lisible d'une base ou d'une page : son fichier local, sans l'extension. */
+export function sourceLabel(categoryFile: string): string {
+  return categoryFile.replace(/\.json$/i, '')
+}
+
 /** Bloc du panneau (export, résumé, paramètres, sauvegardes). */
 export const blockStyle: CSSProperties = {
   marginBottom: '1rem',

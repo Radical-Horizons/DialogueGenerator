@@ -362,7 +362,7 @@ async def test_generate_node_validation_target_choice_index_no_choices(
         data = response.json()
         assert "error" in data
         assert "message" in data["error"]
-        assert "Aucun choix disponible" in data["error"]["message"]
+        assert "rien à générer" in data["error"]["message"]
 
 
 @pytest.mark.asyncio
@@ -389,7 +389,7 @@ async def test_generate_node_validation_generate_all_choices_no_choices(
         data = response.json()
         assert "error" in data
         assert "message" in data["error"]
-        assert "Aucun choix disponible" in data["error"]["message"]
+        assert "rien à générer" in data["error"]["message"]
 
 
 @pytest.mark.asyncio
@@ -552,4 +552,4 @@ def test_nothing_to_generate_has_its_own_code(client, asked):
     assert response.status_code == 422, response.text
     error = response.json()["error"]
     assert error["code"] == "NOTHING_TO_GENERATE"
-    assert error["message"].startswith("Aucun choix disponible")
+    assert error["message"].startswith("Cette réplique n'a aucune réponse")

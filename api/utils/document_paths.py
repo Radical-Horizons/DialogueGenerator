@@ -16,7 +16,7 @@ def require_document_id(document_id: str, request_id: str) -> str:
         return validate_document_id(document_id)
     except ValueError as exc:
         raise ValidationException(
-            message="Identifiant de document invalide",
+            message="Identifiant de scène invalide",
             details={"document_id": document_id},
             request_id=request_id,
         ) from exc

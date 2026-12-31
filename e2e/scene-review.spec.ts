@@ -55,7 +55,7 @@ const REVIEW = {
       end: LINE.indexOf(SLOP) + SLOP.length,
       excerpt: SLOP,
       kind: 'slop',
-      title: 'Tournure de modèle « permettez-moi de »',
+      title: "Tournure d'IA « permettez-moi de »",
       comment: 'Formule fréquente des modèles de langage.',
       related: [],
     },

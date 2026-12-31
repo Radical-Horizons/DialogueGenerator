@@ -1,5 +1,5 @@
 /**
- * « Actions ▾ » de la scène ouvre Simulation flow, Systèmes de jeu et Règles de contexte. Aucun
+ * « Actions ▾ » de la scène ouvre Vérifier les chemins, Systèmes de jeu et Règles de contexte. Aucun
  * appel LLM.
  */
 import { test, expect } from '@playwright/test'
@@ -31,7 +31,7 @@ test.describe('Menu Actions de la scène', () => {
     await request.delete(`${API_BASE}/api/v1/documents/${uniqueE2EDocumentId(PREFIX, testInfo)}`)
   })
 
-  test('Simulation flow, Systèmes de jeu et Règles de contexte s’ouvrent et se ferment', async ({
+  test('Vérifier les chemins, Systèmes de jeu et Règles de contexte s’ouvrent et se ferment', async ({
     page,
     request,
   }, testInfo) => {
@@ -42,7 +42,7 @@ test.describe('Menu Actions de la scène', () => {
     const actions = page.getByTestId('btn-actions-dropdown')
 
     await actions.click()
-    await page.getByRole('menuitem', { name: 'Simulation flow' }).click()
+    await page.getByRole('menuitem', { name: 'Vérifier les chemins' }).click()
     const flow = page.getByTestId('flow-simulation-panel')
     await expect(flow.getByTestId('flow-simulation-run')).toBeVisible({ timeout: E2E_MS.ui })
     // Fenêtre flottante posée sous la barre de vue : on la ferme avant de rouvrir le menu.

@@ -251,15 +251,12 @@ class AISlopDetector:
         result = AiSlopDetectionResult()
 
         if not nodes:
-            result.message = "Aucun nœud à analyser."
+            result.message = "Aucune réplique à analyser."
             return result
 
         segments = cls.extract_segments(nodes)
         if not segments:
-            result.message = (
-                "Aucun texte de dialogue ou de choix trouvé dans les nœuds (graphe vide ou "
-                "sans contenu textuel)."
-            )
+            result.message = "Aucun texte à analyser dans les répliques et les réponses."
             return result
 
         if not (

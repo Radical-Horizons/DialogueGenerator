@@ -1,5 +1,6 @@
 import { theme } from '../../theme'
 import type { GraphValidationWarningSummary } from '../../utils/graphValidationSummary'
+import { countLabel } from '../../utils/countLabel'
 import { CyclesSummary } from './CyclesSummary'
 
 interface GraphStructuralWarningsSummaryProps {
@@ -7,7 +8,7 @@ interface GraphStructuralWarningsSummaryProps {
 }
 
 /**
- * Résumé textuel topologie : orphelin / inatteignable (FR40) + cycles visibles (FR41).
+ * Résumé textuel de la structure : sans lien entrant, jamais atteintes (FR40) + cycles visibles (FR41).
  */
 export function GraphStructuralWarningsSummary({
   warningSummary,
@@ -22,16 +23,12 @@ export function GraphStructuralWarningsSummary({
   const parts: string[] = []
   if (orphanCount > 0) {
     parts.push(
-      `${orphanCount} nœud${orphanCount > 1 ? 's' : ''} orphelin${orphanCount > 1 ? 's' : ''} détecté${
-        orphanCount > 1 ? 's' : ''
-      }`
+      `${countLabel(orphanCount, 'réplique')} sans lien entrant`
     )
   }
   if (unreachableCount > 0) {
     parts.push(
-      `${unreachableCount} nœud${unreachableCount > 1 ? 's' : ''} inaccessible${
-        unreachableCount > 1 ? 's' : ''
-      } depuis l’entrée`
+      `${countLabel(unreachableCount, 'réplique jamais atteinte', 'répliques jamais atteintes')} depuis l’ouverture`
     )
   }
 

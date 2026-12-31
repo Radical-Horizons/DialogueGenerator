@@ -1,5 +1,5 @@
 /**
- * Story 2.9 FR30: Tests GraphFiltersPanel — checkboxes types/speakers, setFilters, resetFilters, badge "X nœuds masqués".
+ * Story 2.9 FR30: Tests GraphFiltersPanel — checkboxes types/speakers, setFilters, resetFilters, « X cartes masquées ».
  */
 import { describe, it, expect, beforeEach, vi } from 'vitest'
 import { render, screen, fireEvent } from '@testing-library/react'
@@ -62,8 +62,8 @@ describe('GraphFiltersPanel', () => {
     render(<GraphFiltersPanel isOpen={true} onClose={onClose} />)
     const dialog = screen.getByRole('dialog', { name: /Filtres du graphe/i })
     expect(dialog).toBeInTheDocument()
-    expect(screen.getByLabelText(/Afficher nœuds Dialogue/i)).toBeInTheDocument()
-    expect(screen.getByLabelText(/Afficher nœuds Fin/i)).toBeInTheDocument()
+    expect(screen.getByLabelText(/Afficher les répliques/i)).toBeInTheDocument()
+    expect(screen.getByLabelText(/Afficher les fins/i)).toBeInTheDocument()
   })
 
   it('ni filtre « Test » ni barre de test comptée (story 20.8)', () => {
@@ -71,15 +71,15 @@ describe('GraphFiltersPanel', () => {
     addNode('e1', 'endNode')
     useGraphStore.getState().setFilters({ hiddenTypes: ['end'] })
     render(<GraphFiltersPanel isOpen={true} onClose={onClose} />)
-    expect(screen.queryByLabelText(/Afficher nœuds Test/i)).toBeNull()
-    expect(summaryText()).toMatch(/1 nœud masqué/)
+    expect(screen.queryByLabelText(/test/i)).toBeNull()
+    expect(summaryText()).toMatch(/1 carte masquée/)
   })
 
   it('calls setFilters with hiddenTypes when type checkbox is toggled', () => {
     addNode('a', 'dialogueNode')
     addNode('b', 'endNode')
     render(<GraphFiltersPanel isOpen={true} onClose={onClose} />)
-    const endCheckbox = screen.getByLabelText(/Afficher nœuds Fin/i)
+    const endCheckbox = screen.getByLabelText(/Afficher les fins/i)
     expect(endCheckbox).toBeChecked()
     fireEvent.click(endCheckbox)
     expect(useGraphStore.getState().graphFilters.hiddenTypes).toContain('end')
@@ -93,28 +93,28 @@ describe('GraphFiltersPanel', () => {
     render(<GraphFiltersPanel isOpen={true} onClose={onClose} />)
     expect(screen.getByText('Akthar')).toBeInTheDocument()
     expect(screen.getByText('Other')).toBeInTheDocument()
-    const aktharCheckbox = screen.getByLabelText(/Afficher uniquement speaker Akthar/i)
+    const aktharCheckbox = screen.getByLabelText(/Afficher seulement le locuteur Akthar/i)
     fireEvent.click(aktharCheckbox)
     expect(useGraphStore.getState().graphFilters.allowedSpeakers).toContain('Akthar')
     fireEvent.click(aktharCheckbox)
     expect(useGraphStore.getState().graphFilters.allowedSpeakers ?? []).not.toContain('Akthar')
   })
 
-  it('Réinitialiser filtres button calls resetFilters', () => {
+  it('Réinitialiser les filtres button calls resetFilters', () => {
     useGraphStore.getState().setFilters({ hiddenTypes: ['end'], allowedSpeakers: ['A'] })
     render(<GraphFiltersPanel isOpen={true} onClose={onClose} />)
-    const resetBtn = screen.getByRole('button', { name: /Réinitialiser filtres/i })
+    const resetBtn = screen.getByRole('button', { name: /Réinitialiser les filtres/i })
     fireEvent.click(resetBtn)
     expect(useGraphStore.getState().graphFilters).toEqual({})
   })
 
-  it('shows "X nœuds masqués" plural when multiple hidden', () => {
+  it('accorde « X cartes masquées » when multiple hidden', () => {
     addNode('a', 'dialogueNode')
     addNode('b', 'endNode')
     addNode('c', 'endNode')
     useGraphStore.getState().setFilters({ hiddenTypes: ['end'] })
     render(<GraphFiltersPanel isOpen={true} onClose={onClose} />)
-    expect(summaryText()).toMatch(/2 nœuds masqués/)
+    expect(summaryText()).toMatch(/2 cartes masquées/)
   })
 
   it('Escape closes panel via onClose', () => {

@@ -161,7 +161,7 @@ class GddNotionSyncService:
         abandon_checkpoint_on_disk(
             self._workspace.gdd_root, self._workspace.checkpoint_dir
         )
-        return {"ok": True, "message": "Checkpoint et staging associé supprimés."}
+        return {"ok": True, "message": "Synchronisation interrompue abandonnée, copie en attente supprimée."}
 
     def describe_full_sync_checkpoint(self) -> Dict[str, Any]:
         """Vue UI : reprise possible ou raison du refus."""
@@ -241,8 +241,8 @@ class GddNotionSyncService:
             "ok": True,
             "message": " ".join(
                 [
-                    "Restauration effectuée. Manifeste Notion réinitialisé ; "
-                    "prochaine sync incrémentale rechargera selon Notion.",
+                    "Sauvegarde restaurée. "
+                    "La prochaine synchronisation relira toutes les fiches.",
                     *warnings,
                 ]
             ),
@@ -266,7 +266,7 @@ class GddNotionSyncService:
         """
         cat = str(category_file or "").strip()
         if not cat:
-            return {"ok": False, "message": "category_file requis"}
+            return {"ok": False, "message": "Choisir une base."}
         settings = self._store.load_settings()
         sources = settings.get("sources") or []
         src: Optional[Dict[str, Any]] = None
@@ -281,16 +281,16 @@ class GddNotionSyncService:
         if src is None:
             return {
                 "ok": False,
-                "message": f"Aucune source database avec category_file={cat!r}",
+                "message": f"Base inconnue : {cat}.",
             }
         nid = str(src.get("notion_id", "")).strip()
         if not nid:
-            return {"ok": False, "message": "notion_id manquant pour cette source"}
+            return {"ok": False, "message": "Identifiant Notion absent pour cette base."}
         token = self._store.read_token()
         if not token:
             return {
                 "ok": False,
-                "message": "Token Notion absent : configurez le token avant le test.",
+                "message": "Token Notion absent : le renseigner dans Réglages › Notion et GDD.",
             }
         return await preview_first_row(
             self._client_factory(token),
@@ -394,7 +394,7 @@ class GddNotionSyncService:
         if not token:
             res = GddNotionSyncResult(
                 success=False,
-                message="Sync Notion échouée — token non configuré",
+                message="Token Notion absent : le renseigner dans Réglages › Notion et GDD.",
             )
             write_finished_status(self._status_path, started, res)
             self.progress.clear()
@@ -554,7 +554,7 @@ class GddNotionSyncService:
 
         self.progress.update(
             phase="finalizing",
-            message="Finalisation (cache GDD, manifeste)…",
+            message="Finalisation…",
             sources_completed=len(scope.eligible),
         )
 

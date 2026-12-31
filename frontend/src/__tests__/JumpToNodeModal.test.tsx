@@ -27,7 +27,7 @@ describe('JumpToNodeModal', () => {
   it('renders input and label when open', () => {
     render(<JumpToNodeModal isOpen={true} onClose={onClose} />)
     expect(getInput()).toBeInTheDocument()
-    expect(screen.getByPlaceholderText(/Saisir un ID ou un nom/)).toBeInTheDocument()
+    expect(screen.getByPlaceholderText(/Saisir un titre ou un identifiant/)).toBeInTheDocument()
   })
 
   it('does not render when isOpen is false', () => {

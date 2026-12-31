@@ -389,7 +389,7 @@ export function PlayRail({
           {simulation}
 
           <div style={{ ...sectionStyle, flex: 'none' }}>
-            <span style={sectionLabel}>TRACE DES CHOIX</span>
+            <span style={sectionLabel}>RÉPONSES CHOISIES</span>
             <ol style={{ listStyle: 'none', margin: 0, padding: 0, display: 'flex', flexDirection: 'column' }}>
               {trace.map((entry) => (
                 <li

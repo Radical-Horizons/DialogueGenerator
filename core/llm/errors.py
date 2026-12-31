@@ -66,10 +66,10 @@ class LLMProviderError(AuthorFacingError):
         if self.timed_out:
             return TIMED_OUT_MESSAGE
         if self.status == 429:
-            return "Le service du modèle est saturé ou son quota est atteint. Réessayez dans un instant."
+            return "Le service du modèle est saturé ou son quota est atteint. Réessayer dans un instant."
         if self.retryable:
-            return "Le service du modèle est indisponible pour le moment. Réessayez dans un instant."
-        return "Le modèle a refusé la demande. Essayez un autre modèle dans les Réglages."
+            return "Le service du modèle est indisponible pour le moment. Réessayer dans un instant."
+        return "Le modèle a refusé la demande. Essayer un autre modèle dans les Réglages."
 
     @property
     def event_code(self) -> str:

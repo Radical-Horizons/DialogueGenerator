@@ -2,6 +2,7 @@
 import { useGddNotebooklmExport } from '../../hooks/useGddNotebooklmExport'
 import { theme } from '../../theme'
 import { InactiveAction } from '../shared/InactiveAction'
+import { GddNotionSyncDetails } from './GddNotionSyncDetails'
 import { blockStyle } from './gddNotionSyncStyles'
 
 export function GddNotebooklmExportBlock({
@@ -23,19 +24,18 @@ export function GddNotebooklmExportBlock({
       </p>
       <p
         style={{
-          margin: '0 0 0.75rem 0',
+          margin: '0 0 0.5rem 0',
           color: theme.text.secondary,
           fontSize: '0.88rem',
           lineHeight: 1.45,
         }}
       >
-        Télécharge un ZIP Markdown : tout le GDD local disponible sur disque (bases et fiches
-        page synchronisées), regroupé par thèmes. Les petits volets sont fusionnés ; chaque
-        fichier reste sous la limite NotebookLM (~500k mots / source) — les très gros thèmes
-        seulement sont découpés en <code style={{ fontSize: '0.85em' }}>-part02.md</code>, etc.
-        Un second bouton exporte uniquement le périmètre sauvegardé (cases cochées +
-        « Sauver sans sync »).
+        Archive ZIP du GDD local en Markdown, regroupé par thèmes.
       </p>
+      <GddNotionSyncDetails>
+        Un fichier par thème, les plus petits réunis. Au-delà de la limite de NotebookLM (500 000 mots par source), thème
+        coupé en <code>-part02.md</code>, etc.
+      </GddNotionSyncDetails>
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem' }}>
         <InactiveAction reason={shownReason}>
           <button
@@ -71,9 +71,9 @@ export function GddNotebooklmExportBlock({
                 blocked ? 'not-allowed' : 'pointer',
               opacity: blocked ? 0.6 : 1,
             }}
-            title="Utilise included_categories sauvegardé (Sauver sans sync), pas les cases non enregistrées"
+            title="Choix de bases enregistré par l'administrateur. Aucune base choisie : toutes."
           >
-            Export périmètre sync sauvegardé
+            Télécharger les bases synchronisées (.zip)
           </button>
         </InactiveAction>
       </div>

@@ -277,9 +277,9 @@ export function ContextRulesEditor() {
           borderBottom: `1px solid ${theme.border.primary}`,
         }}
       >
-        <span style={{ fontWeight: 600, color: theme.text.primary }}>Règles de sélection</span>
+        <span style={{ fontWeight: 600, color: theme.text.primary }}>Règles actives pour</span>
         <StyledSelect
-          aria-label="Type de dialogue"
+          aria-label="Type de scène"
           value={selectedDialogueType}
           onChange={(e) => void loadRulesByDialogueType(e.target.value)}
           style={{ ...inputStyle, width: 'auto', padding: '2px 6px', marginRight: '0.35rem' }}
@@ -291,7 +291,7 @@ export function ContextRulesEditor() {
         </StyledSelect>
         {canChange && (
           <button
-            aria-label="Ajouter règle"
+            aria-label="Ajouter une règle"
             onClick={() => setShowForm(v => !v)}
             style={{
               ...actionBtnStyle,
@@ -299,7 +299,7 @@ export function ContextRulesEditor() {
               fontSize: remSize('small'),
             }}
           >
-            + Ajouter règle
+            + Ajouter une règle
           </button>
         )}
       </div>
@@ -320,7 +320,7 @@ export function ContextRulesEditor() {
           }}
         >
           {canChange
-            ? 'Règles globales utilisées - configurer des règles spécifiques ?'
+            ? 'Règles globales utilisées. Configurer des règles propres à ce type ?'
             : 'Règles globales utilisées.'}
         </div>
       )}
@@ -337,7 +337,7 @@ export function ContextRulesEditor() {
           Comment les règles sont appliquées
         </summary>
         <p style={{ margin: '0.35rem 0 0' }}>
-          Les règles actives du type de dialogue courant sont évaluées par priorité. Une règle déclenche des
+          Les règles actives du type de scène choisi sont évaluées par priorité. Une règle déclenche des
           suggestions quand ses conditions correspondent aux éléments déjà sélectionnés ; `OU` exige au moins
           une condition, `ET` les exige toutes. Les suggestions restent à valider par l'utilisateur.
         </p>
@@ -364,7 +364,7 @@ export function ContextRulesEditor() {
         </div>
       ) : rules.length === 0 && !showForm ? (
         <div style={{ padding: '0.4rem 0.5rem', color: theme.text.secondary, fontStyle: 'italic', fontSize: remSize('small') }}>
-          Aucune règle définie.{canChange ? ' Cliquez "+ Ajouter règle" pour en créer une.' : ''}
+          Aucune règle définie.{canChange ? ' Pour en créer une : « + Ajouter une règle ».' : ''}
         </div>
       ) : (
         rules.map((rule, idx) => (
@@ -403,10 +403,10 @@ export function ContextRulesEditor() {
             />
           </div>
 
-          {/* Conditions déclencheuses */}
+          {/* Conditions */}
           <div style={{ marginBottom: '0.4rem' }}>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '0.2rem' }}>
-              <span style={{ color: theme.text.secondary }}>Conditions déclencheuses</span>
+              <span style={{ color: theme.text.secondary }}>Conditions</span>
               {form.conditions.length > 1 && (
                 <StyledSelect
                   aria-label="Opérateur de conditions"

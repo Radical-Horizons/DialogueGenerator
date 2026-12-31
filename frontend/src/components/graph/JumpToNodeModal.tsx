@@ -212,7 +212,7 @@ export function JumpToNodeModal({ isOpen, onClose, onSelectNodeId }: JumpToNodeM
             aria-expanded={suggestions.length > 0}
             aria-controls="jump-to-node-list"
             aria-activedescendant={suggestions[highlightedIndex] ? `jump-option-${suggestions[highlightedIndex].id}` : undefined}
-            placeholder="Saisir un ID ou un nom..."
+            placeholder="Saisir un titre ou un identifiant…"
             style={{
               width: '100%',
               padding: '8px 12px',

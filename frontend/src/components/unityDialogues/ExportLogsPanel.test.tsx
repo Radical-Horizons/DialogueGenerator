@@ -104,7 +104,7 @@ describe('ExportLogsPanel', () => {
   it('affiche message explicite quand liste vide', async () => {
     mockGetExportLogs.mockResolvedValue(emptyResponse)
     renderPanel()
-    expect(await screen.findByText(/Aucun log d'export/)).toBeInTheDocument()
+    expect(await screen.findByText(/Aucun export pour cette période/)).toBeInTheDocument()
   })
 
   it('affiche liste avec badge succès/échec et taille formatée', async () => {
@@ -149,10 +149,10 @@ describe('ExportLogsPanel', () => {
     fireEvent.click(await screen.findByText('doc_ko'))
     const detail = await screen.findByTestId('export-log-detail')
     expect(detail).toHaveTextContent('choiceId manquant')
-    expect(screen.queryByRole('button', { name: 'Voir JSON' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: "Aperçu de l'export" })).not.toBeInTheDocument()
   })
 
-  it('ouvre preview depuis log succès via Voir JSON', async () => {
+  it('ouvre preview depuis log succès via « Aperçu de l’export »', async () => {
     mockGetExportLogs.mockResolvedValue({
       ...sampleResponse,
       entries: [sampleResponse.entries[0]],
@@ -163,7 +163,7 @@ describe('ExportLogsPanel', () => {
     mockPreview.mockResolvedValue(renderedExport({ filename: 'doc_ok.json' }))
     renderPanel()
     fireEvent.click(await screen.findByText('doc_ok'))
-    fireEvent.click(screen.getByRole('button', { name: 'Voir JSON' }))
+    fireEvent.click(screen.getByRole('button', { name: "Aperçu de l'export" }))
     expect(await screen.findByTestId('export-preview-single-meta')).toHaveTextContent('doc_ok.json')
     expect(mockPreview).toHaveBeenCalledWith('doc_ok')
   })
@@ -177,7 +177,7 @@ describe('ExportLogsPanel', () => {
     const onOpenDialogue = vi.fn()
     renderPanel({ onOpenDialogue })
     fireEvent.click(await screen.findByText('doc_ok'))
-    fireEvent.click(screen.getByRole('button', { name: 'Voir JSON' }))
+    fireEvent.click(screen.getByRole('button', { name: "Aperçu de l'export" }))
     fireEvent.click(await screen.findByRole('button', { name: /^aller à/ }))
     expect(onOpenDialogue).toHaveBeenCalledExactlyOnceWith('doc_ok', 'START')
   })
@@ -193,7 +193,7 @@ describe('ExportLogsPanel', () => {
     mockPreview.mockRejectedValue(networkFailure())
     renderPanel()
     fireEvent.click(await screen.findByText('doc_ok'))
-    fireEvent.click(screen.getByRole('button', { name: 'Voir JSON' }))
+    fireEvent.click(screen.getByRole('button', { name: "Aperçu de l'export" }))
     expect(await screen.findByTestId('export-preview-error')).toHaveTextContent('Aperçu impossible : serveur injoignable.')
   })
 
@@ -231,7 +231,7 @@ describe('ExportLogsPanel export blob', () => {
     const clickSpy = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
     renderPanel()
     await screen.findByText('doc_ok')
-    fireEvent.click(screen.getByRole('button', { name: /Exporter logs \(JSON\)/ }))
+    fireEvent.click(screen.getByRole('button', { name: /Exporter le journal \(JSON\)/ }))
     expect(clickSpy).toHaveBeenCalled()
     clickSpy.mockRestore()
   })
@@ -240,7 +240,7 @@ describe('ExportLogsPanel export blob', () => {
     mockGetExportLogs.mockResolvedValue(sampleResponse)
     renderPanel()
     await screen.findByText('doc_ok')
-    fireEvent.click(screen.getByRole('button', { name: /Exporter logs \(CSV\)/ }))
+    fireEvent.click(screen.getByRole('button', { name: /Exporter le journal \(CSV\)/ }))
     expect(mockDownloadLogBlob).toHaveBeenCalledWith(
       expect.any(Blob),
       'export-logs',

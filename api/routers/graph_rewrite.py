@@ -75,7 +75,7 @@ router = APIRouter(dependencies=[Depends(get_current_user)])
 REWRITE_COMPLETION_OVERHEAD_TOKENS = 150
 """Enveloppe JSON des trois propositions, en plus de leur texte."""
 
-ACCESS_DENIED_MESSAGE = "Réécriture refusée : ce dialogue ne vous est pas ouvert en écriture."
+ACCESS_DENIED_MESSAGE = "Réécriture refusée : droits insuffisants sur cette scène."
 
 
 @dataclass(frozen=True)

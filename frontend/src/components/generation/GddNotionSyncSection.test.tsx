@@ -158,8 +158,8 @@ describe('GddNotionSyncSection', () => {
       partial_errors: [],
     })
     render(<GddNotionSyncSection />)
-    await screen.findByRole('button', { name: /Synchroniser \(incrémental\)/i })
-    await user.click(screen.getByRole('button', { name: /Synchroniser \(incrémental\)/i }))
+    await screen.findByRole('button', { name: /Synchroniser les changements/i })
+    await user.click(screen.getByRole('button', { name: /Synchroniser les changements/i }))
     await waitFor(() => {
       expect(screen.getByText(/Synchronisation réussie/i)).toBeInTheDocument()
       expect(screen.getByText(/1 entité/i)).toBeInTheDocument()
@@ -184,11 +184,11 @@ describe('GddNotionSyncSection', () => {
     })
     render(<GddNotionSyncSection />)
 
-    expect(await screen.findByText(/Résumé configuration/i)).toBeInTheDocument()
+    expect(await screen.findByText(/Configuration actuelle/i)).toBeInTheDocument()
     expect(screen.getByText(/Seul l'administrateur règle et lance cette synchronisation/)).toBeInTheDocument()
     expect(screen.getAllByRole('button').map((button) => button.textContent)).toEqual([
       'Télécharger tout le GDD local (.zip)',
-      'Export périmètre sync sauvegardé',
+      'Télécharger les bases synchronisées (.zip)',
     ])
     expect(screen.queryByRole('textbox')).not.toBeInTheDocument()
     expect(screen.queryByRole('checkbox')).not.toBeInTheDocument()
@@ -196,8 +196,8 @@ describe('GddNotionSyncSection', () => {
 
   it('affiche le résumé de configuration chargée depuis l’API', async () => {
     render(<GddNotionSyncSection />)
-    expect(await screen.findByText(/Résumé configuration/i)).toBeInTheDocument()
-    expect(screen.getByText(/Sources :/i)).toBeInTheDocument()
+    expect(await screen.findByText(/Configuration actuelle/i)).toBeInTheDocument()
+    expect(screen.getByText(/Contenu Notion :/i)).toHaveTextContent('Contenu Notion : 0 base, 1 page isolée')
     expect(mockGetConfig).toHaveBeenCalled()
   })
 
@@ -220,12 +220,12 @@ describe('GddNotionSyncSection', () => {
     })
     render(<GddNotionSyncSection />)
     expect(await screen.findByRole('group', { name: /Bases de données Notion/i })).toBeInTheDocument()
-    expect(screen.getByText('Alpha.json')).toBeInTheDocument()
-    expect(screen.getByText('Beta.json')).toBeInTheDocument()
-    expect(screen.queryByText('Fiche.json')).not.toBeInTheDocument()
+    expect(screen.getByText('Alpha')).toBeInTheDocument()
+    expect(screen.getByText('Beta')).toBeInTheDocument()
+    expect(screen.queryByText('Fiche')).not.toBeInTheDocument()
   })
 
-  it('Cocher essentiels décoche les bases listées comme secondaires', async () => {
+  it('Cocher les bases essentielles décoche les bases listées comme secondaires', async () => {
     const user = userEvent.setup()
     mockGetConfig.mockResolvedValue({
       config: {
@@ -244,17 +244,17 @@ describe('GddNotionSyncSection', () => {
     })
     render(<GddNotionSyncSection />)
     const group = await screen.findByRole('group', { name: /Bases de données Notion/i })
-    await user.click(screen.getByRole('button', { name: /Cocher essentiels/i }))
+    await user.click(screen.getByRole('button', { name: /Cocher les bases essentielles/i }))
     const boxes = within(group).getAllByRole('checkbox') as HTMLInputElement[]
     const byFile = (name: string) => boxes.find((cb) => cb.closest('label')?.textContent?.includes(name))
-    expect(byFile('Alpha.json')?.checked).toBe(true)
-    expect(byFile('Notebook.json')?.checked).toBe(false)
+    expect(byFile('Alpha')?.checked).toBe(true)
+    expect(byFile('Notebook')?.checked).toBe(false)
     await waitFor(() => {
       expect(mockPutConfig).toHaveBeenCalledWith({ included_categories: ['Alpha.json'] })
     })
   })
 
-  it('Cocher essentiels décoche Caractéristiques FP (secondaire)', async () => {
+  it('Cocher les bases essentielles décoche Caractéristiques FP (secondaire)', async () => {
     const user = userEvent.setup()
     const fp = 'Caractéristiques_—_Uresaïr_(FP).json'
     mockGetConfig.mockResolvedValue({
@@ -274,11 +274,11 @@ describe('GddNotionSyncSection', () => {
     })
     render(<GddNotionSyncSection />)
     const group = await screen.findByRole('group', { name: /Bases de données Notion/i })
-    await user.click(screen.getByRole('button', { name: /Cocher essentiels/i }))
+    await user.click(screen.getByRole('button', { name: /Cocher les bases essentielles/i }))
     const boxes = within(group).getAllByRole('checkbox') as HTMLInputElement[]
     const byFile = (name: string) => boxes.find((cb) => cb.closest('label')?.textContent?.includes(name))
-    expect(byFile('Alpha.json')?.checked).toBe(true)
-    expect(byFile(fp)?.checked).toBe(false)
+    expect(byFile('Alpha')?.checked).toBe(true)
+    expect(byFile('Caractéristiques_—_Uresaïr_(FP)')?.checked).toBe(false)
     await waitFor(() => {
       expect(mockPutConfig).toHaveBeenCalled()
     })
@@ -308,7 +308,7 @@ describe('GddNotionSyncSection', () => {
       const checkboxes = within(group).getAllByRole('checkbox') as HTMLInputElement[]
       expect(checkboxes.every((cb) => !cb.checked)).toBe(true)
     })
-    await user.click(screen.getByRole('button', { name: /Sauver sans sync/i }))
+    await user.click(screen.getByRole('button', { name: /Enregistrer sans synchroniser/i }))
     await waitFor(() => {
       expect(mockPutConfig).toHaveBeenCalled()
     })
@@ -316,7 +316,7 @@ describe('GddNotionSyncSection', () => {
     expect(body.included_categories).toEqual([])
   })
 
-  it('appelle postGddNotionSync(true) pour Sync complète', async () => {
+  it('appelle postGddNotionSync(true) pour Synchronisation complète', async () => {
     const user = userEvent.setup()
     mockPostSync.mockResolvedValue({
       success: true,
@@ -325,8 +325,8 @@ describe('GddNotionSyncSection', () => {
       partial_errors: [],
     })
     render(<GddNotionSyncSection />)
-    await screen.findByRole('button', { name: /Sync complète/i })
-    await user.click(screen.getByRole('button', { name: /Sync complète/i }))
+    await screen.findByRole('button', { name: /Synchronisation complète/i })
+    await user.click(screen.getByRole('button', { name: /Synchronisation complète/i }))
     await waitFor(() => {
       expect(mockPostSync.mock.calls[0]?.[0]).toBe(true)
     })
@@ -388,7 +388,7 @@ describe('GddNotionSyncSection', () => {
     })
     render(<GddNotionSyncSection />)
     expect(await screen.findByText(/onglet fermé/i)).toBeInTheDocument()
-    await user.click(screen.getByRole('button', { name: /Reprendre la sync/i }))
+    await user.click(screen.getByRole('button', { name: /Reprendre la synchronisation/i }))
     await waitFor(() => {
       expect(mockPostSync).toHaveBeenCalledWith(true, {
         resume: true,
@@ -415,7 +415,7 @@ describe('GddNotionSyncSection', () => {
       new_backup_id: null,
     })
     render(<GddNotionSyncSection />)
-    expect(await screen.findByText(/Historique des sauvegardes/i)).toBeInTheDocument()
+    expect(await screen.findByText(/Sauvegardes du GDD local/i)).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: /^Restaurer$/i }))
     expect(screen.getByRole('dialog', { name: /Restaurer cette sauvegarde/i })).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: /Confirmer la restauration/i }))
@@ -470,8 +470,8 @@ describe('GddNotionSyncSection', () => {
       partial_errors: [],
     })
     render(<GddNotionSyncSection />)
-    expect((await screen.findAllByText(/1 base\(s\) cochée\(s\)/i)).length).toBeGreaterThan(0)
-    await user.click(screen.getByRole('button', { name: /Synchroniser \(incrémental\)/i }))
+    expect((await screen.findAllByText(/1 base cochée \(pages isolées ignorées\)/i)).length).toBeGreaterThan(0)
+    await user.click(screen.getByRole('button', { name: /Synchroniser les changements/i }))
     await waitFor(() => {
       expect(mockPostSync).toHaveBeenCalledWith(
         false,
@@ -489,10 +489,10 @@ describe('GddNotionSyncSection', () => {
         }),
     )
     render(<GddNotionSyncSection />)
-    const incremental = await screen.findByRole('button', { name: /Synchroniser \(incrémental\)/i })
+    const incremental = await screen.findByRole('button', { name: /Synchroniser les changements/i })
     expect(incremental).toBeDisabled()
-    expect(screen.getByRole('button', { name: /Sync complète/i })).toBeDisabled()
-    expect(screen.getAllByText(/chargement du périmètre/i).length).toBeGreaterThan(0)
+    expect(screen.getByRole('button', { name: /Synchronisation complète/i })).toBeDisabled()
+    expect(screen.getAllByText(/chargement des bases/i).length).toBeGreaterThan(0)
     expect(mockPostSync).not.toHaveBeenCalled()
     configGate.resolve({
       config: {
@@ -510,7 +510,7 @@ describe('GddNotionSyncSection', () => {
       },
     })
     await waitFor(() => {
-      expect(screen.getByRole('button', { name: /Synchroniser \(incrémental\)/i })).toBeEnabled()
+      expect(screen.getByRole('button', { name: /Synchroniser les changements/i })).toBeEnabled()
     })
   })
 
@@ -518,13 +518,13 @@ describe('GddNotionSyncSection', () => {
     const user = userEvent.setup()
     render(<GddNotionSyncSection />)
     const help = await screen.findByRole('button', {
-      name: /Aide : périmètre des bases/i,
+      name: /Aide : bases à synchroniser/i,
     })
     expect(help).toHaveAttribute('aria-expanded', 'false')
-    expect(screen.queryAllByText(/pas de filtre \(toutes les bases/i)).toHaveLength(0)
+    expect(screen.queryAllByText(/toutes les bases et toutes les pages isolées\. Quelques cases/i)).toHaveLength(0)
     await user.click(help)
     expect(help).toHaveAttribute('aria-expanded', 'true')
-    expect(screen.getAllByText(/pas de filtre \(toutes les bases/i).length).toBeGreaterThan(0)
+    expect(screen.getAllByText(/toutes les bases et toutes les pages isolées\. Quelques cases/i).length).toBeGreaterThan(0)
   })
 
   it('affiche erreur lisible si la sync échoue', async () => {
@@ -536,7 +536,7 @@ describe('GddNotionSyncSection', () => {
       partial_errors: [],
     })
     render(<GddNotionSyncSection />)
-    await user.click(await screen.findByRole('button', { name: /Synchroniser \(incrémental\)/i }))
+    await user.click(await screen.findByRole('button', { name: /Synchroniser les changements/i }))
     expect(await screen.findByText('Synchronisation échouée : Notion ne répond pas. Réessayer.')).toBeInTheDocument()
     expect(useGddRevisionStore.getState().revision).toBe(0)
   })
@@ -545,7 +545,7 @@ describe('GddNotionSyncSection', () => {
     const user = userEvent.setup()
     mockPostSync.mockRejectedValue(networkFailure())
     render(<GddNotionSyncSection />)
-    await user.click(await screen.findByRole('button', { name: /Synchroniser \(incrémental\)/i }))
+    await user.click(await screen.findByRole('button', { name: /Synchroniser les changements/i }))
     expect(await screen.findByText('Synchronisation échouée : serveur injoignable.')).toBeInTheDocument()
   })
 
@@ -560,7 +560,7 @@ describe('GddNotionSyncSection', () => {
       partial_errors: [],
     })
     render(<GddNotionSyncSection />)
-    await user.click(await screen.findByRole('button', { name: /Sync complète/i }))
+    await user.click(await screen.findByRole('button', { name: /Synchronisation complète/i }))
     const outcome = (await screen.findByText('Synchronisation échouée : Notion ne répond pas. Réessayer.')).closest('[role="status"]')
     expect(scrollIntoView.mock.contexts).toEqual([outcome])
   })
@@ -577,10 +577,10 @@ describe('GddNotionSyncSection', () => {
     })
     mockPostSync.mockReturnValue(new Promise(() => {}))
     render(<GddNotionSyncSection />)
-    await screen.findByRole('button', { name: 'Sync cette base' })
-    await user.click(screen.getByRole('button', { name: 'Synchroniser (incrémental)' }))
+    await screen.findByRole('button', { name: 'Synchroniser cette base' })
+    await user.click(screen.getByRole('button', { name: 'Synchroniser les changements' }))
     await waitFor(() => expect(mockPostSync).toHaveBeenCalledTimes(1))
-    for (const name of ['Sync cette base', 'Tester 1 ligne', 'Export périmètre sync sauvegardé']) {
+    for (const name of ['Synchroniser cette base', 'Tester 1 ligne', 'Télécharger les bases synchronisées (.zip)']) {
       expectInactive(screen.getByRole('button', { name }), 'Synchronisation en cours.')
     }
     expect(mockPostSync).toHaveBeenCalledTimes(1)
@@ -598,14 +598,14 @@ describe('GddNotionSyncSection', () => {
     mockGetCheckpoint.mockResolvedValue({ ...(await mockGetCheckpoint()), resumable: true })
     render(<GddNotionSyncSection />)
     expect(await screen.findByRole('note')).toHaveTextContent(/aucun token Notion sur ce serveur/)
-    for (const name of ['Sync complète', 'Synchroniser (incrémental)']) {
+    for (const name of ['Synchronisation complète', 'Synchroniser les changements']) {
       expect(await screen.findByRole('button', { name })).toBeDisabled()
     }
-    for (const name of ['Sync cette base', 'Tester 1 ligne', 'Reprendre la sync', 'Tout recommencer']) {
+    for (const name of ['Synchroniser cette base', 'Tester 1 ligne', 'Reprendre la synchronisation', 'Tout recommencer']) {
       expectInactive(await screen.findByRole('button', { name }), 'Token Notion absent.')
     }
     expect(mockPostSync).not.toHaveBeenCalled()
     expect(screen.getByLabelText(/Nouveau token Notion/)).toBeEnabled()
-    expect(screen.getByRole('button', { name: 'Sauver sans sync' })).toBeEnabled()
+    expect(screen.getByRole('button', { name: 'Enregistrer sans synchroniser' })).toBeEnabled()
   })
 })

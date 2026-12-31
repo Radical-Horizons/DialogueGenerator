@@ -292,7 +292,7 @@ describe('RenameMechanicWindow (story 20.19 lot B)', () => {
     await waitFor(() => expect(screen.getByRole('heading', { level: 1 })).toHaveFocus())
   })
 
-  it('cible de flag refusée : message du renommage, sans les flags du dialogue', () => {
+  it('cible de flag refusée : message du renommage, sans les flags de la scène', () => {
     openWindow(null)
     fireEvent.click(screen.getByRole('button', { name: 'Flag' }))
     const to = screen.getByTestId('rename-mechanic-to')
@@ -300,7 +300,7 @@ describe('RenameMechanicWindow (story 20.19 lot B)', () => {
     fireEvent.blur(to)
     const alert = within(windowEl()).getByRole('alert')
     expect(alert).toHaveTextContent("« ZZZ_INCONNU » n'est pas au catalogue des flags : renommage refusé.")
-    expect(alert).not.toHaveTextContent('flags du dialogue')
+    expect(alert).not.toHaveTextContent('flags de la scène')
   })
 
   it('non autorisée (invité, lecture seule, téléphone) : rien ne s’ouvre', () => {

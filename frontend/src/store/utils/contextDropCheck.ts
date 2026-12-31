@@ -25,7 +25,7 @@ export function checkContextDropping(
       const session = useTemplateSessionStore.getState()
       if (session.contextDroppingRulesOverlay !== rules || report.case_count === 0) return
       session.setContextDroppingWarning(
-        report.summary || `${report.case_count} cas de context dropping détectés`,
+        report.summary || `Fiches non utilisées : ${report.case_count} cas`,
       )
     })
     .catch((detectError: unknown) => {

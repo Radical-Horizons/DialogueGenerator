@@ -42,7 +42,7 @@ def format_test_pattern_error(instance: Any) -> str:
         spaced = attribute if " " in attribute else skill
         return (
             f"{base} Valeur reçue : « {value} » — « {spaced} » contient un espace ; "
-            "utilisez le nom exact de la compétence (sans espace), tel que dans le GDD."
+            "écrire le nom exact du GDD, sans espace."
         )
 
     return f"{base} Valeur reçue : « {value} »."
@@ -90,8 +90,8 @@ _FIELD_LABELS: Dict[str, str] = {
     "flag": "flag posé",
     "description": "description du flag posé",
     "schemaVersion": "version du format",
-    "dialogueFlags": "flags du dialogue",
-    "flagId": "flags du dialogue",
+    "dialogueFlags": "flags de la scène",
+    "flagId": "flags de la scène",
     "initialValue": "valeur initiale d'un flag",
 }
 
@@ -123,8 +123,8 @@ def _length_error(validator: str, limit: Any, field: str) -> Optional[str]:
     if validator == "minItems":
         return "La liste des réponses est vide : en écrire une ou la supprimer."
     if limit == 4:
-        return "Trop de choix : maximum 4 choix autorisés en mode cutscene."
-    return f"Trop de choix : maximum {limit} choix autorisés pour un nœud Unity."
+        return "Trop de réponses : 4 au plus dans une cinématique."
+    return f"Trop de réponses : {limit} au plus par réplique."
 
 
 def schema_error_sentence(

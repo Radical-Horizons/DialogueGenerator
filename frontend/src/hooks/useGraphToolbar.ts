@@ -112,7 +112,7 @@ export function graphUndoRedoShortcuts(isLoadingDialogue: boolean): KeyboardShor
         e.preventDefault()
         if (canUndo()) undoLastGesture()
       },
-      description: 'Annuler (undo)',
+      description: 'Annuler',
       enabled: canUndo,
     },
     {
@@ -121,7 +121,7 @@ export function graphUndoRedoShortcuts(isLoadingDialogue: boolean): KeyboardShor
         e.preventDefault()
         if (canRedo()) store().redo()
       },
-      description: 'Refaire (redo)',
+      description: 'Rétablir',
       enabled: canRedo,
     },
     {
@@ -130,7 +130,7 @@ export function graphUndoRedoShortcuts(isLoadingDialogue: boolean): KeyboardShor
         e.preventDefault()
         if (canRedo()) store().redo()
       },
-      description: 'Refaire (redo)',
+      description: 'Rétablir',
       enabled: canRedo,
     },
   ]
@@ -225,10 +225,10 @@ export function useGraphToolbar(
     (direction: TextCardLayoutDirection) => {
       try {
         useGraphStore.getState().applyAutoLayout(direction)
-        toast('Layout appliqué', 'success', 2000)
+        toast('Disposition appliquée', 'success', 2000)
       } catch (err) {
         console.error('Rangement du graphe impossible :', err)
-        toast('Rangement impossible. Réessayer.', 'error')
+        toast('Disposition impossible. Réessayer.', 'error')
       }
     },
     [toast]
@@ -251,7 +251,7 @@ export function useGraphToolbar(
       setShowExportFormatDialog(false)
       const filename = activeDialogueFilename.replace(/\.json$/i, '')
       await exportGraphToPNG(reactFlowInstance, filename, 1.0)
-      toast('Export PNG réussi', 'success', 2000)
+      toast('Image PNG exportée', 'success', 2000)
     } catch (err) {
       console.error('Export PNG impossible :', err)
       toast(IMAGE_EXPORT_FAILED_MESSAGE, 'error')
@@ -267,7 +267,7 @@ export function useGraphToolbar(
       setShowExportFormatDialog(false)
       const filename = activeDialogueFilename.replace(/\.json$/i, '')
       await exportGraphToSVG(reactFlowInstance, filename)
-      toast('Export SVG réussi', 'success', 2000)
+      toast('Image SVG exportée', 'success', 2000)
     } catch (err) {
       console.error('Export SVG impossible :', err)
       toast(IMAGE_EXPORT_FAILED_MESSAGE, 'error')
@@ -311,7 +311,7 @@ export function useGraphToolbar(
           const { selectedNodeId: current, selectedNodeIds } = useGraphStore.getState()
           removeNodesWithUndoToast(selectedNodeIds.length > 0 ? selectedNodeIds : current ? [current] : [])
         },
-        description: 'Supprimer le nœud sélectionné',
+        description: 'Supprimer la réplique sélectionnée',
         enabled: () => !cardsReadOnly && !!useGraphStore.getState().selectedNodeId,
       },
       {
@@ -332,7 +332,7 @@ export function useGraphToolbar(
           e.preventDefault()
           setShowFiltersPanel((v) => !v)
         },
-        description: 'Ouvrir / fermer le panneau filtres du graphe',
+        description: 'Ouvrir / fermer les filtres du graphe',
         enabled: true,
       },
       ...graphUndoRedoShortcuts(isLoadingDialogue),
@@ -342,7 +342,7 @@ export function useGraphToolbar(
           e.preventDefault()
           if (reactFlowInstance) frameWholeGraph(reactFlowInstance, useGraphViewStore.getState().canvasElement, 200)
         },
-        description: 'Fit View (tout le graphe visible)',
+        description: 'Tout afficher',
         enabled: !!reactFlowInstance,
       },
       {
@@ -354,7 +354,7 @@ export function useGraphToolbar(
             reactFlowInstance.setViewport({ ...vp, y: vp.y + PAN_DELTA })
           }
         },
-        description: 'Pan graphe vers le haut',
+        description: 'Déplacer la vue vers le haut',
         enabled: !!reactFlowInstance,
       },
       {
@@ -366,7 +366,7 @@ export function useGraphToolbar(
             reactFlowInstance.setViewport({ ...vp, y: vp.y - PAN_DELTA })
           }
         },
-        description: 'Pan graphe vers le bas',
+        description: 'Déplacer la vue vers le bas',
         enabled: !!reactFlowInstance,
       },
       {
@@ -378,7 +378,7 @@ export function useGraphToolbar(
             reactFlowInstance.setViewport({ ...vp, x: vp.x + PAN_DELTA })
           }
         },
-        description: 'Pan graphe vers la gauche',
+        description: 'Déplacer la vue vers la gauche',
         enabled: !!reactFlowInstance,
       },
       {
@@ -390,7 +390,7 @@ export function useGraphToolbar(
             reactFlowInstance.setViewport({ ...vp, x: vp.x - PAN_DELTA })
           }
         },
-        description: 'Pan graphe vers la droite',
+        description: 'Déplacer la vue vers la droite',
         enabled: !!reactFlowInstance,
       },
       {
@@ -402,7 +402,7 @@ export function useGraphToolbar(
             reactFlowInstance.setViewport({ ...vp, y: vp.y + PAN_DELTA })
           }
         },
-        description: 'Pan graphe vers le haut (WASD)',
+        description: 'Déplacer la vue vers le haut',
         enabled: !!reactFlowInstance,
       },
       {
@@ -414,7 +414,7 @@ export function useGraphToolbar(
             reactFlowInstance.setViewport({ ...vp, y: vp.y - PAN_DELTA })
           }
         },
-        description: 'Pan graphe vers le bas (WASD)',
+        description: 'Déplacer la vue vers le bas',
         enabled: !!reactFlowInstance,
       },
       {
@@ -426,7 +426,7 @@ export function useGraphToolbar(
             reactFlowInstance.setViewport({ ...vp, x: vp.x + PAN_DELTA })
           }
         },
-        description: 'Pan graphe vers la gauche (WASD)',
+        description: 'Déplacer la vue vers la gauche',
         enabled: !!reactFlowInstance,
       },
       {
@@ -438,7 +438,7 @@ export function useGraphToolbar(
             reactFlowInstance.setViewport({ ...vp, x: vp.x - PAN_DELTA })
           }
         },
-        description: 'Pan graphe vers la droite (WASD)',
+        description: 'Déplacer la vue vers la droite',
         enabled: !!reactFlowInstance,
       },
     ]),

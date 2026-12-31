@@ -17,6 +17,7 @@ export function PopularityLevelMode({ level }: { level: PopularityLevel }) {
   const mode = useVocabularyStore((s) => s.vocabularyConfig[level])
   const setLevelMode = useVocabularyStore((s) => s.setLevelMode)
   const count = useVocabularyStore((s) => s.termsByPopularity?.[level] ?? 0)
+  const termCount = `${count} terme${count > 1 ? 's' : ''}`
 
   return (
     <div
@@ -48,8 +49,8 @@ export function PopularityLevelMode({ level }: { level: PopularityLevel }) {
         <div style={{ marginTop: '0.5rem', color: theme.text.secondary, fontSize: '0.85rem' }}>
           <span>
             {mode === 'all'
-              ? `${count} terme(s) du niveau ${level} seront inclus`
-              : `Seuls les termes de niveau ${level} mentionnés dans le contexte seront inclus (${count} terme(s) au total pour ce niveau)`}
+              ? `${termCount} du niveau ${level}, tous envoyés`
+              : `Termes du niveau ${level} envoyés s'ils sont cités dans le contexte (${termCount} au total)`}
           </span>
         </div>
       )}

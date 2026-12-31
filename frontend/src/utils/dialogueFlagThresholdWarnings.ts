@@ -25,11 +25,11 @@ export function computeDialogueFlagThresholdWarnings(
   const warnings: string[] = []
   if (conversational > MAX_CONVERSATIONAL_FLAGS) {
     warnings.push(
-      `Liaisons « conversationnelles » : ${conversational} (repère GDD ≤ ${MAX_CONVERSATIONAL_FLAGS}).`
+      `Flags conversationnels : ${conversational} (${MAX_CONVERSATIONAL_FLAGS} au plus conseillés par le GDD).`
     )
   }
   if (counters > MAX_COUNTERS) {
-    warnings.push(`Compteurs liés : ${counters} (repère GDD ≤ ${MAX_COUNTERS}).`)
+    warnings.push(`Compteurs : ${counters} (${MAX_COUNTERS} au plus conseillés par le GDD).`)
   }
   return warnings
 }

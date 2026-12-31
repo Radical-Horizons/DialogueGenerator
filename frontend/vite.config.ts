@@ -173,8 +173,8 @@ export default defineConfig({
       }
     }
   },
-  // Désactiver le cache en développement pour garantir des changements toujours visibles
-  cacheDir: 'node_modules/.vite',
+  // Un cache par port : Vite refuse deux serveurs sur le même (e2e en parts, worktree).
+  cacheDir: devPort === 3000 ? 'node_modules/.vite' : `node_modules/.vite-${devPort}`,
   clearScreen: false, // Garder les logs visibles
   build: {
     outDir: 'dist',

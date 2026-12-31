@@ -437,7 +437,7 @@ async def generate_node(
     except Exception as e:
         logger.exception("Erreur lors de la génération de nœud (request_id: %s)", request_id)
         raise InternalServerException(
-            message="Erreur lors de la génération de nœud",
+            message="Erreur lors de la génération de la réplique",
             details={"error": str(e)},
             request_id=request_id,
         )
@@ -487,7 +487,7 @@ async def start_batch_generate_from_nodes_job(
         )
     if parent_count > BATCH_GENERATE_HARD_MAX:
         raise ValidationException(
-            message=f"Maximum {BATCH_GENERATE_HARD_MAX} parents par lot",
+            message=f"Lot trop grand : {BATCH_GENERATE_HARD_MAX} répliques de départ au plus.",
             details={"count": parent_count},
             request_id=request_id,
         )

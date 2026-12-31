@@ -1,5 +1,5 @@
 /**
- * Panneau « Variables et flags » du dialogue courant (Story 9.1 FR89).
+ * Panneau « Flags de la scène » (Story 9.1 FR89).
  */
 import { useMemo } from 'react'
 import { useFlagCatalog } from '../../hooks/useFlagCatalog'
@@ -19,18 +19,18 @@ export function DialogueFlagsPanel({ readOnly = false }: { readOnly?: boolean })
   const warnings = useMemo(() => computeDialogueFlagThresholdWarnings(bindings, flags), [bindings, flags])
 
   return (
-    <section style={{ marginBottom: '1rem' }} aria-label="Variables et flags du dialogue">
+    <section style={{ marginBottom: '1rem' }} aria-label="Flags de la scène">
       <h3 style={{ color: theme.text.primary, fontSize: '1rem', marginBottom: '0.5rem' }}>
-        Variables et flags
+        Flags de la scène
       </h3>
       <p style={{ color: theme.text.secondary, fontSize: '0.85rem', marginBottom: '0.75rem' }}>
         {readOnly
-          ? 'Lecture seule — liaisons persistées avec le document dialogue.'
-          : 'Catalogue filtrable — liaisons persistées avec le document dialogue.'}
+          ? 'Lecture seule.'
+          : 'Flags utilisés par la scène, avec leur valeur au début. Enregistrés avec elle.'}
       </p>
       {status === 'error' && (
         <div role="alert" style={{ color: theme.state.error.color, marginBottom: '0.5rem' }}>
-          Catalogue des flags injoignable. Les liaisons du dialogue restent modifiables.
+          Catalogue des flags injoignable. Les flags de la scène restent modifiables.
         </div>
       )}
       {warnings.length > 0 && (
@@ -54,12 +54,12 @@ export function DialogueFlagsPanel({ readOnly = false }: { readOnly?: boolean })
       )}
       {!readOnly && <FlagCatalogPicker flags={flags} onAdd={upsertBinding} />}
       <div>
-        <h4 style={{ fontSize: '0.9rem', marginBottom: '0.35rem' }}>Liaisons du dialogue</h4>
+        <h4 style={{ fontSize: '0.9rem', marginBottom: '0.35rem' }}>Flags ajoutés</h4>
         {bindings.length === 0 ? (
           <div style={{ color: theme.text.secondary, fontStyle: 'italic', fontSize: '0.85rem' }}>
             {readOnly
-              ? 'Aucune liaison.'
-              : 'Aucune liaison. Ajoutez des flags depuis le catalogue ci-dessus.'}
+              ? 'Aucun flag.'
+              : 'Aucun flag. En ajouter depuis le catalogue ci-dessus.'}
           </div>
         ) : (
           <ul style={{ listStyle: 'none', padding: 0, margin: 0 }}>

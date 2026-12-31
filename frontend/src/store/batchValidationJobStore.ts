@@ -10,6 +10,7 @@ import {
   type BatchValidateReport,
 } from '../api/batchValidation'
 import { toastManager } from './toastStore'
+import { batchValidationSummary, EXPORT_CHECK_CANCELLED } from '../utils/batchReportLabels'
 import {
   MAX_TRANSIENT_POLL_FAILURES,
   TRANSIENT_POLL_DELAY_MS,
@@ -17,7 +18,7 @@ import {
   pollErrorMessage,
 } from './batchJobPolling'
 
-const VALIDATION_INTERRUPTED = 'Validation interrompue : le serveur ne répond plus. La relancer.'
+const VALIDATION_INTERRUPTED = 'Vérification de l’export Unity interrompue : le serveur ne répond plus. La relancer.'
 
 function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms))
@@ -101,7 +102,7 @@ export const useBatchValidationJobStore = create<BatchValidationJobState>(
           if (status.status === 'interrupted') {
             set({ report: status.report ?? null, isPolling: false })
             toastManager.show(
-              'Validation interrompue par un redémarrage du serveur. Relancez-la : les dialogues déjà validés sont conservés.',
+              'Vérification de l’export Unity interrompue par un redémarrage du serveur. La relancer : les scènes déjà vérifiées sont conservées.',
               'warning',
               8000
             )
@@ -124,10 +125,10 @@ export const useBatchValidationJobStore = create<BatchValidationJobState>(
                   8000
                 )
               } else if (status.status === 'cancelled') {
-                toastManager.show('Validation batch annulée', 'warning', 5000)
+                toastManager.show(EXPORT_CHECK_CANCELLED, 'warning', 5000)
               } else if (report) {
                 toastManager.show(
-                  `Validation : ${report.valid_count} OK, ${report.invalid_count} erreur(s)`,
+                  batchValidationSummary(report),
                   report.invalid_count > 0 ? 'warning' : 'success',
                   5000
                 )

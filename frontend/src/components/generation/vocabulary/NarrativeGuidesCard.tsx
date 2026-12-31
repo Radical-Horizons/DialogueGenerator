@@ -50,7 +50,8 @@ export function NarrativeGuidesCard() {
           <span style={{ color: theme.text.primary }}>Inclure les guides narratifs dans le prompt système</span>
         </label>
         <p style={{ margin: '0.5rem 0 0 1.7rem', color: theme.text.secondary, fontSize: '0.9rem' }}>
-          Seules les parties utiles à l&apos;écriture des répliques sont envoyées.
+          Du guide des dialogues et du guide de narration, seules les parties utiles à l&apos;écriture des
+          répliques sont ajoutées au prompt.
         </p>
       </div>
       {includeNarrativeGuides && (guides || guidesError) && (

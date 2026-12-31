@@ -150,7 +150,7 @@ export const EndNode = memo(function EndNode({
 
       {/* Libellé mono maquette 2e : `FIN` + carré plein. */}
       <span
-        title="Fin du dialogue"
+        title="Fin de la scène"
         style={{
           fontFamily: redesignFont.mono,
           fontSize: '9.5px',
@@ -162,7 +162,7 @@ export const EndNode = memo(function EndNode({
           whiteSpace: 'nowrap',
         }}
       >
-        Fin du dialogue
+        Fin de la scène
       </span>
       <span aria-hidden style={{ fontSize: 11, color: redesignText.label, flexShrink: 0 }}>
         ■

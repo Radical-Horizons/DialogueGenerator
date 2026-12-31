@@ -11,7 +11,7 @@ export type PendingReplySlice = Pick<GraphState, 'acceptNode' | 'rejectNode'>
 export const createPendingReplySlice: StateCreator<GraphState, [], [], PendingReplySlice> = (set, get) => {
   const nodeNamed = (nodeId: string) => {
     const node = get().nodes.find((n) => n.id === nodeId)
-    if (!node) throw new Error(`Nœud ${nodeId} introuvable`)
+    if (!node) throw new Error(`Réplique ${nodeId} introuvable`)
     return node
   }
 

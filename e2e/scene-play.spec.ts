@@ -8,8 +8,8 @@
  * verrouillée par un trait s'ouvre quand on monte le trait dans le rail, se joue, et les deltas
  * de respect vont au PJ possédé de la fiche, quel que soit le locuteur (story 11.3) ; le trait survit à l'aller-retour Script, le document non.
  *
- * Lot C : P depuis le Script, l'onglet JOUER et « Preview scénario » de
- * Qualités ▾ ouvrent la vue Jouer ; l'issue imposée aux tests à venir donne la branche Échec ;
+ * Lot C : P depuis le Script, l'onglet JOUER et « Jouer » de Qualités ▾
+ * ouvrent la vue Jouer ; l'issue imposée aux tests à venir donne la branche Échec ;
  * J va à une réplique (plus court chemin), G l'ouvre dans le graphe ; à 375 px, ni rail ni
  * outils, choix au bas de l'écran de 44 px au moins. Le document ne bouge pas.
  */
@@ -94,7 +94,7 @@ test.describe('Vue Jouer (story 20.24)', () => {
     const current = page.getByTestId('play-current')
     await expect(current).toContainText('Ah. Une présence.', { timeout: E2E_MS.ui })
     await expect(page.getByTestId('play-scroller').locator('textarea, input')).toHaveCount(0)
-    await expect(page.getByTestId('scene-play-count')).toHaveText('PARTIE · AUCUN CHOIX')
+    await expect(page.getByTestId('scene-play-count')).toHaveText('PARTIE · AUCUNE RÉPONSE CHOISIE')
 
     // Choix masqué : grisé, la variable et sa valeur attendue ; sa touche ne fait rien.
     const locked = page.getByTestId('play-choice').nth(2)
@@ -102,7 +102,7 @@ test.describe('Vue Jouer (story 20.24)', () => {
     await expect(locked).toContainText('MetGrish = true')
     await expect(locked).toContainText('VERROUILLÉE')
     await page.keyboard.press('3')
-    await expect(page.getByTestId('scene-play-count')).toHaveText('PARTIE · AUCUN CHOIX')
+    await expect(page.getByTestId('scene-play-count')).toHaveText('PARTIE · AUCUNE RÉPONSE CHOISIE')
 
     // Scores du test : Raison 8 + Artisanat 6 contre DD 12.
     const rail = page.getByTestId('play-rail')
@@ -116,16 +116,16 @@ test.describe('Vue Jouer (story 20.24)', () => {
     )
     await expect(current).toContainText('La cicatrice tient.')
     await expect(page.getByTestId('play-crumb')).toHaveText('START › 01 › RÉUSSITE')
-    await expect(page.getByTestId('scene-play-count')).toHaveText('PARTIE · 1 CHOIX')
+    await expect(page.getByTestId('scene-play-count')).toHaveText('PARTIE · 1 RÉPONSE CHOISIE')
 
     // Forcer l'échec critique : la partie repart de cette issue.
     await page.getByRole('button', { name: /Forcer l'issue É\. CRIT/ }).click()
     await expect(page.getByTestId('play-resolution-line')).toContainText('› ÉCHEC CRITIQUE, ISSUE FORCÉE')
     await expect(current).toContainText('Le fil casse.')
 
-    // Revenir d'un choix : retour à l'ouverture.
+    // Revenir à la réponse précédente : retour à l'ouverture.
     await page.keyboard.press('Backspace')
-    await expect(page.getByTestId('scene-play-count')).toHaveText('PARTIE · AUCUN CHOIX')
+    await expect(page.getByTestId('scene-play-count')).toHaveText('PARTIE · AUCUNE RÉPONSE CHOISIE')
     await expect(current).toContainText('Ah. Une présence.')
 
     // Trois choix jusqu'à la fin de la scène.
@@ -135,7 +135,7 @@ test.describe('Vue Jouer (story 20.24)', () => {
     await expect(current).toContainText('Maintenant, tu paies.')
     await page.keyboard.press('1')
     await expect(page.getByTestId('play-end')).toContainText('FIN DE LA SCÈNE')
-    await expect(page.getByTestId('scene-play-count')).toHaveText('PARTIE · 3 CHOIX')
+    await expect(page.getByTestId('scene-play-count')).toHaveText('PARTIE · 3 RÉPONSES CHOISIES')
 
     // Le Script suit le chemin joué.
     await page.keyboard.press('Alt+1')
@@ -147,7 +147,7 @@ test.describe('Vue Jouer (story 20.24)', () => {
     // La partie reprend telle quelle au retour.
     await page.keyboard.press('Alt+3')
     await expect(page.getByTestId('play-end')).toBeVisible()
-    await expect(page.getByTestId('scene-play-count')).toHaveText('PARTIE · 3 CHOIX')
+    await expect(page.getByTestId('scene-play-count')).toHaveText('PARTIE · 3 RÉPONSES CHOISIES')
 
     const after = await readDocument(request, id)
     expect(after.revision).toBe(before.revision)
@@ -226,7 +226,7 @@ test.describe('Vue Jouer (story 20.24)', () => {
     await expect(traitChoice.getByTestId('play-choice-reason')).toContainText('EMPATHIQUE ≥ 50')
     await expect(rail.getByTestId('play-trait-note')).toHaveText('VERROUILLE 1 RÉPONSE ICI')
     await page.keyboard.press('1')
-    await expect(page.getByTestId('scene-play-count')).toHaveText('PARTIE · AUCUN CHOIX')
+    await expect(page.getByTestId('scene-play-count')).toHaveText('PARTIE · AUCUNE RÉPONSE CHOISIE')
 
     // Monter le trait dans le rail : jouable sans recharger, la note disparaît.
     await rail.getByRole('spinbutton', { name: 'Trait Empathique' }).fill('60')
@@ -255,7 +255,7 @@ test.describe('Vue Jouer (story 20.24)', () => {
     expect(after.document.nodes).toEqual(before.document.nodes)
   })
 
-  test('lot C : P, « Jouer », « Preview scénario », issue imposée, J, G, puis téléphone 375 px', async ({ page, request }, testInfo) => {
+  test('lot C : P, onglet JOUER, « Jouer » de Qualités ▾, issue imposée, J, G, puis téléphone 375 px', async ({ page, request }, testInfo) => {
     const id = uniqueE2EDocumentId('e2e-scene-play', testInfo)
     await seedDocumentWithRetry(request, API_BASE, id, {
       schemaVersion: '1.2.0',
@@ -310,7 +310,7 @@ test.describe('Vue Jouer (story 20.24)', () => {
     await expect(page).toHaveURL(/vue=jouer/)
     await expect(page.getByTestId('play-view')).toBeVisible()
 
-    // Onglet JOUER depuis le graphe, puis « Preview scénario » de Qualités ▾.
+    // Onglet JOUER depuis le graphe, puis « Jouer » de Qualités ▾.
     await page.keyboard.press('Alt+2')
     await expect(page).toHaveURL(/vue=graphe/)
     await expect(page.getByTestId('play-view')).toBeHidden()
@@ -364,7 +364,7 @@ test.describe('Vue Jouer (story 20.24)', () => {
       const rowBox = await row.locator('button').first().boundingBox()
       expect(rowBox?.height ?? 0).toBeGreaterThanOrEqual(44)
     }
-    for (const name of ['Rejouer la partie', "Revenir d'un choix"]) {
+    for (const name of ['Rejouer la partie', "Revenir à la réponse précédente"]) {
       const buttonBox = await page.getByRole('button', { name }).boundingBox()
       expect(buttonBox?.height ?? 0).toBeGreaterThanOrEqual(44)
     }

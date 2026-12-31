@@ -87,8 +87,8 @@ vi.mock('../utils/graphJournal', async (importOriginal) => ({
 }))
 
 /** Touches sans CTRL / ALT / MAJ : celles qui ne doivent jamais partir d'un champ de saisie. */
-const NAMED_FIELD_KEYS = new Set(['tab', 'enter', 'space', 'escape', 'delete', 'backspace', 'arrowleft', 'arrowright'])
-const MOUSE_GESTURES = new Set(['clic', 'glisser'])
+const NAMED_FIELD_KEYS = new Set(['tab', 'enter', 'space', 'escape', 'delete', 'backspace', 'arrowleft', 'arrowright', 'arrowup', 'arrowdown'])
+const MOUSE_GESTURES = new Set(['clic', 'glisser', 'clic droit', 'double-clic', 'molette'])
 const isSingleCharacterShortcut = (key: string) =>
   !key.includes('+') && !NAMED_FIELD_KEYS.has(key) && !MOUSE_GESTURES.has(key)
 

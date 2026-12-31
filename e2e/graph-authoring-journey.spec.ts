@@ -1,7 +1,7 @@
 /**
  * E2E : parcours d'écriture complet, sans LLM.
  *
- * « Nouvelle scène » de l'Accueil, titre accentué écrit dans la fiche, puis dans la vue Graphe : 4 cartes par « Nouveau nœud » d'Actions ▾, locuteurs et
+ * « Nouvelle scène » de l'Accueil, titre accentué écrit dans la fiche, puis dans la vue Graphe : 4 cartes par « Nouvelle réplique » d'Actions ▾, locuteurs et
  * répliques écrits dans les cartes (stories 18.5b, 18.7, 18.9), réponses ajoutées (18.6 lot B),
  * 3 liens tirés des ports des réponses → autosave → F5 sur la scène → tout est relu → export Unity
  * d'Actions ▾. Le second test couvre l'annulation (CTRL+Z), hors du champ, d'un locuteur écrit
@@ -94,7 +94,7 @@ async function openSceneGraph(page: Page, documentId: string): Promise<void> {
 }
 
 /**
- * Actions ▾ → « Nouveau nœud » dans la scène : la carte créée est seule sélectionnée et le curseur
+ * Actions ▾ → « Nouvelle réplique » dans la scène : la carte créée est seule sélectionnée et le curseur
  * est dans sa réplique (story 18.9).
  */
 async function addCardInScene(page: Page): Promise<{ id: string; card: Locator }> {
@@ -174,7 +174,7 @@ async function focusCardAtFullZoom(page: Page, nodeId: string): Promise<Locator>
  */
 async function layOutCards(page: Page): Promise<void> {
   await page.getByRole('button', { name: 'Disposer : choisir la direction' }).click()
-  await page.getByRole('listbox', { name: 'Direction du layout' }).getByRole('option', { name: 'De gauche à droite' }).click()
+  await page.getByRole('listbox', { name: 'Direction de la disposition' }).getByRole('option', { name: 'De gauche à droite' }).click()
   await page.waitForTimeout(E2E_MS.viewSettle)
 }
 

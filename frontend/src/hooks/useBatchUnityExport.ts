@@ -84,7 +84,7 @@ export function useBatchUnityExport(toast: UseToastFn): UseBatchUnityExportResul
     /** `ready` : scènes déjà exportées par l'essai précédent, gardées au bilan et au téléchargement. */
     async (documentIds: string[], ready: string[] = []) => {
       if (documentIds.length === 0) {
-        toast('Sélectionnez au moins un dialogue à exporter', 'warning')
+        toast('Sélectionner au moins une scène à exporter.', 'warning')
         return
       }
 

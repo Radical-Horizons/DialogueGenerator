@@ -12,6 +12,6 @@ export const UNPLACED_LABELS = {
   } satisfies Record<UnplacedReason, string>,
   copy: 'Copier',
   copied: 'Copié',
-  copyFailed: 'Copie refusée par le navigateur : sélectionnez le texte.',
+  copyFailed: 'Copie refusée par le navigateur : sélectionner le texte.',
   dismiss: 'Écarter',
 }

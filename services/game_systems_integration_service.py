@@ -24,7 +24,7 @@ class GameSystemsIntegrationService:
                 GameSystemFamily(
                     id="effort",
                     label="Gestion de l'Effort",
-                    description="Pool preview par défaut 10 PE, coûts d'Effort et choix grisés si insuffisant.",
+                    description="Réserve de 10 PE par défaut, coûts d'Effort, réponses grisées si la réserve ne suffit pas.",
                 ),
                 GameSystemFamily(
                     id="reputation",
@@ -34,10 +34,8 @@ class GameSystemsIntegrationService:
             ],
             runtime_source=RuntimeSourceStatus(
                 status="disconnected",
-                label="Source runtime externe (Unity/API/fichier config)",
+                label="Données du jeu (Unity, API ou fichier)",
                 editing_blocked=False,
-                message=(
-                    "Source runtime externe non connectée : édition locale disponible via preview simulée."
-                ),
+                message="Jeu non connecté : modification possible ici, valeurs simulées.",
             ),
         )

@@ -120,7 +120,7 @@ async def test_mirror_applied_despite_errors_reloads_the_context_once(
 
     assert reload.calls == 1
     assert result.success
-    assert result.message.startswith("Miroir appliqué avec reliquats")
+    assert result.message.startswith("Synchronisation appliquée au GDD local.")
     assert "Contexte GDD non rechargé" in result.message
     assert "fiche illisible" in result.message
     assert len(list(live.iterdir())) == 4
@@ -189,7 +189,7 @@ async def test_unreadable_row_is_only_a_warning_wherever_it_is(
 
     assert outcomes[1] == outcomes[0]
     assert outcomes[0][1] == 4
-    assert outcomes[0][3][0].startswith("Personnages.json page ID: ")
+    assert outcomes[0][3][0].startswith("Personnages page ID : ")
 
 
 @pytest.mark.asyncio
@@ -232,7 +232,7 @@ async def test_single_entity_sync_says_the_context_was_not_reloaded(
     result = await service.sync_entity_by_name(name="Fiche 2")
 
     assert result["success"] is True
-    assert result["message"].startswith("Fiche 2 synchronisé depuis Notion.")
+    assert result["message"].startswith("Fiche « Fiche 2 » synchronisée depuis Notion.")
     assert "Contexte GDD non rechargé" in result["message"]
 
 
@@ -255,7 +255,7 @@ async def test_archive_restore_says_the_context_was_not_reloaded(
 @pytest.mark.parametrize(
     ("status_code", "cause"),
     [
-        (401, "jeton refusé, le remplacer dans Réglages › Notion et GDD"),
+        (401, "token refusé, le remplacer dans Réglages › Notion et GDD"),
         (403, "Notion refuse la demande (code 403). Prévenir l'administrateur"),
         (503, "Notion ne répond pas. Réessayer"),
     ],

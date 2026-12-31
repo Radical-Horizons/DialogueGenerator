@@ -37,14 +37,14 @@ describe('AuditLogsPanel', () => {
 
     expect(await screen.findByRole('heading', { name: /journaux d’audit/i })).toBeInTheDocument()
     expect(await screen.findByText('user/writer-x')).toBeInTheDocument()
-    expect(screen.getAllByText('user.created').length).toBeGreaterThanOrEqual(1)
+    expect(screen.getAllByText('Compte créé', { selector: 'td' })).toHaveLength(1)
     expect(screen.getByText('admin-a')).toBeInTheDocument()
   })
 
   it('applique les filtres puis relance la liste', async () => {
     const user = userEvent.setup()
     render(<AuditLogsPanel />)
-    await screen.findByText('user.created')
+    await screen.findByText('Compte créé', { selector: 'td' })
 
     await user.type(screen.getByLabelText(/filtrer par utilisateur/i), 'admin-a')
     await user.selectOptions(screen.getByLabelText(/filtrer par action/i), 'user.created')
@@ -75,7 +75,7 @@ describe('AuditLogsPanel', () => {
     })
 
     render(<AuditLogsPanel />)
-    await screen.findByText('user.created')
+    await screen.findByText('Compte créé', { selector: 'td' })
     await user.click(screen.getByRole('button', { name: /exporter JSON/i }))
 
     await waitFor(() => {

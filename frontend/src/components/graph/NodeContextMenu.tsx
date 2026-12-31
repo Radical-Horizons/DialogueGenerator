@@ -76,7 +76,7 @@ export function NodeContextMenu({
   return (
     <div
       role="menu"
-      aria-label="Actions sur le nœud"
+      aria-label="Actions sur la réplique"
       style={{
         position: 'fixed',
         top,
@@ -101,7 +101,7 @@ export function NodeContextMenu({
           fontWeight: 'bold',
         }}
       >
-        Nœud: {id.substring(0, 15)}{id.length > 15 ? '...' : ''}
+        Réplique : {id.substring(0, 15)}{id.length > 15 ? '...' : ''}
       </div>
 
       <InactiveAction reason={readOnlyReason}>
@@ -201,7 +201,7 @@ export function NodeContextMenu({
         </>
       )}
 
-      <InactiveAction reason={readOnlyReason ?? (isDialogueNode ? null : 'Disponible uniquement pour les nœuds de dialogue')}>
+      <InactiveAction reason={readOnlyReason ?? (isDialogueNode ? null : 'Disponible seulement pour une réplique.')}>
         <button
           type="button"
           role="menuitem"

@@ -1,4 +1,5 @@
 import { theme } from '../../theme'
+import { getLabelForType } from './validationPanelLabels'
 
 interface LoreWarningFilterBarProps {
   loreTypeOptions: string[]
@@ -41,10 +42,10 @@ export function LoreWarningFilterBar({
           onChange={(e) => setTypeFilter(e.target.value as 'all' | string)}
           style={{ fontSize: '0.75rem', padding: '0.15rem 0.35rem' }}
         >
-          <option value="all">Tous les types lore révisables</option>
+          <option value="all">Tous les types</option>
           {loreTypeOptions.map((t) => (
             <option key={t} value={t}>
-              {t}
+              {getLabelForType(t)}
             </option>
           ))}
         </select>

@@ -31,7 +31,7 @@ export function DownloadExportOptionsPanel({
       }}
     >
       <label style={{ display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
-        <span>Format batch :</span>
+        <span>Format (plusieurs scènes) :</span>
         <select
           data-testid="download-option-batch-format"
           value={options.batchFormat}
@@ -44,7 +44,7 @@ export function DownloadExportOptionsPanel({
           style={selectStyle}
         >
           <option value="zip">Archive ZIP</option>
-          <option value="individual">JSON individuels</option>
+          <option value="individual">Un fichier JSON par scène</option>
         </select>
       </label>
       <label style={{ display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
@@ -61,8 +61,8 @@ export function DownloadExportOptionsPanel({
             }
             style={selectStyle}
           >
-            <option value="deflate">Deflate (compressé)</option>
-            <option value="store">Store (sans compression)</option>
+            <option value="deflate">Avec compression</option>
+            <option value="store">Sans compression</option>
           </select>
         </InactiveAction>
       </label>
@@ -79,8 +79,8 @@ export function DownloadExportOptionsPanel({
           }
           style={selectStyle}
         >
-          <option value="preserve">Conserver le filename existant</option>
-          <option value="slug">Slug depuis le titre</option>
+          <option value="preserve">Nom actuel du fichier</option>
+          <option value="slug">Titre de la scène</option>
         </select>
       </label>
     </div>

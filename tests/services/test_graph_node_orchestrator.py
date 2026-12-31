@@ -177,7 +177,7 @@ class TestGraphNodeOrchestrator:
 
     @pytest.mark.asyncio
     async def test_generate_no_choices_with_index_raises(self, orchestrator, mock_llm_client):
-        with pytest.raises(ValueError, match="Aucun choix disponible"):
+        with pytest.raises(ValueError, match="aucune réponse : rien à générer"):
             await orchestrator.generate(
                 llm_client=mock_llm_client,
                 parent_node_id="NODE_P",
@@ -233,7 +233,7 @@ class TestGraphNodeOrchestrator:
 
     @pytest.mark.asyncio
     async def test_generate_batch_no_choices_raises(self, orchestrator, mock_llm_client):
-        with pytest.raises(ValueError, match="Aucun choix disponible"):
+        with pytest.raises(ValueError, match="aucune réponse : rien à générer"):
             await orchestrator.generate(
                 llm_client=mock_llm_client,
                 parent_node_id="NODE_P",

@@ -1,5 +1,5 @@
 /**
- * E2E Story 6.7 — A/B tester templates (UI + mocks réseau, sans LLM réel) : l'arbre d'un essai se
+ * E2E Story 6.7 — essai A/B de templates (UI + mocks réseau, sans LLM réel) : l'arbre d'un essai se
  * lit dans la fenêtre, et « Garder comme scène » en fait une vraie scène du serveur.
  */
 import { test, expect } from '@playwright/test'
@@ -27,7 +27,7 @@ const TREE = {
   ],
 }
 
-test.describe('Templates — A/B tester [6.7]', { tag: '@smoke' }, () => {
+test.describe('Templates — essai A/B [6.7]', { tag: '@smoke' }, () => {
   test.setTimeout(E2E_TEST_TIMEOUT_MS.graphHeavy)
 
   test('lance un essai, lit un arbre dans la fenêtre, le garde comme scène', async ({ page, request }) => {

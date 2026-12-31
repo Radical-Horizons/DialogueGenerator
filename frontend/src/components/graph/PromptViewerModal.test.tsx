@@ -62,7 +62,7 @@ describe('PromptViewerModal', () => {
       />
     )
     expect(screen.getByText(/Tokens : prompt 100/)).toBeInTheDocument()
-    expect(screen.getByText(/completion 50/)).toBeInTheDocument()
+    expect(screen.getByText(/réponse 50/)).toBeInTheDocument()
     expect(screen.getByText(/total 150/)).toBeInTheDocument()
   })
 

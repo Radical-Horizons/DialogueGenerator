@@ -21,6 +21,8 @@ import { isLotKept, keepLot, readKeptLot } from './keptSelectionLot'
 import { useAuthStore } from './authStore'
 import type { ContextSelection } from '../types/api'
 import type { DialogueRef } from './utils/dialogueOrigin'
+import { generatedLotSummary } from '../utils/batchReportLabels'
+import { countLabel } from '../utils/countLabel'
 
 function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms))
@@ -67,7 +69,7 @@ export interface BatchNodeGenerationJobState {
 
 let pollGeneration = 0
 
-const CANCELLING_DETAIL = 'Annulation : le nœud de départ en cours se termine…'
+const CANCELLING_DETAIL = 'Annulation : la réplique de départ en cours se termine…'
 
 export const useBatchNodeGenerationJobStore = create<BatchNodeGenerationJobState>(
   (set, get) => ({
@@ -194,7 +196,7 @@ export const useBatchNodeGenerationJobStore = create<BatchNodeGenerationJobState
             toastManager.show(
               `Génération interrompue par un redémarrage du serveur (${
                 report?.ok_count ?? 0
-              }/${status.total} nœuds de départ acquis). « Reprendre » relance les restants.`,
+              }/${countLabel(status.total, 'réplique')} de départ déjà faites). « Reprendre » relance les restantes.`,
               'warning',
               8000
             )
@@ -226,19 +228,19 @@ export const useBatchNodeGenerationJobStore = create<BatchNodeGenerationJobState
             if (outcome === 'error') {
               const message = status.error || "Le lot s'est arrêté sur une erreur. Relancer les répliques restantes."
               toastManager.show(
-                kept > 0 ? `${message} — ${kept} nœud(s) déjà générés sont conservés` : message,
+                kept > 0 ? `${message} — ${countLabel(kept, 'réplique déjà générée est conservée', 'répliques déjà générées sont conservées')}` : message,
                 'error',
                 8000
               )
             } else if (outcome === 'cancelled') {
               toastManager.show(
-                `${report?.total_nodes_generated ?? 0} nœud(s) générés (annulé)`,
+                `Lot annulé : ${countLabel(kept, 'réplique générée', 'répliques générées')}`,
                 'warning',
                 5000
               )
             } else if (report) {
               toastManager.show(
-                `${report.total_nodes_generated} nœuds générés depuis ${report.ok_count} nœuds de départ`,
+                generatedLotSummary(report),
                 report.error_count > 0 ? 'warning' : 'success',
                 5000
               )

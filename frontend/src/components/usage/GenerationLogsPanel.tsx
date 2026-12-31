@@ -1,7 +1,7 @@
 /**
- * Panneau "Logs de génération" pour un dialogue (Story 1.15).
+ * Panneau « Logs de génération » d'une scène (Story 1.15).
  * Liste chronologique (plus récent en premier), détail au clic (prompt, réponse, coût),
- * filtres période et provider, résumé « X générations, Y € total ».
+ * filtres période et modèle, résumé « X générations, Y € total ».
  */
 import { useCallback, useMemo, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
@@ -24,18 +24,8 @@ import {
   type PeriodFilter,
 } from '../../utils/logPanelUtils'
 
-type ProviderFilter = 'all' | 'openai' | 'mistral'
-
-function filterByProvider(entries: GenerationLogEntry[], provider: ProviderFilter): GenerationLogEntry[] {
-  if (provider === 'all') return entries
-  const lower = (s: string) => s.toLowerCase()
-  return entries.filter((e) => {
-    const m = lower(e.model_name)
-    if (provider === 'openai') return m.includes('gpt') || m.includes('openai')
-    if (provider === 'mistral') return m.includes('mistral')
-    return true
-  })
-}
+/** Valeur du filtre pour « Tous les modèles ». */
+const ALL_MODELS = ''
 
 export interface GenerationLogsPanelProps {
   /** ID du dialogue (nom fichier Unity). */
@@ -44,7 +34,7 @@ export interface GenerationLogsPanelProps {
 
 export function GenerationLogsPanel({ dialogueId }: GenerationLogsPanelProps) {
   const [period, setPeriod] = useState<PeriodFilter>('week')
-  const [provider, setProvider] = useState<ProviderFilter>('all')
+  const [model, setModel] = useState(ALL_MODELS)
   const [selectedEntry, setSelectedEntry] = useState<GenerationLogEntry | null>(null)
 
   const params: GetGenerationLogsParams = useMemo(() => {
@@ -61,9 +51,16 @@ export function GenerationLogsPanel({ dialogueId }: GenerationLogsPanelProps) {
   const { data, isLoading, refetch, isFetching } = query
   const failure = useQueryFailure('Logs illisibles', query, dialogueId)
 
+  const models = useMemo(
+    () => [...new Set((data?.entries ?? []).map((entry) => entry.model_name))].sort((a, b) => a.localeCompare(b, 'fr')),
+    [data?.entries]
+  )
+  // Un modèle absent de la nouvelle période ne filtre plus rien.
+  if (data && model !== ALL_MODELS && !models.includes(model)) setModel(ALL_MODELS)
+
   const entries = useMemo(
-    () => filterByProvider(data?.entries ?? [], provider),
-    [data?.entries, provider]
+    () => (data?.entries ?? []).filter((entry) => model === ALL_MODELS || entry.model_name === model),
+    [data?.entries, model]
   )
   const totalCount = entries.length
   const totalCostEur = useMemo(
@@ -128,13 +125,13 @@ export function GenerationLogsPanel({ dialogueId }: GenerationLogsPanelProps) {
   if (!dialogueId) {
     return (
       <div className="glp glp--empty">
-        <p>Sélectionnez un dialogue pour afficher les logs de génération.</p>
+        <p>Choisir une scène pour afficher ses logs de génération.</p>
       </div>
     )
   }
 
   if (isLoading && !failure) {
-    return <div className="glp glp--loading">Chargement des logs...</div>
+    return <div className="glp glp--loading">Chargement des logs…</div>
   }
 
   if (failure) {
@@ -170,16 +167,19 @@ export function GenerationLogsPanel({ dialogueId }: GenerationLogsPanelProps) {
           </StyledSelect>
         </label>
         <label>
-          Provider
+          Modèle
           <StyledSelect
-            value={provider}
-            onChange={(e) => setProvider(e.target.value as ProviderFilter)}
+            value={model}
+            onChange={(e) => setModel(e.target.value)}
             className="glp__select"
             wrapperStyle={{ width: 'auto' }}
           >
-            <option value="all">Tous</option>
-            <option value="openai">OpenAI</option>
-            <option value="mistral">Mistral</option>
+            <option value={ALL_MODELS}>Tous les modèles</option>
+            {models.map((name) => (
+              <option key={name} value={name}>
+                {name}
+              </option>
+            ))}
           </StyledSelect>
         </label>
         </div>
@@ -205,8 +205,7 @@ export function GenerationLogsPanel({ dialogueId }: GenerationLogsPanelProps) {
 
       {entries.length === 0 ? (
         <div className="glp__empty">
-          Aucun log pour cette période ou ce provider — chaque génération de ce dialogue
-          s&apos;inscrira ici avec son prompt, sa réponse et son coût.
+          Aucune génération dans cette scène sur cette période.
         </div>
       ) : (
         <>
@@ -215,11 +214,11 @@ export function GenerationLogsPanel({ dialogueId }: GenerationLogsPanelProps) {
               <thead>
                 <tr>
                   <th>Date</th>
-                  <th>Nœud</th>
+                  <th>Réplique</th>
                   <th>Template</th>
                   <th className="glp__num">Coût</th>
                   <th className="glp__num">Tokens</th>
-                  <th>Provider</th>
+                  <th>Modèle</th>
                   <th>Statut</th>
                 </tr>
               </thead>
@@ -298,7 +297,7 @@ export function GenerationLogsPanel({ dialogueId }: GenerationLogsPanelProps) {
               )}
               {selectedEntry.response != null && selectedEntry.response !== '' && (
                 <div className="glp__detail-block">
-                  <div className="glp__detail-label">Réponse LLM</div>
+                  <div className="glp__detail-label">Réponse du modèle</div>
                   <pre className="glp__detail-content">{selectedEntry.response}</pre>
                 </div>
               )}

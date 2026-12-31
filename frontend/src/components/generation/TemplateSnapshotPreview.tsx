@@ -15,7 +15,7 @@ export function TemplateSnapshotPreview({ snapshot }: { snapshot: TemplateConfig
   return (
     <div data-testid="template-form-preview" style={cardStyle}>
       <div style={{ fontSize: `${type.smallFontRem}rem`, color: theme.text.secondary, marginBottom: '0.5rem' }}>
-        Aperçu configuration (lecture seule)
+        Aperçu de la configuration (lecture seule)
       </div>
       <div style={{ fontSize: `${type.bodyFontRem}rem`, color: theme.text.primary }}>
         <div>Instructions : {snapshot.instructions || '—'}</div>

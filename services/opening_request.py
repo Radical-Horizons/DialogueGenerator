@@ -130,7 +130,7 @@ class GenerateUnityDialogueRequest(BasePromptRequest):
                 if isinstance(name, str) and name.strip()
             )
         if not all_characters:
-            raise ValueError("Au moins un personnage doit être sélectionné pour générer un dialogue Unity")
+            raise ValueError("Choisir au moins un personnage pour générer une réplique.")
         return v
     
     @field_validator('max_completion_tokens', mode='before')

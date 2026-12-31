@@ -20,15 +20,15 @@ from services.gdd_notion_sync_mirror import (
 
 
 def test_partial_errors_block_mirror_promote_fetch() -> None:
-    assert partial_errors_block_mirror_promote(["lieux.json: fetch — timeout"]) is True
+    assert partial_errors_block_mirror_promote(["lieux : lecture impossible — timeout"]) is True
 
 
 def test_partial_errors_block_mirror_promote_write() -> None:
-    assert partial_errors_block_mirror_promote(["x.json: écriture — disk full"]) is True
+    assert partial_errors_block_mirror_promote(["x : écriture impossible — disk full"]) is True
 
 
 def test_partial_errors_block_mirror_promote_page_error() -> None:
-    assert partial_errors_block_mirror_promote(["x.json page abc: HTTP 500"]) is True
+    assert partial_errors_block_mirror_promote(["x page abc : HTTP 500"]) is True
 
 
 def test_partial_errors_block_mirror_promote_ignored_page_ok() -> None:

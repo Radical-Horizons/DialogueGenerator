@@ -21,6 +21,7 @@ const storeState = {
     edge_count: 0,
   },
   selectedNodeId: 'NODE_1' as string | null,
+  nodes: [{ id: 'NODE_1', position: { x: 0, y: 0 }, data: { title: 'Sous l’étal' } }],
 }
 
 vi.mock('../../store/graphStore', () => ({
@@ -62,7 +63,9 @@ describe('ContextRelevancePanel', () => {
     })
     expect(screen.getByTestId('context-relevance-warning')).toBeInTheDocument()
     expect(screen.getByText(/Enrichir les instructions/)).toBeInTheDocument()
-    expect(screen.getByTestId('context-relevance-weak')).toHaveTextContent(/Peu ou pas détectés/)
+    expect(screen.getByTestId('context-relevance-weak')).toHaveTextContent(/Peu ou pas repris/)
+    expect(screen.getByTestId('context-relevance-score')).toHaveTextContent('Contexte repris : 12 %')
+    expect(screen.getByTestId('context-relevance-panel')).not.toHaveTextContent(/keyword_overlap|\d ms/)
   })
 
   it('affiche un score élevé sans bandeau d’avertissement', async () => {
@@ -91,7 +94,7 @@ describe('ContextRelevancePanel', () => {
       expect(screen.getByTestId('context-relevance-score')).toBeInTheDocument()
     })
     expect(screen.queryByTestId('context-relevance-warning')).not.toBeInTheDocument()
-    expect(screen.getByTestId('context-relevance-reflected')).toHaveTextContent(/Bien reflétés/)
+    expect(screen.getByTestId('context-relevance-reflected')).toHaveTextContent(/Bien repris/)
   })
 
   it('affiche l’historique quand présent', async () => {
@@ -119,8 +122,16 @@ describe('ContextRelevancePanel', () => {
           low_context_warning: false,
           breakdown_by_type: {},
         },
+        {
+          request_id: 'b',
+          node_id: 'NODE_9',
+          timestamp: '2020-01-02T10:00:00+00:00',
+          score_percent: 20,
+          low_context_warning: false,
+          breakdown_by_type: {},
+        },
       ],
-      total_count: 1,
+      total_count: 2,
       dialogue_id: 'd.json',
     })
 
@@ -129,11 +140,16 @@ describe('ContextRelevancePanel', () => {
       expect(screen.getByTestId('context-relevance-history-details')).toBeInTheDocument()
     })
     const historyBlock = screen.getByTestId('context-relevance-history-details')
-    await userEvent.click(within(historyBlock).getByText(/Historique \(1\)/))
+    const summary = historyBlock.querySelector('summary') as HTMLElement
+    expect(summary).toHaveTextContent('Historique (2)')
+    await userEvent.click(summary)
     await waitFor(() => {
       expect(within(historyBlock).getByTestId('context-relevance-history')).toBeInTheDocument()
     })
-    expect(within(historyBlock).getByText(/req a/)).toBeInTheDocument()
+    const [present, removed] = within(historyBlock).getAllByRole('listitem')
+    expect(present).toHaveTextContent(/^01\/01\/2020 \d\d:\d\d · Sous l’étal · 40 %$/)
+    expect(removed).toHaveTextContent(/^02\/01\/2020 \d\d:\d\d · Réplique supprimée · 20 %$/)
+    expect(within(historyBlock).queryByTitle(/request_id/)).toBeNull()
   })
 
   it('rend les entrées d’historique dupliquées sans warning React key', async () => {
@@ -214,7 +230,7 @@ describe('ContextRelevancePanel', () => {
     render(<ContextRelevancePanel />)
     await waitFor(() => {
       expect(
-        screen.getByText(/Aucune mesure pour ce nœud \(pas encore de génération LLM enregistrée\)/)
+        screen.getByText(/Aucune mesure : réplique sans génération enregistrée/)
       ).toBeInTheDocument()
     })
     expect(screen.queryByTestId('context-relevance-score')).not.toBeInTheDocument()

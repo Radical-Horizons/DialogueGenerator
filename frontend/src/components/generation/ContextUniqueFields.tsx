@@ -21,7 +21,7 @@ export function ContextUniqueFields({
         Champs uniques (par fiche)
       </div>
       <div style={{ fontSize: '0.85rem', color: theme.text.secondary, marginBottom: '1rem' }}>
-        Ces champs n'apparaissent que dans une seule fiche. Vous pouvez les mapper sur un champ générique.
+        Champs présents dans une seule fiche. À remplacer si possible par un champ commun.
       </div>
       {Object.entries(fieldsByItem).map(([itemName, itemFields]) => (
         <div key={itemName} style={{ marginBottom: '1.5rem' }}>

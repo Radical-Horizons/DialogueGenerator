@@ -6,6 +6,7 @@ import pytest
 from services.generation_stream import UNUSABLE_ANSWER_MESSAGE
 from services.unity_node_validation_service import (
     UnityNodeValidationError,
+    find_off_catalog_tests,
     validate_choice_count,
     validate_enriched_node,
     validate_enriched_nodes,
@@ -55,3 +56,14 @@ def test_validate_enriched_node_accepts_valid_start() -> None:
         ],
     }
     validate_enriched_node(node, max_choices=2, choices_mode="capped")
+
+
+def test_off_catalog_test_names_the_line_and_the_reply() -> None:
+    """L'avertissement donne le titre de la réplique et le rang de la réponse, compté à partir de 1."""
+    node = {"id": "n1", "title": "Le pacte", "choices": [{"test": "Inconnue+Rhétorique:8"}]}
+
+    warnings = find_off_catalog_tests(node, attribute_ids=frozenset({"Sociabilité"}), skill_ids=frozenset({"Rhétorique"}))
+
+    assert warnings == [
+        "« Le pacte », réponse 1 : caractéristique « Inconnue » hors catalogue (test « Inconnue+Rhétorique:8 »)."
+    ]

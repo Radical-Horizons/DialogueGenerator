@@ -134,7 +134,7 @@ describe('batchNodeGenerationJobStore — redémarrage serveur', () => {
     expect(state.isPolling).toBe(false)
     expect(state.pendingApplyReport).toEqual(partialReport)
     expect(toastManager.show).toHaveBeenCalledWith(
-      'disque plein — 1 nœud(s) déjà générés sont conservés',
+      'disque plein — 1 réplique déjà générée est conservée',
       'error',
       8000
     )

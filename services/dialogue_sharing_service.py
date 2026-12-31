@@ -264,7 +264,7 @@ class DialogueSharingService:
             entry.owner_id is not None and target["id"] == entry.owner_id
         ):
             raise DialogueShareSelfShareError(
-                "Impossible de partager un dialogue avec son propriétaire"
+                "Impossible de partager une scène avec son propriétaire"
             )
 
         self._ensure_indexed(entry)

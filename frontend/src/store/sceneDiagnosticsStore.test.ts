@@ -89,18 +89,18 @@ describe('sceneDiagnosticsStore', () => {
     const at = new Date(2026, 11, 16, 11, 24).toISOString()
     useSceneDiagnosticsStore.getState().setExportCheck({ status: 'valid', at })
     expect(exportCheckLine(useSceneDiagnosticsStore.getState().exportCheck)).toBe(
-      'EXPORT : VALIDATION STRICTE · VALIDE · 11:24',
+      'EXPORT UNITY · VALIDE · 11:24',
     )
     useGraphStore.setState({ document: doc('Bonjour !', 'Oui.') as never })
     expect(useSceneDiagnosticsStore.getState().exportCheck).toEqual({ status: 'valid', at, stale: true })
     expect(exportCheckLine(useSceneDiagnosticsStore.getState().exportCheck)).toBe(
-      'EXPORT : VALIDATION STRICTE · VALIDE · 11:24 · À REVÉRIFIER',
+      'EXPORT UNITY · VALIDE · 11:24 · À REVÉRIFIER',
     )
 
     useSceneDiagnosticsStore.getState().setExportCheck({ status: 'invalid', at, issues: [{ code: 'x', message: 'a' }] })
     useGraphStore.setState({ document: doc('Bonjour ?', 'Oui.') as never })
     expect(exportCheckLine(useSceneDiagnosticsStore.getState().exportCheck)).toBe(
-      'EXPORT : VALIDATION STRICTE · 1 ERREUR · 11:24 · À REVÉRIFIER',
+      'EXPORT UNITY · 1 ERREUR · 11:24 · À REVÉRIFIER',
     )
 
     useGraphStore.setState({ documentId: 'autre', document: doc('Salut.', 'Oui.') as never })

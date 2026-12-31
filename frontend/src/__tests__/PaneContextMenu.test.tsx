@@ -1,9 +1,9 @@
 /**
  * Story 2.12 (FR33): Actions contextuelles — menu clic droit sur fond du graphe.
  * Task 2.1 + Task 4.2 : Tests unitaires PaneContextMenu.
- * AC #3 : affiche "Nouveau nœud" et "Auto-layout".
- * AC #4 : clic "Nouveau nœud" appelle onCreateNode() puis onClose().
- * AC #5 : clic "Auto-layout" appelle onAutoLayout() puis onClose().
+ * AC #3 : affiche "Nouvelle réplique" et « Disposer les répliques ».
+ * AC #4 : clic "Nouvelle réplique" appelle onCreateNode() puis onClose().
+ * AC #5 : clic « Disposer les répliques » appelle onAutoLayout() puis onClose().
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import React from 'react'
@@ -35,30 +35,30 @@ describe('PaneContextMenu — Story 2.12', () => {
     vi.clearAllMocks()
   })
 
-  it('AC #3 : affiche "Nouveau nœud" et "Auto-layout"', () => {
+  it('AC #3 : affiche "Nouvelle réplique" et « Disposer les répliques »', () => {
     renderPaneMenu()
-    expect(screen.getByText('Nouveau nœud')).toBeTruthy()
-    expect(screen.getByText('Auto-layout')).toBeTruthy()
+    expect(screen.getByText('Nouvelle réplique')).toBeTruthy()
+    expect(screen.getByText('Disposer les répliques')).toBeTruthy()
   })
 
-  it('AC #4 : clic "Nouveau nœud" appelle onCreateNode() puis onClose()', () => {
+  it('AC #4 : clic "Nouvelle réplique" appelle onCreateNode() puis onClose()', () => {
     const onCreateNode = vi.fn()
     const onClose = vi.fn()
     renderPaneMenu({ onCreateNode, onClose })
 
-    const btn = screen.getByText('Nouveau nœud').closest('button')!
+    const btn = screen.getByText('Nouvelle réplique').closest('button')!
     fireEvent.click(btn)
 
     expect(onCreateNode).toHaveBeenCalledOnce()
     expect(onClose).toHaveBeenCalledOnce()
   })
 
-  it('AC #5 : clic "Auto-layout" appelle onAutoLayout() puis onClose()', () => {
+  it('AC #5 : clic « Disposer les répliques » appelle onAutoLayout() puis onClose()', () => {
     const onAutoLayout = vi.fn()
     const onClose = vi.fn()
     renderPaneMenu({ onAutoLayout, onClose })
 
-    const btn = screen.getByText('Auto-layout').closest('button')!
+    const btn = screen.getByText('Disposer les répliques').closest('button')!
     fireEvent.click(btn)
 
     expect(onAutoLayout).toHaveBeenCalledOnce()

@@ -66,7 +66,7 @@ export function PlayCompactState({
       </div>
       <button
         type="button"
-        aria-label="Revenir d'un choix"
+        aria-label="Revenir à la réponse précédente"
         aria-disabled={!canGoBack || undefined}
         onClick={back}
         style={{ ...squareButtonStyle, color: canGoBack ? redesignText.body : redesignText.label }}

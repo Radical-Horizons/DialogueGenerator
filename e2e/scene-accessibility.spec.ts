@@ -273,7 +273,7 @@ test.describe('Fenêtres modales : clavier et audit', () => {
   test('menu « Actions ▾ » du Graphe : le focus revient à la carte sélectionnée ; « Aller à une réplique » l’amène à la carte choisie', async ({ page }) => {
     await openGraph(page)
     await page.locator('.react-flow__node[data-id="node-b"]').getByTestId('text-card-header').click({ position: { x: 4, y: 4 } })
-    for (const entry of [/^Aller à une réplique/, /^Exporter en image/, 'Prévisualiser export', /^Filtres/, /^Renommer une mécanique/, /^Règles de contexte/]) {
+    for (const entry of [/^Aller à une réplique/, /^Exporter en image/, "Aperçu de l'export", /^Filtres/, /^Renommer une mécanique/, /^Règles de contexte/]) {
       await page.getByTestId('btn-actions-dropdown').press('Enter')
       await page.getByRole('menuitem', { name: entry }).press('Enter')
       await checkWindow(page, String(entry), modal(page), /^La lame, Personnage A, 2 réponses$/)
@@ -290,7 +290,7 @@ test.describe('Fenêtres modales : clavier et audit', () => {
   test('menu « fiche de scène ▾ » du Script : le focus revient au bouton ou au titre', async ({ page }) => {
     await openScript(page)
     for (const entry of [
-      'Flags du dialogue',
+      'Flags de la scène',
       'Enregistrer comme template',
       'Appliquer un template…',
       'Métadonnées',
@@ -303,7 +303,7 @@ test.describe('Fenêtres modales : clavier et audit', () => {
     }
   })
 
-  test('mot de passe, validation par lot, template, confirmation, aperçu Notion', async ({ page, request }) => {
+  test('mot de passe, vérification par lot, template, confirmation, aperçu Notion', async ({ page, request }) => {
     await openPage(page, '/scene', (p) => p.getByTestId('scene-home-row'))
     await page.getByRole('button', { name: /^Menu utilisateur/ }).click()
     await page.getByRole('menuitem', { name: 'Changer mon mot de passe' }).click()
@@ -311,10 +311,10 @@ test.describe('Fenêtres modales : clavier et audit', () => {
 
     await page.getByTestId('scene-home-search').fill(TITLE)
     await page.getByRole('checkbox', { name: `Sélectionner « ${TITLE} »` }).first().check()
-    const validate = page.getByRole('group', { name: 'Scènes sélectionnées' }).getByRole('button', { name: 'Valider' })
+    const validate = page.getByRole('group', { name: 'Scènes sélectionnées' }).getByRole('button', { name: "Vérifier l'export Unity" })
     await validate.click()
-    await expect(modal(page)).toContainText('Rapport de validation')
-    await checkWindow(page, 'validation par lot', modal(page), /^Valider|^Scènes$/)
+    await expect(modal(page)).toContainText("Vérifier l'export Unity : rapport")
+    await checkWindow(page, 'vérification par lot', modal(page), /^Vérifier l'export Unity|^Scènes$/)
 
     const templateId = await createTemplateViaApi(request, `Template E2E a11y ${id}`)
     try {

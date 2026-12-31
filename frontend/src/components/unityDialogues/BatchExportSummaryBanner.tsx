@@ -85,7 +85,7 @@ export function BatchExportSummaryBanner({
             disabled={isDownloading}
             style={actionButtonStyle}
           >
-            Télécharger tous
+            Tout télécharger
           </button>
         )}
         {isDownloading && (

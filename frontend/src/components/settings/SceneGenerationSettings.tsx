@@ -426,7 +426,7 @@ export function SceneGenerationSettings({
         </label>
         <div id="scene-intent-notes-hint" style={hintStyle}>
           Avant chaque réplique, l'IA écrit ce qu'elle cherche à obtenir ; la note se lit dans « Pourquoi ? »,
-          jamais dans la scène. Utile pour un long dialogue ou un modèle moins capable ; inutile pour quelques
+          jamais dans la scène. Utile pour une longue scène ou un modèle moins capable ; inutile pour quelques
           répliques.
         </div>
       </div>

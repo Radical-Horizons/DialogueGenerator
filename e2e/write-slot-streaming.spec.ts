@@ -99,13 +99,13 @@ test.describe('Génération — streaming dans l’emplacement à écrire', () =
     }
   })
 
-  /** Scène ouverte, emplacement de START ouvert (Actions ▾ › « Générer nœud »), consigne, CTRL+↵. */
+  /** Scène ouverte, emplacement de START ouvert (Actions ▾ › « Générer une réplique »), consigne, CTRL+↵. */
   async function askGeneration(page: Page) {
     await gotoSceneGraphAndWaitForDocument(page, fixtureId)
     const card = await showCardAtFullZoom(page, 'START')
     await card.getByTestId('text-card-header').click()
     await page.getByTestId('btn-actions-dropdown').click()
-    await page.getByRole('menuitem', { name: /Générer nœud/i }).click()
+    await page.getByRole('menuitem', { name: /Générer une réplique/i }).click()
     const slot = card.getByTestId('card-write-slot')
     await expect(slot).toBeVisible({ timeout: E2E_MS.control })
     await slot.getByTestId('write-slot-instructions').fill(BRIEF)

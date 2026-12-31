@@ -90,14 +90,14 @@ const variants = (reason: string) => (
 )
 
 const TWO_TEMPLATES = 'Choisir deux templates différents.'
-const BUSY = 'Une validation ou un export est en cours.'
+const BUSY = 'Une vérification ou un export est en cours.'
 const SYNC = 'Synchronisation en cours.'
 const button = (name: string) => () => screen.getByRole('button', { name })
 
 const CASES: Array<[label: string, view: ReactElement, control: () => HTMLElement, reason: string]> = [
-  ['Simuler le flux', <FlowSimulationPanel onClose={noop} />, button('Simuler le flux'), EMPTY_SCENE_REASON],
-  ['Détecter slop', <GraphAiSlopPanel onClose={noop} />, button('Détecter slop'), EMPTY_SCENE_REASON],
-  ['Détecter context dropping', <GraphContextDroppingPanel onClose={noop} />, button('Détecter context dropping'), EMPTY_SCENE_REASON],
+  ['Vérifier les chemins', <FlowSimulationPanel onClose={noop} />, button('Vérifier les chemins'), EMPTY_SCENE_REASON],
+  ['Tics d’écriture IA : Chercher', <GraphAiSlopPanel onClose={noop} />, button('Chercher'), EMPTY_SCENE_REASON],
+  ['Fiches non utilisées : Chercher', <GraphContextDroppingPanel onClose={noop} />, button('Chercher'), EMPTY_SCENE_REASON],
   ['Évaluer la qualité', <GraphQualityLlmPanel onClose={noop} />, button('Évaluer la qualité'), EMPTY_SCENE_REASON],
   [
     'Cas sans réplique',
@@ -112,7 +112,7 @@ const CASES: Array<[label: string, view: ReactElement, control: () => HTMLElemen
   ['Essai A/B, templates identiques', abTest({ templateBId: 'a' }), button('Lancer'), TWO_TEMPLATES],
   ["Essai A/B, nombre d'essais", abTest({ generationsPerTemplate: 6 }), button('Lancer'), "Nombre d'essais : 1 à 5."],
   ['Essai A/B, profondeur', abTest({ maxDepth: 0 }), button('Lancer'), 'Profondeur : 1 à 4.'],
-  ['Valider des scènes', selectionBar({ busy: true }), button('Valider'), BUSY],
+  ['Vérifier des scènes', selectionBar({ busy: true }), button("Vérifier l'export Unity"), BUSY],
   ["Aperçu de l'export", selectionBar({ busy: true }), button("Aperçu de l'export"), BUSY],
   ['Exporter des scènes', selectionBar({ busy: true }), button('Exporter'), BUSY],
   [
@@ -132,7 +132,7 @@ const CASES: Array<[label: string, view: ReactElement, control: () => HTMLElemen
     'Flag non pris en charge',
     <FlagCatalogPicker flags={[{ id: 'FLAG_DATE', label: 'Date', type: 'string', semanticType: 'date', tags: [] } as unknown as FlagDefinition]} onAdd={run} />,
     button('Ajouter'),
-    'Type de flag non pris en charge : bool, compteur ou enum seulement.',
+    'Type de flag non pris en charge (vrai/faux, compteur ou états seulement).',
   ],
   [
     'Champ essentiel',
@@ -150,7 +150,7 @@ const CASES: Array<[label: string, view: ReactElement, control: () => HTMLElemen
   ],
   ['Variante, fenêtre des options', variants('Budget mensuel atteint.'), button('Variante'), 'Budget mensuel atteint.'],
   ['Export NotebookLM complet', <GddNotebooklmExportBlock disabled reason={SYNC} />, button('Télécharger tout le GDD local (.zip)'), SYNC],
-  ['Export NotebookLM du périmètre', <GddNotebooklmExportBlock disabled reason={SYNC} />, button('Export périmètre sync sauvegardé'), SYNC],
+  ['Export NotebookLM du périmètre', <GddNotebooklmExportBlock disabled reason={SYNC} />, button('Télécharger les bases synchronisées (.zip)'), SYNC],
 ]
 
 describe('Actions inactives : la raison sur place', () => {

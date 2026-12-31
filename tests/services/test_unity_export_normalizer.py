@@ -284,7 +284,7 @@ class TestUnityExportNormalizer:
         assert valid is False
         assert errors[0]["code"] == "schema_max_items"
         assert errors[0]["path"] == "nodes.0.choices"
-        assert errors[0]["message"] == "Trop de choix : maximum 4 choix autorisés en mode cutscene."
+        assert errors[0]["message"] == "Trop de réponses : 4 au plus dans une cinématique."
         assert "choice_START_0" not in errors[0]["message"]
 
 

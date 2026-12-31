@@ -112,14 +112,14 @@ def prepare_sync_run(
         if not ok_resume:
             return None, GddNotionSyncResult(
                 success=False,
-                message=f"Reprise impossible — {vmsg}",
+                message=f"Reprise impossible. {vmsg}",
                 partial_errors=scope.partial,
             )
         st_chk = load_checkpoint_state(workspace.checkpoint_dir)
         if st_chk is None:
             return None, GddNotionSyncResult(
                 success=False,
-                message="Reprise impossible — checkpoint introuvable.",
+                message="Reprise impossible. Aucune synchronisation interrompue.",
                 partial_errors=scope.partial,
             )
         _, manifest_sidecar = checkpoint_paths(workspace.checkpoint_dir)
@@ -130,7 +130,7 @@ def prepare_sync_run(
         if not staging_run.is_dir():
             return None, GddNotionSyncResult(
                 success=False,
-                message="Reprise impossible — dossier staging introuvable.",
+                message="Reprise impossible. Copie en attente introuvable.",
                 partial_errors=scope.partial,
             )
         prune_staging_runs_keep_only(
@@ -164,7 +164,7 @@ def prepare_sync_run(
     manifest = load_manifest(workspace.manifest_path)
     progress.update(
         phase="archiving",
-        message="Archivage de l'état GDD actuel…",
+        message="Sauvegarde du GDD actuel…",
     )
     arch_decision = archive_gdd_snapshot_if_delta(workspace.gdd_root)
     archive_rel = arch_decision.archive_rel

@@ -1,6 +1,6 @@
 # Premiers pas
 
-Construction d'un dialogue en huit étapes, avec sauvegarde automatique.
+Construction d'une scène en huit étapes, avec sauvegarde automatique.
 
 Scène terminée à ouvrir, à jouer et à copier : [Scène d'exemple](accueil.md#scene-d-exemple).
 
@@ -52,4 +52,4 @@ Détails : [Options, variantes et validation](ecrire-et-generer.md#options-varia
 
 ## Exporter en JSON Unity
 
-Cliquer sur **Actions ▾**, puis sur **Export Unity** : le fichier se télécharge, une fois le schéma validé.
+Cliquer sur **Actions ▾**, puis sur **Export Unity** : le fichier se télécharge après vérification.

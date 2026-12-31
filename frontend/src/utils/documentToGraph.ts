@@ -158,7 +158,7 @@ export function documentToGraph(
             criticalSuccessNode: choice.testCriticalSuccessNode,
           },
         })
-        const choiceText = choice.text ?? `Choix ${choiceIndex + 1}`
+        const choiceText = choice.text ?? `Réponse ${choiceIndex + 1}`
         const label = truncateChoiceLabel(choiceText, choiceIndex)
         edges.push({
           id: `e:${nodeId}:choice:${cid}:test`,
@@ -187,7 +187,7 @@ export function documentToGraph(
       } else {
         const targetNode = choice.targetNode
         if (targetNode) {
-          const choiceText = choice.text ?? `Choix ${choiceIndex + 1}`
+          const choiceText = choice.text ?? `Réponse ${choiceIndex + 1}`
           const label = truncateChoiceLabel(choiceText, choiceIndex)
           edges.push({
             id: stableChoiceEdgeId(nodeId, cid),

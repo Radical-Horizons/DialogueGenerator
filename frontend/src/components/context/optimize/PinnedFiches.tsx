@@ -69,7 +69,7 @@ export function PinnedFiches({ selections }: { selections: ContextSelection }) {
       </div>
       {options.length === 0 && (
         <p style={{ margin: '0.35rem 0 0', color: theme.text.secondary, fontSize: remSize('caption') }}>
-          Sélectionnez d’abord une fiche dans le contexte pour pouvoir l’épingler.
+          Pour épingler une fiche, l’ajouter d’abord au contexte.
         </p>
       )}
       {pinnedKeys.length > 0 && (

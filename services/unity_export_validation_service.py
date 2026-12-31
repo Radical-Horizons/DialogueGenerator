@@ -116,8 +116,8 @@ def _gdd_flag_warnings(dialogue_flags: List[Dict[str, Any]]) -> List[SchemaValid
             SchemaValidationIssue(
                 code="gdd_flag_threshold_exceeded",
                 message=(
-                    f"Liaisons conversationnelles : {conversational} "
-                    f"(repère GDD ≤ {MAX_CONVERSATIONAL_FLAGS})."
+                    f"Flags conversationnels : {conversational} "
+                    f"({MAX_CONVERSATIONAL_FLAGS} au plus conseillés par le GDD)."
                 ),
                 path="dialogueFlags",
             )
@@ -126,7 +126,7 @@ def _gdd_flag_warnings(dialogue_flags: List[Dict[str, Any]]) -> List[SchemaValid
         warnings.append(
             SchemaValidationIssue(
                 code="gdd_counter_threshold_exceeded",
-                message=f"Compteurs liés : {counters} (repère GDD ≤ {MAX_COUNTERS}).",
+                message=f"Compteurs : {counters} ({MAX_COUNTERS} au plus conseillés par le GDD).",
                 path="dialogueFlags",
             )
         )
@@ -145,8 +145,8 @@ def _node_count_warning(document: Dict[str, Any]) -> List[SchemaValidationIssue]
         SchemaValidationIssue(
             code="gdd_node_count_threshold_exceeded",
             message=(
-                f"Nombre de nœuds : {count} "
-                f"(repère maintenabilité GDD ≤ {MAX_NODES_MAINTAINABILITY})."
+                f"Scène longue : {count} répliques "
+                f"({MAX_NODES_MAINTAINABILITY} au plus conseillées par le GDD)."
             ),
             path="nodes",
         )

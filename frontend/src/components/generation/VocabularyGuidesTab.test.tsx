@@ -47,10 +47,10 @@ describe('VocabularyGuidesTab', () => {
     render(<VocabularyGuidesTab />)
 
     expect(await screen.findByText('Total : 7 termes')).toBeInTheDocument()
-    expect(screen.getByText('Mondialement : 4 terme(s)')).toBeInTheDocument()
-    expect(screen.queryByText('4 terme(s) du niveau Mondialement seront inclus')).not.toBeInTheDocument()
+    expect(screen.getByText('Mondialement : 4 termes')).toBeInTheDocument()
+    expect(screen.queryByText('4 termes du niveau Mondialement, tous envoyés')).not.toBeInTheDocument()
     act(() => useVocabularyStore.getState().setLevelMode('Mondialement', 'all'))
-    expect(screen.getByText('4 terme(s) du niveau Mondialement seront inclus')).toBeInTheDocument()
+    expect(screen.getByText('4 termes du niveau Mondialement, tous envoyés')).toBeInTheDocument()
     expect(vocabularyAPI.getVocabularyStats).toHaveBeenCalledTimes(1)
   })
 

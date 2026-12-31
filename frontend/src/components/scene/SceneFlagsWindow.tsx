@@ -1,5 +1,5 @@
 /**
- * Flags du dialogue ouvert, en fenêtre : le panneau existant, enregistré au fil du geste.
+ * Flags de la scène ouverte, en fenêtre : le panneau existant, enregistré au fil du geste.
  */
 import type { RefObject } from 'react'
 import { useGraphStore } from '../../store/graphStore'
@@ -20,7 +20,7 @@ export function SceneFlagsWindow({
 }) {
   const filename = useGraphStore((state) => state.dialogueMetadata?.filename || state.documentId || null)
   return (
-    <SceneDialog title="Flags du dialogue" trigger={trigger} onClose={onClose}>
+    <SceneDialog title="Flags de la scène" trigger={trigger} onClose={onClose}>
       <DialogueFlagsPanel readOnly={readOnly} />
       {/* La fenêtre couvre la barre d'état : son état d'enregistrement se lit ici aussi. */}
       <div style={{ marginTop: redesignSpacing.md, minHeight: 14 }}>
